@@ -4,7 +4,7 @@ import { TmdbFeed, fetchFeedPage } from '../data/api/tmdbClient.js';
 import { toggleWatchlist, useWatchlist } from '../data/local/watchlistStore.js';
 import { canonicalUrl } from '../data/models/mediaRef.js';
 import TiwiButton from '../components/TiwiButton.jsx';
-import { IconAdd, IconPlay, IconRemove } from '../components/Icons.jsx';
+import { IconAdd, IconRemove } from '../components/Icons.jsx';
 
 export default function ScreensaverOverlay({
   slideDurationMs = 10_000,
@@ -16,7 +16,8 @@ export default function ScreensaverOverlay({
   const [slides, setSlides] = useState([]);
   const [index, setIndex] = useState(0);
   const watchlist = useWatchlist();
-  const btnRef = useRef(null);
+  const watchlistBtnRef = useRef(null);
+  const detailsBtnRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,7 +80,7 @@ export default function ScreensaverOverlay({
   }, []);
 
   useEffect(() => {
-    btnRef.current?.focus();
+    watchlistBtnRef.current?.focus();
   }, [slides.length]);
 
   useEffect(() => {
@@ -92,23 +93,48 @@ export default function ScreensaverOverlay({
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === 'ArrowRight' && slides.length > 0) {
-        e.preventDefault();
-        e.stopPropagation();
-        setIndex((prev) => (prev + 1) % slides.length);
-      } else if (e.key === 'ArrowLeft' && slides.length > 0) {
-        e.preventDefault();
-        e.stopPropagation();
-        setIndex((prev) => (prev - 1 + slides.length) % slides.length);
-      } else if (e.key === 'Escape' || e.key === 'Backspace') {
+      if (e.key === 'Escape' || e.key === 'Backspace') {
         e.preventDefault();
         e.stopPropagation();
         onDismiss?.();
+        return;
+      }
+
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (slides.length === 0) return;
+
+        if (document.activeElement === detailsBtnRef.current && watchlistBtnRef.current) {
+          watchlistBtnRef.current.focus();
+        } else {
+          setIndex((prev) => (prev - 1 + slides.length) % slides.length);
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (slides.length === 0) return;
+
+        if (document.activeElement === watchlistBtnRef.current && onDetails && detailsBtnRef.current) {
+          detailsBtnRef.current.focus();
+        } else {
+          setIndex((prev) => (prev + 1) % slides.length);
+        }
+        return;
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [slides.length, onDismiss]);
+  }, [slides.length, onDismiss, onDetails]);
 
   const current = slides[index] || null;
   const inWatchlist = current
@@ -167,30 +193,8 @@ export default function ScreensaverOverlay({
                 marginTop: 'var(--spacing-md)',
               }}
             >
-              {onPlay && (
-                <TiwiButton
-                  text={t('player_play')}
-                  icon={<IconPlay size={20} />}
-                  primary
-                  onClick={(e) => {
-                    e?.stopPropagation?.();
-                    onDismiss?.();
-                    onPlay(current);
-                  }}
-                />
-              )}
-              {onDetails && (
-                <TiwiButton
-                  text={t('common_open_details')}
-                  onClick={(e) => {
-                    e?.stopPropagation?.();
-                    onDismiss?.();
-                    onDetails(current);
-                  }}
-                />
-              )}
               <TiwiButton
-                buttonRef={btnRef}
+                buttonRef={watchlistBtnRef}
                 text={
                   inWatchlist
                     ? t('common_remove_from_watchlist')
@@ -201,6 +205,17 @@ export default function ScreensaverOverlay({
                 }
                 onClick={handleToggleWatchlist}
               />
+              {onDetails && (
+                <TiwiButton
+                  buttonRef={detailsBtnRef}
+                  text={t('common_open_details')}
+                  onClick={(e) => {
+                    e?.stopPropagation?.();
+                    onDismiss?.();
+                    onDetails(current);
+                  }}
+                />
+              )}
             </div>
           </div>
         </>

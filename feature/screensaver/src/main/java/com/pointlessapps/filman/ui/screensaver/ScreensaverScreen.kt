@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -95,12 +96,6 @@ fun ScreensaverScreen(
                     onToggleWatchlist = { movie ->
                         toastMessage = if (viewModel.toggleWatchlist(movie)) successMsg else removedMsg
                     },
-                    onPlay = onNavigateTo?.let { nav ->
-                        { movie ->
-                            onDismiss()
-                            nav(Route.Details(DetailsRequest.Url(movie.url), autoPlay = true))
-                        }
-                    },
                     onDetails = onNavigateTo?.let { nav ->
                         { movie ->
                             onDismiss()
@@ -134,13 +129,15 @@ internal fun ScreensaverBackground(
 ) {
     var index by remember(movies) { mutableStateOf(0) }
     val movie = movies[index]
-    val focusRequester = remember { FocusRequester() }
+    val watchlistFocusRequester = remember { FocusRequester() }
+    val detailsFocusRequester = remember { FocusRequester() }
+    var focusedButtonIndex by remember { mutableStateOf(0) }
     val currentMovie = rememberUpdatedState(movie)
     val currentToggle = rememberUpdatedState(onToggleWatchlist)
     val onClick = remember { { currentToggle.value(currentMovie.value) } }
 
-    LaunchedEffect(focusRequester) {
-        focusRequester.requestFocus()
+    LaunchedEffect(watchlistFocusRequester) {
+        watchlistFocusRequester.requestFocus()
     }
 
     LaunchedEffect(movies, index, slideDuration) {
@@ -153,13 +150,27 @@ internal fun ScreensaverBackground(
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
                 when (event.key) {
-                    Key.DirectionLeft, Key.DirectionRight -> {
+                    Key.DirectionLeft -> {
                         if (event.type == KeyEventType.KeyDown) {
-                            val direction = if (event.key == Key.DirectionRight) 1 else -1
-                            index = (index + direction + movies.size) % movies.size
+                            if (onDetails != null && focusedButtonIndex == 1) {
+                                watchlistFocusRequester.requestFocus()
+                            } else {
+                                index = (index - 1 + movies.size) % movies.size
+                            }
                         }
                         true
                     }
+                    Key.DirectionRight -> {
+                        if (event.type == KeyEventType.KeyDown) {
+                            if (onDetails != null && focusedButtonIndex == 0) {
+                                detailsFocusRequester.requestFocus()
+                            } else {
+                                index = (index + 1) % movies.size
+                            }
+                        }
+                        true
+                    }
+                    Key.DirectionUp, Key.DirectionDown -> true
                     else -> false
                 }
             },
@@ -249,31 +260,30 @@ internal fun ScreensaverBackground(
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (onPlay != null) {
-                    TiwiButton(
-                        text = stringResource(R.string.player_play),
-                        iconRes = R.drawable.ic_play,
-                        onClick = { onPlay(currentMovie.value) },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        focusedContainerColor = MaterialTheme.colorScheme.primary,
-                        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-                    )
-                }
+                WatchlistButton(
+                    isInWatchlist = watchlist.any { it.url == movie.url },
+                    focusRequester = watchlistFocusRequester,
+                    onFocused = { focusedButtonIndex = 0 },
+                    onClick = onClick,
+                )
                 if (onDetails != null) {
                     TiwiButton(
+                        modifier = Modifier
+                            .focusRequester(detailsFocusRequester)
+                            .onFocusChanged { if (it.isFocused) focusedButtonIndex = 1 }
+                            .focusProperties {
+                                up = FocusRequester.Cancel
+                                down = FocusRequester.Cancel
+                            },
                         text = stringResource(R.string.common_open_details),
                         iconRes = null,
                         onClick = { onDetails(currentMovie.value) },
                         containerColor = MaterialTheme.colorScheme.surface,
                         contentColor = MaterialTheme.colorScheme.onSurface,
+                        focusedContainerColor = MaterialTheme.colorScheme.onBackground,
+                        focusedContentColor = MaterialTheme.colorScheme.surface,
                     )
                 }
-                WatchlistButton(
-                    isInWatchlist = watchlist.any { it.url == movie.url },
-                    focusRequester = focusRequester,
-                    onClick = onClick,
-                )
             }
         }
     }
@@ -283,16 +293,16 @@ internal fun ScreensaverBackground(
 private fun WatchlistButton(
     isInWatchlist: Boolean,
     focusRequester: FocusRequester,
+    onFocused: () -> Unit,
     onClick: () -> Unit,
 ) {
     TiwiButton(
         modifier = Modifier
             .focusRequester(focusRequester)
+            .onFocusChanged { if (it.isFocused) onFocused() }
             .focusProperties {
                 up = FocusRequester.Cancel
                 down = FocusRequester.Cancel
-                left = FocusRequester.Cancel
-                right = FocusRequester.Cancel
             },
         onClick = onClick,
         iconRes = if (isInWatchlist) R.drawable.ic_check else R.drawable.ic_add,

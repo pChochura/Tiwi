@@ -131,11 +131,11 @@ class OpenSubtitlesClient(
                 if (numericImdb != null) {
                     val idParameter = if (season != null && episode != null) "parent_imdb_id" else "imdb_id"
                     urlBuilder.addQueryParameter(idParameter, numericImdb.toString())
-                } else {
-                    urlBuilder.addQueryParameter("query", query)
+                } else if (query.isNotBlank()) {
+                    urlBuilder.addQueryParameter("query", query.trim())
                 }
-            } else {
-                urlBuilder.addQueryParameter("query", query)
+            } else if (query.isNotBlank()) {
+                urlBuilder.addQueryParameter("query", query.trim())
             }
 
             if (season != null && episode != null) {
@@ -143,8 +143,16 @@ class OpenSubtitlesClient(
                 urlBuilder.addQueryParameter("episode_number", episode.toString())
             }
 
-            val idCandidates = executeSearch(urlBuilder.build())
-            candidates.addAll(idCandidates)
+            val searchUrl = urlBuilder.build()
+            val hasCriteria = searchUrl.queryParameter("tmdb_id") != null ||
+                searchUrl.queryParameter("parent_tmdb_id") != null ||
+                searchUrl.queryParameter("imdb_id") != null ||
+                searchUrl.queryParameter("parent_imdb_id") != null ||
+                searchUrl.queryParameter("query") != null
+            if (hasCriteria) {
+                val idCandidates = executeSearch(searchUrl)
+                candidates.addAll(idCandidates)
+            }
 
             rankOpenSubtitleCandidates(candidates.distinctBy { it.fileId }, videoFileName)
         }

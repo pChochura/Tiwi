@@ -144,11 +144,11 @@ async function searchOpenSubtitlesRaw({
     const numeric = String(imdbId).replace(/^tt/, '');
     if (/^\d+$/.test(numeric)) {
       params.set(season != null && episode != null ? 'parent_imdb_id' : 'imdb_id', numeric);
-    } else if (query) {
-      params.set('query', query);
+    } else if (query && String(query).trim()) {
+      params.set('query', String(query).trim());
     }
-  } else if (query) {
-    params.set('query', query);
+  } else if (query && String(query).trim()) {
+    params.set('query', String(query).trim());
   }
 
   if (season != null && episode != null) {
@@ -156,11 +156,20 @@ async function searchOpenSubtitlesRaw({
     params.set('episode_number', String(episode));
   }
 
-  const res = await fetch(`/api/subtitles?${params.toString()}`);
-  if (!res.ok) {
-    throw new Error(`OpenSubtitles search failed: HTTP ${res.status}`);
+  const hasCriteria =
+    params.has('tmdb_id') ||
+    params.has('parent_tmdb_id') ||
+    params.has('imdb_id') ||
+    params.has('parent_imdb_id') ||
+    params.has('query');
+
+  if (hasCriteria) {
+    const res = await fetch(`/api/subtitles?${params.toString()}`);
+    if (!res.ok) {
+      throw new Error(`OpenSubtitles search failed: HTTP ${res.status}`);
+    }
+    candidates.push(...flattenResponse(await res.json()));
   }
-  candidates.push(...flattenResponse(await res.json()));
 
   const deduped = [];
   const seen = new Set();

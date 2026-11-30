@@ -225,6 +225,7 @@ export function createEdgeLektorPlayback({
   }
 
   function launchPrefetchJob(cue) {
+    if (!cue || !cue.text || !cue.text.trim()) return;
     const nextCue = cues.find((c) => c.index === cue.index + 1) || null;
     const baseRatePercent = LektorEdgeVoiceOptions.parseRatePercent(rate);
     const targetRatePercent = calculateNeuralRatePercent({
@@ -369,11 +370,15 @@ export function createEdgeLektorPlayback({
     });
 
     if (playing && due && activeCue === null) {
-      const cached = cache.get(due.index);
-      if (cached) {
-        cache.delete(due.index);
+      if (!due.text || !due.text.trim()) {
         lastSpoken = due.index;
-        playCue(due, cached);
+      } else {
+        const cached = cache.get(due.index);
+        if (cached) {
+          cache.delete(due.index);
+          lastSpoken = due.index;
+          playCue(due, cached);
+        }
       }
     }
 
@@ -388,7 +393,12 @@ export function createEdgeLektorPlayback({
     if (Date.now() < retryAfterMs) return;
     while (pendingControllers.size < MAX_CONCURRENT_PREFETCH) {
       const next = window.find(
-        (c) => !cache.has(c.index) && !pendingControllers.has(c.index) && c.index > lastSpoken,
+        (c) =>
+          c.text &&
+          c.text.trim().length > 0 &&
+          !cache.has(c.index) &&
+          !pendingControllers.has(c.index) &&
+          c.index > lastSpoken,
       );
       if (!next) break;
       if (pendingControllers.size > 0 && next.startMs - adjusted > IMMINENT_PREFETCH_WINDOW_MS) {
@@ -433,7 +443,9 @@ export function createEdgeLektorPlayback({
       cancelPlayback();
       cache.clear();
       naturalMsPerChar = null;
-      cues = newCues || [];
+      cues = (Array.isArray(newCues) ? newCues : []).filter(
+        (c) => c && typeof c.text === 'string' && c.text.trim().length > 0,
+      );
       lastSpoken = -1;
     },
     update(pos, isPlaying) {

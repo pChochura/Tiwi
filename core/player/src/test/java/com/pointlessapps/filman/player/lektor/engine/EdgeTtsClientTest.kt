@@ -150,4 +150,13 @@ class EdgeTtsClientTest {
         val result = EdgeSynthesisResult(byteArrayOf(1, 2), speechStartMs = 100L, speechEndMs = 700L)
         assertEquals(600L, result.speechDurationMs)
     }
+
+    @Test
+    fun `synthesizeWithMetadata returns empty audio on blank text without throwing`() = kotlinx.coroutines.test.runTest {
+        val client = EdgeTtsClient()
+        val emptyResult = client.synthesizeWithMetadata("   ")
+        assertEquals(0, emptyResult.audio.size)
+        org.junit.Assert.assertNull(emptyResult.speechStartMs)
+        org.junit.Assert.assertNull(emptyResult.speechEndMs)
+    }
 }

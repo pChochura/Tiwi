@@ -15,6 +15,7 @@ import { estimateMp3DurationMs } from '../src/player/lektor/mp3DurationEstimator
 import { alignSubtitleTracks } from '../src/data/api/subtitleTrackAligner.js';
 import { SubtitleWarning, diagnoseSubtitle, isLowQualityPolishSubtitle } from '../src/data/api/subtitleDiagnostics.js';
 import { decodeSubtitleBytes } from '../server/subtitleDecoder.js';
+import { synthesizeEdgeTts } from '../server/edgeTtsClient.js';
 
 test('parseSrtOrVtt parses SRT and WEBVTT cues accurately', () => {
   const srt = `1
@@ -81,6 +82,28 @@ test('groupLektorSentences merges split continuation cues cleanly', () => {
   });
   assert.equal(grouped.length, 1);
   assert.ok(grouped[0].text.includes('Nie jestem pewien, że to dobry pomysł.'));
+});
+
+test('groupLektorSentences ignores cues that reduce to blank or whitespace', () => {
+  const cues = [
+    { index: 1, startMs: 0, endMs: 1000, durationMs: 1000, text: '[Muzyka]' },
+    { index: 2, startMs: 1200, endMs: 2000, durationMs: 800, text: 'Dzień dobry.' },
+    { index: 3, startMs: 2500, endMs: 3000, durationMs: 500, text: '   ' },
+    { index: 4, startMs: 3200, endMs: 4000, durationMs: 800, text: 'Hmm...' },
+  ];
+  const grouped = groupLektorSentences(cues);
+  assert.equal(grouped.length, 1);
+  assert.equal(grouped[0].text, 'Dzień dobry.');
+});
+
+test('synthesizeEdgeTts resolves blank or empty subtitle text with empty buffer without error', async () => {
+  const res1 = await synthesizeEdgeTts({ text: '' });
+  assert.equal(res1.audio.length, 0);
+  assert.equal(res1.speechStartMs, null);
+
+  const res2 = await synthesizeEdgeTts({ text: '   \n  ' });
+  assert.equal(res2.audio.length, 0);
+  assert.equal(res2.speechStartMs, null);
 });
 
 test('calculateSpeed & calculateNeuralRatePercent adapt cleanly to cue window', () => {

@@ -136,7 +136,7 @@ internal class EdgeLektorPlayback(
         cancelPlayback()
         cache.clear()
         naturalMsPerChar = null
-        cues = value
+        cues = value.filter { it.text.isNotBlank() }
         lastSpoken = -1
     }
 
@@ -176,10 +176,14 @@ internal class EdgeLektorPlayback(
 
         val due = findDueCue(window, adjustedPosition)
         if (playing && due != null && activeCue == null) {
-            val result = cache.remove(due.index)
-            if (result != null) {
+            if (due.text.isBlank()) {
                 lastSpoken = due.index
-                play(due, result)
+            } else {
+                val result = cache.remove(due.index)
+                if (result != null) {
+                    lastSpoken = due.index
+                    play(due, result)
+                }
             }
         }
 
@@ -231,7 +235,7 @@ internal class EdgeLektorPlayback(
 
         while (pendingJobs.size < MAX_CONCURRENT_PREFETCH) {
             val next = window.firstOrNull {
-                it.index !in cache && it.index !in pendingJobs && it.index > lastSpoken
+                it.text.isNotBlank() && it.index !in cache && it.index !in pendingJobs && it.index > lastSpoken
             } ?: break
             if (pendingJobs.isNotEmpty() && next.startMs - adjustedPosition > IMMINENT_PREFETCH_WINDOW_MS) {
                 break
@@ -241,6 +245,7 @@ internal class EdgeLektorPlayback(
     }
 
     private fun launchPrefetchJob(cue: SubtitleCue) {
+        if (cue.text.isBlank()) return
         val nextCueAfter = cues.find { it.index == cue.index + 1 }
         val baseRatePercent = LektorEdgeVoiceOptions.parseRatePercent(rate)
         val targetRatePercent = LektorSpeedCalculator.calculateNeuralRatePercent(
@@ -262,7 +267,7 @@ internal class EdgeLektorPlayback(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: IOException) {
+            } catch (e: Exception) {
                 reportError("Edge voice synthesis failed", e)
                 retryAfterElapsedMs = SystemClock.elapsedRealtime() + RETRY_DELAY_MS
             } finally {

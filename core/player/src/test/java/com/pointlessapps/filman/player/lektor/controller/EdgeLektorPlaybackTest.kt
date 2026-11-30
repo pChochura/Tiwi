@@ -364,4 +364,42 @@ class EdgeLektorPlaybackTest {
             playback.release()
         }
     }
+
+    @Test
+    fun `setCues filters out blank cues and does not request synthesis`() = runTest {
+        val context = mockk<Context>()
+        every { context.applicationContext } returns context
+        val player = mockk<ExoPlayer>(relaxed = true)
+        val synthesized = mutableListOf<String>()
+        val playback = EdgeLektorPlayback(
+            context = context,
+            onSpeechStart = {},
+            onSpeechEnd = {},
+            nativePosition = { 1000L },
+            scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler)),
+            synthesize = { text, _ ->
+                synthesized.add(text)
+                byteArrayOf(1)
+            },
+            playerFactory = { player },
+            prepareAudio = { _, _ -> },
+        )
+        try {
+            playback.setCues(
+                listOf(
+                    SubtitleCue(0, 500, 1500, "   "),
+                    SubtitleCue(1, 1600, 2500, "Valid cue"),
+                    SubtitleCue(2, 2600, 3500, ""),
+                ),
+            )
+            playback.setEnabled(true)
+            playback.update(1000L, true)
+            runCurrent()
+            advanceTimeBy(31)
+            runCurrent()
+            assertEquals(listOf("Valid cue"), synthesized)
+        } finally {
+            playback.release()
+        }
+    }
 }

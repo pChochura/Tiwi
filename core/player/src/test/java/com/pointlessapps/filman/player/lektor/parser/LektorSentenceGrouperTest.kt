@@ -194,4 +194,17 @@ class LektorSentenceGrouperTest {
         )
         assertEquals(listOf("Pierwsza część.", "druga część."), result.map { it.text })
     }
+
+    @Test
+    fun `ignores cues that reduce to blank or whitespace`() {
+        val result = LektorSentenceGrouper.group(
+            listOf(
+                cue(1, 0, 1_000, "[Muzyka]"),
+                cue(2, 1_200, 2_000, "Dzień dobry."),
+                cue(3, 2_500, 3_000, "   "),
+                cue(4, 3_200, 4_000, "(śmiech)"),
+            ),
+        )
+        assertEquals(listOf("Dzień dobry."), result.map { it.text })
+    }
 }

@@ -34,7 +34,10 @@ export async function handleTtsRequest(req, res) {
     const volume = typeof payload.volume === 'string' ? payload.volume : '+0%';
 
     if (!text.trim()) {
-      sendJson(res, 400, { error: 'Missing text' });
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Content-Length', '0');
+      res.end(Buffer.alloc(0));
       return;
     }
     if (!ALLOWED_EDGE_VOICES.has(voiceName)) {

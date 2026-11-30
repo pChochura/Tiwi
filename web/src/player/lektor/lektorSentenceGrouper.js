@@ -177,13 +177,15 @@ export function groupLektorSentences(
   const flush = () => {
     if (!first) return;
     const finalText = isNeural ? ensureTerminalPunctuation(accText) : accText;
-    result.push({
-      index: result.length + 1,
-      startMs: first.startMs,
-      endMs,
-      durationMs: Math.max(0, endMs - first.startMs),
-      text: finalText,
-    });
+    if (finalText && finalText.trim().length > 0) {
+      result.push({
+        index: result.length + 1,
+        startMs: first.startMs,
+        endMs,
+        durationMs: Math.max(0, endMs - first.startMs),
+        text: finalText,
+      });
+    }
     first = null;
     accText = '';
     count = 0;

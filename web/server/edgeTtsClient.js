@@ -338,7 +338,11 @@ export async function synthesizeEdgeTts({
   volume = '+0%',
 }) {
   if (!text || !String(text).trim()) {
-    throw new Error('Subtitle text must not be blank');
+    return {
+      audio: Buffer.alloc(0),
+      speechStartMs: null,
+      speechEndMs: null,
+    };
   }
   if (!ALLOWED_EDGE_VOICES.has(voiceName)) {
     throw new Error('Voice must be an Edge neural voice');

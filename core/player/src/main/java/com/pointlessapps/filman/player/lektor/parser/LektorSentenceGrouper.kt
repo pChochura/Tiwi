@@ -62,7 +62,9 @@ internal object LektorSentenceGrouper {
             } else {
                 text.toString()
             }
-            result.add(SubtitleCue(result.size + 1, start.startMs, endMs, finalText))
+            if (finalText.isNotBlank()) {
+                result.add(SubtitleCue(result.size + 1, start.startMs, endMs, finalText))
+            }
             first = null
             text.clear()
             count = 0

@@ -87,7 +87,9 @@ class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
         pitch: String = LektorEdgeVoiceOptions.DEFAULT_PITCH,
         volume: String = LektorEdgeVoiceOptions.DEFAULT_VOLUME,
     ): EdgeSynthesisResult {
-        require(text.isNotBlank()) { "Subtitle text must not be blank" }
+        if (text.isBlank()) {
+            return EdgeSynthesisResult(audio = ByteArray(0), speechStartMs = null, speechEndMs = null)
+        }
         require(voice.isOnline) { "Voice must be an Edge neural voice" }
 
         return try {

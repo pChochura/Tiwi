@@ -234,6 +234,71 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun `switching source when currentPosition is zero retains startPositionMs`() = runTest {
+        val url = "movie_123"
+        val movie = MovieItem(url = url, titlePl = "Movie", posterUrl = "")
+        val details = DetailedMedia(baseItem = movie)
+        val first = ExtractedVideo(url = "https://first.example/video", sourceWebsite = "stream_api")
+        val second = ExtractedVideo(url = "https://second.example/video", sourceWebsite = "stream_api")
+        coEvery { progressManager.getProgressForUrlWhenLoaded(url) } returns
+            ProgressItem.InProgress(url = url, parentUrl = url, progressMs = 120_000, progressPercentage = 0.3f)
+        coEvery { repository.getMediaDetails(url) } returns details
+        coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(first, second)
+        every { videoUrlResolver.findBest(any(), any()) } returns first
+        coEvery { repository.getLinks(url, false, any()) } returns null
+
+        val viewModel = createViewModel()
+        viewModel.onEvent(PlayerEvent.LoadDetails(url))
+        testScheduler.runCurrent()
+
+        assertEquals(120_000L, viewModel.state.value.startPositionMs)
+        viewModel.onEvent(PlayerEvent.CurrentPositionChanged(0))
+        viewModel.onEvent(PlayerEvent.ChangeVideoSource(second))
+
+        assertEquals(second.url, viewModel.state.value.videoUrl)
+        assertEquals(120_000L, viewModel.state.value.startPositionMs)
+    }
+
+    @Test
+    fun `default audio track selects Polish on fresh playback and preserves on resume`() = runTest {
+        val url = "movie_fresh"
+        val movie = MovieItem(url = url, titlePl = "Movie", posterUrl = "")
+        val details = DetailedMedia(baseItem = movie)
+        val video = ExtractedVideo(url = "https://example.test/video", sourceWebsite = "stream_api")
+        coEvery { progressManager.getProgressForUrlWhenLoaded(url) } returns null
+        coEvery { repository.getMediaDetails(url) } returns details
+        coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(video)
+        every { videoUrlResolver.findBest(any(), any()) } returns video
+        coEvery { repository.getLinks(url, false, any()) } returns null
+
+        val viewModel = createViewModel()
+        viewModel.onEvent(PlayerEvent.LoadDetails(url))
+        testScheduler.runCurrent()
+
+        val enTrack = PlayerAudioTrack(id = "1", label = "English", language = "en")
+        val plTrack = PlayerAudioTrack(id = "2", label = "Polski", language = "pl")
+
+        // Fresh playback: default should select Polish track
+        viewModel.onEvent(PlayerEvent.AudioTracksChanged(listOf(enTrack, plTrack)))
+        assertEquals("2", viewModel.state.value.selectedAudioTrackId)
+
+        // Resumed playback: should not force Polish
+        val resumedVm = createViewModel()
+        coEvery { progressManager.getProgressForUrlWhenLoaded("movie_resumed") } returns
+            ProgressItem.InProgress(url = "movie_resumed", parentUrl = "movie_resumed", progressMs = 90_000, progressPercentage = 0.2f)
+        coEvery { repository.getMediaDetails("movie_resumed") } returns details
+        coEvery { videoUrlResolver.resolveAll("movie_resumed", details) } returns listOf(video)
+        every { videoUrlResolver.findBest(any(), any()) } returns video
+        coEvery { repository.getLinks("movie_resumed", false, any()) } returns null
+
+        resumedVm.onEvent(PlayerEvent.LoadDetails("movie_resumed"))
+        testScheduler.runCurrent()
+
+        resumedVm.onEvent(PlayerEvent.AudioTracksChanged(listOf(enTrack, plTrack)))
+        assertEquals(null, resumedVm.state.value.selectedAudioTrackId)
+    }
+
+    @Test
     fun `failed sources can be selected again after all automatic fallbacks fail`() = runTest {
         val url = "movie_123"
         val details = DetailedMedia(baseItem = MovieItem(url = url, titlePl = "Movie", posterUrl = ""))

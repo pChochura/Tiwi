@@ -66,6 +66,7 @@ const { buildMediaContextMenu, ContextOption } = await import('../src/components
 const { resolvePlaybackTarget } = await import('../src/data/api/devicePlaybackTargetResolver.js');
 const { isMobileDevice } = await import('../src/data/models/deviceUtils.js');
 const { MENU_SOURCES_ID, MENU_QUALITY_ID } = await import('../src/data/models/playerConstants.js');
+const { toExtractedVideo } = await import('../src/data/api/streamApiClient.js');
 
 const { applyLocalFilter } = await import('../src/data/api/mediaFilterMatcher.js');
 const { MediaTypeFilter } = await import('../src/data/models/filterState.js');
@@ -352,6 +353,57 @@ test('buildPlayerMenu groups sources by server/version and builds quality menu r
   qualityItem.items[0].onClick();
   assert.equal(selectedSources.length, 2);
   assert.equal(selectedSources[1].url, v1080.url);
+});
+
+test('toExtractedVideo normalizes Febbox FID and Febbox Direct serverName for source grouping', () => {
+  const febbox1080 = toExtractedVideo({
+    url: 'https://cdn/feb1080.mp4',
+    name: 'Showbox - 1080p',
+    title: 'Showbox - 1080p\nMovie.2024.1080p.mkv',
+    quality: '1080p',
+    provider: 'Febbox FID',
+  });
+  const febbox720 = toExtractedVideo({
+    url: 'https://cdn/feb720.mp4',
+    name: 'Febbox FID - 720p',
+    title: 'Showbox - 720p',
+    quality: '720p',
+    provider: 'Febbox FID',
+  });
+  const febboxDirect = toExtractedVideo({
+    url: 'https://cdn/febdirect.mp4',
+    name: 'Showbox - 1080p',
+    quality: '1080p',
+    provider: 'Febbox Direct',
+  });
+  const vidlink = toExtractedVideo({
+    url: 'https://cdn/vidlink.mp4',
+    name: 'Vidlink',
+    quality: '1080p',
+    provider: 'Vidlink',
+  });
+
+  assert.equal(febbox1080.serverName, 'Febbox FID');
+  assert.equal(febbox720.serverName, 'Febbox FID');
+  assert.equal(febboxDirect.serverName, 'Febbox Direct');
+  assert.equal(vidlink.serverName, 'Vidlink');
+
+  // When passed to buildPlayerMenu, Febbox 1080p and 720p must group together as one source
+  const menuData = buildPlayerMenu({
+    alternativeSources: [febbox1080, febbox720],
+    videoUrl: febbox1080.url,
+    settings: { preferredQuality: 'Auto', subtitleStyle: {} },
+  });
+  const sourcesItem = menuData.items.find((i) => i.id === MENU_SOURCES_ID);
+  const options = sourcesItem.items.filter((i) => i.type === 'option');
+  assert.equal(options.length, 1);
+  assert.equal(options[0].label, 'Febbox FID');
+
+  const qualityItem = menuData.items.find((i) => i.id === MENU_QUALITY_ID);
+  assert.ok(qualityItem);
+  assert.equal(qualityItem.items.length, 2);
+  assert.equal(qualityItem.items[0].label, '1080p');
+  assert.equal(qualityItem.items[1].label, '720p');
 });
 
 test('buildPlayerMenu includes sub_off option and invokes onSelectSubtitle(null) when switching off', () => {

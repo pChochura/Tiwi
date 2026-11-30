@@ -33,7 +33,7 @@ export function wakeUpStreamApi() {
   fetch('/api/stream?health=1').catch(() => {});
 }
 
-function toExtractedVideo(stream) {
+export function toExtractedVideo(stream) {
   if (!stream || typeof stream.url !== 'string' || !/^https?:\/\//i.test(stream.url)) {
     return null;
   }
@@ -45,7 +45,14 @@ function toExtractedVideo(stream) {
       language: sub.lang || '',
     }));
 
-  const serverName = stream.name || stream.provider || '';
+  const providerLower = (stream.provider || '').toLowerCase();
+  const rawNameLower = (stream.name || '').toLowerCase();
+  let serverName = stream.name || stream.provider || '';
+  if (providerLower === 'febbox fid' || rawNameLower.startsWith('febbox fid') || rawNameLower.includes('febbox fid')) {
+    serverName = 'Febbox FID';
+  } else if (providerLower === 'febbox direct' || rawNameLower.startsWith('febbox direct')) {
+    serverName = 'Febbox Direct';
+  }
   const resolvedFilename =
     stream.filename && stream.filename.trim()
       ? stream.filename.trim()
@@ -58,7 +65,6 @@ function toExtractedVideo(stream) {
   let detectedVersion = '';
   const titleLower = (stream.title || '').toLowerCase();
   const nameLower = (stream.name || '').toLowerCase();
-  const providerLower = (stream.provider || '').toLowerCase();
   if (titleLower.includes('dubbing') || titleLower.includes('dub') || nameLower.includes('dub')) {
     detectedVersion = 'Dubbing';
   } else if (titleLower.includes('lektor') || titleLower.includes('lek') || nameLower.includes('lektor')) {

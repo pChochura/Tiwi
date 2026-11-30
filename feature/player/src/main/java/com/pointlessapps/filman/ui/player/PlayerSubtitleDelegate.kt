@@ -41,17 +41,39 @@ internal class PlayerSubtitleDelegate(
     private var lastAutoAlignedKey: String? = null
     private var alignJob: Job? = null
 
+    fun setPreferredAudioLanguage(lang: String?) {
+        preferredAudioLanguage = lang
+    }
+
+    private fun isPolishAudioTrack(track: PlayerAudioTrack): Boolean {
+        val lang = track.language?.lowercase().orEmpty()
+        val lbl = track.label.lowercase()
+        return lang == "pl" || lang == "pol" || lang.startsWith("pl-") ||
+            lbl.contains("polski") || lbl.contains("polish") ||
+            lbl.contains("dubbing") || lbl.contains("lektor")
+    }
+
     fun onAudioTracksChanged(tracks: List<PlayerAudioTrack>) {
         val currentState = stateProvider()
+        val isResuming = currentState.startPositionMs > 0 || currentState.currentPositionMs > 5000L
         val preferredTrack =
             if (currentState.selectedAudioTrackId == null && preferredAudioLanguage != null) {
-                tracks.find { it.language.equals(preferredAudioLanguage, ignoreCase = true) }
+                tracks.find {
+                    it.language.equals(preferredAudioLanguage, ignoreCase = true) ||
+                        it.label.contains(preferredAudioLanguage!!, ignoreCase = true)
+                }
             } else {
                 null
             }
+        val defaultPolishTrack = if (!isResuming && currentState.selectedAudioTrackId == null && preferredTrack == null) {
+            tracks.find { isPolishAudioTrack(it) }
+        } else {
+            null
+        }
         val selectedId =
             currentState.selectedAudioTrackId?.takeIf { id -> tracks.any { it.id == id } }
                 ?: preferredTrack?.id
+                ?: defaultPolishTrack?.id
 
         updateState {
             it.copy(
@@ -63,8 +85,12 @@ internal class PlayerSubtitleDelegate(
 
     fun selectAudioTrack(trackId: String) {
         val selectedTrack = stateProvider().audioTracks.find { it.id == trackId }
-        preferredAudioLanguage = selectedTrack?.language
+        val lang = selectedTrack?.language ?: selectedTrack?.label
+        preferredAudioLanguage = lang
         updateState { it.copy(selectedAudioTrackId = trackId) }
+        if (lang != null) {
+            updateTvShowSettings { it.copy(audioLanguage = lang) }
+        }
     }
 
     fun setSubtitleOffset(offsetMs: Int) {

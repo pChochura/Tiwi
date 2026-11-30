@@ -328,11 +328,16 @@ class StreamApiLinkSource(
             providerLower == "polish" || nameLower.contains("polish") || titleLower.contains("[pl") -> "PL"
             else -> ""
         }
+        val resolvedServerName = when {
+            providerLower == "febbox fid" || nameLower.startsWith("febbox fid") || nameLower.contains("febbox fid") -> "Febbox FID"
+            providerLower == "febbox direct" || nameLower.startsWith("febbox direct") -> "Febbox Direct"
+            else -> stream.name.ifBlank { stream.provider }
+        }
         return VideoLink(
             url = stream.url,
             quality = stream.quality,
             language = detectedVersion,
-            serverName = stream.name.ifBlank { stream.provider },
+            serverName = resolvedServerName,
             filename = resolvedFilename,
             sourceWebsite = "stream_api",
             headers = stream.headers,

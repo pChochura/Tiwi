@@ -19,6 +19,7 @@ data class TvShowSourceSettings(
     val playbackSpeed: Float? = null,
     val aspectRatioMode: Int? = null,
     val lastKnownEpisodeCount: Int? = null,
+    val audioLanguage: String? = null,
 )
 
 fun MovieItem.getMediaKey(): String? {

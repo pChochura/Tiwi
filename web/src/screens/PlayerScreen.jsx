@@ -523,13 +523,21 @@ function VideoPlayerCore({
     alignAbortControllerRef.current?.abort();
     alignAbortControllerRef.current = null;
     setIsAutoAligning(false);
-    if (preserveCurrentTime && videoRef.current && Number.isFinite(videoRef.current.currentTime)) {
-      const ms = Math.round(videoRef.current.currentTime * 1000);
-      if (ms > 5000) {
-        resumeMsRef.current = ms;
-        initialResumeMsRef.current = ms;
+    if (preserveCurrentTime) {
+      const currentMs =
+        videoRef.current && Number.isFinite(videoRef.current.currentTime) && videoRef.current.currentTime > 5
+          ? Math.round(videoRef.current.currentTime * 1000)
+          : positionRef.current > 5000
+            ? positionRef.current
+            : resumeMsRef.current > 0
+              ? resumeMsRef.current
+              : initialResumeMsRef.current;
+      if (currentMs > 0) {
+        resumeMsRef.current = currentMs;
+        initialResumeMsRef.current = currentMs;
       }
     }
+    hasResumedPlaybackRef.current = false;
     const useProxy = needsProxyByDefault(src);
     useProxyRef.current = useProxy;
     mediaErrorRecoveryUsedRef.current = false;
@@ -726,14 +734,50 @@ function VideoPlayerCore({
       });
       hlsRef.current = hls;
 
+      const pickPreferredAudioTrack = (tracks) => {
+        const isResuming = (resumeMsRef.current > 0 || initialResumeMsRef.current > 0 || positionRef.current > 5000);
+        const savedLang = tvShowSettingsRef.current?.audioLanguage?.toLowerCase();
+        const savedTrack = savedLang
+          ? tracks.find((t) => (t.lang || '').toLowerCase() === savedLang || (t.name || t.label || '').toLowerCase().includes(savedLang))
+          : null;
+
+        if (isResuming && savedTrack) {
+          return savedTrack.id;
+        } else if (isResuming) {
+          return hls.audioTrack ?? tracks[0]?.id ?? null;
+        }
+
+        const isPolish = (t) => {
+          const l = (t.lang || '').toLowerCase();
+          const n = (t.name || t.label || '').toLowerCase();
+          return (
+            l === 'pl' ||
+            l === 'pol' ||
+            l.startsWith('pl-') ||
+            n.includes('polski') ||
+            n.includes('polish') ||
+            n.includes('lektor') ||
+            n.includes('dubbing')
+          );
+        };
+        const polishTrack = tracks.find(isPolish);
+        return polishTrack ? polishTrack.id : (hls.audioTrack ?? tracks[0]?.id ?? null);
+      };
+
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
         if (cancelled) return;
         const tracks = (hls.audioTracks || []).map((tr, idx) => ({
           id: tr.id ?? idx,
           label: tr.name || tr.lang || t('player_audio_track_default', idx + 1),
+          lang: tr.lang || '',
+          name: tr.name || '',
         }));
         setAudioTracks(tracks);
-        setSelectedAudioTrackId(hls.audioTrack ?? tracks[0]?.id ?? null);
+        const chosenId = pickPreferredAudioTrack(tracks);
+        if (chosenId !== null && chosenId !== undefined) {
+          hls.audioTrack = chosenId;
+        }
+        setSelectedAudioTrackId(chosenId ?? null);
         applyPostLoadSetup();
       });
 
@@ -742,9 +786,15 @@ function VideoPlayerCore({
         const tracks = (hls.audioTracks || []).map((tr, idx) => ({
           id: tr.id ?? idx,
           label: tr.name || tr.lang || t('player_audio_track_default', idx + 1),
+          lang: tr.lang || '',
+          name: tr.name || '',
         }));
         setAudioTracks(tracks);
-        setSelectedAudioTrackId(hls.audioTrack ?? tracks[0]?.id ?? null);
+        const chosenId = pickPreferredAudioTrack(tracks);
+        if (chosenId !== null && chosenId !== undefined) {
+          hls.audioTrack = chosenId;
+        }
+        setSelectedAudioTrackId(chosenId ?? null);
       });
 
       hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, (_evt, data) => {
@@ -1877,7 +1927,11 @@ function VideoPlayerCore({
       hlsRef.current.audioTrack = trackId;
       setSelectedAudioTrackId(trackId);
     }
-  }, []);
+    const tr = audioTracks.find((t) => t.id === trackId);
+    if (tr && tvShowKey) {
+      saveTvShowSourceSettings(tvShowKey, { audioLanguage: tr.lang || tr.label });
+    }
+  }, [audioTracks, tvShowKey]);
 
   const activeAudioTrack = audioTracks.find((t) => t.id === selectedAudioTrackId) || audioTracks[0];
   const activeAudioLabel = (activeAudioTrack?.label || activeAudioTrack?.language || '').toLowerCase();

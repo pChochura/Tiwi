@@ -106,7 +106,9 @@ fun Player(
                     onDurationProvided(currentPlayer.duration)
                 }
                 val pos = currentPlayer.currentPosition
-                onCurrentPositionChanged(pos)
+                if (!(pos == 0L && startPositionMs > 0 && currentPlayer.playbackState == Player.STATE_BUFFERING)) {
+                    onCurrentPositionChanged(pos)
+                }
 
                 // Direct timeline rendering for external subtitles
                 val view = mySubtitleViewRef

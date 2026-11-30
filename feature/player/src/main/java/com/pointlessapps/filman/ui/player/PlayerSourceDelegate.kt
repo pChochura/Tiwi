@@ -220,6 +220,7 @@ internal class PlayerSourceDelegate(
             val speed = savedSettings?.playbackSpeed ?: stateProvider().playbackSpeed
             val aspect = savedSettings?.aspectRatioMode ?: stateProvider().aspectRatioMode
             val offset = savedSettings?.subtitleOffsetMs ?: 0
+            subtitleDelegate.setPreferredAudioLanguage(savedSettings?.audioLanguage)
 
             updateState {
                 it.copy(
@@ -304,6 +305,7 @@ internal class PlayerSourceDelegate(
     }
 
     private fun resetStateForNewLoad() {
+        subtitleDelegate.setPreferredAudioLanguage(null)
         updateState {
             it.copy(
                 shared = it.shared.copy(isLoading = true, errorMessage = null),
@@ -399,7 +401,8 @@ internal class PlayerSourceDelegate(
 
     fun changeVideoSource(source: ExtractedVideo) {
         subtitleDelegate.cancelAlignment()
-        val currentPos = stateProvider().currentPositionMs
+        val currentPos = stateProvider().currentPositionMs.takeIf { it > 0 }
+            ?: stateProvider().startPositionMs
         val detailedMedia = stateProvider().detailedMedia
         val details = detailedMedia?.baseItem
 
@@ -459,6 +462,7 @@ internal class PlayerSourceDelegate(
                 selectedSubtitleUrl = preferredSub,
                 rawSubtitleContent = if (preferredSub == null) null else it.rawSubtitleContent,
                 startPositionMs = currentPos,
+                currentPositionMs = currentPos,
                 duration = 0,
                 failedUrls = it.failedUrls - source.url,
                 isLektorEnabled = shouldEnableLektor,

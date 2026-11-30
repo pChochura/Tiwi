@@ -1766,13 +1766,6 @@ function VideoPlayerCore({
       }
       updateOffset(result.bestOffsetMs);
       setSubtitleFpsScale(result.bestFpsRatio);
-      onToast?.(
-        t(
-          'player_subtitle_aligned_success',
-          (result.bestOffsetMs / 1000).toFixed(1),
-          result.bestFpsRatio.toFixed(4),
-        ),
-      );
     },
     [updateOffset, onToast],
   );

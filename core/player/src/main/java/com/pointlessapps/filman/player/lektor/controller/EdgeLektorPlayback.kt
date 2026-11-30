@@ -3,7 +3,6 @@ package com.pointlessapps.filman.player.lektor.controller
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
-import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -86,7 +85,6 @@ internal class EdgeLektorPlayback(
     private var isSpeechDucked = false
     private var naturalMsPerChar: Double? = null
     private var retryAfterElapsedMs = 0L
-    private var lastErrorAt = 0L
     private var speechPlayer: ExoPlayer? = null
 
     init {
@@ -363,11 +361,6 @@ internal class EdgeLektorPlayback(
 
     private fun reportError(message: String, error: Exception) {
         Log.e("Lektor", message, error)
-        val now = SystemClock.elapsedRealtime()
-        if (lastErrorAt == 0L || now - lastErrorAt >= 20_000L) {
-            lastErrorAt = now
-            Toast.makeText(context, R.string.lektor_edge_error, Toast.LENGTH_LONG).show()
-        }
     }
 
     fun release() {

@@ -1,6 +1,5 @@
 package com.pointlessapps.filman.ui.player
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -123,6 +122,7 @@ fun PlayerScreen(
                 PlayerContent(
                     state = state,
                     lektorModelManager = viewModel.lektorModelManager,
+                    onToast = { toastMessage = it },
                     onEvent = viewModel::onEvent,
                     onBackClicked = { onNavigateTo(null) },
                     onMovieRecommendationClicked = { movie ->
@@ -208,6 +208,7 @@ private fun PlayerErrorContent(
 private fun PlayerContent(
     state: PlayerState,
     lektorModelManager: LektorModelManager,
+    onToast: (String) -> Unit = {},
     onEvent: (TiwiEvent) -> Unit,
     onBackClicked: () -> Unit,
     onMovieRecommendationClicked: (com.pointlessapps.filman.data.model.MovieItem) -> Unit = {},
@@ -281,22 +282,11 @@ private fun PlayerContent(
                     val percent = (downloadState.progress * 100).toInt()
                     if (percent % 25 == 0 && percent != lastToastPercent) {
                         lastToastPercent = percent
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.player_lektor_model_downloading, percent),
-                            Toast.LENGTH_SHORT,
-                        ).show()
+                        onToast(context.getString(R.string.player_lektor_model_downloading, percent))
                     }
                 }
                 ModelDownloadState.Extracting -> {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.player_lektor_model_extracting),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-                is ModelDownloadState.Error -> {
-                    Toast.makeText(context, downloadState.getMessage(context), Toast.LENGTH_LONG).show()
+                    onToast(context.getString(R.string.player_lektor_model_extracting))
                 }
                 else -> {}
             }

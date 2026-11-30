@@ -62,10 +62,8 @@ export async function testLektorVoice(voiceId = settingsStore.get().lektorVoice,
         { once: true },
       );
       await activePreviewAudio.play();
-    } catch (err) {
-      if (err?.name !== 'AbortError') {
-        onToast?.(t('lektor_edge_error'));
-      }
+    } catch {
+      // Voice failed to load / preview - error toast removed
     } finally {
       if (activePreviewController === controller) {
         activePreviewController = null;
@@ -82,8 +80,5 @@ export async function testLektorVoice(voiceId = settingsStore.get().lektorVoice,
     },
   });
   activeSystemPreview = sys;
-  const ok = sys.speak(sampleText, 1.0);
-  if (!ok) {
-    onToast?.(t('lektor_system_tts_unavailable'));
-  }
+  sys.speak(sampleText, 1.0);
 }

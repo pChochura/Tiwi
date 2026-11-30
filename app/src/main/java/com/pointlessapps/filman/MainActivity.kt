@@ -9,19 +9,27 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import com.pointlessapps.filman.data.api.StreamApiLinkSource
+import com.pointlessapps.filman.ui.components.TiwiToast
 import com.pointlessapps.filman.ui.theme.TiwiTheme
+import com.pointlessapps.filman.ui.theme.spacing
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,10 +66,11 @@ class MainActivity : ComponentActivity() {
                 Locale.setDefault(effectiveLocale)
             }
 
+            var toastMessage by remember { mutableStateOf<String?>(null) }
+
             LaunchedEffect(Unit) {
                 viewModel.remotePlayEvent.collect { title ->
-                    val msg = getString(com.pointlessapps.filman.core.ui.R.string.remote_playback_toast, title)
-                    android.widget.Toast.makeText(this@MainActivity, msg, android.widget.Toast.LENGTH_LONG).show()
+                    toastMessage = getString(com.pointlessapps.filman.core.ui.R.string.remote_playback_toast, title)
                 }
             }
 
@@ -87,7 +96,18 @@ class MainActivity : ComponentActivity() {
             ) {
                 TiwiTheme {
                     Surface(modifier = Modifier.fillMaxSize()) {
-                        TiwiApp(viewModel = viewModel, activity = this@MainActivity)
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            TiwiApp(viewModel = viewModel, activity = this@MainActivity)
+                            toastMessage?.let { message ->
+                                TiwiToast(
+                                    message = message,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = MaterialTheme.spacing.large),
+                                    onDismiss = { toastMessage = null },
+                                )
+                            }
+                        }
                     }
                 }
             }

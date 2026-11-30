@@ -421,9 +421,6 @@ internal class PlayerSubtitleDelegate(
 
         updateState { it.copy(isAligningSubtitles = true) }
         refreshOverlayMenu(null)
-        if (!silent) {
-            sendEffect(PlayerEffect.ShowToast(TextValue.StringResource(R.string.player_subtitle_auto_align_running)))
-        }
 
         alignJob?.cancel()
         alignJob = launchWork(
@@ -522,17 +519,6 @@ internal class PlayerSubtitleDelegate(
                     )
                 }
                 updateTvShowSettings { it.copy(subtitleOffsetMs = alignment.bestOffsetMs) }
-                val offsetSec = String.format(Locale.US, "%.2f", alignment.bestOffsetMs / 1000.0)
-                val scaleStr = String.format(Locale.US, "%.3f", alignment.bestFpsRatio)
-                sendEffect(
-                    PlayerEffect.ShowToast(
-                        TextValue.StringResource(
-                            R.string.player_subtitle_aligned_success,
-                            offsetSec,
-                            scaleStr,
-                        ),
-                    ),
-                )
             } finally {
                 updateState { it.copy(isAligningSubtitles = false) }
                 refreshOverlayMenu(null)
@@ -545,7 +531,6 @@ internal class PlayerSubtitleDelegate(
         val currentSubUrl = currentState.selectedSubtitleUrl ?: return
         updateState { it.copy(isAligningSubtitles = true) }
         refreshOverlayMenu(null)
-        sendEffect(PlayerEffect.ShowToast(TextValue.StringResource(R.string.player_subtitle_auto_align_running)))
 
         alignJob?.cancel()
         alignJob = launchWork(
@@ -607,17 +592,6 @@ internal class PlayerSubtitleDelegate(
                     )
                 }
                 updateTvShowSettings { it.copy(subtitleOffsetMs = alignment.bestOffsetMs) }
-                val offsetSec = String.format(Locale.US, "%.2f", alignment.bestOffsetMs / 1000.0)
-                val scaleStr = String.format(Locale.US, "%.3f", alignment.bestFpsRatio)
-                sendEffect(
-                    PlayerEffect.ShowToast(
-                        TextValue.StringResource(
-                            R.string.player_subtitle_aligned_success,
-                            offsetSec,
-                            scaleStr,
-                        ),
-                    ),
-                )
             } finally {
                 updateState { it.copy(isAligningSubtitles = false) }
                 refreshOverlayMenu(null)

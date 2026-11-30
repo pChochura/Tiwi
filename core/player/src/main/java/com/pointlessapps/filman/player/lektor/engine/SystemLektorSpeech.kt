@@ -7,8 +7,6 @@ import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
-import android.widget.Toast
-import com.pointlessapps.filman.core.player.R
 import java.util.Locale
 
 internal class SystemLektorSpeech(
@@ -118,6 +116,5 @@ internal class SystemLektorSpeech(
 
     private fun reportError(message: String) {
         Log.e("Lektor", message)
-        Toast.makeText(context, R.string.lektor_system_tts_unavailable, Toast.LENGTH_LONG).show()
     }
 }

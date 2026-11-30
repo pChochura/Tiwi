@@ -8,7 +8,6 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import android.util.Log
-import android.widget.Toast
 import com.pointlessapps.filman.core.player.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -105,6 +104,5 @@ class SystemVoiceCatalog(context: Context) {
 
     private fun reportPreviewError(message: String) {
         Log.e("Lektor", message)
-        Toast.makeText(context, R.string.lektor_system_tts_unavailable, Toast.LENGTH_LONG).show()
     }
 }

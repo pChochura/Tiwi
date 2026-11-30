@@ -6,7 +6,6 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.util.Log
-import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes as Media3AudioAttributes
 import androidx.media3.common.C
@@ -97,7 +96,7 @@ class LektorVoiceTester(
 
                         override fun onPlayerError(error: PlaybackException) {
                             cleanupPlayer(player)
-                            reportError("Edge preview playback failed", error, R.string.lektor_edge_error)
+                            reportError("Edge preview playback failed", error)
                         }
                     })
 
@@ -106,7 +105,7 @@ class LektorVoiceTester(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
-                    reportError("Edge preview synthesis failed", e, R.string.lektor_edge_error)
+                    reportError("Edge preview synthesis failed", e)
                 }
             }
             return
@@ -114,7 +113,7 @@ class LektorVoiceTester(
 
         if (voice.requiresModel) {
             if (!modelManager.isModelReady(voice)) {
-                reportError("Local voice model not ready", null, R.string.lektor_preview_model_not_ready)
+                reportError("Local voice model not ready")
                 return
             }
 
@@ -248,15 +247,8 @@ class LektorVoiceTester(
         }
     }
 
-    private fun reportError(message: String, error: Throwable?, stringResId: Int) {
+    private fun reportError(message: String, error: Throwable? = null) {
         safeLogE("LektorVoiceTester", message, error)
-        scope.launch {
-            try {
-                Toast.makeText(context, stringResId, Toast.LENGTH_SHORT).show()
-            } catch (e: Throwable) {
-                safeLogW("LektorVoiceTester", "Toast could not be shown", e)
-            }
-        }
     }
 
     private fun safeLogE(tag: String, message: String, error: Throwable? = null) {

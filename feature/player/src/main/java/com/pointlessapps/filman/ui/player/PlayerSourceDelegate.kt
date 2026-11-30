@@ -525,6 +525,7 @@ internal class PlayerSourceDelegate(
     }
 
     fun validateDuration(streamDurationMs: Long): Boolean {
+        if (streamDurationMs <= 0 || streamDurationMs == androidx.media3.common.C.TIME_UNSET) return true
         val currentState = stateProvider()
         if (currentState.detailedMedia?.baseItem?.isTrailer == true) return true
         val expectedDuration = currentState.detailedMedia?.metaInfo?.duration ?: return true

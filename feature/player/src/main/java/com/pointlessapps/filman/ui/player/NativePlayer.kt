@@ -313,7 +313,9 @@ fun Player(
                         setPlaybackSpeed(playbackSpeed)
                         playWhenReady = true
 
-                        onDurationProvided(duration)
+                        if (duration != C.TIME_UNSET && duration > 0) {
+                            onDurationProvided(duration)
+                        }
                         onPlayerProvided(WeakReference(this))
                     }
                 this.player = newPlayer

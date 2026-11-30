@@ -51,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.ClickableSurfaceScale
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -211,22 +212,23 @@ internal fun PlayerMovieRecommendationsBottomSection(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 8.dp),
+            .padding(horizontal = 48.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             text = stringResource(R.string.common_continue_watching),
             style = MaterialTheme.typography.titleMedium,
             color = Color.White,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 10.dp),
+            modifier = Modifier.fillMaxWidth(),
         )
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             recommendations.take(3).forEachIndexed { index, movie ->
@@ -239,13 +241,18 @@ internal fun PlayerMovieRecommendationsBottomSection(
                     onClick = { onRecommendationClicked(movie) },
                     modifier = Modifier
                         .weight(1f)
-                        .height(180.dp)
+                        .fillMaxHeight()
                         .then(if (index == 0) Modifier.focusRequester(firstItemFocusRequester) else Modifier)
-                        .selectablePulse(),
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+                        .selectablePulse(
+                            shape = MaterialTheme.shapes.medium,
+                            focusedScale = 1f,
+                            pressedScale = 0.96f,
+                        ),
+                    shape = ClickableSurfaceDefaults.shape(MaterialTheme.shapes.medium),
+                    scale = ClickableSurfaceScale.None,
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = Color(0xFF181818),
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
                     ),
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -272,7 +279,7 @@ internal fun PlayerMovieRecommendationsBottomSection(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(12.dp),
+                                .padding(16.dp),
                             verticalArrangement = Arrangement.Bottom,
                         ) {
                             Row(
@@ -330,9 +337,7 @@ internal fun PlayerMovieRecommendationsBottomSection(
             text = stringResource(R.string.player_roll_credits),
             iconRes = R.drawable.ic_back,
             onClick = onDismissRequested,
-            modifier = Modifier
-                .padding(top = 20.dp)
-                .height(38.dp),
+            modifier = Modifier.height(38.dp),
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
             focusedContainerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onSurface,

@@ -934,8 +934,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 8px var(--spacing-xl) 16px;
+  justify-content: space-between;
+  padding: 16px var(--spacing-2xl) 20px;
   box-sizing: border-box;
   transition: all 0.45s cubic-bezier(0.16, 1, 0.3, 1);
   overflow: hidden;
@@ -954,7 +954,7 @@
 .player-credits-header {
   width: 96%;
   max-width: 1600px;
-  margin: 0 0 10px 0;
+  margin: 0;
   font-size: 18px;
   font-weight: 700;
   color: #ffffff;
@@ -965,34 +965,46 @@
 .player-credits-recommendations-cards {
   display: flex;
   flex-direction: row;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  gap: var(--spacing-md);
+  gap: var(--spacing-lg);
   width: 96%;
   max-width: 1600px;
+  flex: 1;
+  min-height: 0;
+  margin: 12px 0;
 }
 
 .player-credits-card {
   position: relative;
   flex: 1;
-  height: 190px;
-  border-radius: var(--shape-large);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  height: 100%;
+  min-height: 0;
+  border-radius: var(--shape-medium);
+  border: none;
   cursor: pointer;
   text-align: left;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   box-sizing: border-box;
   overflow: hidden;
-  background: #181818;
+  background: var(--color-surface);
   padding: 0;
+  outline: none;
 }
 
-.player-credits-card:hover,
-.player-credits-card:focus-visible {
-  border-color: rgba(255, 255, 255, 0.85);
-  transform: translateY(-4px) scale(1.03);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85), 0 0 0 2px rgba(255, 255, 255, 0.3);
-  z-index: 2;
+.player-credits-card:hover {
+  box-shadow: 0 0 0 3px var(--color-on-surface-variant);
+  z-index: 4;
+}
+
+.player-credits-card:focus-visible,
+.player-credits-card.tv-focused {
+  z-index: 4;
+  animation: selectablePulseRing 800ms ease-in-out infinite alternate;
+}
+
+.player-credits-card:active,
+.player-credits-card.tv-pressed {
+  transform: scale(0.97);
 }
 
 .player-credits-card-image {
@@ -1002,12 +1014,6 @@
   height: 100%;
   object-fit: cover;
   object-position: center;
-  transition: transform 0.35s ease;
-}
-
-.player-credits-card:hover .player-credits-card-image,
-.player-credits-card:focus-visible .player-credits-card-image {
-  transform: scale(1.05);
 }
 
 .player-credits-card-scrim {
@@ -1029,8 +1035,8 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: 14px 16px;
-  gap: 6px;
+  padding: 16px 20px;
+  gap: 8px;
   z-index: 1;
 }
 
@@ -1087,7 +1093,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--spacing-xs);
-  padding: 8px 22px;
+  padding: 8px 24px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(8px);
@@ -1098,12 +1104,13 @@
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
-  margin-top: 20px;
+  margin-top: 0;
+  flex-shrink: 0;
 }
 
 .player-credits-roll-button:hover,
 .player-credits-roll-button:focus-visible {
   background: rgba(255, 255, 255, 0.25);
   border-color: rgba(255, 255, 255, 0.45);
-  transform: scale(1.04);
+  box-shadow: 0 0 0 3px var(--color-on-surface-variant);
 }

@@ -9,7 +9,6 @@ import androidx.tvprovider.media.tv.PreviewProgram
 import androidx.tvprovider.media.tv.TvContractCompat
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.config.TiwiConfig
-import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
 
 class TvRecommendationManager(
@@ -87,48 +86,15 @@ class TvRecommendationManager(
         }
     }
 
-    @SuppressLint("RestrictedApi")
-    fun syncWatchlistChannel(items: List<MovieItem>) {
-        if (!isTvProviderAvailable) return
-        val channelNameWatchlist = context.getString(R.string.common_watchlist)
-        val channelId = getOrCreateChannel(channelNameWatchlist)
-        if (channelId == -1L) return
-
+    fun removeWatchlistChannel() {
+        val channelId = findChannelId(context.getString(R.string.common_watchlist)) ?: return
         runCatching {
-            val programUri = TvContractCompat.buildPreviewProgramsUriForChannel(channelId)
-            context.contentResolver.delete(programUri, null, null)
-
-            items.forEach { item ->
-                val builder =
-                    PreviewProgram
-                        .Builder()
-                        .setChannelId(channelId)
-                        .setTitle(item.titlePl)
-                        .setPosterArtUri(item.posterUrl.toUri())
-                        .setType(TvContractCompat.PreviewPrograms.TYPE_MOVIE)
-
-                val intentUriBuilder = TiwiConfig.DEEP_LINK_BASE_URI.toUri().buildUpon()
-                intentUriBuilder.appendQueryParameter(TiwiConfig.DEEP_LINK_PARAM_URL, item.url)
-                intentUriBuilder.appendQueryParameter(
-                    TiwiConfig.DEEP_LINK_PARAM_AUTOPLAY,
-                    TiwiConfig.DEEP_LINK_PARAM_VALUE_TRUE,
-                )
-                intentUriBuilder.appendQueryParameter(
-                    TiwiConfig.DEEP_LINK_PARAM_FROM_RECOMMENDATION,
-                    TiwiConfig.DEEP_LINK_PARAM_VALUE_TRUE,
-                )
-                builder.setIntentUri(intentUriBuilder.build())
-
-                context.contentResolver.insert(
-                    TvContractCompat.PreviewPrograms.CONTENT_URI,
-                    builder.build().toContentValues(),
-                )
-            }
+            context.contentResolver.delete(TvContractCompat.buildChannelUri(channelId), null, null)
         }
     }
 
-    private fun getOrCreateChannel(nameArg: String = channelName): Long {
-        if (!isTvProviderAvailable) return -1L
+    private fun findChannelId(nameArg: String): Long? {
+        if (!isTvProviderAvailable) return null
 
         return runCatching {
             val cursor =
@@ -142,14 +108,20 @@ class TvRecommendationManager(
 
             cursor?.use {
                 while (it.moveToNext()) {
-                    val id = it.getLong(0)
-                    val name = it.getString(1)
-                    if (name == nameArg) {
-                        return id
+                    if (it.getString(1) == nameArg) {
+                        return@runCatching it.getLong(0)
                     }
                 }
             }
+            null
+        }.getOrNull()
+    }
 
+    private fun getOrCreateChannel(nameArg: String = channelName): Long {
+        if (!isTvProviderAvailable) return -1L
+        findChannelId(nameArg)?.let { return it }
+
+        return runCatching {
             val builder =
                 Channel
                     .Builder()

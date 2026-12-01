@@ -17,15 +17,11 @@ internal fun MutableList<TiwiOverlayMenuItem>.buildAutoPlaySettings(
     secondaryAppearanceType: NextEpisodeAppearance,
     secondaryAppearanceOffset: Long,
     secondaryTimerAmount: Long,
-    initialAppearancePercentage: Long,
-    secondaryAppearancePercentage: Long,
     onInitialAppearanceTypeToggled: (NextEpisodeAppearance) -> Unit,
     onInitialAppearanceOffsetToggled: (Long) -> Unit,
     onSecondaryAppearanceTypeToggled: (NextEpisodeAppearance) -> Unit,
     onSecondaryAppearanceOffsetToggled: (Long) -> Unit,
     onSecondaryTimerAmountToggled: (Long) -> Unit,
-    onInitialAppearancePercentageToggled: (Long) -> Unit,
-    onSecondaryAppearancePercentageToggled: (Long) -> Unit,
     onAutoPlayNextEpisodeToggled: (Boolean) -> Unit,
 ) {
     val initialTypeItems = listOf(
@@ -41,8 +37,8 @@ internal fun MutableList<TiwiOverlayMenuItem>.buildAutoPlaySettings(
         )
     }
 
-    val offsetOptions = listOf(30L, 45L, 60L, 75L, 90L, 105L, 120L)
-    val initialOffsetItems = offsetOptions.map { offset ->
+    val initialDelayOptions = listOf(0L, 2L, 5L, 10L, 15L, 20L, 30L)
+    val initialOffsetItems = initialDelayOptions.map { offset ->
         TiwiOverlayMenuItem.Option(
             id = "initial_offset_$offset",
             label = TextValue.StringResource(R.string.common_next_episode_seconds_format, offset),
@@ -65,7 +61,8 @@ internal fun MutableList<TiwiOverlayMenuItem>.buildAutoPlaySettings(
         )
     }
 
-    val secondaryOffsetItems = offsetOptions.filter { it < initialAppearanceOffset }.map { offset ->
+    val secondaryDelayOptions = listOf(0L, 2L, 5L, 10L, 15L, 20L, 30L, 45L, 60L)
+    val secondaryOffsetItems = secondaryDelayOptions.filter { it > initialAppearanceOffset }.map { offset ->
         TiwiOverlayMenuItem.Option(
             id = "secondary_offset_$offset",
             label = TextValue.StringResource(R.string.common_next_episode_seconds_format, offset),
@@ -80,25 +77,6 @@ internal fun MutableList<TiwiOverlayMenuItem>.buildAutoPlaySettings(
             label = TextValue.StringResource(R.string.common_next_episode_seconds_format, amount),
             isSelected = secondaryTimerAmount == amount,
             onClick = { onSecondaryTimerAmountToggled(amount) },
-        )
-    }
-
-    val percentageOptions = listOf(1L, 2L, 3L, 4L, 5L)
-    val initialPercentageItems = percentageOptions.map { percentage ->
-        TiwiOverlayMenuItem.Option(
-            id = "initial_percentage_$percentage",
-            label = TextValue.StringResource(R.string.common_next_episode_percentage_format, percentage),
-            isSelected = initialAppearancePercentage == percentage,
-            onClick = { onInitialAppearancePercentageToggled(percentage) },
-        )
-    }
-
-    val secondaryPercentageItems = percentageOptions.filter { it < initialAppearancePercentage }.map { percentage ->
-        TiwiOverlayMenuItem.Option(
-            id = "secondary_percentage_$percentage",
-            label = TextValue.StringResource(R.string.common_next_episode_percentage_format, percentage),
-            isSelected = secondaryAppearancePercentage == percentage,
-            onClick = { onSecondaryAppearancePercentageToggled(percentage) },
         )
     }
 
@@ -118,14 +96,6 @@ internal fun MutableList<TiwiOverlayMenuItem>.buildAutoPlaySettings(
             ),
         )
         if (initialAppearanceType != NextEpisodeAppearance.HIDE) {
-            add(
-                TiwiOverlayMenuItem.NestedMenu(
-                    id = "initial_percentage",
-                    label = TextValue.StringResource(R.string.overlay_menu_next_episode_initial_percentage),
-                    value = stringResource(R.string.common_next_episode_percentage_format, initialAppearancePercentage),
-                    items = initialPercentageItems,
-                ),
-            )
             add(
                 TiwiOverlayMenuItem.NestedMenu(
                     id = "initial_appearance_offset",
@@ -153,19 +123,6 @@ internal fun MutableList<TiwiOverlayMenuItem>.buildAutoPlaySettings(
             ),
         )
         if (secondaryAppearanceType != NextEpisodeAppearance.HIDE) {
-            if (secondaryPercentageItems.isNotEmpty()) {
-                add(
-                    TiwiOverlayMenuItem.NestedMenu(
-                        id = "secondary_percentage",
-                        label = TextValue.StringResource(R.string.overlay_menu_next_episode_secondary_percentage),
-                        value = stringResource(
-                            R.string.common_next_episode_percentage_format,
-                            secondaryAppearancePercentage,
-                        ),
-                        items = secondaryPercentageItems,
-                    ),
-                )
-            }
             if (secondaryOffsetItems.isNotEmpty()) {
                 add(
                     TiwiOverlayMenuItem.NestedMenu(

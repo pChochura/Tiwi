@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -67,6 +68,9 @@ import com.pointlessapps.filman.ui.player.model.NextEpisodeButtonUIState
 internal fun PlayerControlsNextEpisodeBox(
     areControlsVisible: Boolean,
     playButtonFocusRequester: FocusRequester,
+    nextEpisodeButtonFocusRequester: FocusRequester,
+    backButtonFocusRequester: FocusRequester,
+    progressBarFocusRequester: FocusRequester,
     onNextEpisodeRequested: () -> Unit,
     uiState: NextEpisodeButtonUIState,
     onDismissRequested: () -> Unit,
@@ -103,6 +107,9 @@ internal fun PlayerControlsNextEpisodeBox(
         isVisible = uiState.isVisible,
         isSecondaryPhase = uiState.isSecondaryPhase,
         areControlsVisible = areControlsVisible,
+        nextEpisodeButtonFocusRequester = nextEpisodeButtonFocusRequester,
+        backButtonFocusRequester = backButtonFocusRequester,
+        progressBarFocusRequester = progressBarFocusRequester,
         progress = progress,
         timerRunning = timerRunning,
         onNextEpisodeRequested = onNextEpisodeRequested,
@@ -115,12 +122,14 @@ internal fun PlayerControlsNextEpisodeUI(
     isVisible: Boolean,
     isSecondaryPhase: Boolean,
     areControlsVisible: Boolean,
+    nextEpisodeButtonFocusRequester: FocusRequester,
+    backButtonFocusRequester: FocusRequester,
+    progressBarFocusRequester: FocusRequester,
     progress: Animatable<Float, *>,
     timerRunning: Boolean,
     onNextEpisodeRequested: () -> Unit,
     onStopTimer: () -> Unit,
 ) {
-    val nextEpisodeButtonFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(isVisible, areControlsVisible) {
         if (isVisible && !areControlsVisible) {
@@ -181,7 +190,11 @@ internal fun PlayerControlsNextEpisodeUI(
                             Modifier
                         },
                     )
-                    .focusRequester(nextEpisodeButtonFocusRequester),
+                    .focusRequester(nextEpisodeButtonFocusRequester)
+                    .focusProperties {
+                        up = backButtonFocusRequester
+                        down = progressBarFocusRequester
+                    },
             containerColor =
                 if (areControlsVisible) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
             focusedContainerColor =

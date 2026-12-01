@@ -13,8 +13,8 @@ import {
 import { logoutAccount, triggerSync } from '../data/sync/syncManager.js';
 import { buildLektorSettingsMenu } from './lektorSettingsMenu.js';
 
-const INITIAL_PERCENTAGES = [1, 2, 3, 4, 5];
-const OFFSETS_SECONDS = [30, 45, 60, 75, 90, 105, 120];
+const INITIAL_DELAY_SECONDS = [0, 2, 5, 10, 15, 20, 30];
+const SECONDARY_DELAY_SECONDS = [0, 2, 5, 10, 15, 20, 30, 45, 60];
 const TIMER_AMOUNTS = [5, 10, 15, 20];
 const INACTIVITY_MINUTES = [1, 2, 3, 4, 5];
 const SLIDE_SECONDS = [5, 10, 15, 20];
@@ -35,12 +35,8 @@ function appearanceLabel(type) {
 }
 
 function buildAutoPlayMenu(settings) {
-  const initialOffsets = OFFSETS_SECONDS;
-  const secondaryPercentages = INITIAL_PERCENTAGES.filter(
-    (p) => p < settings.initialAppearancePercentage,
-  );
-  const secondaryOffsets = OFFSETS_SECONDS.filter(
-    (o) => o < settings.initialAppearanceOffset,
+  const secondaryDelays = SECONDARY_DELAY_SECONDS.filter(
+    (s) => s > settings.initialAfterDialogueDelay,
   );
 
   const initialItems = [
@@ -76,34 +72,21 @@ function buildAutoPlayMenu(settings) {
 
   if (settings.initialAppearanceType !== NextEpisodeAppearance.HIDE) {
     initialItems.push({
-      id: 'initial_percentage',
-      type: 'nested',
-      label: t('overlay_menu_next_episode_initial_percentage'),
-      value: t('common_next_episode_percentage_format', settings.initialAppearancePercentage),
-      items: INITIAL_PERCENTAGES.map((pct) => ({
-        id: `init_pct_${pct}`,
-        type: 'option',
-        label: t('common_next_episode_percentage_format', pct),
-        isSelected: settings.initialAppearancePercentage === pct,
-        onClick: ({ popBack }) => {
-          updateSetting('initialAppearancePercentage', pct);
-          popBack();
-        },
-      })),
-    });
-
-    initialItems.push({
       id: 'initial_appearance_offset',
       type: 'nested',
       label: t('overlay_menu_next_episode_initial_offset'),
-      value: t('common_next_episode_seconds_format', settings.initialAppearanceOffset),
-      items: initialOffsets.map((sec) => ({
+      value: t('common_next_episode_seconds_format', settings.initialAfterDialogueDelay),
+      items: INITIAL_DELAY_SECONDS.map((sec) => ({
         id: `init_off_${sec}`,
         type: 'option',
         label: t('common_next_episode_seconds_format', sec),
-        isSelected: settings.initialAppearanceOffset === sec,
+        isSelected: settings.initialAfterDialogueDelay === sec,
         onClick: ({ popBack }) => {
-          updateSetting('initialAppearanceOffset', sec);
+          updateSetting('initialAfterDialogueDelay', sec);
+          if (settings.secondaryAfterDialogueDelay <= sec) {
+            const nextSec = SECONDARY_DELAY_SECONDS.find((s) => s > sec) ?? 60;
+            updateSetting('secondaryAfterDialogueDelay', nextSec);
+          }
           popBack();
         },
       })),
@@ -140,38 +123,19 @@ function buildAutoPlayMenu(settings) {
   ];
 
   if (settings.secondaryAppearanceType !== NextEpisodeAppearance.HIDE) {
-    if (secondaryPercentages.length > 0) {
-      mainItems.push({
-        id: 'secondary_percentage',
-        type: 'nested',
-        label: t('overlay_menu_next_episode_secondary_percentage'),
-        value: t('common_next_episode_percentage_format', settings.secondaryAppearancePercentage),
-        items: secondaryPercentages.map((pct) => ({
-          id: `sec_pct_${pct}`,
-          type: 'option',
-          label: t('common_next_episode_percentage_format', pct),
-          isSelected: settings.secondaryAppearancePercentage === pct,
-          onClick: ({ popBack }) => {
-            updateSetting('secondaryAppearancePercentage', pct);
-            popBack();
-          },
-        })),
-      });
-    }
-
-    if (secondaryOffsets.length > 0) {
+    if (secondaryDelays.length > 0) {
       mainItems.push({
         id: 'secondary_appearance_offset',
         type: 'nested',
         label: t('overlay_menu_next_episode_secondary_offset'),
-        value: t('common_next_episode_seconds_format', settings.secondaryAppearanceOffset),
-        items: secondaryOffsets.map((sec) => ({
+        value: t('common_next_episode_seconds_format', settings.secondaryAfterDialogueDelay),
+        items: secondaryDelays.map((sec) => ({
           id: `sec_off_${sec}`,
           type: 'option',
           label: t('common_next_episode_seconds_format', sec),
-          isSelected: settings.secondaryAppearanceOffset === sec,
+          isSelected: settings.secondaryAfterDialogueDelay === sec,
           onClick: ({ popBack }) => {
-            updateSetting('secondaryAppearanceOffset', sec);
+            updateSetting('secondaryAfterDialogueDelay', sec);
             popBack();
           },
         })),
@@ -607,7 +571,7 @@ export function buildAppSettingsMenu({
   items.push({
     id: 'footer_version',
     type: 'footer',
-    label: t('overlay_menu_app_version', '2.55 (web)'),
+    label: t('overlay_menu_app_version', '2.56 (web)'),
   });
 
   return {

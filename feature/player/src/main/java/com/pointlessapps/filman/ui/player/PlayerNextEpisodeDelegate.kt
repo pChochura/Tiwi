@@ -58,13 +58,11 @@ internal class PlayerNextEpisodeDelegate(
         val initialModelFlow = combine(
             settingsManager.initialAppearanceTypeFlow,
             settingsManager.initialAppearanceOffsetFlow,
-            settingsManager.initialAppearancePercentageFlow,
-        ) { type, offset, percentage ->
-            val percentageOffset = percentage / 100f
-            val maxTimeOffset = offset * 1000L
+        ) { type, offset ->
+            val delayMs = offset * 1000L
             when (type) {
-                SHOW -> Show(percentageOffset, maxTimeOffset)
-                SHOW_IN_OVERLAY -> ShowInOverlay(percentageOffset, maxTimeOffset)
+                SHOW -> Show(delayMs)
+                SHOW_IN_OVERLAY -> ShowInOverlay(delayMs)
                 else -> null
             }
         }
@@ -72,15 +70,13 @@ internal class PlayerNextEpisodeDelegate(
         val secondaryModelFlow = combine(
             settingsManager.secondaryAppearanceTypeFlow,
             settingsManager.secondaryAppearanceOffsetFlow,
-            settingsManager.secondaryAppearancePercentageFlow,
             settingsManager.secondaryTimerAmountFlow,
-        ) { type, offset, percentage, timerAmount ->
-            val percentageOffset = percentage / 100f
-            val maxTimeOffset = offset * 1000L
+        ) { type, offset, timerAmount ->
+            val delayMs = offset * 1000L
             when (type) {
-                SHOW -> Show(percentageOffset, maxTimeOffset)
-                SHOW_IN_OVERLAY -> ShowInOverlay(percentageOffset, maxTimeOffset)
-                SHOW_WITH_TIMER -> ShowWithTimer(percentageOffset, maxTimeOffset, timerAmount * 1000L)
+                SHOW -> Show(delayMs)
+                SHOW_IN_OVERLAY -> ShowInOverlay(delayMs)
+                SHOW_WITH_TIMER -> ShowWithTimer(delayMs, timerAmount * 1000L)
                 HIDE -> null
             }
         }
@@ -96,6 +92,22 @@ internal class PlayerNextEpisodeDelegate(
         }
     }
 
+    private fun computeThreshold(
+        appearance: AppearanceModel?,
+        duration: Long,
+        lastDialogueEndMs: Long?,
+        isSecondary: Boolean,
+    ): Long? {
+        if (appearance == null || duration <= 0) return null
+        return if (lastDialogueEndMs != null) {
+            (lastDialogueEndMs + appearance.delayAfterLastLineMs)
+                .coerceAtMost(duration - if (isSecondary) 2_000L else 1_000L)
+        } else {
+            val fallbackRemainingMs = if (isSecondary) 30_000L else 90_000L
+            (duration - fallbackRemainingMs).coerceAtLeast(duration / 2)
+        }
+    }
+
     private fun computeUiState(
         model: NextEpisodeButtonModel,
         currentState: PlayerState,
@@ -105,24 +117,12 @@ internal class PlayerNextEpisodeDelegate(
         val areControlsVisible = currentState.areControlsVisible
 
         val timeline = getTimeline(currentState)
-        val detectedCreditsStart = timeline?.detectDialogueEndMs(duration)
+        val lastDialogueEndMs = timeline?.lastDialogueEndMs(duration)
         val isSpokenDialogueActive = timeline?.hasSpokenDialogueAt(currentPosition) == true
 
         fun isPastThreshold(appearance: AppearanceModel?, isSecondary: Boolean): Boolean {
-            if (appearance == null || duration <= 0) return false
-            val standardThreshold = duration - minOf(
-                appearance.maxTimeOffset,
-                (duration * appearance.percentageOffset).toLong(),
-            )
-            val effectiveThreshold = if (detectedCreditsStart != null) {
-                if (isSecondary) {
-                    maxOf(detectedCreditsStart + 5_000L, standardThreshold).coerceAtMost(duration - 2_000L)
-                } else {
-                    detectedCreditsStart
-                }
-            } else {
-                standardThreshold
-            }
+            val effectiveThreshold = computeThreshold(appearance, duration, lastDialogueEndMs, isSecondary)
+                ?: return false
             return currentPosition >= effectiveThreshold
         }
 
@@ -178,21 +178,12 @@ internal class PlayerNextEpisodeDelegate(
         if (prefetchedNextEpisodeUrl == nextEpisodeUrl) return
         if (duration <= 0L || currentPositionMs <= 0L) return
 
-        fun calculateThreshold(appearance: AppearanceModel?): Long? {
-            if (appearance == null) return null
-            return duration - minOf(
-                appearance.maxTimeOffset,
-                (duration * appearance.percentageOffset).toLong(),
-            )
-        }
-
         val timeline = getTimeline(stateProvider())
-        val detectedCreditsStart = timeline?.detectDialogueEndMs(duration)
+        val lastDialogueEndMs = timeline?.lastDialogueEndMs(duration)
 
         val earliestButtonThreshold = listOfNotNull(
-            calculateThreshold(nextEpisodeButtonModel.initialAppearanceModel),
-            calculateThreshold(nextEpisodeButtonModel.appearanceModel),
-            detectedCreditsStart,
+            computeThreshold(nextEpisodeButtonModel.initialAppearanceModel, duration, lastDialogueEndMs, isSecondary = false),
+            computeThreshold(nextEpisodeButtonModel.appearanceModel, duration, lastDialogueEndMs, isSecondary = true),
         ).minOrNull()
 
         val standardThreshold = if (duration > PlayerViewModel.PREFETCH_LEAD_TIME_MS * 2) {

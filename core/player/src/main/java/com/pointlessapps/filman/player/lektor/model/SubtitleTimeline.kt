@@ -48,21 +48,32 @@ data class SubtitleTimeline(
     }
 
     /**
-     * Estimates when dialogue finishes and end credits start.
-     * Returns null if dialogue end cannot be reliably determined.
+     * Returns the display end time of the last spoken dialogue cue, or null if none is found
+     * within a plausible end-of-media window (>= 70% of duration).
      */
-    fun detectDialogueEndMs(durationMs: Long): Long? {
+    fun lastDialogueEndMs(durationMs: Long): Long? {
         if (cues.isEmpty() || durationMs <= 30_000L) return null
 
         val lastCue = cues.asReversed().firstOrNull { isDialogueCue(it) } ?: return null
         val effectiveEndMs = displayEndMs(lastCue)
 
         val minWindow = (durationMs * 0.70).toLong()
-        val maxWindow = (durationMs * 0.995).toLong()
-        if (effectiveEndMs !in minWindow..maxWindow) {
+        if (effectiveEndMs !in minWindow..durationMs) {
             return null
         }
 
+        return effectiveEndMs
+    }
+
+    /**
+     * Estimates when dialogue finishes and end credits start.
+     * Returns null if dialogue end cannot be reliably determined.
+     */
+    fun detectDialogueEndMs(durationMs: Long): Long? {
+        val effectiveEndMs = lastDialogueEndMs(durationMs) ?: return null
+        if (effectiveEndMs > (durationMs * 0.995).toLong()) {
+            return null
+        }
         return (effectiveEndMs + 2_000L).coerceAtMost(durationMs - 1_000L)
     }
 

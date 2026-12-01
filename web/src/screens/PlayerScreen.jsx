@@ -25,6 +25,7 @@ import {
   cleanDisplayCueText,
   createSubtitleTimeline,
   detectDialogueEndMs,
+  getLastDialogueEndMs,
   hasSpokenDialogueAt,
 } from '../data/api/subtitleTimeline.js';
 import { alignSubtitleTracks } from '../data/api/subtitleTrackAligner.js';
@@ -1308,40 +1309,31 @@ function VideoPlayerCore({
       return NextEpisodeAppearance.HIDE;
     }
     const timeline = subtitleTimelineRef.current;
-    const detectedCreditsStart = timeline ? detectDialogueEndMs(timeline, durationMs) : null;
+    const lastDialogueEndMs = timeline ? getLastDialogueEndMs(timeline, durationMs) : null;
     const isSpeaking = timeline ? hasSpokenDialogueAt(timeline, positionMs) : false;
 
     if (isSpeaking) {
       return NextEpisodeAppearance.HIDE;
     }
 
-    const remainingMs = Math.max(0, durationMs - positionMs);
-    const remainingSec = remainingMs / 1000;
-    const remainingPct = (remainingMs / durationMs) * 100;
-
     let isSecondary = false;
     let isInitial = false;
 
-    if (detectedCreditsStart != null) {
-      const standardSecondaryMs =
-        durationMs -
-        Math.min(
-          settings.secondaryAppearanceOffset * 1000,
-          durationMs * (settings.secondaryAppearancePercentage / 100)
-        );
+    if (lastDialogueEndMs != null) {
       const secondaryThreshold = Math.min(
         durationMs - 2000,
-        Math.max(detectedCreditsStart + 5000, standardSecondaryMs)
+        lastDialogueEndMs + settings.secondaryAfterDialogueDelay * 1000,
+      );
+      const initialThreshold = Math.min(
+        durationMs - 1000,
+        lastDialogueEndMs + settings.initialAfterDialogueDelay * 1000,
       );
       isSecondary = positionMs >= secondaryThreshold;
-      isInitial = positionMs >= detectedCreditsStart;
+      isInitial = positionMs >= initialThreshold;
     } else {
-      isSecondary =
-        remainingSec <= settings.secondaryAppearanceOffset ||
-        remainingPct <= settings.secondaryAppearancePercentage;
-      isInitial =
-        remainingSec <= settings.initialAppearanceOffset ||
-        remainingPct <= settings.initialAppearancePercentage;
+      const remainingMs = Math.max(0, durationMs - positionMs);
+      isSecondary = remainingMs <= Math.min(30_000, durationMs / 2);
+      isInitial = remainingMs <= Math.min(90_000, durationMs / 2);
     }
 
     if (isSecondary) {

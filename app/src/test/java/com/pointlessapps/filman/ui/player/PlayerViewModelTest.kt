@@ -58,13 +58,11 @@ class PlayerViewModelTest {
         every { settingsManager.initialAppearanceTypeFlow } returns MutableStateFlow(
             SettingsConstants.NextEpisodeAppearance.SHOW,
         )
-        every { settingsManager.initialAppearanceOffsetFlow } returns MutableStateFlow(85L)
-        every { settingsManager.initialAppearancePercentageFlow } returns MutableStateFlow(100L)
+        every { settingsManager.initialAppearanceOffsetFlow } returns MutableStateFlow(2L)
         every { settingsManager.secondaryAppearanceTypeFlow } returns MutableStateFlow(
             SettingsConstants.NextEpisodeAppearance.SHOW_IN_OVERLAY,
         )
-        every { settingsManager.secondaryAppearanceOffsetFlow } returns MutableStateFlow(10L)
-        every { settingsManager.secondaryAppearancePercentageFlow } returns MutableStateFlow(100L)
+        every { settingsManager.secondaryAppearanceOffsetFlow } returns MutableStateFlow(15L)
         every { settingsManager.secondaryTimerAmountFlow } returns MutableStateFlow(10L)
         every { settingsManager.autoPlayNextFlow } returns MutableStateFlow(true)
         every { settingsManager.preferredQualityFlow } returns MutableStateFlow("1080p")

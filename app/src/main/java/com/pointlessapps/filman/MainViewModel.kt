@@ -96,15 +96,13 @@ internal class MainViewModel(
         settingsManager.initialAppearanceTypeFlow,
         SettingsConstants.NextEpisodeAppearance.SHOW_IN_OVERLAY,
     )
-    val initialAppearanceOffset = eagerState(settingsManager.initialAppearanceOffsetFlow, 100L)
+    val initialAppearanceOffset = eagerState(settingsManager.initialAppearanceOffsetFlow, 2L)
     val secondaryAppearanceType = eagerState(
         settingsManager.secondaryAppearanceTypeFlow,
         SettingsConstants.NextEpisodeAppearance.SHOW_WITH_TIMER,
     )
-    val secondaryAppearanceOffset = eagerState(settingsManager.secondaryAppearanceOffsetFlow, 45L)
+    val secondaryAppearanceOffset = eagerState(settingsManager.secondaryAppearanceOffsetFlow, 15L)
     val secondaryTimerAmount = eagerState(settingsManager.secondaryTimerAmountFlow, 10L)
-    val initialAppearancePercentage = eagerState(settingsManager.initialAppearancePercentageFlow, 2L)
-    val secondaryAppearancePercentage = eagerState(settingsManager.secondaryAppearancePercentageFlow, 100L)
 
     val isScreensaverEnabled = eagerState(settingsManager.isScreensaverEnabled, true)
     val screensaverInactivityTime = eagerState(settingsManager.screensaverInactivityTime, 120_000L)
@@ -256,8 +254,6 @@ internal class MainViewModel(
         settingsManager.setSecondaryAppearanceType(type)
     fun setSecondaryAppearanceOffset(offset: Long) = settingsManager.setSecondaryAppearanceOffset(offset)
     fun setSecondaryTimerAmount(amount: Long) = settingsManager.setSecondaryTimerAmount(amount)
-    fun setInitialAppearancePercentage(percentage: Long) = settingsManager.setInitialAppearancePercentage(percentage)
-    fun setSecondaryAppearancePercentage(percentage: Long) = settingsManager.setSecondaryAppearancePercentage(percentage)
 
     fun clearCache() {
         viewModelScope.launch { streamApiLinkSource.clearCache() }

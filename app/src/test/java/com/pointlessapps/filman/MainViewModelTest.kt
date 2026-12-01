@@ -41,13 +41,11 @@ class MainViewModelTest {
             every { autoPlayNextFlow } returns MutableStateFlow(true)
             every { initialAppearanceTypeFlow } returns
                 MutableStateFlow(SettingsConstants.NextEpisodeAppearance.SHOW_IN_OVERLAY)
-            every { initialAppearanceOffsetFlow } returns MutableStateFlow(100L)
+            every { initialAppearanceOffsetFlow } returns MutableStateFlow(2L)
             every { secondaryAppearanceTypeFlow } returns
                 MutableStateFlow(SettingsConstants.NextEpisodeAppearance.SHOW_WITH_TIMER)
-            every { secondaryAppearanceOffsetFlow } returns MutableStateFlow(30L)
+            every { secondaryAppearanceOffsetFlow } returns MutableStateFlow(15L)
             every { secondaryTimerAmountFlow } returns MutableStateFlow(10L)
-            every { initialAppearancePercentageFlow } returns MutableStateFlow(5L)
-            every { secondaryAppearancePercentageFlow } returns MutableStateFlow(2L)
             every { isScreensaverEnabled } returns MutableStateFlow(true)
             every { screensaverInactivityTime } returns MutableStateFlow(120_000L)
             every { screensaverSlideDuration } returns MutableStateFlow(10_000L)

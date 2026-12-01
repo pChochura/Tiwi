@@ -9,25 +9,21 @@ data class NextEpisodeButtonModel(
 ) {
     @Immutable
     sealed interface AppearanceModel {
-        val percentageOffset: Float
-        val maxTimeOffset: Long
+        val delayAfterLastLineMs: Long
 
         @Immutable
         data class Show(
-            override val percentageOffset: Float,
-            override val maxTimeOffset: Long,
+            override val delayAfterLastLineMs: Long,
         ) : AppearanceModel
 
         @Immutable
         data class ShowInOverlay(
-            override val percentageOffset: Float,
-            override val maxTimeOffset: Long,
+            override val delayAfterLastLineMs: Long,
         ) : AppearanceModel
 
         @Immutable
         data class ShowWithTimer(
-            override val percentageOffset: Float,
-            override val maxTimeOffset: Long,
+            override val delayAfterLastLineMs: Long,
             val timerDuration: Long,
         ) : AppearanceModel
     }

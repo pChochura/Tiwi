@@ -24,11 +24,9 @@ data class LektorSettingsPreferences(
 data class NextEpisodeSettingsPreferences(
     val autoPlayNext: Boolean = true,
     val initialType: NextEpisodeAppearance = NextEpisodeAppearance.SHOW_IN_OVERLAY,
-    val initialOffsetSec: Long = 100L,
-    val initialPercentage: Long = 5L,
+    val initialOffsetSec: Long = 2L,
     val secondaryType: NextEpisodeAppearance = NextEpisodeAppearance.SHOW_WITH_TIMER,
-    val secondaryOffsetSec: Long = 30L,
-    val secondaryPercentage: Long = 2L,
+    val secondaryOffsetSec: Long = 15L,
     val secondaryTimerSec: Long = 10L,
 )
 
@@ -69,34 +67,22 @@ fun SettingsManager.lektorPreferencesFlow(): Flow<LektorSettingsPreferences> {
     }
 }
 
-fun SettingsManager.nextEpisodePreferencesFlow(): Flow<NextEpisodeSettingsPreferences> {
-    val initialFlow = combine(
-        autoPlayNextFlow,
-        initialAppearanceTypeFlow,
-        initialAppearanceOffsetFlow,
-        initialAppearancePercentageFlow,
-    ) { autoPlay, type, offset, pct ->
-        NextEpisodeSettingsPreferences(
-            autoPlayNext = autoPlay,
-            initialType = type,
-            initialOffsetSec = offset,
-            initialPercentage = pct,
-        )
-    }
-    return combine(
-        initialFlow,
-        secondaryAppearanceTypeFlow,
-        secondaryAppearanceOffsetFlow,
-        secondaryAppearancePercentageFlow,
-        secondaryTimerAmountFlow,
-    ) { base, secType, secOffset, secPct, secTimer ->
-        base.copy(
-            secondaryType = secType,
-            secondaryOffsetSec = secOffset,
-            secondaryPercentage = secPct,
-            secondaryTimerSec = secTimer,
-        )
-    }
+fun SettingsManager.nextEpisodePreferencesFlow(): Flow<NextEpisodeSettingsPreferences> = combine<Any, NextEpisodeSettingsPreferences>(
+    autoPlayNextFlow,
+    initialAppearanceTypeFlow,
+    initialAppearanceOffsetFlow,
+    secondaryAppearanceTypeFlow,
+    secondaryAppearanceOffsetFlow,
+    secondaryTimerAmountFlow,
+) { values ->
+    NextEpisodeSettingsPreferences(
+        autoPlayNext = values[0] as Boolean,
+        initialType = values[1] as NextEpisodeAppearance,
+        initialOffsetSec = values[2] as Long,
+        secondaryType = values[3] as NextEpisodeAppearance,
+        secondaryOffsetSec = values[4] as Long,
+        secondaryTimerSec = values[5] as Long,
+    )
 }
 
 fun SettingsManager.screensaverPreferencesFlow(): Flow<ScreensaverSettingsPreferences> = combine(

@@ -32,7 +32,7 @@ export function isDialogueCue(cue) {
   return !METADATA_OR_CREDITS_REGEX.test(cue.text);
 }
 
-export function detectDialogueEndMs(timeline, durationMs) {
+export function getLastDialogueEndMs(timeline, durationMs) {
   if (!timeline || !Array.isArray(timeline.cues) || timeline.cues.length === 0 || durationMs <= 30000) {
     return null;
   }
@@ -50,11 +50,18 @@ export function detectDialogueEndMs(timeline, durationMs) {
   const effectiveEndMs = Math.trunc(lastCue.endMs * scale) + (timeline.offsetMs || 0);
 
   const minWindow = durationMs * 0.70;
-  const maxWindow = durationMs * 0.995;
-  if (effectiveEndMs < minWindow || effectiveEndMs > maxWindow) {
+  if (effectiveEndMs < minWindow || effectiveEndMs > durationMs) {
     return null;
   }
 
+  return effectiveEndMs;
+}
+
+export function detectDialogueEndMs(timeline, durationMs) {
+  const effectiveEndMs = getLastDialogueEndMs(timeline, durationMs);
+  if (effectiveEndMs == null || effectiveEndMs > durationMs * 0.995) {
+    return null;
+  }
   return Math.min(durationMs - 1000, effectiveEndMs + 2000);
 }
 

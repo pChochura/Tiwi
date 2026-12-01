@@ -154,8 +154,6 @@ internal fun TiwiApp(
         val secondaryAppearanceType by viewModel.secondaryAppearanceType.collectAsState()
         val secondaryAppearanceOffset by viewModel.secondaryAppearanceOffset.collectAsState()
         val secondaryTimerAmount by viewModel.secondaryTimerAmount.collectAsState()
-        val initialAppearancePercentage by viewModel.initialAppearancePercentage.collectAsState()
-        val secondaryAppearancePercentage by viewModel.secondaryAppearancePercentage.collectAsState()
         val isLektorEnabled by viewModel.isLektorEnabled.collectAsState()
         val lektorHideSubtitles by viewModel.lektorHideSubtitles.collectAsState()
         val lektorVoiceId by viewModel.lektorVoiceId.collectAsState()
@@ -185,8 +183,6 @@ internal fun TiwiApp(
             secondaryAppearanceType = secondaryAppearanceType,
             secondaryAppearanceOffset = secondaryAppearanceOffset,
             secondaryTimerAmount = secondaryTimerAmount,
-            initialAppearancePercentage = initialAppearancePercentage,
-            secondaryAppearancePercentage = secondaryAppearancePercentage,
             isScreensaverEnabled = isScreensaverEnabled,
             screensaverInactivityTime = screensaverInactivityTime,
             screensaverSlideDuration = screensaverSlideDuration,
@@ -214,8 +210,6 @@ internal fun TiwiApp(
             onSecondaryAppearanceTypeToggled = viewModel::setSecondaryAppearanceType,
             onSecondaryAppearanceOffsetToggled = viewModel::setSecondaryAppearanceOffset,
             onSecondaryTimerAmountToggled = viewModel::setSecondaryTimerAmount,
-            onInitialAppearancePercentageToggled = viewModel::setInitialAppearancePercentage,
-            onSecondaryAppearancePercentageToggled = viewModel::setSecondaryAppearancePercentage,
             onToggleLektor = viewModel::onToggleLektor,
             onSetLektorHideSubtitles = viewModel::onSetLektorHideSubtitles,
             onSelectLektorVoice = viewModel::onSelectLektorVoice,

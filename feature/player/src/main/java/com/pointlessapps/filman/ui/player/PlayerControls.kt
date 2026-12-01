@@ -43,6 +43,7 @@ fun PlayerControls(
 ) {
     val playButtonFocusRequester = remember { FocusRequester() }
     val backButtonFocusRequester = remember { FocusRequester() }
+    val nextEpisodeButtonFocusRequester = remember { FocusRequester() }
     var controlsVisibilityTimeoutFlag by remember { mutableStateOf(false) }
     var areControlsVisible by remember { mutableStateOf(true) }
     val animatedAlpha by animateFloatAsState(if (areControlsVisible) 1f else 0f)
@@ -196,13 +197,18 @@ fun PlayerControls(
             onSettingsClicked = onSettingsClicked,
             playButtonFocusRequester = playButtonFocusRequester,
             backButtonFocusRequester = backButtonFocusRequester,
+            nextEpisodeButtonFocusRequester = nextEpisodeButtonFocusRequester,
+            isNextEpisodeVisible = detailedMedia?.baseItem?.nextEpisodeUrl != null && nextEpisodeButtonUIState.isVisible,
             areControlsVisible = areControlsVisible && !isMovieCredits,
             animatedAlpha = if (isMovieCredits) 0f else animatedAlpha,
-            nextEpisodeBox = {
+            nextEpisodeBox = { progressBarFocusRequester ->
                 if (detailedMedia?.baseItem?.nextEpisodeUrl != null) {
                     PlayerControlsNextEpisodeBox(
                         areControlsVisible = areControlsVisible,
                         playButtonFocusRequester = playButtonFocusRequester,
+                        nextEpisodeButtonFocusRequester = nextEpisodeButtonFocusRequester,
+                        backButtonFocusRequester = backButtonFocusRequester,
+                        progressBarFocusRequester = progressBarFocusRequester,
                         onNextEpisodeRequested = onNextEpisodeRequested,
                         uiState = nextEpisodeButtonUIState,
                         onDismissRequested = onNextEpisodePromptDismissed,

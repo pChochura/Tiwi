@@ -11,7 +11,6 @@ import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.appLanguageKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.autoPlayNextKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.contentRulesKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.initialAppearanceOffsetKey
-import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.initialAppearancePercentageKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.initialAppearanceTypeKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.lektorDuckingVolumeKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.lektorEdgeCalmModeKey
@@ -28,7 +27,6 @@ import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.screensaverEna
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.screensaverInactivityTimeKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.screensaverSlideDurationKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.secondaryAppearanceOffsetKey
-import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.secondaryAppearancePercentageKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.secondaryAppearanceTypeKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.secondaryTimerAmountKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.subtitleStyleKey
@@ -110,8 +108,8 @@ class SettingsManager(
         runCatching { prefs[initialAppearanceTypeKey]?.let(NextEpisodeAppearance::valueOf) }
             .getOrNull() ?: SHOW_IN_OVERLAY
     }
-    val initialAppearanceOffsetFlow: StateFlow<Long> = stateFlow(100L) {
-        it[initialAppearanceOffsetKey]?.toLong() ?: 100L
+    val initialAppearanceOffsetFlow: StateFlow<Long> = stateFlow(2L) {
+        it[initialAppearanceOffsetKey]?.toLongOrNull() ?: 2L
     }
     val secondaryAppearanceTypeFlow: StateFlow<NextEpisodeAppearance> = stateFlow(NextEpisodeAppearance.SHOW_WITH_TIMER) { prefs ->
         runCatching { prefs[secondaryAppearanceTypeKey]?.let(NextEpisodeAppearance::valueOf) }
@@ -121,17 +119,11 @@ class SettingsManager(
             NextEpisodeAppearance.SHOW_WITH_TIMER
         }
     }
-    val secondaryAppearanceOffsetFlow: StateFlow<Long> = stateFlow(30L) {
-        it[secondaryAppearanceOffsetKey]?.toLong() ?: 30L
+    val secondaryAppearanceOffsetFlow: StateFlow<Long> = stateFlow(15L) {
+        it[secondaryAppearanceOffsetKey]?.toLongOrNull() ?: 15L
     }
     val secondaryTimerAmountFlow: StateFlow<Long> = stateFlow(10L) {
         it[secondaryTimerAmountKey]?.toLong() ?: 10L
-    }
-    val initialAppearancePercentageFlow: StateFlow<Long> = stateFlow(5L) {
-        it[initialAppearancePercentageKey]?.toLong() ?: 5L
-    }
-    val secondaryAppearancePercentageFlow: StateFlow<Long> = stateFlow(2L) {
-        it[secondaryAppearancePercentageKey]?.toLong() ?: 2L
     }
     val notificationsEnabledFlow: StateFlow<Boolean> = stateFlow(true) {
         it[notificationsEnabledKey]?.toBoolean() ?: true
@@ -176,12 +168,16 @@ class SettingsManager(
 
     fun setAutoPlayNext(enabled: Boolean) = setPref(autoPlayNextKey, enabled.toString())
     fun setInitialAppearanceType(type: NextEpisodeAppearance) = setPref(initialAppearanceTypeKey, type.name)
-    fun setInitialAppearanceOffset(offset: Long) = setPref(initialAppearanceOffsetKey, offset.toString())
+    fun setInitialAppearanceOffset(offset: Long) {
+        setPref(initialAppearanceOffsetKey, offset.toString())
+        if (secondaryAppearanceOffsetFlow.value <= offset) {
+            val nextSecondary = listOf(0L, 2L, 5L, 10L, 15L, 20L, 30L, 45L, 60L).firstOrNull { it > offset } ?: 60L
+            setPref(secondaryAppearanceOffsetKey, nextSecondary.toString())
+        }
+    }
     fun setSecondaryAppearanceType(type: NextEpisodeAppearance) = setPref(secondaryAppearanceTypeKey, type.name)
     fun setSecondaryAppearanceOffset(offset: Long) = setPref(secondaryAppearanceOffsetKey, offset.toString())
     fun setSecondaryTimerAmount(amount: Long) = setPref(secondaryTimerAmountKey, amount.toString())
-    fun setInitialAppearancePercentage(percentage: Long) = setPref(initialAppearancePercentageKey, percentage.toString())
-    fun setSecondaryAppearancePercentage(percentage: Long) = setPref(secondaryAppearancePercentageKey, percentage.toString())
     fun setNotificationsEnabled(enabled: Boolean) = setPref(notificationsEnabledKey, enabled.toString())
     fun setSubtitleStylePreferences(preferences: SubtitleStylePreferences) =
         setPref(subtitleStyleKey, json.encodeToString(preferences))

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createSubtitleTimeline,
   detectDialogueEndMs,
+  getLastDialogueEndMs,
   hasSpokenDialogueAt,
   isDialogueCue,
 } from '../src/data/api/subtitleTimeline.js';
@@ -30,6 +31,15 @@ describe('SubtitleTimeline dialogue end and credits detection', () => {
     const detected = detectDialogueEndMs(timeline, durationMs);
     // Last dialogue cue ends at 2,500,000. Buffer is +2000ms -> 2,502,000.
     assert.equal(detected, 2502000);
+    assert.equal(getLastDialogueEndMs(timeline, durationMs), 2500000);
+  });
+
+  it('getLastDialogueEndMs returns end time even near very end of video', () => {
+    const cues = [
+      { index: 1, startMs: 2680000, endMs: 2695000, text: 'See you next time!' },
+    ];
+    const timeline = createSubtitleTimeline(cues);
+    assert.equal(getLastDialogueEndMs(timeline, 2700000), 2695000);
   });
 
   it('detectDialogueEndMs returns null if cues end outside sane window', () => {

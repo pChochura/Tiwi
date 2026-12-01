@@ -315,14 +315,14 @@
     <string name="overlay_menu_account">Account</string>
     <string name="overlay_menu_logged_in_as">Account (%1$s)</string>
     <string name="overlay_menu_next_episode_button">Next episode button</string>
-    <string name="overlay_menu_next_episode_initial_offset">Max display time</string>
+    <string name="overlay_menu_next_episode_initial_offset">Time after last line spoken</string>
     <string name="overlay_menu_next_episode_initial_percentage">Show when remaining</string>
     <string name="overlay_menu_next_episode_initial_phase">Initial phase</string>
     <string name="overlay_menu_next_episode_initial_phase_desc">The initial phase determines how the Next Episode button behaves when it first appears. Use it to show a subtle prompt before the video ends.</string>
     <string name="overlay_menu_next_episode_initial_type">Appearance type</string>
     <string name="overlay_menu_next_episode_main_phase">Main phase</string>
     <string name="overlay_menu_next_episode_main_phase_desc">The main phase determines how the button behaves closer to the end of the video. Use it to show a prominent prompt or a countdown to auto-play.</string>
-    <string name="overlay_menu_next_episode_secondary_offset">Max display time</string>
+    <string name="overlay_menu_next_episode_secondary_offset">Time after last line spoken</string>
     <string name="overlay_menu_next_episode_secondary_percentage">Show when remaining</string>
     <string name="overlay_menu_next_episode_secondary_timer">Autoplay countdown time</string>
     <string name="overlay_menu_next_episode_secondary_type">Appearance type</string>

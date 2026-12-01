@@ -130,11 +130,14 @@ internal fun PlayerControlsBottomBar(
     onSettingsClicked: (String?) -> Unit,
     playButtonFocusRequester: FocusRequester,
     backButtonFocusRequester: FocusRequester,
+    nextEpisodeButtonFocusRequester: FocusRequester,
+    isNextEpisodeVisible: Boolean,
     areControlsVisible: Boolean,
     animatedAlpha: Float,
     modifier: Modifier = Modifier,
-    nextEpisodeBox: @Composable () -> Unit,
+    nextEpisodeBox: @Composable (FocusRequester) -> Unit,
 ) {
+    val progressBarFocusRequester = remember { FocusRequester() }
     Box(
         modifier = modifier.fillMaxSize(),
     ) {
@@ -169,7 +172,7 @@ internal fun PlayerControlsBottomBar(
                     modifier = Modifier.matchParentSize(),
                     contentAlignment = Alignment.BottomEnd,
                 ) {
-                    nextEpisodeBox()
+                    nextEpisodeBox(progressBarFocusRequester)
                 }
             }
 
@@ -189,7 +192,6 @@ internal fun PlayerControlsBottomBar(
 
             val modeFocusRequesters = remember(modes.size) { List(modes.size) { FocusRequester() } }
             val moreButtonFocusRequester = remember { FocusRequester() }
-            val progressBarFocusRequester = remember { FocusRequester() }
 
             val activeModeIndex = modes.indexOfFirst { it.first == watchMode }.coerceAtLeast(0)
             val currentModeFocusRequester = modeFocusRequesters.getOrElse(activeModeIndex) { modeFocusRequesters[0] }
@@ -206,7 +208,7 @@ internal fun PlayerControlsBottomBar(
                     areControlsVisible = areControlsVisible,
                     modifier =
                         Modifier.focusProperties {
-                            up = backButtonFocusRequester
+                            up = if (isNextEpisodeVisible) nextEpisodeButtonFocusRequester else backButtonFocusRequester
                             left = playButtonFocusRequester
                             down = currentModeFocusRequester
                             right = progressBarFocusRequester
@@ -227,7 +229,7 @@ internal fun PlayerControlsBottomBar(
                             .weight(1f)
                             .focusRequester(progressBarFocusRequester)
                             .focusProperties {
-                                up = backButtonFocusRequester
+                                up = if (isNextEpisodeVisible) nextEpisodeButtonFocusRequester else backButtonFocusRequester
                                 left = playButtonFocusRequester
                                 down = currentModeFocusRequester
                             },

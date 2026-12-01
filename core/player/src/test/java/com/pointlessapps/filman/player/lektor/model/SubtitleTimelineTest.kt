@@ -22,6 +22,18 @@ class SubtitleTimelineTest {
         val detectedStart = timeline.detectDialogueEndMs(durationMs)
         // Last dialogue cue ends at 2_500_000. Buffer is +2000ms -> 2_502_000.
         assertEquals(2_502_000L, detectedStart)
+        assertEquals(2_500_000L, timeline.lastDialogueEndMs(durationMs))
+    }
+
+    @Test
+    fun `lastDialogueEndMs returns end time even near very end of video`() {
+        val cues = listOf(
+            SubtitleCue(index = 1, startMs = 2_680_000, endMs = 2_695_000, text = "Do zobaczenia!"),
+        )
+        val durationMs = 2_700_000L
+        val timeline = SubtitleTimeline(cues = cues)
+
+        assertEquals(2_695_000L, timeline.lastDialogueEndMs(durationMs))
     }
 
     @Test

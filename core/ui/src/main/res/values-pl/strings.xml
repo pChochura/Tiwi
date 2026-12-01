@@ -18,12 +18,9 @@
     <string name="player_color_yellow">Żółty</string>
     <string name="common_couldnt_load_movies">Nie udało nam się załadować Twoich filmów. Spróbuj ponownie później</string>
     <string name="player_all_sources_failed">Nie udało się otworzyć żadnego źródła</string>
-    <string name="error_fallback_loading">Wystąpił błąd, wyszukuję alternatywne źródło…</string>
-    <string name="player_fallback_no_video">Brak wideo, wyszukuję alternatywne źródło…</string>
     <string name="error_media_not_found">Nie znaleziono</string>
     <string name="player_no_subtitles_found">Nie znaleziono napisów dla %1$s</string>
     <string name="player_subtitle_results">Wyniki wyszukiwania napisów</string>
-    <string name="player_subtitle_timing_shift">Synchronizacja napisów</string>
     <string name="player_subtitle_timing_offset_earlier">%1$s s wcześniej</string>
     <string name="player_subtitle_timing_offset_later">%1$s s później</string>
     <string name="player_subtitle_timing_on_time">Bez przesunięcia (0.0 s)</string>
@@ -34,11 +31,9 @@
     <string name="player_subtitle_auto_align">Dopasuj automatycznie</string>
     <string name="player_subtitle_alignment_failed">Nie udało się dopasować napisów</string>
     <string name="player_subtitle_alignment_low_confidence">Nie udało się precyzyjnie dopasować napisów. Skorzystaj z ręcznego przesunięcia poniżej.</string>
-    <string name="player_subtitle_aligned_success">Napisy zsynchronizowane: przesunięcie %1$s s, tempo %2$s</string>
     <string name="player_subtitle_fix_sync">Dopasuj synchronizację</string>
     <string name="player_subtitle_auto_align_button">✨ Dopasuj automatycznie</string>
     <string name="player_subtitle_auto_align_running">Trwa automatyczne dopasowywanie napisów…</string>
-    <string name="player_subtitle_auto_align_with">Dopasuj do: %1$s</string>
     <string name="player_subtitle_auto_align_desc">Automatycznie analizuje dialogi, dobierając idealne przesunięcie i tempo.</string>
     <string name="player_subtitle_quick_shift">Szybkie przesunięcie</string>
     <string name="player_subtitle_shift_earlier_by">Cofnij o %1$s s</string>
@@ -49,8 +44,6 @@
     <string name="player_subtitle_embedded">Wbudowane (%1$s)</string>
     <string name="player_subtitle_embedded_unknown">Wbudowane</string>
     <string name="player_subtitle_custom">Niestandardowe</string>
-    <string name="player_no_open_subtitles_found">Nie znaleziono OpenSubtitles dla %1$s</string>
-    <string name="player_open_subtitle_results">Wyniki OpenSubtitles</string>
     <string name="player_subtitle_candidate">%1$s · pobrania: %2$d</string>
     <string name="player_subtitle_candidate_forced">%1$s · pobrania: %2$d · Tylko wymuszone</string>
     <string name="player_subtitle_candidate_hi">%1$s · pobrania: %2$d · Dla niesłyszących</string>
@@ -61,11 +54,8 @@
     <string name="player_subtitle_search_failed">Nie udało się wyszukać napisów. Spróbuj ponownie.</string>
     <string name="player_subtitle_download_failed">Nie udało się pobrać napisów. Spróbuj ponownie.</string>
     <string name="player_no_playable_video">Nie znaleziono żadnego wideo</string>
-    <string name="player_no_wyzie_subtitles_found">Nie znaleziono napisów Wyzie dla %1$s</string>
-    <string name="error_source_unavailable">Nie udało się załadować źródła. Spróbuj zmienić serwer w ustawieniach.</string>
     <string name="error_unknown">Nieznany błąd</string>
     <string name="common_loading">Ładowanie…</string>
-    <string name="screensaver_loading">Ładowanie…</string>
     <string name="loading_more">Ładowanie kolejnych…</string>
     <string name="refresh">Odśwież</string>
     <string name="common_stale_data_banner">Wyświetlanie danych z pamięci podręcznej</string>
@@ -83,15 +73,12 @@
     <string name="common_back">Wróć</string>
     <string name="common_continue_watching">Oglądaj dalej</string>
     <string name="common_jump_back_in">Wróć do oglądania</string>
-    <string name="home_favorites">Twoje Ulubione</string>
-    <string name="common_filters">Filtry</string>
     <string name="home_for_you">Dla Ciebie</string>
     <string name="common_new_episodes">Nowe odcinki</string>
     <string name="common_next_episode_format">%1$s - Następny odcinek</string>
     <string name="home_recommended">Polecane</string>
     <string name="common_search">Szukaj</string>
     <string name="common_clear">Wyczyść</string>
-    <string name="common_search_drawer">Szukaj</string>
     <string name="common_search_placeholder">Szukaj filmu lub serialu</string>
     <string name="common_settings">Ustawienia</string>
     <string name="common_tab_home">Główna</string>
@@ -113,15 +100,6 @@
     <string name="kids_dreamworks_ghibli">DreamWorks i Studio Ghibli</string>
 
     <!-- Auth & Login -->
-    <string name="auth_credentials_received">Dane otrzymane! Proszę rozwiązać reCAPTCHA po prawej stronie.</string>
-    <string name="auth_fill_credentials">Wypełnij dane i przewiń do Captcha</string>
-    <string name="auth_or">Albo</string>
-    <string name="auth_password">Hasło</string>
-    <string name="auth_qr_code">Kod QR</string>
-    <string name="auth_scan_prompt">Zeskanuj, aby wysłać ciasteczko lub dane logowania:</string>
-    <string name="auth_setup_title">Konfiguracja Filman.cc</string>
-    <string name="auth_username">Nazwa użytkownika</string>
-    <string name="login_as">Zaloguj jako %1$s</string>
     <string name="login_confirm">Zaloguj się</string>
     <string name="login_description">Zaloguj się, aby synchronizować historię, listę i ustawienia</string>
     <string name="login_or">lub</string>
@@ -140,29 +118,16 @@
     <string name="login_phone_refresh_code">Wygeneruj nowy kod</string>
     <string name="login_phone_code_expired">Kod wygasł</string>
     <string name="login_remote_title">Zaloguj pilotem</string>
-    <string name="common_verifying_cloudflare_zaluknij">Trwa weryfikacja…</string>
-    <string name="verifying_cloudflare_zaluknij">Trwa weryfikacja Cloudflare (Zaluknij)…</string>
-    <string name="verifying_cloudflare_cda_hd">Trwa weryfikacja Cloudflare (CDA-HD)…</string>
-    <string name="verifying_cloudflare_filman">Trwa weryfikacja Cloudflare (Filman)…</string>
-    <string name="search_verifying_cloudflare">Trwa weryfikacja Cloudflare, proszę czekać…</string>
-    <string name="cloudflare_verification_timed_out">Weryfikacja %1$s przekroczyła limit czasu. Spróbuj ponownie podczas korzystania z tego źródła.</string>
-    <string name="cloudflare_verification_back_hint">Naciśnij WSTECZ na pilocie, aby pominąć</string>
-    <string name="cloudflare_verification_remote_hint">Strzałkami przesuń wskaźnik i naciśnij OK, aby wybrać. WSTECZ pomija weryfikację.</string>
-    <string name="cloudflare_verification_slow_hint">Weryfikacja nadal trwa? Zaktualizuj Android System WebView albo pomiń i wybierz inne źródło.</string>
-    <string name="cloudflare_verification_skip">Pomiń</string>
-    <string name="player_cloudflare_verification">Weryfikacja Cloudflare</string>
-    <string name="player_switch_source">Zmień źródło</string>
-    <string name="player_next_source">Następne źródło</string>
 
     <!-- Details & Actor -->
     <string name="common_read_more">Czytaj więcej ▾</string>
     <string name="common_show_less">Pokaż mniej ▴</string>
     <string name="details_about">Szczegóły</string>
-    <string name="common_add_favorite">Dodaj do ulubionych</string>
     <string name="common_cast">Obsada</string>
     <string name="details_continue">Kontynuuj</string>
     <string name="details_continue_episode">Kontynuuj S%1$sE%2$s</string>
     <string name="common_director_and_writers">Reżyser i Scenarzyści</string>
+    <string name="player_duration" translatable="false">%1$s</string>
     <string name="player_episode">%1$d Odcinek</string>
     <string name="details_episodes">Odcinki</string>
     <string name="actor_movies_cast">Obsada</string>
@@ -175,12 +140,9 @@
         <item quantity="other">%1$d Sezonów</item>
     </plurals>
     <string name="details_recommended">Polecane</string>
-    <string name="player_recommendations_title">Polecane wideo</string>
     <string name="player_roll_credits">Oglądaj napisy</string>
-    <string name="common_remove_favorite">Usuń z ulubionych</string>
     <string name="player_season">%1$d Sezon</string>
     <string name="details_season_number">Sezon %1$d</string>
-    <string name="common_seasons">Sezony</string>
     <string name="details_similar">Więcej podobnych</string>
     <string name="details_unavailable">Niedostępne</string>
     <string name="details_watch_again">Oglądaj ponownie</string>
@@ -211,8 +173,6 @@
     <string name="player_audio_track">Ścieżka dźwiękowa</string>
     <string name="player_audio_track_default">Ścieżka %1$d</string>
     <string name="player_download_subtitles">Pobierz napisy</string>
-    <string name="player_download_open_subtitles">Pobierz OpenSubtitles</string>
-    <string name="player_download_wyzie_subs">Pobierz Wyzie Subs</string>
     <string name="player_next_episode">Następny odcinek</string>
     <string name="common_no_alternative_sources">Nie znaleziono alternatywnych źródeł</string>
     <string name="player_pause">Pauzuj</string>
@@ -224,6 +184,7 @@
     <string name="player_mode_lektor">Lektor</string>
     <string name="player_mode_dubbing">Dubbing</string>
     <string name="player_mode_more">Więcej</string>
+    <string name="player_speed_format" translatable="false">%1$sx</string>
     <string name="player_still_waiting">Ciągle czekasz? Sprawdź pozostałe źródła</string>
     <string name="player_subtitles">Napisy</string>
     <string name="player_subtitles_off">Wyłączone</string>
@@ -243,8 +204,6 @@
     <string name="player_lektor_download_model">Pobierz model głosu (%1$s)</string>
     <string name="player_lektor_model_downloading">Pobieranie modelu lektora (%1$d%%)…</string>
     <string name="player_lektor_model_extracting">Wypakowywanie modelu lektora…</string>
-    <string name="player_lektor_model_ready">Model pobrany (gotowy do użycia)</string>
-    <string name="player_lektor_model_status">Model głosu</string>
     <string name="player_lektor_model_downloaded_tag">Pobrany</string>
     <string name="player_lektor_model_not_downloaded_tag">Niepobrany (~64 MB)</string>
     <string name="player_lektor_delete_model">Usuń model głosu (%1$s)</string>
@@ -254,11 +213,8 @@
     <string name="player_searching_sources">Wyszukiwanie kolejnych źródeł…</string>
     <string name="common_show_more">Pokaż więcej</string>
     <string name="player_subtitle_style_background">Tło</string>
-    <string name="common_subtitle_style_edge_color">Kolor obramowania</string>
     <string name="player_subtitle_style_edge_type">Typ obramowania</string>
     <string name="player_subtitle_style_font_size">Rozmiar czcionki</string>
-    <string name="common_subtitle_style_preview">Podgląd</string>
-    <string name="common_subtitle_style_sample">Przykładowe napisy</string>
     <string name="player_subtitle_style_text_color">Kolor tekstu</string>
     <string name="player_subtitle_style_vertical_offset">Przesunięcie w pionie</string>
 
@@ -267,15 +223,12 @@
     <string name="common_recently_searched">Ostatnio szukane:</string>
     <string name="search_remove_from_history">Usuń z historii</string>
     <string name="common_results">Wyniki wyszukiwania</string>
-    <string name="details_results_description">Wybierz odpowiednią pozycję z listy wyszukiwania Filman dostępnej poniżej.</string>
     <string name="search_results_movies">Filmy</string>
     <string name="common_results_tv_shows">Seriale</string>
-    <string name="common_selected_category">Kategoria: %1$s</string>
 
     <!-- Filters -->
     <string name="filter_menu_title">Filtry</string>
     <string name="filter_button_label">Filtry</string>
-    <string name="filter_button_count">Filtry (%1$d)</string>
     <string name="filter_reset_all">Resetuj filtry</string>
     <string name="filter_sort_by">Sortuj według</string>
     <string name="filter_genres">Gatunki</string>
@@ -321,12 +274,8 @@
     <string name="common_remove_from_continue_watching">Usuń z Kontynuuj Oglądanie</string>
     <string name="common_remove_from_favorites">Usuń z Ulubionych</string>
     <string name="common_remove_from_watchlist">Usuń z Obejrzyj później</string>
-    <string name="common_watch_history_episodes_count">Odcinki: %1$d</string>
     <string name="watch_history_episodes_label">Odcinki</string>
-    <string name="common_watch_history_movies_count">Filmy: %1$d</string>
     <string name="watch_history_movies_label">Filmy</string>
-    <string name="common_watch_history_title">Historia oglądania</string>
-    <string name="common_watch_history_total_time">Łączny czas oglądania: %1$s</string>
     <string name="watch_history_total_time_label">Łączny czas oglądania</string>
 
     <!-- Screensaver -->
@@ -356,16 +305,8 @@
     <string name="overlay_menu_autoplay_enabled">Włączone</string>
     <string name="overlay_menu_autoplay_next">Autoodtwarzanie następnego odcinka</string>
     <string name="overlay_menu_back">Wróć</string>
-    <string name="overlay_menu_cache_cleared">Pamięć podręczna wyczyszczona</string>
-    <string name="overlay_menu_clear_cache">Wyczyść pamięć podręczną</string>
-    <string name="overlay_menu_clear_search_history">Wyczyść historię wyszukiwania</string>
     <string name="overlay_menu_clear_watch_history">Wyczyść historię oglądania</string>
-    <string name="overlay_menu_disable_source">Wyłącz źródło</string>
-    <string name="overlay_menu_enable_source">Włącz źródło</string>
-    <string name="overlay_menu_extractors_priority_description">Zmień kolejność ekstraktorów, aby ustalić ich priorytet. Zostanie użyty pierwszy działający ekstraktor.</string>
-    <string name="overlay_menu_filman_source">Źródło Filman</string>
     <string name="stream_api_unavailable">Brak dostępnych strumieni. Sprawdź konfigurację serwera i połączenie.</string>
-    <string name="overlay_menu_header_data">Dane i pamięć</string>
     <string name="overlay_menu_header_library">Biblioteka</string>
     <string name="overlay_menu_favorites">Ulubione</string>
     <string name="favorites_title">Ulubione</string>
@@ -376,13 +317,9 @@
     <string name="overlay_menu_language_en">Angielski</string>
     <string name="overlay_menu_language_pl">Polski</string>
     <string name="overlay_menu_header_playback">Odtwarzanie</string>
-    <string name="overlay_menu_history_cleared">Historia oglądania wyczyszczona</string>
     <string name="overlay_menu_login">Zaloguj i synchronizuj</string>
     <string name="overlay_menu_logout">Wyloguj się</string>
     <string name="overlay_menu_sync_now">Synchronizuj teraz</string>
-    <string name="overlay_menu_synced_just_now">Zsynchronizowano przed chwilą</string>
-    <string name="overlay_menu_syncing">Synchronizowanie…</string>
-    <string name="overlay_menu_sync_error">Błąd synchronizacji</string>
     <string name="overlay_menu_account">Konto</string>
     <string name="overlay_menu_logged_in_as">Konto (%1$s)</string>
     <string name="overlay_menu_next_episode_button">Przycisk następnego odcinka</string>
@@ -401,7 +338,6 @@
     <string name="overlay_menu_no">Nie</string>
     <string name="overlay_menu_preferred_quality">Preferowana jakość</string>
     <string name="overlay_menu_content_rules">Dopasowanie dźwięku i napisów</string>
-    <string name="overlay_menu_content_rules_desc">Konfiguruj dźwięk i napisy wg typu wideo</string>
     <string name="content_category_kids">Dla dzieci i bajki</string>
     <string name="content_category_anime">Anime</string>
     <string name="content_category_native_pl">Produkcje polskie</string>
@@ -413,15 +349,11 @@
     <string name="audio_mode_original_subtitles">Oryginał + Napisy</string>
     <string name="audio_mode_original_only">Tylko oryginał</string>
     <string name="overlay_menu_quality_auto">Automatyczna</string>
-    <string name="overlay_menu_search_history_cleared">Historia wyszukiwania wyczyszczona</string>
     <string name="overlay_menu_settings">Ustawienia</string>
-    <string name="overlay_menu_sources_priority">Priorytet źródeł</string>
-    <string name="overlay_menu_sources_priority_description">Zmień kolejność źródeł, aby ustalić priorytet odtwarzania. Pierwsze dostępne źródło od góry zostanie użyte.</string>
     <string name="player_menu_subtitle_style">Styl napisów</string>
     <string name="overlay_menu_watch_history">Historia oglądania</string>
     <string name="overlay_menu_yes">Tak</string>
     <string name="common_screensaver_settings">Ustawienia wygaszacza ekranu</string>
-    <string name="settings_notifications">Powiadomienia o nowych odcinkach</string>
 
     <!-- Other -->
     <string name="common_notification_new_episode_title">Nowy odcinek: %1$s</string>

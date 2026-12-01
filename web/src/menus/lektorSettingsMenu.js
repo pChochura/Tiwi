@@ -217,7 +217,27 @@ export function buildLektorSettingsMenu({
     onClick: () => onRefreshSystemVoices?.(),
   });
 
-  const advancedItems = [];
+  const advancedItems = [
+    {
+      id: 'lektor_sub_visibility_hdr',
+      type: 'header',
+      label: t('player_lektor_subtitle_visibility'),
+    },
+    {
+      id: 'lektor_show_subtitles',
+      type: 'option',
+      label: t('player_lektor_show_subtitles'),
+      isSelected: !settings.lektorHideSubtitles,
+      onClick: () => updateSetting('lektorHideSubtitles', false),
+    },
+    {
+      id: 'lektor_hide_subtitles',
+      type: 'option',
+      label: t('player_lektor_hide_subtitles'),
+      isSelected: Boolean(settings.lektorHideSubtitles),
+      onClick: () => updateSetting('lektorHideSubtitles', true),
+    },
+  ];
   if (selectedVoice.isOnline) {
     advancedItems.push({
       id: 'menu_lektor_edge_options',
@@ -358,23 +378,47 @@ export function buildLektorSettingsMenu({
         ],
       },
       {
-        id: 'lektor_sub_visibility_hdr',
-        type: 'header',
-        label: t('player_lektor_subtitle_visibility'),
-      },
-      {
-        id: 'lektor_show_subtitles',
-        type: 'option',
-        label: t('player_lektor_show_subtitles'),
-        isSelected: !settings.lektorHideSubtitles,
-        onClick: () => updateSetting('lektorHideSubtitles', false),
-      },
-      {
-        id: 'lektor_hide_subtitles',
-        type: 'option',
-        label: t('player_lektor_hide_subtitles'),
-        isSelected: Boolean(settings.lektorHideSubtitles),
-        onClick: () => updateSetting('lektorHideSubtitles', true),
+        id: 'menu_lektor_speed_preset',
+        type: 'nested',
+        label: t('player_lektor_speed_preset'),
+        value:
+          settings.lektorEdgeRate === '+0%' || settings.lektorEdgeRate === '-10%' || settings.lektorEdgeRate === '-20%'
+            ? t('player_lektor_speed_slower')
+            : settings.lektorEdgeRate === '+25%' || settings.lektorEdgeRate === '+35%'
+              ? t('player_lektor_speed_faster')
+              : t('player_lektor_speed_normal'),
+        items: [
+          {
+            id: 'speed_slower',
+            type: 'option',
+            label: t('player_lektor_speed_slower'),
+            isSelected: settings.lektorEdgeRate === '+0%',
+            onClick: ({ popBack }) => {
+              updateSetting('lektorEdgeRate', '+0%');
+              popBack();
+            },
+          },
+          {
+            id: 'speed_normal',
+            type: 'option',
+            label: t('player_lektor_speed_normal'),
+            isSelected: settings.lektorEdgeRate === '+10%',
+            onClick: ({ popBack }) => {
+              updateSetting('lektorEdgeRate', '+10%');
+              popBack();
+            },
+          },
+          {
+            id: 'speed_faster',
+            type: 'option',
+            label: t('player_lektor_speed_faster'),
+            isSelected: settings.lektorEdgeRate === '+25%',
+            onClick: ({ popBack }) => {
+              updateSetting('lektorEdgeRate', '+25%');
+              popBack();
+            },
+          },
+        ],
       },
       {
         id: 'lektor_test_voice',
@@ -386,7 +430,7 @@ export function buildLektorSettingsMenu({
       {
         id: 'menu_lektor_advanced',
         type: 'nested',
-        label: t('player_lektor_advanced_settings'),
+        label: t('player_lektor_fine_tune'),
         items: advancedItems,
       },
     ],

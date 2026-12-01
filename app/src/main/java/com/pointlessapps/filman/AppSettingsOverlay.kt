@@ -163,13 +163,39 @@ internal fun AppOverlayMenu(
         onLanguageSelected = onLanguageSelected,
     )
 
-    items.buildScreensaverSettings(
-        isScreensaverEnabled = isScreensaverEnabled,
-        screensaverInactivityTime = screensaverInactivityTime,
-        screensaverSlideDuration = screensaverSlideDuration,
-        onScreensaverEnabledToggled = onScreensaverEnabledToggled,
-        onScreensaverInactivityTimeChanged = onScreensaverInactivityTimeChanged,
-        onScreensaverSlideDurationChanged = onScreensaverSlideDurationChanged,
+    val advancedItems = buildList {
+        buildPreferredQualitySettings(preferredQuality, onPreferredQualitySelected)
+        buildContentRulesSettings(contentRules, onContentRuleChanged)
+        buildAutoPlaySettings(
+            autoPlayNextEpisode = autoPlayNextEpisode,
+            initialAppearanceType = initialAppearanceType,
+            initialAppearanceOffset = initialAppearanceOffset,
+            secondaryAppearanceType = secondaryAppearanceType,
+            secondaryAppearanceOffset = secondaryAppearanceOffset,
+            secondaryTimerAmount = secondaryTimerAmount,
+            onInitialAppearanceTypeToggled = onInitialAppearanceTypeToggled,
+            onInitialAppearanceOffsetToggled = onInitialAppearanceOffsetToggled,
+            onSecondaryAppearanceTypeToggled = onSecondaryAppearanceTypeToggled,
+            onSecondaryAppearanceOffsetToggled = onSecondaryAppearanceOffsetToggled,
+            onSecondaryTimerAmountToggled = onSecondaryTimerAmountToggled,
+            onAutoPlayNextEpisodeToggled = onAutoPlayNextEpisodeToggled,
+        )
+        buildScreensaverSettings(
+            isScreensaverEnabled = isScreensaverEnabled,
+            screensaverInactivityTime = screensaverInactivityTime,
+            screensaverSlideDuration = screensaverSlideDuration,
+            onScreensaverEnabledToggled = onScreensaverEnabledToggled,
+            onScreensaverInactivityTimeChanged = onScreensaverInactivityTimeChanged,
+            onScreensaverSlideDurationChanged = onScreensaverSlideDurationChanged,
+        )
+    }
+
+    items.add(
+        TiwiOverlayMenuItem.NestedMenu(
+            id = "advanced_settings",
+            label = TextValue.StringResource(R.string.overlay_menu_advanced),
+            items = advancedItems,
+        ),
     )
 
     if (isLoggedIn) {

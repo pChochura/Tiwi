@@ -29,7 +29,9 @@ class PlayerMenuBuilderTest {
         val menu = PlayerMenuBuilder.buildOverlayMenuData(PlayerState(), resolver, null) { events.add(it) }
         val lektor = menu.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
             .first { it.id == "menu_lektor" }
-        lektor.items.filterIsInstance<TiwiOverlayMenuItem.Option>()
+        val lektorAdvanced = lektor.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
+            .single { it.id == "menu_lektor_advanced" }
+        lektorAdvanced.items.filterIsInstance<TiwiOverlayMenuItem.Option>()
             .single { it.id == "lektor_hide_subtitles" }.onClick()
         assertEquals(PlayerEvent.SetLektorHideSubtitles(true), events.single())
     }

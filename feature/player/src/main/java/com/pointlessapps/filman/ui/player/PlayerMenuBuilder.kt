@@ -41,9 +41,17 @@ object PlayerMenuBuilder {
         }
 
         overlayItems.add(buildLektorMenu(state, onEvent))
-        overlayItems.add(buildStyleMenu(state, onEvent))
-        overlayItems.add(buildSpeedMenu(state, onEvent))
-        overlayItems.add(buildAspectRatioMenu(state, onEvent))
+        overlayItems.add(
+            TiwiOverlayMenuItem.NestedMenu(
+                id = "menu_more",
+                label = TextValue.StringResource(R.string.player_menu_more),
+                items = listOf(
+                    buildStyleMenu(state, onEvent),
+                    buildSpeedMenu(state, onEvent),
+                    buildAspectRatioMenu(state, onEvent),
+                ),
+            ),
+        )
 
         return OverlayMenuData(
             title = TextValue.StringResource(R.string.player_settings),

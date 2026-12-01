@@ -61,7 +61,11 @@ export function buildMediaContextMenu({
     });
   }
 
-  if (options.includes(ContextOption.PLAY_ON_TV) && isLoggedIn) {
+  if (
+    options.includes(ContextOption.PLAY_ON_TV) &&
+    isLoggedIn &&
+    (isLoadingDevices || (connectedDevices && connectedDevices.length > 0))
+  ) {
     const deviceItems = [];
     if (isLoadingDevices) {
       deviceItems.push({

@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.combine
 @Immutable
 data class LektorSettingsPreferences(
     val isEnabled: Boolean = false,
-    val hideSubtitles: Boolean = false,
+    val hideSubtitles: Boolean = true,
     val voiceId: String = "edge_marek",
     val duckingVolume: Float = LektorDucking.DEFAULT_VOLUME,
     val timingOffsetMs: Int = LektorTiming.DEFAULT_OFFSET_MS,

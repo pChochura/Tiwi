@@ -57,7 +57,7 @@ class SettingsManager(
     private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
     val isLektorEnabled: StateFlow<Boolean> = stateFlow(false) { it[lektorEnabledKey] ?: false }
-    val lektorHideSubtitles: StateFlow<Boolean> = stateFlow(false) { it[lektorHideSubtitlesKey] ?: false }
+    val lektorHideSubtitles: StateFlow<Boolean> = stateFlow(true) { it[lektorHideSubtitlesKey] ?: true }
     val lektorVoiceId: StateFlow<String> = stateFlow("edge_marek") { it[lektorVoiceKey] ?: "edge_marek" }
     val lektorDuckingVolume: StateFlow<Float> = stateFlow(LektorDucking.DEFAULT_VOLUME) {
         LektorDucking.fromStored(it[lektorDuckingVolumeKey] ?: LektorDucking.DEFAULT_VOLUME)

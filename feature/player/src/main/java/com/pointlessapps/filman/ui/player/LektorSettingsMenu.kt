@@ -141,7 +141,38 @@ fun buildLektorMenuItems(
         ),
     )
 
-    addAll(lektorSubtitleMenuItems(lektorHideSubtitles, onSetLektorHideSubtitles))
+    val speedPresetLabelRes = when (lektorEdgeRate) {
+        "+0%", "-10%", "-20%" -> R.string.player_lektor_speed_slower
+        "+25%", "+35%" -> R.string.player_lektor_speed_faster
+        else -> R.string.player_lektor_speed_normal
+    }
+    add(
+        TiwiOverlayMenuItem.NestedMenu(
+            id = "menu_lektor_speed_preset",
+            label = TextValue.StringResource(R.string.player_lektor_speed_preset),
+            value = TextValue.StringResource(speedPresetLabelRes),
+            items = listOf(
+                TiwiOverlayMenuItem.Option(
+                    id = "speed_slower",
+                    label = TextValue.StringResource(R.string.player_lektor_speed_slower),
+                    isSelected = lektorEdgeRate == "+0%",
+                    onClick = { onChangeLektorEdgeRate("+0%") },
+                ),
+                TiwiOverlayMenuItem.Option(
+                    id = "speed_normal",
+                    label = TextValue.StringResource(R.string.player_lektor_speed_normal),
+                    isSelected = lektorEdgeRate == "+10%",
+                    onClick = { onChangeLektorEdgeRate("+10%") },
+                ),
+                TiwiOverlayMenuItem.Option(
+                    id = "speed_faster",
+                    label = TextValue.StringResource(R.string.player_lektor_speed_faster),
+                    isSelected = lektorEdgeRate == "+25%",
+                    onClick = { onChangeLektorEdgeRate("+25%") },
+                ),
+            ),
+        ),
+    )
 
     add(
         TiwiOverlayMenuItem.Button(
@@ -154,6 +185,7 @@ fun buildLektorMenuItems(
 
     // Advanced settings nested menu
     val advancedItems = buildList {
+        addAll(lektorSubtitleMenuItems(lektorHideSubtitles, onSetLektorHideSubtitles))
         if (selectedVoice.isOnline) {
             add(
                 lektorEdgeOptionsNestedMenu(

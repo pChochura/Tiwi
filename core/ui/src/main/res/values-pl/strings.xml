@@ -168,7 +168,7 @@
     <string name="common_next_episode_seconds_format">%1$ds</string>
     <string name="player_aspect_crop">Przytnij</string>
     <string name="player_aspect_fit">Dopasuj</string>
-    <string name="player_aspect_ratio">Proporcje obrazu</string>
+    <string name="player_aspect_ratio">Dopasowanie ekranu</string>
     <string name="player_aspect_stretch">Rozciągnij</string>
     <string name="player_audio_track">Ścieżka dźwiękowa</string>
     <string name="player_audio_track_default">Ścieżka %1$d</string>
@@ -196,7 +196,7 @@
     <string name="player_lektor_online_models">Modele online</string>
     <string name="player_lektor_local_models">Modele na urządzeniu</string>
     <string name="player_lektor_system_voice">Głos systemowy (szybszy)</string>
-    <string name="player_lektor_ducking">Głośność filmu podczas lektora</string>
+    <string name="player_lektor_ducking">Głośność filmu w tle</string>
     <string name="player_lektor_ducking_none">Bez wyciszania (100%%)</string>
     <string name="player_lektor_ducking_low">Lekkie wyciszenie (80%%)</string>
     <string name="player_lektor_ducking_medium">Średnie wyciszenie (70%%)</string>
@@ -208,7 +208,7 @@
     <string name="player_lektor_model_not_downloaded_tag">Niepobrany (~64 MB)</string>
     <string name="player_lektor_delete_model">Usuń model głosu (%1$s)</string>
     <string name="player_lektor_subtitles_not_found">Nie znaleziono polskich napisów dla lektora AI</string>
-    <string name="player_video_source">Źródła wideo</string>
+    <string name="player_video_source">Zmień źródło</string>
     <string name="player_video_quality">Jakość</string>
     <string name="player_searching_sources">Wyszukiwanie kolejnych źródeł…</string>
     <string name="common_show_more">Pokaż więcej</string>
@@ -266,14 +266,14 @@
     <!-- Watch History & Favorites -->
     <string name="common_watch_on_youtube">Obejrzyj na YouTube</string>
     <string name="common_youtube_not_found">Nie znaleziono filmu na YouTube</string>
-    <string name="common_add_to_favorites">Dodaj do Ulubionych</string>
-    <string name="common_add_to_watchlist">Dodaj do Obejrzyj później</string>
-    <string name="common_mark_as_not_watched">Oznacz jako nieobejrzane</string>
-    <string name="common_mark_as_watched">Oznacz jako obejrzane</string>
-    <string name="common_mark_previous_as_watched">Oznacz poprzednie jako obejrzane</string>
-    <string name="common_remove_from_continue_watching">Usuń z Kontynuuj Oglądanie</string>
-    <string name="common_remove_from_favorites">Usuń z Ulubionych</string>
-    <string name="common_remove_from_watchlist">Usuń z Obejrzyj później</string>
+    <string name="common_add_to_favorites">Dodaj do ulubionych</string>
+    <string name="common_add_to_watchlist">Zapisz na później</string>
+    <string name="common_mark_as_not_watched">Resetuj postęp</string>
+    <string name="common_mark_as_watched">Obejrzane</string>
+    <string name="common_mark_previous_as_watched">Oznacz wcześniejsze jako obejrzane</string>
+    <string name="common_remove_from_continue_watching">Ukryj z \"Oglądaj dalej\"</string>
+    <string name="common_remove_from_favorites">Usuń z ulubionych</string>
+    <string name="common_remove_from_watchlist">Usuń z \"Do obejrzenia\"</string>
     <string name="watch_history_episodes_label">Odcinki</string>
     <string name="watch_history_movies_label">Filmy</string>
     <string name="watch_history_total_time_label">Łączny czas oglądania</string>
@@ -298,7 +298,7 @@
     </plurals>
 
     <!-- Settings & Overlay Menu -->
-    <string name="common_open_details">Otwórz szczegóły</string>
+    <string name="common_open_details">Więcej informacji</string>
     <string name="overlay_menu_app_version">Wersja aplikacji %1$s</string>
     <string name="overlay_menu_are_you_sure">Czy na pewno?</string>
     <string name="overlay_menu_autoplay_disabled">Wyłączone</string>
@@ -337,7 +337,7 @@
     <string name="overlay_menu_next_episode_settings">Ustawienia następnego odcinka</string>
     <string name="overlay_menu_no">Nie</string>
     <string name="overlay_menu_preferred_quality">Preferowana jakość</string>
-    <string name="overlay_menu_content_rules">Dopasowanie dźwięku i napisów</string>
+    <string name="overlay_menu_content_rules">Dźwięk i napisy</string>
     <string name="content_category_kids">Dla dzieci i bajki</string>
     <string name="content_category_anime">Anime</string>
     <string name="content_category_native_pl">Produkcje polskie</string>
@@ -353,7 +353,7 @@
     <string name="player_menu_subtitle_style">Styl napisów</string>
     <string name="overlay_menu_watch_history">Historia oglądania</string>
     <string name="overlay_menu_yes">Tak</string>
-    <string name="common_screensaver_settings">Ustawienia wygaszacza ekranu</string>
+    <string name="common_screensaver_settings">Pokaz slajdów (wygaszacz)</string>
 
     <!-- Other -->
     <string name="common_notification_new_episode_title">Nowy odcinek: %1$s</string>
@@ -402,4 +402,15 @@
     <string name="player_lektor_test_voice">Przetestuj głos</string>
     <string name="player_lektor_advanced_settings">Ustawienia zaawansowane</string>
     <string name="player_lektor_other_voices">Inne głosy…</string>
+    <string name="overlay_menu_advanced">Zaawansowane</string>
+    <string name="overlay_menu_foreign_preference">Filmy i seriale zagraniczne</string>
+    <string name="overlay_menu_per_category_rules">Reguły według kategorii</string>
+    <string name="overlay_menu_autoplay_timing">Czas komunikatu następnego odcinka</string>
+    <string name="player_lektor_speed_preset">Szybkość czytania</string>
+    <string name="player_lektor_speed_normal">Normalna</string>
+    <string name="player_lektor_speed_slower">Wolniej i wyraźniej</string>
+    <string name="player_lektor_speed_faster">Szybciej</string>
+    <string name="player_lektor_fine_tune">Szczegółowe ustawienia lektora</string>
+    <string name="player_menu_more">Więcej</string>
+    <string name="player_subtitles_sync_menu">Napisy się rozjeżdżają?</string>
 </resources>

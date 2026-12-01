@@ -30,7 +30,7 @@ export const DEFAULT_SETTINGS = {
   screensaverInactivityTime: 120_000,
   screensaverSlideDuration: 10_000,
   lektorEnabled: false,
-  lektorHideSubtitles: false,
+  lektorHideSubtitles: true,
   lektorVoice: DEFAULT_LEKTOR_VOICE_ID,
   lektorDuckingVolume: LektorDucking.DEFAULT_VOLUME,
   lektorTimingOffsetMs: LektorTiming.DEFAULT_OFFSET_MS,

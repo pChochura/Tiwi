@@ -70,23 +70,7 @@ internal fun getPlaybackSettings(
         ),
     )
 
-    buildPreferredQualitySettings(preferredQuality, onPreferredQualitySelected)
-    buildContentRulesSettings(contentRules, onContentRuleChanged)
-
-    buildAutoPlaySettings(
-        autoPlayNextEpisode = autoPlayNextEpisode,
-        initialAppearanceType = initialAppearanceType,
-        initialAppearanceOffset = initialAppearanceOffset,
-        secondaryAppearanceType = secondaryAppearanceType,
-        secondaryAppearanceOffset = secondaryAppearanceOffset,
-        secondaryTimerAmount = secondaryTimerAmount,
-        onInitialAppearanceTypeToggled = onInitialAppearanceTypeToggled,
-        onInitialAppearanceOffsetToggled = onInitialAppearanceOffsetToggled,
-        onSecondaryAppearanceTypeToggled = onSecondaryAppearanceTypeToggled,
-        onSecondaryAppearanceOffsetToggled = onSecondaryAppearanceOffsetToggled,
-        onSecondaryTimerAmountToggled = onSecondaryTimerAmountToggled,
-        onAutoPlayNextEpisodeToggled = onAutoPlayNextEpisodeToggled,
-    )
+    buildForeignPreferenceSettings(contentRules, onContentRuleChanged)
 
     add(
         buildLektorNestedMenu(
@@ -119,11 +103,99 @@ internal fun getPlaybackSettings(
             onTestVoice = onTestVoice,
         ),
     )
+
+    buildAutoPlayToggleSettings(autoPlayNextEpisode, onAutoPlayNextEpisodeToggled)
 }
 
 @Composable
 @ReadOnlyComposable
-private fun MutableList<TiwiOverlayMenuItem>.buildPreferredQualitySettings(
+internal fun MutableList<TiwiOverlayMenuItem>.buildForeignPreferenceSettings(
+    contentRules: ContentRulesPreferences,
+    onContentRuleChanged: (ContentCategory, ContentRule) -> Unit,
+) {
+    val foreignCategories = listOf(
+        ContentCategory.KIDS_FAMILY,
+        ContentCategory.ANIME,
+        ContentCategory.FOREIGN_MAINSTREAM,
+        ContentCategory.FOREIGN_WORLD,
+        ContentCategory.DOCUMENTARY,
+    )
+    val currentRule = contentRules.getRule(ContentCategory.FOREIGN_MAINSTREAM)
+    val currentModeRes = when (currentRule.resolvedAudioMode) {
+        AudioPreferenceMode.DUBBING_PREFERRED -> R.string.audio_mode_dubbing
+        AudioPreferenceMode.LEKTOR_PREFERRED -> R.string.audio_mode_lektor
+        AudioPreferenceMode.ORIGINAL_SUBTITLES -> R.string.audio_mode_original_subtitles
+        AudioPreferenceMode.ORIGINAL_ONLY -> R.string.audio_mode_original_only
+    }
+    val allowedModes = listOf(
+        AudioPreferenceMode.LEKTOR_PREFERRED,
+        AudioPreferenceMode.DUBBING_PREFERRED,
+        AudioPreferenceMode.ORIGINAL_SUBTITLES,
+        AudioPreferenceMode.ORIGINAL_ONLY,
+    )
+    val options = allowedModes.map { mode ->
+        val modeLabelRes = when (mode) {
+            AudioPreferenceMode.DUBBING_PREFERRED -> R.string.audio_mode_dubbing
+            AudioPreferenceMode.LEKTOR_PREFERRED -> R.string.audio_mode_lektor
+            AudioPreferenceMode.ORIGINAL_SUBTITLES -> R.string.audio_mode_original_subtitles
+            AudioPreferenceMode.ORIGINAL_ONLY -> R.string.audio_mode_original_only
+        }
+        TiwiOverlayMenuItem.Option(
+            id = "foreign_mode_${mode.value}",
+            label = TextValue.StringResource(modeLabelRes),
+            isSelected = currentRule.resolvedAudioMode == mode,
+            onClick = {
+                foreignCategories.forEach { cat ->
+                    onContentRuleChanged(cat, contentRules.getRule(cat).copy(audioMode = mode.value))
+                }
+            },
+        )
+    }
+
+    add(
+        TiwiOverlayMenuItem.NestedMenu(
+            id = "foreign_preference",
+            label = TextValue.StringResource(R.string.overlay_menu_foreign_preference),
+            value = stringResource(currentModeRes),
+            items = options,
+        ),
+    )
+}
+
+@Composable
+@ReadOnlyComposable
+private fun MutableList<TiwiOverlayMenuItem>.buildAutoPlayToggleSettings(
+    autoPlayNextEpisode: Boolean,
+    onAutoPlayNextEpisodeToggled: (Boolean) -> Unit,
+) {
+    add(
+        TiwiOverlayMenuItem.NestedMenu(
+            id = "auto_play_next",
+            label = TextValue.StringResource(R.string.overlay_menu_autoplay_next),
+            value = stringResource(
+                if (autoPlayNextEpisode) R.string.overlay_menu_autoplay_enabled else R.string.overlay_menu_autoplay_disabled,
+            ),
+            items = listOf(
+                TiwiOverlayMenuItem.Option(
+                    id = "autoplay_on",
+                    label = TextValue.StringResource(R.string.overlay_menu_autoplay_enabled),
+                    isSelected = autoPlayNextEpisode,
+                    onClick = { onAutoPlayNextEpisodeToggled(true) },
+                ),
+                TiwiOverlayMenuItem.Option(
+                    id = "autoplay_off",
+                    label = TextValue.StringResource(R.string.overlay_menu_autoplay_disabled),
+                    isSelected = !autoPlayNextEpisode,
+                    onClick = { onAutoPlayNextEpisodeToggled(false) },
+                ),
+            ),
+        ),
+    )
+}
+
+@Composable
+@ReadOnlyComposable
+internal fun MutableList<TiwiOverlayMenuItem>.buildPreferredQualitySettings(
     preferredQuality: String,
     onPreferredQualitySelected: (String) -> Unit,
 ) {
@@ -156,7 +228,7 @@ private fun MutableList<TiwiOverlayMenuItem>.buildPreferredQualitySettings(
 
 @Composable
 @ReadOnlyComposable
-private fun MutableList<TiwiOverlayMenuItem>.buildContentRulesSettings(
+internal fun MutableList<TiwiOverlayMenuItem>.buildContentRulesSettings(
     contentRules: ContentRulesPreferences,
     onContentRuleChanged: (ContentCategory, ContentRule) -> Unit,
 ) {
@@ -203,7 +275,7 @@ private fun MutableList<TiwiOverlayMenuItem>.buildContentRulesSettings(
     add(
         TiwiOverlayMenuItem.NestedMenu(
             id = "content_rules_menu",
-            label = TextValue.StringResource(R.string.overlay_menu_content_rules),
+            label = TextValue.StringResource(R.string.overlay_menu_per_category_rules),
             value = null,
             items = items,
         ),

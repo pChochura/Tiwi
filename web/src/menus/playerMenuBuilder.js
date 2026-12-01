@@ -537,8 +537,8 @@ export function buildPlayerMenu({
   const allSubs = [...sourceSubtitles, ...downloadedSubtitles];
   const subtitleMenuItems = [];
   if (selectedSubtitleUrl) {
-    subtitleMenuItems.push(
-      buildSubtitleSyncMenu({
+    subtitleMenuItems.push({
+      ...buildSubtitleSyncMenu({
         allSubtitleTracks: allSubs,
         selectedSubtitleUrl,
         subtitleOffsetMs,
@@ -550,7 +550,8 @@ export function buildPlayerMenu({
         onSetOffset: onSetSubtitleOffset,
         onSetFpsScale: onSetSubtitleFpsScale,
       }),
-    );
+      label: t('player_subtitles_sync_menu'),
+    });
   }
   if (allSubs.length > 0) {
     subtitleMenuItems.push({
@@ -655,67 +656,20 @@ export function buildPlayerMenu({
     }),
   );
 
-  items.push({
-    id: 'menu_subtitle_style',
-    type: 'nested',
-    label: t('player_menu_subtitle_style'),
-    items: buildSubtitleStyleItems(settings.subtitleStyle),
-  });
-
-  items.push({
-    id: 'menu_speed',
-    type: 'nested',
-    label: t('player_playback_speed'),
-    value: t('player_speed_format', playbackSpeed),
-    items: PLAYBACK_SPEEDS.map((spd) => ({
-      id: `spd_${spd}`,
-      type: 'option',
-      label: t('player_speed_format', spd),
-      isSelected: Math.abs(playbackSpeed - spd) < 0.01,
-      onClick: ({ popBack }) => {
-        onSetPlaybackSpeed?.(spd);
-        popBack();
-      },
-    })),
-  });
-
   const aspectItems = [
     { mode: AspectRatio.FIT, label: t('player_aspect_fit') },
     { mode: AspectRatio.CROP, label: t('player_aspect_crop') },
     { mode: AspectRatio.STRETCH, label: t('player_aspect_stretch') },
   ];
   const currentAspect = aspectItems.find((a) => a.mode === aspectRatioMode) || aspectItems[0];
-  items.push({
-    id: 'menu_aspect_ratio',
-    type: 'nested',
-    label: t('player_aspect_ratio'),
-    value: currentAspect.label,
-    items: aspectItems.map((a) => ({
-      id: `aspect_${a.mode}`,
-      type: 'option',
-      label: a.label,
-      isSelected: aspectRatioMode === a.mode,
-      onClick: ({ popBack }) => {
-        onSetAspectRatio?.(a.mode);
-        popBack();
-      },
-    })),
-  });
 
-  if (isLoggedIn) {
+  if (isLoggedIn && (isLoadingDevices || (connectedDevices && connectedDevices.length > 0))) {
     const deviceItems = [];
     if (isLoadingDevices) {
       deviceItems.push({
         id: 'dev_loading',
         type: 'option',
         label: t('player_devices_loading'),
-        disabled: true,
-      });
-    } else if (!connectedDevices || connectedDevices.length === 0) {
-      deviceItems.push({
-        id: 'dev_empty',
-        type: 'option',
-        label: t('player_devices_empty'),
         disabled: true,
       });
     } else {
@@ -741,6 +695,52 @@ export function buildPlayerMenu({
       items: deviceItems,
     });
   }
+
+  items.push({
+    id: 'menu_more',
+    type: 'nested',
+    label: t('player_menu_more'),
+    items: [
+      {
+        id: 'menu_subtitle_style',
+        type: 'nested',
+        label: t('player_menu_subtitle_style'),
+        items: buildSubtitleStyleItems(settings.subtitleStyle),
+      },
+      {
+        id: 'menu_speed',
+        type: 'nested',
+        label: t('player_playback_speed'),
+        value: t('player_speed_format', playbackSpeed),
+        items: PLAYBACK_SPEEDS.map((spd) => ({
+          id: `spd_${spd}`,
+          type: 'option',
+          label: t('player_speed_format', spd),
+          isSelected: Math.abs(playbackSpeed - spd) < 0.01,
+          onClick: ({ popBack }) => {
+            onSetPlaybackSpeed?.(spd);
+            popBack();
+          },
+        })),
+      },
+      {
+        id: 'menu_aspect_ratio',
+        type: 'nested',
+        label: t('player_aspect_ratio'),
+        value: currentAspect.label,
+        items: aspectItems.map((a) => ({
+          id: `aspect_${a.mode}`,
+          type: 'option',
+          label: a.label,
+          isSelected: aspectRatioMode === a.mode,
+          onClick: ({ popBack }) => {
+            onSetAspectRatio?.(a.mode);
+            popBack();
+          },
+        })),
+      },
+    ],
+  });
 
   return {
     title: t('player_settings'),

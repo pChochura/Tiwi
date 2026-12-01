@@ -166,7 +166,7 @@
     <string name="common_next_episode_seconds_format">%1$ds</string>
     <string name="player_aspect_crop">Crop</string>
     <string name="player_aspect_fit">Fit</string>
-    <string name="player_aspect_ratio">Aspect ratio</string>
+    <string name="player_aspect_ratio">Screen fit</string>
     <string name="player_aspect_stretch">Stretch</string>
     <string name="player_audio_track">Audio track</string>
     <string name="player_audio_track_default">Track %1$d</string>
@@ -194,7 +194,7 @@
     <string name="player_lektor_online_models">Online models</string>
     <string name="player_lektor_local_models">On-device models</string>
     <string name="player_lektor_system_voice">System voice (faster)</string>
-    <string name="player_lektor_ducking">Video volume during voice-over</string>
+    <string name="player_lektor_ducking">Background movie volume</string>
     <string name="player_lektor_ducking_none">No reduction (100%%)</string>
     <string name="player_lektor_ducking_low">Light reduction (80%%)</string>
     <string name="player_lektor_ducking_medium">Medium reduction (70%%)</string>
@@ -206,7 +206,7 @@
     <string name="player_lektor_model_not_downloaded_tag">Not downloaded (~64 MB)</string>
     <string name="player_lektor_delete_model">Delete voice model (%1$s)</string>
     <string name="player_lektor_subtitles_not_found">No Polish subtitles found for AI Lektor</string>
-    <string name="player_video_source">Video source</string>
+    <string name="player_video_source">Switch stream</string>
     <string name="player_video_quality">Quality</string>
     <string name="player_searching_sources">Searching for more sources…</string>
     <string name="common_show_more">Show more</string>
@@ -262,14 +262,14 @@
     <!-- Watch History & Favorites -->
     <string name="common_watch_on_youtube">Watch on YouTube</string>
     <string name="common_youtube_not_found">No full video found on YouTube</string>
-    <string name="common_add_to_favorites">Add to Favorites</string>
-    <string name="common_add_to_watchlist">Add to Watchlist</string>
-    <string name="common_mark_as_not_watched">Mark as not watched</string>
-    <string name="common_mark_as_watched">Mark as watched</string>
-    <string name="common_mark_previous_as_watched">Mark previous as watched</string>
-    <string name="common_remove_from_continue_watching">Remove from Continue Watching</string>
-    <string name="common_remove_from_favorites">Remove from Favorites</string>
-    <string name="common_remove_from_watchlist">Remove from Watchlist</string>
+    <string name="common_add_to_favorites">Mark as Favorite</string>
+    <string name="common_add_to_watchlist">Save for later</string>
+    <string name="common_mark_as_not_watched">Reset progress</string>
+    <string name="common_mark_as_watched">Already watched</string>
+    <string name="common_mark_previous_as_watched">Mark earlier episodes watched</string>
+    <string name="common_remove_from_continue_watching">Hide from Continue Watching</string>
+    <string name="common_remove_from_favorites">Remove Favorite</string>
+    <string name="common_remove_from_watchlist">Remove from Watch Later</string>
     <string name="watch_history_episodes_label">Episodes</string>
     <string name="watch_history_movies_label">Movies</string>
     <string name="watch_history_total_time_label">Total watch time</string>
@@ -290,7 +290,7 @@
     </plurals>
 
     <!-- Settings & Overlay Menu -->
-    <string name="common_open_details">Open details</string>
+    <string name="common_open_details">More info</string>
     <string name="overlay_menu_app_version">App version %1$s</string>
     <string name="overlay_menu_are_you_sure">Are you sure?</string>
     <string name="overlay_menu_autoplay_disabled">Disabled</string>
@@ -329,7 +329,7 @@
     <string name="overlay_menu_next_episode_settings">Next Episode Settings</string>
     <string name="overlay_menu_no">No</string>
     <string name="overlay_menu_preferred_quality">Preferred quality</string>
-    <string name="overlay_menu_content_rules">Content audio &amp; subtitle rules</string>
+    <string name="overlay_menu_content_rules">Audio &amp; Subtitles</string>
     <string name="content_category_kids">Kids &amp; family</string>
     <string name="content_category_anime">Anime</string>
     <string name="content_category_native_pl">Polish productions</string>
@@ -345,11 +345,11 @@
     <string name="player_menu_subtitle_style">Subtitle style</string>
     <string name="overlay_menu_watch_history">Watch history</string>
     <string name="overlay_menu_yes">Yes</string>
-    <string name="common_screensaver_settings">Screensaver settings</string>
+    <string name="common_screensaver_settings">Idle slideshow</string>
 
     <!-- Other -->
     <string name="common_notification_new_episode_title">New episode: %1$s</string>
-    <string name="player_lektor_timing">Voice-over timing</string>
+    <string name="player_lektor_timing">Voiceover sync</string>
     <string name="player_lektor_timing_earlier_1000">1 second earlier</string>
     <string name="player_lektor_timing_earlier_500">0.5 seconds earlier (default)</string>
     <string name="player_lektor_timing_on_time">With subtitles</string>
@@ -394,4 +394,15 @@
     <string name="player_lektor_test_voice">Test voice</string>
     <string name="player_lektor_advanced_settings">Advanced settings</string>
     <string name="player_lektor_other_voices">Other voices…</string>
+    <string name="overlay_menu_advanced">Advanced</string>
+    <string name="overlay_menu_foreign_preference">Foreign movies &amp; shows</string>
+    <string name="overlay_menu_per_category_rules">Per-category audio rules</string>
+    <string name="overlay_menu_autoplay_timing">Next episode popup timing</string>
+    <string name="player_lektor_speed_preset">Reading speed</string>
+    <string name="player_lektor_speed_normal">Normal</string>
+    <string name="player_lektor_speed_slower">Slower &amp; clearer</string>
+    <string name="player_lektor_speed_faster">Faster</string>
+    <string name="player_lektor_fine_tune">Fine-tune voiceover</string>
+    <string name="player_menu_more">More</string>
+    <string name="player_subtitles_sync_menu">Out of sync?</string>
 </resources>

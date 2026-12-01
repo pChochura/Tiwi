@@ -256,6 +256,76 @@ function categoryLabel(catKey) {
   }
 }
 
+const FOREIGN_CATEGORIES = [
+  ContentCategory.KIDS_FAMILY,
+  ContentCategory.ANIME,
+  ContentCategory.FOREIGN_MAINSTREAM,
+  ContentCategory.FOREIGN_WORLD,
+  ContentCategory.DOCUMENTARY,
+];
+
+function buildForeignPreferenceMenu(settings) {
+  const currentRule =
+    settings.contentRules?.[ContentCategory.FOREIGN_MAINSTREAM] ||
+    DEFAULT_CONTENT_RULES[ContentCategory.FOREIGN_MAINSTREAM];
+  const allowedModes = [
+    AudioPreferenceMode.LEKTOR_PREFERRED,
+    AudioPreferenceMode.DUBBING_PREFERRED,
+    AudioPreferenceMode.ORIGINAL_SUBTITLES,
+    AudioPreferenceMode.ORIGINAL_ONLY,
+  ];
+
+  return {
+    id: 'foreign_preference',
+    type: 'nested',
+    label: t('overlay_menu_foreign_preference'),
+    value: audioModeLabel(currentRule?.audioMode),
+    items: allowedModes.map((mode) => ({
+      id: `foreign_mode_${mode}`,
+      type: 'option',
+      label: audioModeLabel(mode),
+      isSelected: currentRule?.audioMode === mode,
+      onClick: ({ popBack }) => {
+        for (const catKey of FOREIGN_CATEGORIES) {
+          updateContentRule(catKey, { audioMode: mode });
+        }
+        popBack();
+      },
+    })),
+  };
+}
+
+function buildAutoPlayToggleMenu(settings) {
+  return {
+    id: 'auto_play_next',
+    type: 'nested',
+    label: t('overlay_menu_autoplay_next'),
+    value: settings.autoPlayNext ? t('overlay_menu_autoplay_enabled') : t('overlay_menu_autoplay_disabled'),
+    items: [
+      {
+        id: 'autoplay_on',
+        type: 'option',
+        label: t('overlay_menu_autoplay_enabled'),
+        isSelected: Boolean(settings.autoPlayNext),
+        onClick: ({ popBack }) => {
+          updateSetting('autoPlayNext', true);
+          popBack();
+        },
+      },
+      {
+        id: 'autoplay_off',
+        type: 'option',
+        label: t('overlay_menu_autoplay_disabled'),
+        isSelected: !settings.autoPlayNext,
+        onClick: ({ popBack }) => {
+          updateSetting('autoPlayNext', false);
+          popBack();
+        },
+      },
+    ],
+  };
+}
+
 function buildContentRulesMenu(settings) {
   const categories = [
     ContentCategory.KIDS_FAMILY,
@@ -276,7 +346,7 @@ function buildContentRulesMenu(settings) {
   return {
     id: 'content_rules_menu',
     type: 'nested',
-    label: t('overlay_menu_content_rules'),
+    label: t('overlay_menu_per_category_rules'),
     items: categories.map((catKey) => {
       const rule = settings.contentRules?.[catKey] || DEFAULT_CONTENT_RULES[catKey];
       return {
@@ -437,12 +507,7 @@ export function buildAppSettingsMenu({
   else if (syncStatus?.state === 'success') syncLabel = t('overlay_menu_synced_just_now');
   else if (syncStatus?.state === 'error') syncLabel = t('overlay_menu_sync_error');
 
-  const items = [
-    {
-      id: 'playback_header',
-      type: 'header',
-      label: t('overlay_menu_header_playback'),
-    },
+  const advancedItems = [
     {
       id: 'preferred_quality',
       type: 'nested',
@@ -460,13 +525,27 @@ export function buildAppSettingsMenu({
       })),
     },
     buildContentRulesMenu(settings),
-    buildAutoPlayMenu(settings),
+    {
+      ...buildAutoPlayMenu(settings),
+      label: t('overlay_menu_autoplay_timing'),
+    },
+    buildScreensaverMenu(settings),
+  ];
+
+  const items = [
+    {
+      id: 'playback_header',
+      type: 'header',
+      label: t('overlay_menu_header_playback'),
+    },
+    buildForeignPreferenceMenu(settings),
     buildLektorSettingsMenu({
       settings,
       systemVoices,
       onRefreshSystemVoices,
       onToast,
     }),
+    buildAutoPlayToggleMenu(settings),
     {
       id: 'library_header',
       type: 'header',
@@ -496,7 +575,12 @@ export function buildAppSettingsMenu({
       label: t('overlay_menu_header_other'),
     },
     buildLanguageMenu(settings),
-    buildScreensaverMenu(settings),
+    {
+      id: 'advanced_settings',
+      type: 'nested',
+      label: t('overlay_menu_advanced'),
+      items: advancedItems,
+    },
   ];
 
   if (session?.isLoggedIn) {
@@ -571,7 +655,7 @@ export function buildAppSettingsMenu({
   items.push({
     id: 'footer_version',
     type: 'footer',
-    label: t('overlay_menu_app_version', '2.58 (web)'),
+    label: t('overlay_menu_app_version', '2.59 (web)'),
   });
 
   return {

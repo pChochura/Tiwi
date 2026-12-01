@@ -71,6 +71,7 @@ private val dataModule = module {
     singleOf(::ProgressManager)
     singleOf(::TvRecommendationManager)
     singleOf(::SyncManager)
+    single { AppUpdateHelper(androidContext()) }
     single {
         RemoteDeviceManager(
             context = androidContext(),

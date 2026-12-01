@@ -45,6 +45,8 @@ internal fun AppOverlayMenu(
     isLektorModelExtracting: Boolean,
     systemVoices: SystemVoiceList,
     contentRules: ContentRulesPreferences = ContentRulesPreferences(),
+    isUpdateAvailable: Boolean = false,
+    onUpdateClicked: () -> Unit = {},
     onContentRuleChanged: (ContentCategory, ContentRule) -> Unit = { _, _ -> },
     onDismissRequest: () -> Unit,
     onInitialAppearanceTypeToggled: (NextEpisodeAppearance) -> Unit,
@@ -79,6 +81,16 @@ internal fun AppOverlayMenu(
     onFavoritesClicked: TiwiOverlayClickScope.() -> Unit,
 ) {
     val items = mutableListOf<TiwiOverlayMenuItem>()
+
+    if (isUpdateAvailable) {
+        items.add(
+            TiwiOverlayMenuItem.Button(
+                id = "app_update",
+                label = TextValue.StringResource(R.string.overlay_menu_update_available),
+                onClick = { onUpdateClicked() },
+            ),
+        )
+    }
 
     items.addAll(
         getPlaybackSettings(

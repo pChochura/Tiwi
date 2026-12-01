@@ -300,6 +300,11 @@
     <!-- Settings & Overlay Menu -->
     <string name="common_open_details">Więcej informacji</string>
     <string name="overlay_menu_app_version">Wersja aplikacji %1$s</string>
+    <string name="overlay_menu_update_available">Dostępna aktualizacja</string>
+    <string name="app_update_title">Dostępna aktualizacja</string>
+    <string name="app_update_message">Nowa wersja aplikacji Tiwi jest dostępna w Google Play. Zaktualizuj teraz, aby otrzymać najnowsze poprawki i ulepszenia.</string>
+    <string name="app_update_action_update">Aktualizuj</string>
+    <string name="app_update_action_later">Później</string>
     <string name="overlay_menu_are_you_sure">Czy na pewno?</string>
     <string name="overlay_menu_autoplay_disabled">Wyłączone</string>
     <string name="overlay_menu_autoplay_enabled">Włączone</string>

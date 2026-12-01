@@ -30,6 +30,7 @@ import kotlin.time.Duration.Companion.milliseconds
 internal fun TiwiApp(
     viewModel: MainViewModel,
     activity: MainActivity,
+    onTriggerAppUpdate: () -> Unit = {},
 ) {
     val backStack = viewModel.backStack
     val currentRoute = backStack.lastOrNull()
@@ -68,6 +69,8 @@ internal fun TiwiApp(
     val isScreensaverEnabled by viewModel.isScreensaverEnabled.collectAsStateWithLifecycle()
     val screensaverInactivityTime by viewModel.screensaverInactivityTime.collectAsStateWithLifecycle()
     val screensaverSlideDuration by viewModel.screensaverSlideDuration.collectAsStateWithLifecycle()
+    val isUpdateAvailable by viewModel.isUpdateAvailable.collectAsStateWithLifecycle()
+    val shouldShowUpdatePopup by viewModel.shouldShowUpdatePopup.collectAsStateWithLifecycle()
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         showScreensaver = false
@@ -200,6 +203,11 @@ internal fun TiwiApp(
             isLektorModelExtracting = isLektorModelExtracting,
             systemVoices = systemVoices,
             contentRules = contentRules,
+            isUpdateAvailable = isUpdateAvailable,
+            onUpdateClicked = {
+                viewModel.setShowSettingsOverlay(false)
+                onTriggerAppUpdate()
+            },
             onContentRuleChanged = viewModel::setContentRule,
             onDismissRequest = { viewModel.setShowSettingsOverlay(false) },
             onScreensaverEnabledToggled = viewModel::onScreensaverEnabledToggled,
@@ -243,10 +251,18 @@ internal fun TiwiApp(
             },
         )
     }
+
+    if (shouldShowUpdatePopup && !isPlayingLocal.value && !showScreensaver && !showSettingsOverlay) {
+        AppUpdateDialog(
+            onUpdateClick = onTriggerAppUpdate,
+            onLaterClick = viewModel::dismissUpdatePopup,
+        )
+    }
 }
 
 @Composable
 internal fun FilmanApp(
     viewModel: MainViewModel,
     activity: MainActivity,
-) = TiwiApp(viewModel, activity)
+    onTriggerAppUpdate: () -> Unit = {},
+) = TiwiApp(viewModel, activity, onTriggerAppUpdate)

@@ -9,6 +9,8 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import com.google.android.play.core.install.model.ActivityResult as PlayActivityResult
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -43,6 +45,13 @@ class MainActivity : ComponentActivity() {
 
     private val _lastInteractionTime = MutableStateFlow(System.currentTimeMillis())
     val lastInteractionTime = _lastInteractionTime.asStateFlow()
+
+    private val appUpdateLauncher =
+        registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+            if (result.resultCode == PlayActivityResult.RESULT_IN_APP_UPDATE_FAILED) {
+                viewModel.openPlayStore()
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -97,7 +106,13 @@ class MainActivity : ComponentActivity() {
                 TiwiTheme {
                     Surface(modifier = Modifier.fillMaxSize()) {
                         Box(modifier = Modifier.fillMaxSize()) {
-                            TiwiApp(viewModel = viewModel, activity = this@MainActivity)
+                            TiwiApp(
+                                viewModel = viewModel,
+                                activity = this@MainActivity,
+                                onTriggerAppUpdate = {
+                                    viewModel.triggerAppUpdate(this@MainActivity, appUpdateLauncher)
+                                },
+                            )
                             toastMessage?.let { message ->
                                 TiwiToast(
                                     message = message,
@@ -128,6 +143,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         resetInteractionTime()
         viewModel.onResume()
+        viewModel.checkForAppUpdate(this, appUpdateLauncher)
     }
 
     @SuppressLint("RestrictedApi")

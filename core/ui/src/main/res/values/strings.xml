@@ -292,6 +292,11 @@
     <!-- Settings & Overlay Menu -->
     <string name="common_open_details">More info</string>
     <string name="overlay_menu_app_version">App version %1$s</string>
+    <string name="overlay_menu_update_available">Update available</string>
+    <string name="app_update_title">Update available</string>
+    <string name="app_update_message">A new version of Tiwi is available on Google Play. Update now to get the latest fixes and improvements.</string>
+    <string name="app_update_action_update">Update now</string>
+    <string name="app_update_action_later">Later</string>
     <string name="overlay_menu_are_you_sure">Are you sure?</string>
     <string name="overlay_menu_autoplay_disabled">Disabled</string>
     <string name="overlay_menu_autoplay_enabled">Enabled</string>

@@ -16,8 +16,8 @@ android {
         applicationId = "com.pointlessapps.filman"
         minSdk = 24
         targetSdk = 37
-        versionCode = 128
-        versionName = "2.59"
+        versionCode = 129
+        versionName = "2.60"
 
         ndk {
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86_64"))
@@ -142,6 +142,7 @@ dependencies {
     implementation(libs.newpipe.extractor)
     implementation(libs.zxing.core)
     implementation(libs.sentry.android)
+    implementation(libs.play.app.update.ktx)
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
     testImplementation(libs.turbine)

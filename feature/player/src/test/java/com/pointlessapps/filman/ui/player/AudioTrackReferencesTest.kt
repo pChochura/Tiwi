@@ -59,4 +59,22 @@ class AudioTrackReferencesTest {
         assertEquals("1:0", (events.last() as PlayerEvent.SelectAudioTrack).trackId)
         assertSame(second, references.single { it.id == (events.last() as PlayerEvent.SelectAudioTrack).trackId }.group)
     }
+
+    @Test
+    fun `resolvePlaybackHeaders injects default user agent only when absent`() {
+        val defaultUa = "Tiwi/2.53 (Linux;Android 12) AndroidXMedia3/1.11.1"
+        assertEquals(
+            mapOf("User-Agent" to defaultUa),
+            resolvePlaybackHeaders(emptyMap(), defaultUa),
+        )
+        assertEquals(
+            mapOf("Referer" to "https://player.vidzee.wtf/", "User-Agent" to defaultUa),
+            resolvePlaybackHeaders(mapOf("Referer" to "https://player.vidzee.wtf/"), defaultUa),
+        )
+        val customHeaders = mapOf("user-agent" to "CustomUA/1.0", "Referer" to "https://example.test/")
+        assertEquals(
+            customHeaders,
+            resolvePlaybackHeaders(customHeaders, defaultUa),
+        )
+    }
 }

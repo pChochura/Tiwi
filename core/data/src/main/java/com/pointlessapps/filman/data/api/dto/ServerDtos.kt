@@ -85,6 +85,7 @@ data class Episode(
     val name: String,
     val episodeNumber: Int,
     val seasonNumber: Int,
+    val runtime: Int? = null,
 )
 
 @Serializable

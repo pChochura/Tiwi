@@ -56,10 +56,16 @@ internal fun TvShow.toDetailedMedia(ref: MediaRef): DetailedMedia {
     }
 
     var currentEpisodeTitle: String? = null
+    var currentEpisodeRuntime: Int? = null
     var nextEpisodeUrl: String? = null
     var prevEpisodeUrl: String? = null
 
     if (season != null && episode != null) {
+        currentEpisodeRuntime = seasons
+            .firstOrNull { it.seasonNumber == season }
+            ?.episodes
+            ?.firstOrNull { it.episodeNumber == episode }
+            ?.runtime
         val seasonIndex = mappedSeasons.indexOfFirst { s ->
             s.episodes.any { it.url.startsWith("show_${id}_${season}_") }
         }
@@ -122,8 +128,9 @@ internal fun TvShow.toDetailedMedia(ref: MediaRef): DetailedMedia {
         metaInfo = MediaMetadata(
             year = firstAirDate?.take(4)?.toIntOrNull(),
             views = null,
-            duration = duration?.let { Duration.parseIsoString("PT${it}M") },
+            duration = (currentEpisodeRuntime ?: duration)?.let { Duration.parseIsoString("PT${it}M") },
             countries = countries,
+            isEstimatedDuration = ref.isEpisode && currentEpisodeRuntime == null,
         ),
         similarMovies = similar.filter { !it.posterPath.isNullOrBlank() }.map { it.toMovieItem() },
         recommendations = recommendations.filter { !it.posterPath.isNullOrBlank() }.map { it.toMovieItem() },

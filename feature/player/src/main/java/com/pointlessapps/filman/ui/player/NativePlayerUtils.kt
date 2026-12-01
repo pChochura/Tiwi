@@ -52,11 +52,20 @@ import androidx.media3.ui.SubtitleView
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.model.SubtitleStylePreferences
 import com.pointlessapps.filman.data.api.extractors.Subtitle
-import com.pointlessapps.filman.config.PLAYER_USER_AGENT
 import kotlinx.coroutines.delay
 import java.lang.ref.WeakReference
 import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
+
+internal fun resolvePlaybackHeaders(
+    headers: Map<String, String>,
+    defaultUserAgent: String,
+): Map<String, String> {
+    if (headers.keys.any { it.equals("User-Agent", ignoreCase = true) }) {
+        return headers
+    }
+    return headers + ("User-Agent" to defaultUserAgent)
+}
 
 @OptIn(UnstableApi::class)
 internal fun inferVideoMimeType(url: String): String? {

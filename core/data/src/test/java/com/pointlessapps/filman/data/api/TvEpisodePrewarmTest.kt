@@ -81,4 +81,44 @@ class TvEpisodePrewarmTest {
             server.shutdown()
         }
     }
+
+    @Test
+    fun `episode metadata prefers episode runtime and marks series fallback as estimated`() = runBlocking {
+        val server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                return if (request.path!!.contains("/season/")) {
+                    MockResponse().setBody(
+                        """{"name":"Season 1","episodes":[{"id":10,"name":"Celebration","episode_number":1,"runtime":62},{"id":11,"name":"Episode 2","episode_number":2}]}""",
+                    )
+                } else {
+                    MockResponse().setBody(
+                        """{"id":76331,"name":"Succession","original_name":"Succession","first_air_date":"2018-06-03","episode_run_time":[],"last_episode_to_air":{"runtime":89},"seasons":[{"season_number":1}]}""",
+                    )
+                }
+            }
+        }
+        server.start()
+        try {
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                val original = chain.request()
+                val destination = server.url(original.url.encodedPath).newBuilder()
+                    .encodedQuery(original.url.encodedQuery)
+                    .build()
+                chain.proceed(original.newBuilder().url(destination).build())
+            }.build()
+            val extractor = mockk<StreamApiLinkSource>(relaxed = true)
+            val repository = TiwiRepository(TmdbApiClient(client), extractor)
+
+            val ep1 = repository.getMediaDetails("show_76331_1_1")
+            val ep2 = repository.getMediaDetails("show_76331_1_2")
+
+            assertEquals(62L, ep1?.metaInfo?.duration?.inWholeMinutes)
+            assertEquals(false, ep1?.metaInfo?.isEstimatedDuration)
+            assertEquals(89L, ep2?.metaInfo?.duration?.inWholeMinutes)
+            assertEquals(true, ep2?.metaInfo?.isEstimatedDuration)
+        } finally {
+            server.shutdown()
+        }
+    }
 }

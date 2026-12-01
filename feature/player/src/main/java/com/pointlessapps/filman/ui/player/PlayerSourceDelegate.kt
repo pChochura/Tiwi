@@ -279,23 +279,44 @@ internal class PlayerSourceDelegate(
                     ) { linksResponse ->
                         val newSources = videoUrlResolver.sortVideos(linksResponse.links.toExtractedVideos(), detailedMedia = detailedMedia)
                         val isStillFetching = linksResponse.status != "READY" && linksResponse.status != "ERROR"
-                        val currentVideoUrl = stateProvider().videoUrl
+                        val currentState = stateProvider()
+                        val currentVideoUrl = currentState.videoUrl
                         val currentVideo = newSources.find { it.url == currentVideoUrl }
                         val bestSource = videoUrlResolver.findBest(newSources, targetSettings = targetSettingsWithRule)
                             ?: newSources.firstOrNull()
-                        if (currentVideo != null && !VideoUrlResolver.isPolishSource(currentVideo) &&
+                        val nextUntried = newSources.firstOrNull { it.url !in currentState.failedUrls }
+                        updateState { it.copy(alternativeSources = newSources, isFetchingMoreSources = isStillFetching) }
+                        if ((currentVideoUrl == null || currentVideoUrl in currentState.failedUrls) && nextUntried != null) {
+                            changeVideoSource(nextUntried)
+                            updateState { it.copy(shared = it.shared.copy(isLoading = false)) }
+                        } else if (currentVideo != null && !VideoUrlResolver.isPolishSource(currentVideo) &&
                             bestSource != null && VideoUrlResolver.isPolishSource(bestSource) &&
-                            stateProvider().currentPositionMs < 10_000L
+                            currentState.currentPositionMs < 10_000L
                         ) {
                             changeVideoSource(bestSource)
                         }
-                        updateState { it.copy(alternativeSources = newSources, isFetchingMoreSources = isStillFetching) }
                         if (stateProvider().shared.overlayMenuData != null) {
                             refreshOverlayMenu()
                         }
                     }
                 } finally {
-                    updateState { it.copy(isFetchingMoreSources = false) }
+                    val endState = stateProvider()
+                    val activeUrl = endState.videoUrl
+                    val exhausted = (activeUrl == null || activeUrl in endState.failedUrls) &&
+                        endState.alternativeSources.none { it.url !in endState.failedUrls }
+                    updateState {
+                        it.copy(
+                            isFetchingMoreSources = false,
+                            shared = if (exhausted && it.shared.errorMessage == null) {
+                                it.shared.copy(
+                                    isLoading = false,
+                                    errorMessage = TextValue.StringResource(R.string.player_all_sources_failed),
+                                )
+                            } else {
+                                it.shared.copy(isLoading = false)
+                            },
+                        )
+                    }
                     if (stateProvider().shared.overlayMenuData != null) {
                         refreshOverlayMenu()
                     }
@@ -510,10 +531,20 @@ internal class PlayerSourceDelegate(
         val nextSource = orderedAlternatives.firstOrNull { it.url !in newFailedUrls }
         if (nextSource != null) {
             changeVideoSource(nextSource)
+        } else if (currentState.isFetchingMoreSources) {
+            updateState {
+                it.copy(
+                    shared = it.shared.copy(
+                        isLoading = true,
+                        errorMessage = null,
+                    ),
+                )
+            }
         } else {
             updateState {
                 it.copy(
                     shared = it.shared.copy(
+                        isLoading = false,
                         errorMessage = TextValue.StringResource(R.string.player_all_sources_failed),
                     ),
                 )
@@ -528,15 +559,17 @@ internal class PlayerSourceDelegate(
         if (streamDurationMs <= 0 || streamDurationMs == androidx.media3.common.C.TIME_UNSET) return true
         val currentState = stateProvider()
         if (currentState.detailedMedia?.baseItem?.isTrailer == true) return true
-        val expectedDuration = currentState.detailedMedia?.metaInfo?.duration ?: return true
+        val metaInfo = currentState.detailedMedia?.metaInfo ?: return true
+        val expectedDuration = metaInfo.duration ?: return true
         val expectedMs = expectedDuration.inWholeMilliseconds
         if (expectedMs <= 0) return true
 
         val isTrailer = streamDurationMs < 5 * 60_000L && expectedMs > 15 * 60_000L
         val diff = kotlin.math.abs(streamDurationMs - expectedMs)
         val maxAllowedDiff = maxOf(15 * 60_000L, (expectedMs * 0.25).toLong())
+        val isMismatch = !metaInfo.isEstimatedDuration && diff > maxAllowedDiff
 
-        if (isTrailer || diff > maxAllowedDiff) {
+        if (isTrailer || isMismatch) {
             handlePlayerError()
             return false
         }

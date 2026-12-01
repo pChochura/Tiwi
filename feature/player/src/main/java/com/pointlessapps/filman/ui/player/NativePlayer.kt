@@ -30,6 +30,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -39,7 +40,6 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
-import com.pointlessapps.filman.config.PLAYER_USER_AGENT
 import com.pointlessapps.filman.data.api.createOkHttpClient
 import com.pointlessapps.filman.data.api.extractors.Subtitle
 import com.pointlessapps.filman.data.model.SubtitleStylePreferences
@@ -176,8 +176,11 @@ fun Player(
         }
     }
 
+    val defaultUserAgent = remember(context) {
+        Util.getUserAgent(context, "Tiwi")
+    }
     val dataSourceFactory = remember {
-        OkHttpDataSource.Factory(createOkHttpClient()).setUserAgent(PLAYER_USER_AGENT)
+        OkHttpDataSource.Factory(createOkHttpClient()).setUserAgent(null)
     }
 
     val subtitleTextColor = MaterialTheme.colorScheme.background.toArgb()
@@ -241,7 +244,9 @@ fun Player(
                     ),
                 )
 
-                dataSourceFactory.setDefaultRequestProperties(headers)
+                dataSourceFactory.setDefaultRequestProperties(
+                    resolvePlaybackHeaders(headers, defaultUserAgent),
+                )
                 val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
                 val audioAttributes = AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -337,7 +342,9 @@ fun Player(
                     if (currentUri == videoUrl) currentPlayer.currentPosition else startPositionMs
                 val playWhenReady = currentPlayer.playWhenReady
 
-                dataSourceFactory.setDefaultRequestProperties(headers)
+                dataSourceFactory.setDefaultRequestProperties(
+                    resolvePlaybackHeaders(headers, defaultUserAgent),
+                )
                 val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
 
                 currentPlayer.stop()

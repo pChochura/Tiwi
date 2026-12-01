@@ -11,4 +11,5 @@ data class MediaMetadata(
     val views: Int? = null,
     val duration: Duration? = null,
     val countries: List<String> = emptyList(),
+    val isEstimatedDuration: Boolean = false,
 )

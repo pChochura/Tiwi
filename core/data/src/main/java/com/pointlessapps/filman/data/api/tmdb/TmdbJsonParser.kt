@@ -68,7 +68,8 @@ internal fun JsonObject.parseSeason(seasonNumber: Int): Season {
         val epId = epObj["id"]?.jsonPrimitive?.content?.toIntOrNull() ?: return@mapNotNull null
         val epName = epObj["name"]?.jsonPrimitive?.content ?: "Episode"
         val epNum = epObj["episode_number"]?.jsonPrimitive?.content?.toIntOrNull() ?: 1
-        Episode(id = epId, name = epName, episodeNumber = epNum, seasonNumber = seasonNumber)
+        val epRuntime = epObj["runtime"]?.jsonPrimitive?.content?.toIntOrNull()?.takeIf { it > 0 }
+        Episode(id = epId, name = epName, episodeNumber = epNum, seasonNumber = seasonNumber, runtime = epRuntime)
     }
     return Season(name = seasonName, seasonNumber = seasonNumber, episodes = episodes)
 }

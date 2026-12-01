@@ -733,4 +733,83 @@ class PlayerViewModelTest {
         org.junit.Assert.assertNotNull(refreshedMenu)
         assertEquals("menu_subtitles", refreshedMenu?.initialMenuId)
     }
+
+    @Test
+    fun `estimated series duration accepts episode length and still rejects trailers`() = runTest {
+        val url = "show_76331_1_1"
+        val episode = MovieItem(url = url, titlePl = "Succession", posterUrl = "", isTvShow = true)
+        val details = DetailedMedia(
+            baseItem = episode,
+            metaInfo = com.pointlessapps.filman.data.model.MediaMetadata(
+                duration = kotlin.time.Duration.parse("89m"),
+                isEstimatedDuration = true,
+            ),
+        )
+        val valid = ExtractedVideo(url = "https://febbox.example/ep1.mp4", sourceWebsite = "stream_api")
+        val fallback = ExtractedVideo(url = "https://fallback.example/ep1.mp4", sourceWebsite = "stream_api")
+        coEvery { progressManager.getProgressForUrlWhenLoaded(url) } returns null
+        coEvery { repository.getMediaDetails(url) } returns details
+        coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(valid, fallback)
+        every { videoUrlResolver.findBest(any(), any()) } returns valid
+        coEvery { repository.getLinks(url, true, any()) } returns null
+
+        val viewModel = createViewModel()
+        viewModel.onEvent(PlayerEvent.LoadDetails(url))
+        testScheduler.runCurrent()
+
+        // 61-minute episode stream against 89-minute estimated finale runtime must NOT be rejected
+        viewModel.onEvent(PlayerEvent.DurationProvided(61 * 60_000L))
+        testScheduler.runCurrent()
+        assertEquals(61 * 60_000L, viewModel.state.value.duration)
+        assertEquals(valid.url, viewModel.state.value.videoUrl)
+
+        // 90-second trailer against >15 min show must still be rejected
+        viewModel.onEvent(PlayerEvent.DurationProvided(90_000L))
+        testScheduler.runCurrent()
+        assertEquals(fallback.url, viewModel.state.value.videoUrl)
+    }
+
+    @Test
+    fun `player error during background fetching stays loading and switches when new source arrives`() = runTest {
+        val url = "show_76331_1_1"
+        val episode = MovieItem(url = url, titlePl = "Succession", posterUrl = "", isTvShow = true)
+        val details = DetailedMedia(baseItem = episode)
+        val first = ExtractedVideo(url = "https://vidlink.example/1.mp4", sourceWebsite = "stream_api")
+        val second = ExtractedVideo(url = "https://febbox.example/2.mp4", sourceWebsite = "stream_api")
+        val pollGate = CompletableDeferred<Unit>()
+        coEvery { progressManager.getProgressForUrlWhenLoaded(url) } returns null
+        coEvery { repository.getMediaDetails(url) } returns details
+        coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(first)
+        every { videoUrlResolver.findBest(any(), any()) } answers {
+            firstArg<List<ExtractedVideo>>().firstOrNull()
+        }
+        every { videoUrlResolver.sortVideos(any(), any()) } answers { firstArg() }
+        coEvery { repository.getLinks(url, true, any()) } coAnswers {
+            pollGate.await()
+            com.pointlessapps.filman.data.api.dto.LinksResponse(
+                status = "READY",
+                links = listOf(
+                    com.pointlessapps.filman.data.api.dto.VideoLink(url = first.url, sourceWebsite = "stream_api"),
+                    com.pointlessapps.filman.data.api.dto.VideoLink(url = second.url, sourceWebsite = "stream_api"),
+                ),
+            )
+        }
+
+        val viewModel = createViewModel()
+        viewModel.onEvent(PlayerEvent.LoadDetails(url))
+        testScheduler.runCurrent()
+        assertEquals(first.url, viewModel.state.value.videoUrl)
+        assertTrue(viewModel.state.value.isFetchingMoreSources)
+
+        viewModel.onEvent(PlayerEvent.PlayerError)
+        testScheduler.runCurrent()
+        assertNull(viewModel.state.value.shared.errorMessage)
+        assertTrue(viewModel.state.value.shared.isLoading)
+
+        pollGate.complete(Unit)
+        testScheduler.runCurrent()
+        assertEquals(second.url, viewModel.state.value.videoUrl)
+        assertEquals(false, viewModel.state.value.shared.isLoading)
+        assertNull(viewModel.state.value.shared.errorMessage)
+    }
 }

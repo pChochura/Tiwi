@@ -98,6 +98,18 @@ test('groupLektorSentences ignores cues that reduce to blank or whitespace', () 
   assert.equal(grouped[0].text, 'Dzień dobry.');
 });
 
+test('groupLektorSentences ignores punctuation-only ellipsis cues so following dialogue keeps its own startMs', () => {
+  const cues = [
+    { index: 1, startMs: 10000, endMs: 12000, durationMs: 2000, text: '...' },
+    { index: 2, startMs: 12000, endMs: 14000, durationMs: 2000, text: '…' },
+    { index: 3, startMs: 14000, endMs: 17000, durationMs: 3000, text: 'Przepraszam.' },
+  ];
+  const grouped = groupLektorSentences(cues);
+  assert.equal(grouped.length, 1);
+  assert.equal(grouped[0].startMs, 14000);
+  assert.equal(grouped[0].text, 'Przepraszam.');
+});
+
 test('synthesizeEdgeTts resolves blank or empty subtitle text with empty buffer without error', async () => {
   const res1 = await synthesizeEdgeTts({ text: '' });
   assert.equal(res1.audio.length, 0);

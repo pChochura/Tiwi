@@ -29,6 +29,7 @@ internal object LektorSentenceGrouper {
     private val joinSkipPunctuation = setOf(',', ';', ':', '…', '.', '!', '?', '—')
     private val trailingEllipsisRegex = Regex("(?:\\.{3}|…)\\s*$")
     private val leadingEllipsisRegex = Regex("^\\s*(?:\\.{3}|…)\\s*")
+    private val speakableContentRegex = Regex("[\\p{L}\\p{N}]")
 
     private val TRAILING_NO_COMMA_WORDS = setOf(
         "w", "we", "z", "ze", "do", "na", "po", "od", "o", "u", "ku", "za",
@@ -91,7 +92,7 @@ internal object LektorSentenceGrouper {
         for (cue in rawCues) {
             val normalized = PolishTextNormalizer.normalizeWithMetadata(cue.text, options)
             val normalizedText = prepareCueText(normalized.text, isNeural)
-            if (normalizedText.isBlank()) {
+            if (normalizedText.isBlank() || !speakableContentRegex.containsMatchIn(normalizedText)) {
                 acc.flushTo(result)
                 continue
             }

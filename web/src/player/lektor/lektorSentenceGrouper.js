@@ -17,6 +17,7 @@ const PAUSE_COMMA_MIN_GAP_MS = 350;
 const HESITATION_BREAK_MIN_GAP_MS = 450;
 
 const LEADING_FORMATTING = /^(?:\s|<[^>]*>|\{[^}]*\})*/;
+const SPEAKABLE_CONTENT = /[\p{L}\p{N}]/u;
 const CLOSING_PUNCT = new Set(['"', "'", '”', '’', ')', ']', '»']);
 const OPENING_PUNCT = new Set(['"', "'", '„', '“', '(', '[', '«']);
 const JOIN_SKIP_PUNCT = new Set([',', ';', ':', '…', '.', '!', '?', '—']);
@@ -195,7 +196,7 @@ export function groupLektorSentences(
   for (const cue of rawCues) {
     const normalized = normalizePolishWithMetadata(cue.text, options);
     const normalizedText = prepareCueText(normalized.text, isNeural);
-    if (!normalizedText) {
+    if (!normalizedText || !SPEAKABLE_CONTENT.test(normalizedText)) {
       flush();
       continue;
     }

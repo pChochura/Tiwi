@@ -207,4 +207,16 @@ class LektorSentenceGrouperTest {
         )
         assertEquals(listOf("Dzień dobry."), result.map { it.text })
     }
+
+    @Test
+    fun `ignores punctuation-only ellipsis cues so following dialogue keeps its own startMs`() {
+        val result = LektorSentenceGrouper.group(
+            listOf(
+                cue(1, 10_000, 12_000, "..."),
+                cue(2, 12_000, 14_000, "…"),
+                cue(3, 14_000, 17_000, "Przepraszam."),
+            ),
+        )
+        assertEquals(listOf(cue(1, 14_000, 17_000, "Przepraszam.")), result)
+    }
 }

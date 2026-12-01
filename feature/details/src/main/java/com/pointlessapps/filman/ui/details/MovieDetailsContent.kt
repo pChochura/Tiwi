@@ -105,7 +105,13 @@ internal fun MovieDetailsContent(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .focusRequester(contentFocusRequester),
+                    .then(
+                        if (state.errorMessage != null || state.mediaDetails == null) {
+                            Modifier.focusRequester(contentFocusRequester)
+                        } else {
+                            Modifier
+                        },
+                    ),
         ) {
             errorSection(
                 errorMessage = state.errorMessage,
@@ -158,6 +164,7 @@ is WatchButtonState.Unavailable -> {
                 detailedMedia = state.mediaDetails,
                 watchButtonText = watchButtonText,
                 isWatchButtonEnabled = state.watchButtonState !is WatchButtonState.Unavailable && state.watchButtonState !is WatchButtonState.Loading,
+                watchButtonFocusRequester = contentFocusRequester,
                 trailerUrl = state.trailerUrl,
                 onWatchClicked = {
                     val prefix = "${FEATURED.prefix}watch_button"

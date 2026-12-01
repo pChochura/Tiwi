@@ -34,9 +34,12 @@ fun CollapsibleDescription(
     modifier: Modifier = Modifier,
     resetKey: Any? = description,
     textColor: Color = MaterialTheme.colorScheme.onBackground,
+    expanded: Boolean? = null,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
 ) {
     val text = description?.takeIf { it.isNotEmpty() } ?: return
-    var showWholeDescription by rememberSaveable(resetKey) { mutableStateOf(false) }
+    var internalExpanded by rememberSaveable(resetKey) { mutableStateOf(false) }
+    val showWholeDescription = expanded ?: internalExpanded
 
     Surface(
         modifier =
@@ -49,7 +52,14 @@ fun CollapsibleDescription(
                     borderWidth = 1.dp,
                     borderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
                 ).padding(MaterialTheme.spacing.small),
-        onClick = { showWholeDescription = !showWholeDescription },
+        onClick = {
+            val next = !showWholeDescription
+            if (onExpandedChange != null) {
+                onExpandedChange(next)
+            } else {
+                internalExpanded = next
+            }
+        },
         colors =
             ClickableSurfaceDefaults.colors(
                 containerColor = Color.Transparent,
@@ -86,7 +96,7 @@ fun CollapsibleDescription(
                         },
                     ),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
     }

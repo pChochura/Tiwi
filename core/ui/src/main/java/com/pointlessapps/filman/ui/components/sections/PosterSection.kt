@@ -16,8 +16,12 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -58,6 +62,7 @@ fun LazyGridScope.posterSection(
     onWatchTrailerClicked: (String) -> Unit,
     onMoreOptionsClicked: () -> Unit,
     paddingValues: PaddingValues,
+    watchButtonFocusRequester: FocusRequester? = null,
 ) {
     if (detailedMedia == null) return
 
@@ -71,6 +76,7 @@ fun LazyGridScope.posterSection(
             watchButtonText = watchButtonText,
             isWatchButtonEnabled = isWatchButtonEnabled,
             trailerUrl = trailerUrl,
+            watchButtonFocusRequester = watchButtonFocusRequester,
             onWatchClicked = onWatchClicked,
             onWatchTrailerClicked = onWatchTrailerClicked,
             onMoreOptionsClicked = onMoreOptionsClicked,
@@ -85,6 +91,7 @@ private fun PosterSectionContent(
     watchButtonText: String,
     isWatchButtonEnabled: Boolean,
     trailerUrl: String?,
+    watchButtonFocusRequester: FocusRequester?,
     onWatchClicked: () -> Unit,
     onWatchTrailerClicked: (String) -> Unit,
     onMoreOptionsClicked: () -> Unit,
@@ -93,7 +100,9 @@ private fun PosterSectionContent(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
-    val watchButtonFocusRequester = remember { FocusRequester() }
+    val resolvedWatchButtonFocusRequester = watchButtonFocusRequester ?: remember { FocusRequester() }
+    var hadFocus by remember { mutableStateOf(false) }
+    var isDescriptionExpanded by rememberSaveable(detailedMedia.baseItem.url) { mutableStateOf(false) }
 
     Box(
         modifier =
@@ -105,14 +114,16 @@ private fun PosterSectionContent(
                 .focusGroup()
                 .sectionFocusRestorer(
                     sectionKeyPrefix = FEATURED.prefix,
-                    defaultFallback = watchButtonFocusRequester,
+                    defaultFallback = resolvedWatchButtonFocusRequester,
                 )
                 .onFocusChanged {
-                    if (it.hasFocus) {
+                    val hasFocus = it.hasFocus
+                    if (hasFocus && !hadFocus && !isDescriptionExpanded) {
                         coroutineScope.launch {
                             bringIntoViewRequester.bringIntoView()
                         }
                     }
+                    hadFocus = hasFocus
                 },
     ) {
         AsyncImage(
@@ -136,7 +147,9 @@ private fun PosterSectionContent(
             watchButtonText = watchButtonText,
             isWatchButtonEnabled = isWatchButtonEnabled,
             trailerUrl = trailerUrl,
-            watchButtonFocusRequester = watchButtonFocusRequester,
+            watchButtonFocusRequester = resolvedWatchButtonFocusRequester,
+            isDescriptionExpanded = isDescriptionExpanded,
+            onDescriptionExpandedChange = { isDescriptionExpanded = it },
             onWatchClicked = onWatchClicked,
             onWatchTrailerClicked = onWatchTrailerClicked,
             onMoreOptionsClicked = onMoreOptionsClicked,
@@ -155,6 +168,8 @@ private fun PosterSectionInfo(
     isWatchButtonEnabled: Boolean,
     trailerUrl: String?,
     watchButtonFocusRequester: FocusRequester,
+    isDescriptionExpanded: Boolean,
+    onDescriptionExpandedChange: (Boolean) -> Unit,
     onWatchClicked: () -> Unit,
     onWatchTrailerClicked: (String) -> Unit,
     onMoreOptionsClicked: () -> Unit,
@@ -193,6 +208,8 @@ private fun PosterSectionInfo(
             modifier = Modifier.withFocusRestoration("${FEATURED.prefix}description"),
             resetKey = detailedMedia.baseItem.url,
             textColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            expanded = isDescriptionExpanded,
+            onExpandedChange = onDescriptionExpandedChange,
         )
 
         PosterSectionCTA(

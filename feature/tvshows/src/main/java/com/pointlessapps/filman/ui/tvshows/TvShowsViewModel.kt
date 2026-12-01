@@ -5,6 +5,9 @@ import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.WatchlistManager
+import com.pointlessapps.filman.data.local.canonicalUrl
+import com.pointlessapps.filman.data.local.distinctBySeries
+import com.pointlessapps.filman.data.local.extractFullyWatchedUrls
 import com.pointlessapps.filman.data.model.DecadeOption
 import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.FilterOption
@@ -38,6 +41,42 @@ class TvShowsViewModel(
     private var currentLoadJob: Job? = null
     private var currentFilterJob: Job? = null
     private var isFilterMenuOpen: Boolean = false
+
+    init {
+        launchHandled {
+            progressManager.progressItemsFlow.collect { items ->
+                val fullyWatchedUrls = items.distinctBySeries().extractFullyWatchedUrls()
+                if (fullyWatchedUrls.isEmpty()) return@collect
+                updateSharedState { state ->
+                    state.copy(moviesSections = filterNewEpisodesSection(state.moviesSections, fullyWatchedUrls))
+                }
+            }
+        }
+    }
+
+    private fun currentFullyWatchedUrls(): Set<String> =
+        progressManager?.progressItemsFlow?.value
+            ?.distinctBySeries()
+            ?.extractFullyWatchedUrls()
+            .orEmpty()
+
+    private fun filterNewEpisodesSection(
+        sections: List<MoviesSection>,
+        fullyWatchedUrls: Set<String>,
+    ): List<MoviesSection> {
+        if (fullyWatchedUrls.isEmpty()) return sections
+        return sections.map { section ->
+            if (section.title == R.string.tvshows_new_episodes) {
+                section.copy(
+                    movies = section.movies.filterNot {
+                        it.movieItem.url.canonicalUrl() in fullyWatchedUrls
+                    },
+                )
+            } else {
+                section
+            }
+        }
+    }
 
     override fun getAuthErrorEffect(): TvShowsEffect = TvShowsEffect.NavigateToAuth
 
@@ -113,7 +152,7 @@ class TvShowsViewModel(
                     availableGenres = genres,
                     shared = state.shared.copy(
                         featuredItems = catalog.featuredItems,
-                        moviesSections = catalog.sections,
+                        moviesSections = filterNewEpisodesSection(catalog.sections, currentFullyWatchedUrls()),
                         isLoading = false,
                     ),
                 )
@@ -268,7 +307,10 @@ class TvShowsViewModel(
             )
             updateSharedState { state ->
                 if (updatedSections != null) {
-                    state.copy(moviesSections = updatedSections, isLoadingNextPage = false)
+                    state.copy(
+                        moviesSections = filterNewEpisodesSection(updatedSections, currentFullyWatchedUrls()),
+                        isLoadingNextPage = false,
+                    )
                 } else {
                     state.copy(isLoadingNextPage = false)
                 }

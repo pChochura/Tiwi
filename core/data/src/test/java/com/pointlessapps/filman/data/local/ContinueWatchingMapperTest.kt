@@ -55,6 +55,28 @@ class ContinueWatchingMapperTest {
     }
 
     @Test
+    fun `filterUnwatchedEpisodes filters watched episodes and fully watched shows while keeping new seasons`() {
+        val progressList = listOf(
+            ProgressItem.Watched(url = "show_10_1_10", parentUrl = "show_10", hasNextEpisode = false),
+            ProgressItem.Watched(url = "show_20_2_1", parentUrl = "show_20", hasNextEpisode = false),
+            ProgressItem.Watched(url = "show_30", parentUrl = null),
+        )
+        val watchedUrls = progressList.extractWatchedUrls()
+        val episodes = listOf(
+            // New season S02E01 after S01E10 finished -> keep
+            MovieItem(url = "show_10_2_1", titlePl = "Show 10 S2E1", posterUrl = "p", seriesUrl = "show_10", isTvShow = true),
+            // Already watched episode S02E01 -> filter out
+            MovieItem(url = "show_20_2_1", titlePl = "Show 20 S2E1", posterUrl = "p", seriesUrl = "show_20", isTvShow = true),
+            // Show marked as watched at series level -> filter out
+            MovieItem(url = "show_30_1_5", titlePl = "Show 30 S1E5", posterUrl = "p", seriesUrl = "show_30", isTvShow = true),
+        )
+
+        val filtered = episodes.filterUnwatchedEpisodes(watchedUrls)
+
+        assertEquals(listOf("show_10_2_1"), filtered.map { it.url })
+    }
+
+    @Test
     fun `isSampled identifies briefly previewed items`() {
         val sampledMovie = ProgressItem.InProgress(
             url = "movie_1",

@@ -2,7 +2,7 @@ import { createPersistedStore, useStore } from './createStore.js';
 import { favoritesStore } from './favoritesStore.js';
 import { progressStore } from './progressStore.js';
 import { getTvShowSourceSettings, saveTvShowSourceSettings } from './tvShowSettingsStore.js';
-import { RECENTLY_FINISHED_WINDOW_MS } from './continueWatchingMapper.js';
+import { RECENTLY_FINISHED_WINDOW_MS, extractWatchedUrls } from './continueWatchingMapper.js';
 import { canonicalUrl, parseMediaRef, sanitizeMovieItemToTmdb } from '../models/mediaRef.js';
 
 function sanitizeList(raw) {
@@ -44,6 +44,7 @@ export async function checkForNewEpisodes(tmdbClient) {
   try {
     const now = Date.now();
     const progress = progressStore.get();
+    const watchedUrls = extractWatchedUrls(progress);
     const favorites = favoritesStore.get();
 
     const candidateShowKeys = new Set();
@@ -74,7 +75,13 @@ export async function checkForNewEpisodes(tmdbClient) {
 
         const saved = getTvShowSourceSettings(showKey);
         const lastKnown = saved?.lastKnownEpisodeCount;
-        if (typeof lastKnown === 'number' && details.totalEpisodes > lastKnown && details.latestEpisodeKey) {
+        if (
+          typeof lastKnown === 'number' &&
+          details.totalEpisodes > lastKnown &&
+          details.latestEpisodeKey &&
+          !watchedUrls.has(canonicalUrl(details.latestEpisodeKey)) &&
+          !watchedUrls.has(canonicalUrl(showKey))
+        ) {
           discovered.push({
             url: details.latestEpisodeKey,
             titlePl: details.title,

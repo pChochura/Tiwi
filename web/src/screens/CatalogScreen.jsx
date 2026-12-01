@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/index.js';
 import {
   TmdbFeed,
@@ -13,6 +13,8 @@ import {
   isFilterActive,
 } from '../data/models/filterState.js';
 import { buildProgressMap, useProgressItems } from '../data/local/progressStore.js';
+import { extractFullyWatchedUrls } from '../data/local/continueWatchingMapper.js';
+import { canonicalUrl } from '../data/models/mediaRef.js';
 import { useFavorites } from '../data/local/favoritesStore.js';
 import { useWatchlist } from '../data/local/watchlistStore.js';
 import { pushFocusKey } from '../focus/focusRestoration.js';
@@ -90,6 +92,16 @@ export function CatalogScreen({
   useFavorites();
   useWatchlist();
   const progressMap = buildProgressMap(progressItems);
+  const fullyWatchedUrls = useMemo(() => extractFullyWatchedUrls(progressItems), [progressItems]);
+  const visibleSections = useMemo(
+    () =>
+      sections.map((s) =>
+        s.titleKey === 'tvshows_new_episodes'
+          ? { ...s, movies: s.movies.filter((m) => !fullyWatchedUrls.has(canonicalUrl(m.url))) }
+          : s,
+      ),
+    [sections, fullyWatchedUrls],
+  );
   const { buildContextMenuProps } = useDeviceCasting({ onToast, onCloseOverlay });
 
   const loadTokenRef = useRef(0);
@@ -337,7 +349,7 @@ export function CatalogScreen({
           )}
         </>
       ) : (
-        sections.map((sec, idx) => (
+        visibleSections.map((sec, idx) => (
           <MoviesGridSection
             key={sec.titleKey}
             title={t(sec.titleKey)}

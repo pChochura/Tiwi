@@ -8,7 +8,9 @@ import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.WatchlistManager
 import com.pointlessapps.filman.data.local.distinctBySeries
 import com.pointlessapps.filman.data.local.extractFullyWatchedUrls
+import com.pointlessapps.filman.data.local.extractWatchedUrls
 import com.pointlessapps.filman.data.local.filterUnwatched
+import com.pointlessapps.filman.data.local.filterUnwatchedEpisodes
 import com.pointlessapps.filman.data.local.toActiveContinueWatchingItems
 import com.pointlessapps.filman.data.local.toJumpBackInItems
 import com.pointlessapps.filman.data.model.DetailsRequest
@@ -58,10 +60,12 @@ class HomeViewModel(
             ) { watchlist, progressItems, newEpisodes ->
                 val distinctSeries = progressItems.distinctBySeries()
                 val fullyWatchedUrls = distinctSeries.extractFullyWatchedUrls()
+                val watchedUrls = progressItems.extractWatchedUrls()
                 val filteredWatchlist = watchlist.filterUnwatched(fullyWatchedUrls)
+                val filteredNewEpisodes = newEpisodes.filterUnwatchedEpisodes(watchedUrls)
                 val activeContinueWatching = distinctSeries.toActiveContinueWatchingItems(allProgressItems = progressItems)
                 val jumpBackInItems = distinctSeries.toJumpBackInItems(allProgressItems = progressItems)
-                LibrarySnapshot(filteredWatchlist, activeContinueWatching, jumpBackInItems, newEpisodes)
+                LibrarySnapshot(filteredWatchlist, activeContinueWatching, jumpBackInItems, filteredNewEpisodes)
             }.collect { combined ->
                 updateState {
                     it.copy(

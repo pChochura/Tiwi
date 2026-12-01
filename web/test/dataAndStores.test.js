@@ -40,6 +40,7 @@ const {
 
 const {
   ACTIVE_WATCH_WINDOW_MS,
+  filterUnwatchedNewEpisodes,
   filterUnwatchedWatchlist,
   groupWatchHistoryByDate,
   isSampled,
@@ -156,6 +157,20 @@ test('continueWatchingMapper handles sampling filter, active vs jump back in, an
     [watchedMovie],
   );
   assert.deepEqual(unwatched.map((i) => i.url), ['movie_99']);
+
+  const newEpisodes = filterUnwatchedNewEpisodes(
+    [
+      { url: 'show_10_2_1', seriesUrl: 'show_10' },
+      { url: 'show_20_2_1', seriesUrl: 'show_20' },
+      { url: 'show_30_1_5', seriesUrl: 'show_30' },
+    ],
+    [
+      { kind: 'Watched', url: 'show_10_1_10', parentUrl: 'show_10', hasNextEpisode: false },
+      { kind: 'Watched', url: 'show_20_2_1', parentUrl: 'show_20', hasNextEpisode: false },
+      { kind: 'Watched', url: 'show_30', parentUrl: null },
+    ],
+  );
+  assert.deepEqual(newEpisodes.map((i) => i.url), ['show_10_2_1']);
 
   const grouped = groupWatchHistoryByDate([activeMovie, watchedMovie]);
   assert.ok(grouped.length >= 1);

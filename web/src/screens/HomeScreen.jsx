@@ -8,6 +8,7 @@ import { buildProgressMap, useProgressItems } from '../data/local/progressStore.
 import { clearNewEpisode, useNewEpisodes } from '../data/local/newEpisodesStore.js';
 import {
   distinctBySeries,
+  filterUnwatchedNewEpisodes,
   filterUnwatchedWatchlist,
   toActiveContinueWatchingItems,
   toJumpBackInItems,
@@ -84,6 +85,10 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
   const filteredWatchlist = useMemo(
     () => filterUnwatchedWatchlist(watchlist, progressItems),
     [watchlist, progressItems],
+  );
+  const filteredNewEpisodes = useMemo(
+    () => filterUnwatchedNewEpisodes(newEpisodes, progressItems),
+    [newEpisodes, progressItems],
   );
 
   const loadHomeData = useCallback(async () => {
@@ -357,7 +362,7 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
 
       <MoviesRowSection
         title={t('common_new_episodes')}
-        items={newEpisodes}
+        items={filteredNewEpisodes}
         progressMap={progressMap}
         onItemClick={(item) => {
           clearNewEpisode(item.url);

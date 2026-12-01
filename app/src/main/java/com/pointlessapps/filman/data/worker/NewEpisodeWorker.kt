@@ -21,6 +21,7 @@ import com.pointlessapps.filman.data.local.SettingsManager
 import com.pointlessapps.filman.data.local.TvShowSettingsManager
 import com.pointlessapps.filman.data.local.canonicalUrl
 import com.pointlessapps.filman.data.local.distinctBySeries
+import com.pointlessapps.filman.data.local.extractWatchedUrls
 import com.pointlessapps.filman.data.local.isActive
 import com.pointlessapps.filman.data.local.isSampled
 import com.pointlessapps.filman.data.model.MovieItem
@@ -79,6 +80,7 @@ class NewEpisodeWorker(
 
         val candidateShows = (candidateShowsFromProgress + candidateFavorites)
             .distinctBy { it.url.canonicalUrl() }
+        val watchedUrls = allProgress.extractWatchedUrls()
 
         for (show in candidateShows) {
             val showKey = show.getTvShowKey() ?: continue
@@ -100,7 +102,10 @@ class NewEpisodeWorker(
                 val latestSeason = seasons.lastOrNull()
                 val latestEpisode = latestSeason?.episodes?.lastOrNull()
 
-                if (latestEpisode != null) {
+                if (latestEpisode != null &&
+                    latestEpisode.url.canonicalUrl() !in watchedUrls &&
+                    show.url.canonicalUrl() !in watchedUrls
+                ) {
                     val episodeItem = MovieItem(
                         url = latestEpisode.url,
                         titlePl = "${show.titlePl} - ${latestEpisode.title}",

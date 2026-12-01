@@ -56,6 +56,25 @@ export function filterUnwatchedWatchlist(watchlist, progressItems) {
   return watchlist.filter((item) => !fullyWatched.has(canonicalUrl(item.url)));
 }
 
+export function extractWatchedUrls(items) {
+  const set = new Set();
+  for (const item of items) {
+    if (item.kind === 'Watched') {
+      set.add(canonicalUrl(item.url));
+    }
+  }
+  return set;
+}
+
+export function filterUnwatchedNewEpisodes(episodes, progressItems) {
+  const watched = extractWatchedUrls(progressItems);
+  return episodes.filter((item) => {
+    if (watched.has(canonicalUrl(item.url))) return false;
+    if (item.seriesUrl && watched.has(canonicalUrl(item.seriesUrl))) return false;
+    return true;
+  });
+}
+
 export function isSampled(item, allProgressItems = []) {
   if (!item || item.kind !== 'InProgress') return false;
   const isMinimal =

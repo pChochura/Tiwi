@@ -54,6 +54,17 @@ fun List<ProgressItem>.extractFullyWatchedUrls(): Set<String> =
 fun List<MovieItem>.filterUnwatched(fullyWatchedUrls: Set<String>): List<MovieItem> =
     filterNot { it.url.canonicalUrl() in fullyWatchedUrls }
 
+fun List<ProgressItem>.extractWatchedUrls(): Set<String> =
+    filterIsInstance<ProgressItem.Watched>()
+        .map { it.url.canonicalUrl() }
+        .toSet()
+
+fun List<MovieItem>.filterUnwatchedEpisodes(watchedUrls: Set<String>): List<MovieItem> =
+    filterNot { item ->
+        item.url.canonicalUrl() in watchedUrls ||
+            (item.seriesUrl?.canonicalUrl()?.let { it in watchedUrls } == true)
+    }
+
 fun ProgressItem.isSampled(allProgressItems: List<ProgressItem> = emptyList()): Boolean {
     if (this !is ProgressItem.InProgress) return false
     val isMinimal = progressPercentage < MIN_ENGAGEMENT_PROGRESS && progressMs < MIN_ENGAGEMENT_MS

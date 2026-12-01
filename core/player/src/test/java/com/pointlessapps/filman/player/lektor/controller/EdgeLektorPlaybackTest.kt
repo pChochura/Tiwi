@@ -190,7 +190,46 @@ class EdgeLektorPlaybackTest {
         runCurrent()
 
         verify(atLeast = 1) { player.setPlaybackSpeed(any()) }
-        assertTrue("Speed should be sped up to prevent cut-off: ${speedSlot.captured}", speedSlot.captured > 1.25f)
+        assertTrue(
+            "Speed should be gently sped up and capped at 1.15f: ${speedSlot.captured}",
+            speedSlot.captured > 1.0f && speedSlot.captured <= LektorSpeedCalculator.MAX_RESIDUAL_EDGE_SPEED,
+        )
+        playback.release()
+    }
+
+    @Test
+    fun `stale cue that arrives more than 1_5s late when next cue is imminent is skipped`() = runTest {
+        val context = mockk<Context>()
+        every { context.applicationContext } returns context
+        val player = mockk<ExoPlayer>(relaxed = true)
+        val prepared = mutableListOf<Int>()
+        val playback = EdgeLektorPlayback(
+            context = context,
+            onSpeechStart = {},
+            onSpeechEnd = {},
+            nativePosition = { 2_900L },
+            scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler)),
+            synthesize = { text, _ ->
+                if (text == "stale") byteArrayOf(1) else byteArrayOf(2)
+            },
+            playerFactory = { player },
+            prepareAudio = { _, audio -> prepared.add(audio[0].toInt()) },
+        )
+        playback.setTimingOffsetMs(0)
+        playback.setCues(
+            listOf(
+                SubtitleCue(0, 1_000, 2_800, "stale"),
+                SubtitleCue(1, 3_000, 5_000, "current"),
+            ),
+        )
+        playback.setEnabled(true)
+        playback.update(2_900L, true)
+        runCurrent()
+        advanceTimeBy(31)
+        runCurrent()
+
+        // At 2_900ms, cue 0 is 1900ms late and cue 1 starts in 100ms (within 200ms margin) -> cue 0 is skipped!
+        assertEquals(emptyList<Int>(), prepared)
         playback.release()
     }
 

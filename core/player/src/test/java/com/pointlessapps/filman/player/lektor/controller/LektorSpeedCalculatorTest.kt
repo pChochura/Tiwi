@@ -126,11 +126,11 @@ class LektorSpeedCalculatorTest {
 
     @Test
     fun `calculateNeuralRatePercent adapts native rate for tight comfortable and spacious cues`() {
-        // Tight cue: 60 chars (~3720ms natural, ~3381ms at +10%) in 2320ms window -> native speedup capped at +35%
+        // Tight cue: 60 chars (~3720ms natural, ~3381ms at +10%) in 2320ms window -> native speedup capped at +25%
         val tight = cue(1, 10_000, 12_000)
         val tightNext = cue(2, 12_500, 14_000)
         val tightRate = LektorSpeedCalculator.calculateNeuralRatePercent(60, tight, tightNext, baseRatePercent = 10)
-        assertTrue("Expected rate > 10 and <= 35, got $tightRate", tightRate in 15..35)
+        assertTrue("Expected rate > 10 and <= 25, got $tightRate", tightRate in 15..25)
 
         // Comfortable cue: 40 chars (~2480ms natural, ~2254ms at +10%) in 2820ms window -> base +10%
         val comfy = cue(1, 10_000, 12_500)
@@ -151,18 +151,18 @@ class LektorSpeedCalculatorTest {
         )
         assertTrue("Expected rate in 4..9, got $relaxedRate", relaxedRate in 4..9)
 
-        // Extreme cue clamps to 45%
+        // Extreme cue clamps to 30%
         val extremeRate = LektorSpeedCalculator.calculateNeuralRatePercent(
             200,
             cue(1, 10_000, 10_500),
             cue(2, 10_800, 12_000),
             baseRatePercent = 30,
         )
-        assertEquals(45, extremeRate)
+        assertEquals(30, extremeRate)
     }
 
     @Test
-    fun `calculateResidualEdgeSpeed never slows below 1x and accelerates only on overflow`() {
+    fun `calculateResidualEdgeSpeed allows soft spill and caps speedup at MAX_RESIDUAL_EDGE_SPEED`() {
         val current = cue(1, 10_000, 14_000)
         val next = cue(2, 15_000, 17_000)
         // Very short audio stays at 1.0f (no Sonic slowdown)
@@ -170,8 +170,13 @@ class LektorSpeedCalculatorTest {
             1.0f,
             LektorSpeedCalculator.calculateResidualEdgeSpeed(1_000, current, next, 10_000, 0),
         )
-        // Overflowing audio speeds up
-        val fast = LektorSpeedCalculator.calculateResidualEdgeSpeed(6_000, current, next, 10_000, 0)
-        assertTrue(fast > 1.15f)
+        // Slight overflow within SOFT_SPILL_MS (4820 + 400 = 5220ms) plays at 1.0f
+        assertEquals(
+            1.0f,
+            LektorSpeedCalculator.calculateResidualEdgeSpeed(5_100, current, next, 10_000, 0),
+        )
+        // Extreme overflowing audio is capped at MAX_RESIDUAL_EDGE_SPEED (1.15f)
+        val fast = LektorSpeedCalculator.calculateResidualEdgeSpeed(8_000, current, next, 10_000, 0)
+        assertEquals(LektorSpeedCalculator.MAX_RESIDUAL_EDGE_SPEED, fast)
     }
 }

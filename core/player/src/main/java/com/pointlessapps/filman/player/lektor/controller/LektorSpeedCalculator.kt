@@ -10,10 +10,12 @@ internal object LektorSpeedCalculator {
     const val DEFAULT_PAUSE_MARGIN_MS = 180L
     const val DEFAULT_NATURAL_MS_PER_CHAR = 62.0
     const val MIN_RESIDUAL_EDGE_SPEED = 1.0f
+    const val MAX_RESIDUAL_EDGE_SPEED = 1.15f
+    const val SOFT_SPILL_MS = 400L
 
     private const val NEURAL_MIN_RELAXED_RATE = -10
-    private const val NEURAL_MAX_RATE = 45
-    private const val NEURAL_MAX_SPEEDUP_DELTA = 25
+    private const val NEURAL_MAX_RATE = 30
+    private const val NEURAL_MAX_SPEEDUP_DELTA = 15
     private const val NEURAL_MAX_RELAX_DELTA = 6
 
     /**
@@ -77,8 +79,8 @@ internal object LektorSpeedCalculator {
         }
 
         return when {
-            estimatedBaseMs > availableWindowMs -> {
-                val targetMultiplier = baseMultiplier * (estimatedBaseMs.toDouble() / availableWindowMs.toDouble())
+            estimatedBaseMs > availableWindowMs + SOFT_SPILL_MS -> {
+                val targetMultiplier = baseMultiplier * (estimatedBaseMs.toDouble() / (availableWindowMs + SOFT_SPILL_MS).toDouble())
                 val rawPercent = ((targetMultiplier - 1.0) * 100.0).roundToInt()
                 val maxAllowed = (baseRatePercent + NEURAL_MAX_SPEEDUP_DELTA).coerceAtMost(NEURAL_MAX_RATE)
                 rawPercent.coerceIn(baseRatePercent, maxAllowed)
@@ -96,7 +98,8 @@ internal object LektorSpeedCalculator {
 
     /**
      * Residual ExoPlayer speed multiplier for already-synthesized Edge audio.
-     * Never slows below `1.0f` via Sonic; only accelerates if audio still overflows the remaining window.
+     * Never slows below `1.0f` via Sonic; allows soft spilling into silence before accelerating,
+     * and caps speedup at [MAX_RESIDUAL_EDGE_SPEED] to preserve intelligibility.
      */
     fun calculateResidualEdgeSpeed(
         audioDurationMs: Long,
@@ -109,12 +112,12 @@ internal object LektorSpeedCalculator {
         val adjustedPosition = LektorCueTiming.position(currentPositionMs, timingOffsetMs)
         val startDelayMs = (adjustedPosition - cue.startMs).coerceAtLeast(0L)
         val availableWindowMs = availableWindow(cue, nextCue, startDelayMs)
+        val effectiveWindowMs = availableWindowMs.coerceAtLeast(0L) + SOFT_SPILL_MS
 
-        if (availableWindowMs <= 0L) return MAX_SPEED
-        if (audioDurationMs <= availableWindowMs) return NORMAL_SPEED
+        if (audioDurationMs <= effectiveWindowMs) return NORMAL_SPEED
 
-        val requiredSpeed = audioDurationMs.toFloat() / availableWindowMs.toFloat()
-        return requiredSpeed.coerceIn(MIN_RESIDUAL_EDGE_SPEED, MAX_SPEED)
+        val requiredSpeed = audioDurationMs.toFloat() / effectiveWindowMs.toFloat()
+        return requiredSpeed.coerceIn(MIN_RESIDUAL_EDGE_SPEED, MAX_RESIDUAL_EDGE_SPEED)
     }
 
     private fun availableWindow(cue: SubtitleCue, nextCue: SubtitleCue?, startDelayMs: Long): Long =

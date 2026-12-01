@@ -2,6 +2,7 @@ import { LektorEdgeVoiceOptions, LektorTiming, getLektorVoiceById } from '../../
 import { adjustedCuePosition } from './lektorCueTiming.js';
 import {
   DEFAULT_NATURAL_MS_PER_CHAR,
+  SOFT_SPILL_MS,
   calculateNeuralRatePercent,
   calculateResidualEdgeSpeed,
 } from './lektorSpeedCalculator.js';
@@ -12,6 +13,9 @@ const MAX_CONCURRENT_PREFETCH = 2;
 const IMMINENT_PREFETCH_WINDOW_MS = 6000;
 const DUCK_HYSTERESIS_MS = 400;
 const RETRY_DELAY_MS = 5000;
+const CUE_DEADLINE_GRACE_MS = 800;
+const MAX_LATE_START_MS = 1500;
+const STALE_NEXT_CUE_MARGIN_MS = 200;
 const MIN_CHARS_FOR_EMA = 12;
 const MIN_MS_PER_CHAR = 30.0;
 const MAX_MS_PER_CHAR = 120.0;
@@ -342,7 +346,7 @@ export function createEdgeLektorPlayback({
     for (const c of cues) {
       if (
         c.index > lastSpoken &&
-        (c.endMs + 300 >= adjusted || pendingControllers.has(c.index))
+        (c.endMs + CUE_DEADLINE_GRACE_MS >= adjusted || pendingControllers.has(c.index))
       ) {
         window.push(c);
         if (window.length >= PREFETCH_CUES) break;
@@ -364,8 +368,8 @@ export function createEdgeLektorPlayback({
       const nextStart = cues.find((c) => c.index === cue.index + 1)?.startMs;
       const deadline =
         nextStart && nextStart > cue.startMs
-          ? Math.min(nextStart, cue.endMs + 800)
-          : cue.endMs + 800;
+          ? Math.min(nextStart + SOFT_SPILL_MS, cue.endMs + CUE_DEADLINE_GRACE_MS)
+          : cue.endMs + CUE_DEADLINE_GRACE_MS;
       return adjusted >= cue.startMs && adjusted <= deadline;
     });
 
@@ -373,11 +377,21 @@ export function createEdgeLektorPlayback({
       if (!due.text || !due.text.trim()) {
         lastSpoken = due.index;
       } else {
-        const cached = cache.get(due.index);
-        if (cached) {
+        const nextStart = cues.find((c) => c.index === due.index + 1)?.startMs;
+        const isStale =
+          adjusted - due.startMs > MAX_LATE_START_MS &&
+          nextStart !== undefined &&
+          adjusted >= nextStart - STALE_NEXT_CUE_MARGIN_MS;
+        if (isStale) {
           cache.delete(due.index);
           lastSpoken = due.index;
-          playCue(due, cached);
+        } else {
+          const cached = cache.get(due.index);
+          if (cached) {
+            cache.delete(due.index);
+            lastSpoken = due.index;
+            playCue(due, cached);
+          }
         }
       }
     }

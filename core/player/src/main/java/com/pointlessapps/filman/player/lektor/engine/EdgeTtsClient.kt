@@ -2,8 +2,11 @@ package com.pointlessapps.filman.player.lektor.engine
 
 import com.pointlessapps.filman.data.model.LektorEdgeVoiceOptions
 import com.pointlessapps.filman.player.lektor.model.LektorVoice
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
@@ -72,6 +75,17 @@ private data class EdgeMetadataData(
 )
 
 class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
+    private val synthesisMutex = Mutex()
+
+    @Volatile
+    private var session: WebSocketSession? = null
+
+    fun close() {
+        val current = session
+        session = null
+        current?.close()
+    }
+
     suspend fun synthesize(
         text: String,
         voice: LektorVoice = LektorVoice.EDGE,
@@ -132,95 +146,196 @@ class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
         rate: String,
         pitch: String,
         volume: String,
-    ): EdgeSynthesisResult {
-        val result = CompletableDeferred<EdgeSynthesisResult>()
-        val requestId = UUID.randomUUID().toString().replace("-", "")
-        val request = buildWebSocketRequest()
-        val audio = ByteArrayOutputStream()
-        var minSpeechStartMs: Long? = null
-        var maxSpeechEndMs: Long? = null
+    ): EdgeSynthesisResult = synthesisMutex.withLock {
+        val reused = session != null
+        try {
+            synthesizeOnSession(text, voice, rate, pitch, volume)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SpeechConnectionException) {
+            throw e
+        } catch (e: IOException) {
+            if (!reused) throw e
+            // Reused WebSocket may have been closed while idle; reconnect once transparently.
+            synthesizeOnSession(text, voice, rate, pitch, volume)
+        }
+    }
 
-        val socket = client.newWebSocket(request, object : WebSocketListener() {
+    private suspend fun synthesizeOnSession(
+        text: String,
+        voice: LektorVoice,
+        rate: String,
+        pitch: String,
+        volume: String,
+    ): EdgeSynthesisResult {
+        val activeSession = ensureConnectedSession()
+        val requestId = UUID.randomUUID().toString().replace("-", "")
+        val turn = ActiveTurn(requestId)
+        activeSession.activeTurn = turn
+
+        val timestamp = timestamp(System.currentTimeMillis() + (clockSkewSeconds.get() * 1000L))
+        if (!activeSession.webSocket.send(ssmlMessage(requestId, timestamp, text, voice, rate, pitch, volume))) {
+            closeSession(activeSession)
+            throw IOException("Could not send speech request")
+        }
+
+        try {
+            return withTimeoutOrNull(REQUEST_TIMEOUT_MS) { turn.result.await() }
+                ?: run {
+                    closeSession(activeSession)
+                    throw IOException("Speech request timed out")
+                }
+        } catch (e: CancellationException) {
+            closeSession(activeSession)
+            throw e
+        } finally {
+            if (activeSession.activeTurn === turn) {
+                activeSession.activeTurn = null
+            }
+        }
+    }
+
+    private suspend fun ensureConnectedSession(): WebSocketSession {
+        session?.let { existing ->
+            if (!existing.closed) return existing
+        }
+
+        val newSession = WebSocketSession()
+        session = newSession
+        val request = buildWebSocketRequest()
+        newSession.webSocket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 val timestamp = timestamp(System.currentTimeMillis() + (clockSkewSeconds.get() * 1000L))
-                if (!webSocket.send(configMessage(timestamp)) ||
-                    !webSocket.send(ssmlMessage(requestId, timestamp, text, voice, rate, pitch, volume))
-                ) {
-                    result.completeExceptionally(IOException("Could not send speech request"))
+                if (!webSocket.send(configMessage(timestamp))) {
+                    newSession.openDeferred.completeExceptionally(IOException("Could not send speech config"))
+                    closeSession(newSession)
+                } else {
+                    newSession.openDeferred.complete(Unit)
                 }
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val path = headers(text.substringBefore("\r\n\r\n"))["path"]
+                val turn = newSession.activeTurn ?: return
                 when (path) {
                     "audio.metadata" -> {
                         val body = text.substringAfter("\r\n\r\n", "")
                         parseWordBoundaryRangeMs(body)?.let { (startMs, endMs) ->
-                            minSpeechStartMs = minSpeechStartMs?.let { minOf(it, startMs) } ?: startMs
-                            maxSpeechEndMs = maxSpeechEndMs?.let { maxOf(it, endMs) } ?: endMs
+                            turn.minSpeechStartMs = turn.minSpeechStartMs?.let { minOf(it, startMs) } ?: startMs
+                            turn.maxSpeechEndMs = turn.maxSpeechEndMs?.let { maxOf(it, endMs) } ?: endMs
                         }
                     }
                     "turn.end" -> {
-                        if (audio.size() == 0) {
-                            result.completeExceptionally(IOException("Speech response contained no audio"))
+                        newSession.activeTurn = null
+                        if (turn.audio.size() == 0) {
+                            turn.result.completeExceptionally(IOException("Speech response contained no audio"))
                         } else {
-                            result.complete(
+                            turn.result.complete(
                                 EdgeSynthesisResult(
-                                    audio = audio.toByteArray(),
-                                    speechStartMs = minSpeechStartMs,
-                                    speechEndMs = maxSpeechEndMs,
+                                    audio = turn.audio.toByteArray(),
+                                    speechStartMs = turn.minSpeechStartMs,
+                                    speechEndMs = turn.maxSpeechEndMs,
                                 ),
                             )
                         }
                     }
                     "turn.start", "response" -> Unit
-                    else -> result.completeExceptionally(IOException("Unexpected speech response path: $path"))
+                    else -> {
+                        turn.result.completeExceptionally(IOException("Unexpected speech response path: $path"))
+                        closeSession(newSession)
+                    }
                 }
             }
 
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                val turn = newSession.activeTurn ?: return
                 try {
                     val payload = parseAudioFrame(bytes.toByteArray())
-                    if (audio.size() + payload.size > MAX_AUDIO_BYTES) {
+                    if (turn.audio.size() + payload.size > MAX_AUDIO_BYTES) {
                         throw IOException("Speech audio exceeds size limit")
                     }
-                    audio.write(payload)
+                    turn.audio.write(payload)
                 } catch (e: IOException) {
-                    result.completeExceptionally(e)
+                    turn.result.completeExceptionally(e)
+                    closeSession(newSession)
                 }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 val httpCode = response?.code
                 val serverDate = parseDateHeader(response)
-                if (httpCode == 403) {
+                val err = if (httpCode == 403) {
                     if (serverDate != null) {
                         val serverSeconds = serverDate.time / 1000L
                         val localSeconds = System.currentTimeMillis() / 1000L
                         clockSkewSeconds.set(serverSeconds - localSeconds)
                     }
-                    result.completeExceptionally(SpeechConnectionException(httpCode, serverDate, t))
+                    SpeechConnectionException(httpCode, serverDate, t)
                 } else {
-                    result.completeExceptionally(
-                        IOException("Speech connection failed (HTTP ${httpCode ?: "unavailable"})", t),
-                    )
+                    IOException("Speech connection failed (HTTP ${httpCode ?: "unavailable"})", t)
                 }
+                newSession.failAndClose(err)
+                if (session === newSession) session = null
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                result.completeExceptionally(IOException("Speech connection closed before completion ($code)"))
+                val err = IOException("Speech connection closed before completion ($code)")
+                newSession.failAndClose(err)
+                if (session === newSession) session = null
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                result.completeExceptionally(IOException("Speech connection closed before completion ($code)"))
+                val err = IOException("Speech connection closed before completion ($code)")
+                newSession.failAndClose(err)
+                if (session === newSession) session = null
                 webSocket.close(code, null)
             }
         })
-        try {
-            return withTimeoutOrNull(REQUEST_TIMEOUT_MS) { result.await() }
-                ?: throw IOException("Speech request timed out")
-        } finally {
-            socket.cancel()
+
+        val opened = withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
+            newSession.openDeferred.await()
+            true
+        }
+        if (opened != true) {
+            closeSession(newSession)
+            throw IOException("Speech connection timed out")
+        }
+        return newSession
+    }
+
+    private fun closeSession(target: WebSocketSession) {
+        if (session === target) session = null
+        target.close()
+    }
+
+    private class ActiveTurn(val requestId: String) {
+        val result = CompletableDeferred<EdgeSynthesisResult>()
+        val audio = ByteArrayOutputStream()
+        var minSpeechStartMs: Long? = null
+        var maxSpeechEndMs: Long? = null
+    }
+
+    private class WebSocketSession {
+        lateinit var webSocket: WebSocket
+        val openDeferred = CompletableDeferred<Unit>()
+        @Volatile var activeTurn: ActiveTurn? = null
+        @Volatile var closed = false
+
+        fun failAndClose(error: Throwable) {
+            closed = true
+            openDeferred.completeExceptionally(error)
+            activeTurn?.result?.completeExceptionally(error)
+            activeTurn = null
+        }
+
+        fun close() {
+            closed = true
+            openDeferred.cancel()
+            activeTurn?.result?.cancel()
+            activeTurn = null
+            if (::webSocket.isInitialized) {
+                webSocket.cancel()
+            }
         }
     }
 

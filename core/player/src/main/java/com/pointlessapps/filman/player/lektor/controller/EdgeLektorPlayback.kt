@@ -105,6 +105,7 @@ internal class EdgeLektorPlayback(
         if (!value) {
             cancelPlayback()
             cache.clear()
+            client.close()
         }
     }
 
@@ -165,7 +166,7 @@ internal class EdgeLektorPlayback(
     private fun tick() {
         val adjustedPosition = LektorCueTiming.position(positionMs, timingOffsetMs)
         val window = cues.asSequence()
-            .filter { it.index > lastSpoken && (it.endMs + 300 >= adjustedPosition || it.index in pendingJobs) }
+            .filter { it.index > lastSpoken && (it.endMs + CUE_DEADLINE_GRACE_MS >= adjustedPosition || it.index in pendingJobs) }
             .take(PREFETCH_CUES)
             .toList()
         val wanted = window.mapTo(mutableSetOf()) { it.index }
@@ -175,6 +176,9 @@ internal class EdgeLektorPlayback(
         val due = findDueCue(window, adjustedPosition)
         if (playing && due != null && activeCue == null) {
             if (due.text.isBlank()) {
+                lastSpoken = due.index
+            } else if (isStaleDueCue(due, adjustedPosition)) {
+                cache.remove(due.index)
                 lastSpoken = due.index
             } else {
                 val result = cache.remove(due.index)
@@ -212,12 +216,18 @@ internal class EdgeLektorPlayback(
         window.firstOrNull { cue ->
             val nextCueStart = cues.find { it.index == cue.index + 1 }?.startMs
             val deadline = if (nextCueStart != null && nextCueStart > cue.startMs) {
-                minOf(nextCueStart, cue.endMs + 800L)
+                minOf(nextCueStart + LektorSpeedCalculator.SOFT_SPILL_MS, cue.endMs + CUE_DEADLINE_GRACE_MS)
             } else {
-                cue.endMs + 800L
+                cue.endMs + CUE_DEADLINE_GRACE_MS
             }
             adjustedPosition >= cue.startMs && adjustedPosition <= deadline
         }
+
+    private fun isStaleDueCue(cue: SubtitleCue, adjustedPosition: Long): Boolean {
+        if (adjustedPosition - cue.startMs <= MAX_LATE_START_MS) return false
+        val nextCueStart = cues.find { it.index == cue.index + 1 }?.startMs ?: return false
+        return adjustedPosition >= nextCueStart - STALE_NEXT_CUE_MARGIN_MS
+    }
 
     private fun restoreDuckingIfIdle(adjustedPosition: Long) {
         if (activeCue != null || !isSpeechDucked) return
@@ -367,6 +377,7 @@ internal class EdgeLektorPlayback(
         cancelPlayback()
         speechPlayer?.release()
         speechPlayer = null
+        client.close()
         scope.cancel()
     }
 
@@ -376,6 +387,9 @@ internal class EdgeLektorPlayback(
         private const val IMMINENT_PREFETCH_WINDOW_MS = 6_000L
         private const val DUCK_HYSTERESIS_MS = 400L
         private const val RETRY_DELAY_MS = 5_000L
+        private const val CUE_DEADLINE_GRACE_MS = 800L
+        private const val MAX_LATE_START_MS = 1_500L
+        private const val STALE_NEXT_CUE_MARGIN_MS = 200L
         private const val MIN_CHARS_FOR_EMA = 12
         private const val MIN_MS_PER_CHAR = 30.0
         private const val MAX_MS_PER_CHAR = 120.0

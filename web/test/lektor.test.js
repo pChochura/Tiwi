@@ -8,7 +8,9 @@ import {
 } from '../src/player/lektor/polishTextNormalizer.js';
 import { groupLektorSentences } from '../src/player/lektor/lektorSentenceGrouper.js';
 import {
+  MAX_RESIDUAL_EDGE_SPEED,
   calculateNeuralRatePercent,
+  calculateResidualEdgeSpeed,
   calculateSpeed,
 } from '../src/player/lektor/lektorSpeedCalculator.js';
 import { estimateMp3DurationMs } from '../src/player/lektor/mp3DurationEstimator.js';
@@ -125,7 +127,25 @@ test('calculateSpeed & calculateNeuralRatePercent adapt cleanly to cue window', 
     nextCue,
     baseRatePercent: 10,
   });
-  assert.ok(neuralRate >= 10 && neuralRate <= 45);
+  assert.ok(neuralRate >= 10 && neuralRate <= 30);
+
+  const residualSpill = calculateResidualEdgeSpeed({
+    audioDurationMs: 2200,
+    cue,
+    nextCue,
+    currentPositionMs: 1000,
+    timingOffsetMs: 0,
+  });
+  assert.equal(residualSpill, 1.0);
+
+  const residualCapped = calculateResidualEdgeSpeed({
+    audioDurationMs: 6000,
+    cue,
+    nextCue,
+    currentPositionMs: 1000,
+    timingOffsetMs: 0,
+  });
+  assert.equal(residualCapped, MAX_RESIDUAL_EDGE_SPEED);
 });
 
 test('estimateMp3DurationMs calculates duration from MPEG2 L3 48kbps header', () => {

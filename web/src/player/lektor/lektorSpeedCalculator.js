@@ -6,10 +6,12 @@ export const NORMAL_SPEED = 1.0;
 export const DEFAULT_PAUSE_MARGIN_MS = 180;
 export const DEFAULT_NATURAL_MS_PER_CHAR = 62.0;
 export const MIN_RESIDUAL_EDGE_SPEED = 1.0;
+export const MAX_RESIDUAL_EDGE_SPEED = 1.15;
+export const SOFT_SPILL_MS = 400;
 
 const NEURAL_MIN_RELAXED_RATE = -10;
-const NEURAL_MAX_RATE = 45;
-const NEURAL_MAX_SPEEDUP_DELTA = 25;
+const NEURAL_MAX_RATE = 30;
+const NEURAL_MAX_SPEEDUP_DELTA = 15;
 const NEURAL_MAX_RELAX_DELTA = 6;
 
 function clamp(val, min, max) {
@@ -68,8 +70,8 @@ export function calculateNeuralRatePercent({
     return clamp(baseRatePercent + NEURAL_MAX_SPEEDUP_DELTA, -25, NEURAL_MAX_RATE);
   }
 
-  if (estimatedBaseMs > avail) {
-    const targetMultiplier = baseMultiplier * (estimatedBaseMs / avail);
+  if (estimatedBaseMs > avail + SOFT_SPILL_MS) {
+    const targetMultiplier = baseMultiplier * (estimatedBaseMs / (avail + SOFT_SPILL_MS));
     const rawPercent = Math.round((targetMultiplier - 1.0) * 100.0);
     const maxAllowed = Math.min(NEURAL_MAX_RATE, baseRatePercent + NEURAL_MAX_SPEEDUP_DELTA);
     return clamp(rawPercent, baseRatePercent, maxAllowed);
@@ -95,8 +97,8 @@ export function calculateResidualEdgeSpeed({
   const adjusted = adjustedCuePosition(currentPositionMs, timingOffsetMs);
   const startDelayMs = Math.max(0, adjusted - cue.startMs);
   const avail = availableWindow(cue, nextCue, startDelayMs);
+  const effectiveWindowMs = Math.max(0, avail) + SOFT_SPILL_MS;
 
-  if (avail <= 0) return MAX_SPEED;
-  if (audioDurationMs <= avail) return NORMAL_SPEED;
-  return clamp(audioDurationMs / avail, MIN_RESIDUAL_EDGE_SPEED, MAX_SPEED);
+  if (audioDurationMs <= effectiveWindowMs) return NORMAL_SPEED;
+  return clamp(audioDurationMs / effectiveWindowMs, MIN_RESIDUAL_EDGE_SPEED, MAX_RESIDUAL_EDGE_SPEED);
 }

@@ -238,6 +238,7 @@ private fun FeaturedSectionCarousel(
                     text = currentItem.description,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

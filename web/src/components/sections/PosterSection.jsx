@@ -1,6 +1,7 @@
 import React from 'react';
 import { t, tp } from '../../i18n/index.js';
 import { SectionFocusPrefix } from '../../focus/focusRestoration.js';
+import CollapsibleDescription from '../CollapsibleDescription.jsx';
 import TiwiButton from '../TiwiButton.jsx';
 import TiwiIconButton from '../TiwiIconButton.jsx';
 import { IconMoreVert, IconPlay, IconStar, IconTrailer } from '../Icons.jsx';
@@ -36,7 +37,7 @@ export default function PosterSection({
   const extraCategoriesCount = Math.max(0, categories.length - 3);
 
   return (
-    <section className="hero-bleed horizontal-bleed">
+    <section className="hero-bleed hero-bleed--poster horizontal-bleed">
       {base.backgroundUrl ? (
         <img
           src={base.backgroundUrl}
@@ -90,9 +91,11 @@ export default function PosterSection({
           </div>
         )}
 
-        {base.description && (
-          <p className="featured-overview type-body-large">{base.description}</p>
-        )}
+        <CollapsibleDescription
+          text={base.description}
+          focusKey={`${SectionFocusPrefix.FEATURED}description`}
+          resetKey={base.url}
+        />
 
         <div className="poster-cta-row">
           <TiwiButton

@@ -6,9 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -39,6 +38,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.model.DetailedMedia
+import com.pointlessapps.filman.ui.components.CollapsibleDescription
 import com.pointlessapps.filman.ui.components.TiwiButton
 import com.pointlessapps.filman.ui.components.TiwiIconButton
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.FEATURED
@@ -100,7 +100,7 @@ private fun PosterSectionContent(
             modifier
                 .horizontalBleed(MaterialTheme.spacing.extraLarge)
                 .fillMaxWidth()
-                .height(LocalWindowInfo.current.containerDpSize.height * 0.9f)
+                .heightIn(min = LocalWindowInfo.current.containerDpSize.height * 0.9f)
                 .bringIntoViewRequester(bringIntoViewRequester)
                 .focusGroup()
                 .sectionFocusRestorer(
@@ -126,7 +126,7 @@ private fun PosterSectionContent(
             contentScale = ContentScale.Crop,
             modifier =
                 Modifier
-                    .fillMaxSize()
+                    .matchParentSize()
                     .alpha(0.5f)
                     .gradientForeground(),
         )
@@ -188,13 +188,11 @@ private fun PosterSectionInfo(
             categories = detailedMedia.categories.map { it.name },
         )
 
-        Text(
-            modifier = Modifier.weight(1f, fill = false),
-            text = detailedMedia.baseItem.description,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
+        CollapsibleDescription(
+            description = detailedMedia.baseItem.description,
+            modifier = Modifier.withFocusRestoration("${FEATURED.prefix}description"),
+            resetKey = detailedMedia.baseItem.url,
+            textColor = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         PosterSectionCTA(

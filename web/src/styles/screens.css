@@ -118,6 +118,21 @@
 }
 
 /* PosterSection (Details Hero) */
+.hero-bleed--poster {
+  height: auto;
+  min-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.hero-bleed--poster .poster-info {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  margin: var(--spacing-xl) 0 var(--spacing-lg) var(--spacing-xl);
+}
+
 .poster-info {
   position: absolute;
   left: var(--spacing-xl);

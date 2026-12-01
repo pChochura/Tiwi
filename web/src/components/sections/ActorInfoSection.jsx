@@ -1,9 +1,8 @@
-import React, { useState } from 'react';
-import { t } from '../../i18n/index.js';
+import React from 'react';
+import CollapsibleDescription from '../CollapsibleDescription.jsx';
 import { IconCalendar, IconLocation, IconPerson } from '../Icons.jsx';
 
 export default function ActorInfoSection({ actor }) {
-  const [expanded, setExpanded] = useState(false);
   if (!actor) return null;
 
   const metaItems = [];
@@ -41,25 +40,10 @@ export default function ActorInfoSection({ actor }) {
           </div>
         )}
 
-        {actor.description && (
-          <button
-            type="button"
-            className="actor-bio-card selectable-pulse"
-            data-focusable="true"
-            data-focus-zone="content"
-            onClick={() => setExpanded((prev) => !prev)}
-          >
-            <p
-              className={`type-body-large ${expanded ? '' : 'actor-bio-card__text--clamped'}`}
-              style={{ color: 'var(--color-on-surface-variant)' }}
-            >
-              {actor.description}
-            </p>
-            <span className="type-label-large" style={{ color: 'var(--color-on-surface)' }}>
-              {expanded ? t('common_show_less') : t('common_read_more')}
-            </span>
-          </button>
-        )}
+        <CollapsibleDescription
+          text={actor.description}
+          resetKey={actor.url || actor.name}
+        />
       </div>
     </section>
   );

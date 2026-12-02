@@ -498,15 +498,8 @@ class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
             basePitch: String,
             baseVolume: String,
         ): String {
-            val segments = text.split(SENTENCE_SPLIT_REGEX).filter { it.isNotEmpty() }
-            if (segments.size <= 1) {
-                val (r, p, v) = clauseProsody(text, baseRate, basePitch, baseVolume)
-                return "<prosody rate=\"$r\" pitch=\"$p\" volume=\"$v\">${escapeXml(text)}</prosody>"
-            }
-            return segments.joinToString(" ") { segment ->
-                val (r, p, v) = clauseProsody(segment, baseRate, basePitch, baseVolume)
-                "<prosody rate=\"$r\" pitch=\"$p\" volume=\"$v\">${escapeXml(segment)}</prosody>"
-            }
+            val (r, p, v) = clauseProsody(text, baseRate, basePitch, baseVolume)
+            return "<prosody rate=\"$r\" pitch=\"$p\" volume=\"$v\">${escapeXml(text)}</prosody>"
         }
 
         private fun clauseProsody(
@@ -536,7 +529,6 @@ class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
             }
         }
 
-        private val SENTENCE_SPLIT_REGEX = Regex("(?<=[.!?…])\\s+")
         private val CLOSING_PUNCT = setOf('"', '\'', '”', '’', ')', ']', '»')
 
         internal fun parseAudioFrame(frame: ByteArray): ByteArray {

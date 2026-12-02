@@ -59,18 +59,22 @@ class EdgeTtsClientTest {
         val englishSsml = EdgeTtsClient.ssmlMessage("id", "timestamp", "Hello!", LektorVoice.EDGE_ANDREW)
         assertTrue(englishSsml.contains("xml:lang=\"en-US\""))
 
-        val expressiveSsml = EdgeTtsClient.ssmlMessage(
+        val exclamationSsml = EdgeTtsClient.ssmlMessage(
             requestId = "id",
             timestamp = "timestamp",
-            text = "Czekaj! Co się stało? Nie wiem...",
+            text = "Czekaj!",
             voice = LektorVoice.EDGE,
             rate = "+10%",
             pitch = "+0Hz",
             volume = "+0%",
         )
-        assertTrue(expressiveSsml.contains("<prosody rate=\"+14%\" pitch=\"+5Hz\" volume=\"+6%\">Czekaj!</prosody>"))
-        assertTrue(expressiveSsml.contains("<prosody rate=\"+10%\" pitch=\"+3Hz\" volume=\"+0%\">Co się stało?</prosody>"))
-        assertTrue(expressiveSsml.contains("<prosody rate=\"+4%\" pitch=\"-3Hz\" volume=\"-6%\">Nie wiem...</prosody>"))
+        assertTrue(exclamationSsml.contains("<prosody rate=\"+14%\" pitch=\"+5Hz\" volume=\"+6%\">Czekaj!</prosody>"))
+
+        val questionSsml = EdgeTtsClient.ssmlMessage("id", "timestamp", "Co się stało?", LektorVoice.EDGE)
+        assertTrue(questionSsml.contains("<prosody rate=\"+10%\" pitch=\"+3Hz\" volume=\"+0%\">Co się stało?</prosody>"))
+
+        val ellipsisSsml = EdgeTtsClient.ssmlMessage("id", "timestamp", "Nie wiem...", LektorVoice.EDGE)
+        assertTrue(ellipsisSsml.contains("<prosody rate=\"+4%\" pitch=\"-3Hz\" volume=\"-6%\">Nie wiem...</prosody>"))
     }
 
     @Test(expected = IllegalArgumentException::class)

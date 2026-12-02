@@ -129,17 +129,8 @@ function clauseProsody(segment, baseRate, basePitch, baseVolume) {
 }
 
 function buildProsodyBody(text, baseRate, basePitch, baseVolume) {
-  const segments = String(text || '').split(/(?<=[.!?…])\s+/).filter(Boolean);
-  if (segments.length <= 1) {
-    const { rate, pitch, volume } = clauseProsody(text, baseRate, basePitch, baseVolume);
-    return `<prosody rate="${rate}" pitch="${pitch}" volume="${volume}">${escapeXmlText(text)}</prosody>`;
-  }
-  return segments
-    .map((segment) => {
-      const { rate, pitch, volume } = clauseProsody(segment, baseRate, basePitch, baseVolume);
-      return `<prosody rate="${rate}" pitch="${pitch}" volume="${volume}">${escapeXmlText(segment)}</prosody>`;
-    })
-    .join(' ');
+  const { rate, pitch, volume } = clauseProsody(text, baseRate, basePitch, baseVolume);
+  return `<prosody rate="${rate}" pitch="${pitch}" volume="${volume}">${escapeXmlText(text)}</prosody>`;
 }
 
 export function buildSsmlMessage({

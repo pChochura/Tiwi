@@ -204,7 +204,6 @@ fun MovieDetailsScreen(
                         lastFocusedItemIds = lastFocusedItemIds + "$sectionPrefix$url"
                         viewModel.onEvent(MovieDetailsEvent.OpenActorDetails(url))
                     },
-                    onTabSelected = { viewModel.onEvent(MovieDetailsEvent.TabChanged(it)) },
                     onOpenContextMenu = { movie, options ->
                         viewModel.onEvent(BaseEvent.OpenContextMenu(movie, options))
                     },
@@ -221,7 +220,6 @@ fun MovieDetailsScreen(
                             lastFocusedItemKeys = lastFocusedItemIds,
                         ),
                     onRefresh = { viewModel.onEvent(MovieDetailsEvent.LoadDetails(request)) },
-                    onLoadMoreRecommendations = { viewModel.onEvent(MovieDetailsEvent.LoadMoreRecommendations) },
                 )
             }
         }

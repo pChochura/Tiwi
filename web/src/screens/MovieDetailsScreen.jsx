@@ -1,10 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/index.js';
-import {
-  TmdbFeed,
-  fetchFeedPage,
-  getMediaDetails,
-} from '../data/api/tmdbClient.js';
+import { getMediaDetails } from '../data/api/tmdbClient.js';
 import {
   resolveStreamsWithUpdates,
   prefetchStreamsForMediaUrl,
@@ -27,19 +23,10 @@ import { useDeviceCasting } from '../hooks/useDeviceCasting.js';
 import TiwiFullscreenLoader from '../components/TiwiFullscreenLoader.jsx';
 import { DetailsSkeleton } from '../components/TiwiSkeletonLoader.jsx';
 import PosterSection from '../components/sections/PosterSection.jsx';
-import TabRowSection from '../components/sections/TabRowSection.jsx';
 import EpisodesRowSection from '../components/sections/EpisodesRowSection.jsx';
-import MoviesGridSection from '../components/sections/MoviesGridSection.jsx';
+import MoviesRowSection from '../components/sections/MoviesRowSection.jsx';
 import MovieDetailsSection from '../components/sections/MovieDetailsSection.jsx';
 import ErrorSection from '../components/sections/ErrorSection.jsx';
-
-const TabId = {
-  EPISODES: 0,
-  RECOMMENDED: 1,
-  COLLECTION: 2,
-  SIMILAR: 3,
-  DETAILS: 4,
-};
 
 function computeWatchButtonState({
   detailedMedia,
@@ -162,11 +149,6 @@ export default function MovieDetailsScreen({
   const [detailedMedia, setDetailedMedia] = useState(null);
   const [movieStreams, setMovieStreams] = useState([]);
   const [isExtractingLinks, setIsExtractingLinks] = useState(false);
-  const [selectedTabId, setSelectedTabId] = useState(null);
-  const [recommendations, setRecommendations] = useState([]);
-  const [recommendationsPage, setRecommendationsPage] = useState(1);
-  const [recommendationsHasMore, setRecommendationsHasMore] = useState(false);
-  const [loadingMoreRecs, setLoadingMoreRecs] = useState(false);
 
   const progressItems = useProgressItems();
   useFavorites();
@@ -192,17 +174,6 @@ export default function MovieDetailsScreen({
       }
 
       setDetailedMedia(details);
-      setRecommendations(details.recommendations || []);
-      setRecommendationsPage(1);
-      setRecommendationsHasMore((details.recommendationsTotalPages || 1) > 1);
-
-      const initialTabs = [];
-      if (details.baseItem.seasons) initialTabs.push(TabId.EPISODES);
-      if ((details.recommendations || []).length > 0) initialTabs.push(TabId.RECOMMENDED);
-      if ((details.collectionMovies || []).length > 1) initialTabs.push(TabId.COLLECTION);
-      if ((details.similarMovies || []).length > 0) initialTabs.push(TabId.SIMILAR);
-      if ((details.actors || []).length > 0) initialTabs.push(TabId.DETAILS);
-      setSelectedTabId(initialTabs[0] ?? TabId.SIMILAR);
     } catch (err) {
       setErrorMessage(err?.message || t('common_couldnt_load_movies'));
     } finally {
@@ -269,48 +240,6 @@ export default function MovieDetailsScreen({
     hasAutoPlayedRef.current = true;
     onNavigate?.({ name: 'player', url: targetUrl });
   }, [autoPlay, episodeUrl, isLoading, detailedMedia, watchButtonState.url, onNavigate]);
-
-  const tabs = useMemo(() => {
-    if (!detailedMedia) return [];
-    const list = [];
-    if (detailedMedia.baseItem.seasons) {
-      list.push({ id: TabId.EPISODES, label: t('details_episodes') });
-    }
-    if (recommendations.length > 0) {
-      list.push({ id: TabId.RECOMMENDED, label: t('details_recommended') });
-    }
-    if ((detailedMedia.collectionMovies || []).length > 1) {
-      list.push({ id: TabId.COLLECTION, label: t('details_collection') });
-    }
-    if ((detailedMedia.similarMovies || []).length > 0) {
-      list.push({ id: TabId.SIMILAR, label: t('details_similar') });
-    }
-    if ((detailedMedia.actors || []).length > 0) {
-      list.push({ id: TabId.DETAILS, label: t('details_about') });
-    }
-    return list;
-  }, [detailedMedia, recommendations.length]);
-
-  const handleLoadMoreRecommendations = useCallback(async () => {
-    if (!detailedMedia || !recommendationsHasMore || loadingMoreRecs) return;
-    const ref = parseMediaRef(detailedMedia.baseItem.url, detailedMedia.baseItem.isTvShow);
-    if (!ref) return;
-    setLoadingMoreRecs(true);
-    try {
-      const next = await fetchFeedPage(
-        { type: TmdbFeed.RECOMMENDATIONS, ref },
-        recommendationsPage + 1,
-      );
-      setRecommendations((prev) => {
-        const seen = new Set(prev.map((m) => m.url));
-        return [...prev, ...next.movies.filter((m) => !seen.has(m.url))];
-      });
-      setRecommendationsPage(next.page);
-      setRecommendationsHasMore(next.hasMore);
-    } finally {
-      setLoadingMoreRecs(false);
-    }
-  }, [detailedMedia, recommendationsHasMore, loadingMoreRecs, recommendationsPage]);
 
   const openDetails = (movie, focusKey) => {
     if (focusKey) pushFocusKey(focusKey);
@@ -420,13 +349,7 @@ export default function MovieDetailsScreen({
         }
       />
 
-      <TabRowSection
-        tabs={tabs}
-        selectedId={selectedTabId}
-        onSelectTab={setSelectedTabId}
-      />
-
-      {selectedTabId === TabId.EPISODES && (
+      {detailedMedia.baseItem.seasons && (
         <EpisodesRowSection
           seasons={detailedMedia.baseItem.seasons || []}
           showPosterUrl={detailedMedia.baseItem.posterUrl}
@@ -436,51 +359,43 @@ export default function MovieDetailsScreen({
         />
       )}
 
-      {selectedTabId === TabId.RECOMMENDED && (
-        <MoviesGridSection
-          items={recommendations}
-          progressMap={progressMap}
-          hasMore={recommendationsHasMore}
-          isLoadingMore={loadingMoreRecs}
-          showLoadMoreButton={false}
-          focusPrefix="details_rec_"
-          onItemClick={(m) => openDetails(m, `details_rec_${m.url}`)}
-          onItemLongClick={(m) => openStandardContextMenu(m, `details_rec_${m.url}`)}
-          onLoadNextPage={handleLoadMoreRecommendations}
-        />
-      )}
-
-      {selectedTabId === TabId.COLLECTION && (
-        <MoviesGridSection
+      {(detailedMedia.collectionMovies || []).length > 1 && (
+        <MoviesRowSection
+          title={t('details_collection')}
           items={detailedMedia.collectionMovies || []}
           progressMap={progressMap}
-          hasMore={false}
-          showLoadMoreButton={false}
-          focusPrefix="details_col_"
-          onItemClick={(m) => openDetails(m, `details_col_${m.url}`)}
-          onItemLongClick={(m) => openStandardContextMenu(m, `details_col_${m.url}`)}
+          onItemClick={(m) => openDetails(m, `${SectionFocusPrefix.moviesRowPrefix(t('details_collection'))}${m.url}`)}
+          onItemLongClick={(m) => openStandardContextMenu(m, `${SectionFocusPrefix.moviesRowPrefix(t('details_collection'))}${m.url}`)}
         />
       )}
 
-      {selectedTabId === TabId.SIMILAR && (
-        <MoviesGridSection
-          items={detailedMedia.similarMovies || []}
-          progressMap={progressMap}
-          hasMore={false}
-          showLoadMoreButton={false}
-          focusPrefix="details_sim_"
-          onItemClick={(m) => openDetails(m, `details_sim_${m.url}`)}
-          onItemLongClick={(m) => openStandardContextMenu(m, `details_sim_${m.url}`)}
-        />
-      )}
-
-      {selectedTabId === TabId.DETAILS && (
+      {(detailedMedia.actors || []).length > 0 && (
         <MovieDetailsSection
           actors={detailedMedia.actors || []}
           onActorClick={(actorId) => {
             pushFocusKey(`${SectionFocusPrefix.CREW}${actorId}`);
             onNavigate?.({ name: 'actor', url: actorId });
           }}
+        />
+      )}
+
+      {(detailedMedia.recommendations || []).length > 0 && (
+        <MoviesRowSection
+          title={t('details_recommended')}
+          items={detailedMedia.recommendations || []}
+          progressMap={progressMap}
+          onItemClick={(m) => openDetails(m, `${SectionFocusPrefix.moviesRowPrefix(t('details_recommended'))}${m.url}`)}
+          onItemLongClick={(m) => openStandardContextMenu(m, `${SectionFocusPrefix.moviesRowPrefix(t('details_recommended'))}${m.url}`)}
+        />
+      )}
+
+      {(detailedMedia.similarMovies || []).length > 0 && (
+        <MoviesRowSection
+          title={t('details_similar')}
+          items={detailedMedia.similarMovies || []}
+          progressMap={progressMap}
+          onItemClick={(m) => openDetails(m, `${SectionFocusPrefix.moviesRowPrefix(t('details_similar'))}${m.url}`)}
+          onItemLongClick={(m) => openStandardContextMenu(m, `${SectionFocusPrefix.moviesRowPrefix(t('details_similar'))}${m.url}`)}
         />
       )}
     </div>

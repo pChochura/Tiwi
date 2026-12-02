@@ -53,21 +53,18 @@ import com.pointlessapps.filman.ui.base.ContextMenuOption
 import com.pointlessapps.filman.ui.components.TiwiFullscreenLoader
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenu
 import com.pointlessapps.filman.ui.components.MediaCard
-import com.pointlessapps.filman.ui.components.sections.MoviesGridItem
-import com.pointlessapps.filman.ui.components.sections.TabRowSectionItem
 import com.pointlessapps.filman.ui.components.sections.episodesRowSection
 import com.pointlessapps.filman.ui.components.sections.errorSection
 import com.pointlessapps.filman.ui.components.sections.movieDetailsSection
-import com.pointlessapps.filman.ui.components.sections.moviesGridSection
+import com.pointlessapps.filman.ui.components.sections.moviesRowSection
 import com.pointlessapps.filman.ui.components.sections.posterSection
-import com.pointlessapps.filman.ui.components.sections.tabRowSection
 import com.pointlessapps.filman.ui.core.CollectEffect
 import com.pointlessapps.filman.ui.core.FocusRestorationState
 import com.pointlessapps.filman.ui.core.LocalFocusRestorationState
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.CREW
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.EPISODES
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.FEATURED
-import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.RECOMMENDED
+import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.Companion.moviesRowPrefix
 import com.pointlessapps.filman.ui.theme.spacing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -85,11 +82,9 @@ internal fun MovieDetailsContent(
     onWatchTrailerClicked: (String) -> Unit,
     onPlayItem: (sectionPrefix: String, url: String) -> Unit,
     onActorClicked: (sectionPrefix: String, url: String) -> Unit,
-    onTabSelected: (TabRowSectionItem) -> Unit,
     onOpenContextMenu: (MovieItem, Set<ContextMenuOption>) -> Unit,
     focusRestorationState: FocusRestorationState,
     onRefresh: () -> Unit,
-    onLoadMoreRecommendations: () -> Unit,
 ) {
     val resources = LocalResources.current
     val progressMapState = rememberUpdatedState(state.shared.progressMap)
@@ -195,168 +190,124 @@ is WatchButtonState.Unavailable -> {
                 paddingValues = paddingValues,
             )
 
-            if (state.tabs.isNotEmpty()) {
-                tabRowSection(
-                    items = state.tabs,
-                    selectedTabId = state.selectedTabId,
-                    onTabSelected = onTabSelected,
+            val openStandardContextMenu: (MovieItem) -> Unit = { movieItem ->
+                val isWatched =
+                    (state.shared.progressMap[movieItem.url] ?: 0f) >= MARK_AS_WATCHED_PROGRESS_THRESHOLD
+                val watchOption =
+                    if (isWatched) {
+                        ContextMenuOption.MARK_AS_NOT_WATCHED
+                    } else {
+                        ContextMenuOption.MARK_AS_WATCHED
+                    }
+                onOpenContextMenu(
+                    movieItem,
+                    setOf(
+                        watchOption,
+                        ContextMenuOption.FAVORITES,
+                        ContextMenuOption.WATCHLIST,
+                    ),
                 )
+            }
 
-                when (state.selectedTabId) {
-                    TabRowItemId.Episodes.id -> {
-                        val seasons =
-                            state.mediaDetails
-                                ?.baseItem
-                                ?.seasons
-                                .orEmpty()
-                        seasons.forEachIndexed { index, season ->
-                            episodesRowSection(
-                                title = resources.getString(
-                                    R.string.details_season_number,
-                                    index + 1,
-                                ),
-                                items = state.getSeasonEpisodes(season, index),
-                                onItemClicked = {
-                                    val prefix = "${EPISODES.prefix}${
-                                        resources.getString(
-                                            R.string.details_season_number,
-                                            index + 1,
-                                        )
-                                    }"
-                                    onPlayItem(prefix, it.url)
-                                },
-                                onItemLongClicked = { item ->
-                                    val isWatched =
-                                        (
-                                                state.shared.progressMap[item.url]
-                                                    ?: 0f
-                                                ) >= MARK_AS_WATCHED_PROGRESS_THRESHOLD
-                                    val watchOptions =
-                                        if (isWatched) {
-                                            setOf(ContextMenuOption.MARK_AS_NOT_WATCHED)
-                                        } else {
-                                            setOf(
-                                                ContextMenuOption.MARK_AS_WATCHED,
-                                                ContextMenuOption.MARK_PREVIOUS_AS_WATCHED,
-                                            )
-                                        }
-                                    onOpenContextMenu(
-                                        MovieItem(
-                                            url = item.url,
-                                            titlePl = item.titlePl,
-                                            posterUrl =
-                                                state.mediaDetails
-                                                    ?.baseItem
-                                                    ?.posterUrl
-                                                    .orEmpty(),
-                                            seriesUrl =
-                                                state.mediaDetails
-                                                    ?.baseItem
-                                                    ?.url
-                                                    .orEmpty(),
-                                            seasonNumber = item.season,
-                                            episodeNumber = item.episode,
-                                            nextEpisodeUrl = item.nextEpisodeUrl,
-                                        ),
-                                        watchOptions,
-                                    )
-                                },
+            val seasons = state.mediaDetails?.baseItem?.seasons.orEmpty()
+            seasons.forEachIndexed { index, season ->
+                episodesRowSection(
+                    title = resources.getString(
+                        R.string.details_season_number,
+                        index + 1,
+                    ),
+                    items = state.getSeasonEpisodes(season, index),
+                    onItemClicked = {
+                        val prefix = "${EPISODES.prefix}${
+                            resources.getString(
+                                R.string.details_season_number,
+                                index + 1,
                             )
-                        }
-                    }
-
-                    TabRowItemId.Details.id -> {
-                        movieDetailsSection(
-                            detailedMedia = state.mediaDetails,
-                            onActorClicked = { title, actor ->
-                                val prefix = "${CREW.prefix}$title"
-                                onActorClicked(prefix, actor.url)
-                            },
-                        )
-                    }
-
-                    TabRowItemId.Similar.id,
-                    TabRowItemId.Collection.id -> {
-                        val gridMovies = if (state.selectedTabId == TabRowItemId.Collection.id) {
-                            state.mediaDetails?.collectionMovies.orEmpty()
-                        } else {
-                            state.mediaDetails?.similarMovies.orEmpty()
-                        }
-                        moviesGridSection(
-                            title = null,
-                            items = gridMovies.map(MoviesGridItem::Single),
-                            isLoadingNextPage = false,
-                            onItemClicked = {
-                                onMovieClicked(RECOMMENDED.prefix, it.movieItem)
-                            },
-                            onItemLongClicked = { item ->
-                                val isWatched =
-                                    (
-                                            state.shared.progressMap[item.movieItem.url]
-                                                ?: 0f
-                                            ) >= MARK_AS_WATCHED_PROGRESS_THRESHOLD
-                                val watchOption =
-                                    if (isWatched) {
-                                        ContextMenuOption.MARK_AS_NOT_WATCHED
-                                    } else {
-                                        ContextMenuOption.MARK_AS_WATCHED
-                                    }
-                                onOpenContextMenu(
-                                    item.movieItem,
-                                    setOf(
-                                        watchOption,
-                                        ContextMenuOption.FAVORITES,
-                                        ContextMenuOption.WATCHLIST,
-                                    ),
+                        }"
+                        onPlayItem(prefix, it.url)
+                    },
+                    onItemLongClicked = { item ->
+                        val isWatched =
+                            (
+                                state.shared.progressMap[item.url]
+                                    ?: 0f
+                                ) >= MARK_AS_WATCHED_PROGRESS_THRESHOLD
+                        val watchOptions =
+                            if (isWatched) {
+                                setOf(ContextMenuOption.MARK_AS_NOT_WATCHED)
+                            } else {
+                                setOf(
+                                    ContextMenuOption.MARK_AS_WATCHED,
+                                    ContextMenuOption.MARK_PREVIOUS_AS_WATCHED,
                                 )
-                            },
-                            onLoadNextPageRequest = { },
-                            showLoadMoreButton = false,
-                            onShowMoreClicked = { },
-                            progressProvider = { progressMapState.value },
+                            }
+                        onOpenContextMenu(
+                            MovieItem(
+                                url = item.url,
+                                titlePl = item.titlePl,
+                                posterUrl =
+                                    state.mediaDetails
+                                        ?.baseItem
+                                        ?.posterUrl
+                                        .orEmpty(),
+                                seriesUrl =
+                                    state.mediaDetails
+                                        ?.baseItem
+                                        ?.url
+                                        .orEmpty(),
+                                seasonNumber = item.season,
+                                episodeNumber = item.episode,
+                                nextEpisodeUrl = item.nextEpisodeUrl,
+                            ),
+                            watchOptions,
                         )
-                    }
+                    },
+                )
+            }
 
-                    TabRowItemId.Recommended.id -> {
-                        moviesGridSection(
-                            title = null,
-                            items = state.tmdbRecommendations.map(MoviesGridItem::Single),
-                            isLoadingNextPage = state.isLoadingMoreRecommendations,
-                            onItemClicked = {
-                                onMovieClicked(RECOMMENDED.prefix, it.movieItem)
-                            },
-                            onItemLongClicked = { item ->
-                                val isWatched =
-                                    (
-                                            state.shared.progressMap[item.movieItem.url]
-                                                ?: 0f
-                                            ) >= MARK_AS_WATCHED_PROGRESS_THRESHOLD
-                                val watchOption =
-                                    if (isWatched) {
-                                        ContextMenuOption.MARK_AS_NOT_WATCHED
-                                    } else {
-                                        ContextMenuOption.MARK_AS_WATCHED
-                                    }
-                                onOpenContextMenu(
-                                    item.movieItem,
-                                    setOf(
-                                        watchOption,
-                                        ContextMenuOption.FAVORITES,
-                                        ContextMenuOption.WATCHLIST,
-                                    ),
-                                )
-                            },
-                            onLoadNextPageRequest = {
-                                if (state.tmdbRecommendationsHasMore) {
-                                    onLoadMoreRecommendations()
-                                }
-                            },
-                            showLoadMoreButton = false,
-                            onShowMoreClicked = { },
-                            progressProvider = { progressMapState.value },
-                        )
-                    }
-                }
+            val collectionMovies = state.mediaDetails?.collectionMovies.orEmpty()
+            if (collectionMovies.size > 1) {
+                val collectionTitle = resources.getString(R.string.details_collection)
+                moviesRowSection(
+                    title = collectionTitle,
+                    items = collectionMovies,
+                    onItemClicked = { onMovieClicked(moviesRowPrefix(collectionTitle), it) },
+                    onItemLongClicked = openStandardContextMenu,
+                    progressProvider = { progressMapState.value },
+                )
+            }
+
+            if (state.mediaDetails?.actors?.isNotEmpty() == true) {
+                movieDetailsSection(
+                    detailedMedia = state.mediaDetails,
+                    onActorClicked = { title, actor ->
+                        val prefix = "${CREW.prefix}$title"
+                        onActorClicked(prefix, actor.url)
+                    },
+                )
+            }
+
+            if (state.tmdbRecommendations.isNotEmpty()) {
+                val recommendedTitle = resources.getString(R.string.details_recommended)
+                moviesRowSection(
+                    title = recommendedTitle,
+                    items = state.tmdbRecommendations,
+                    onItemClicked = { onMovieClicked(moviesRowPrefix(recommendedTitle), it) },
+                    onItemLongClicked = openStandardContextMenu,
+                    progressProvider = { progressMapState.value },
+                )
+            }
+
+            val similarMovies = state.mediaDetails?.similarMovies.orEmpty()
+            if (similarMovies.isNotEmpty()) {
+                val similarTitle = resources.getString(R.string.details_similar)
+                moviesRowSection(
+                    title = similarTitle,
+                    items = similarMovies,
+                    onItemClicked = { onMovieClicked(moviesRowPrefix(similarTitle), it) },
+                    onItemLongClicked = openStandardContextMenu,
+                    progressProvider = { progressMapState.value },
+                )
             }
         }
     }

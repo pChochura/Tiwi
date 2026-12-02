@@ -212,7 +212,6 @@ class MovieDetailsViewModel(
                     ),
                 )
             }
-            is MovieDetailsEvent.TabChanged -> updateState { it.copy(selectedTabId = event.tab.id) }
             is MovieDetailsEvent.LoadMoreRecommendations -> loadMoreRecommendations()
         }
     }
@@ -268,7 +267,7 @@ class MovieDetailsViewModel(
             val isWatchlist = watchlistManager?.isInWatchlist(canonicalKey) == true
 
             updateState {
-                val nextState = it.copy(
+                it.copy(
                     shared = it.shared.copy(isLoading = false),
                     mediaDetails = details,
                     isFavorite = isFavorite,
@@ -277,9 +276,6 @@ class MovieDetailsViewModel(
                     tmdbRecommendationsPage = 1,
                     tmdbRecommendationsHasMore = details.recommendationsTotalPages > 1,
                     trailerUrl = details.trailerUrl,
-                )
-                nextState.copy(
-                    selectedTabId = nextState.tabs.firstOrNull()?.id ?: TabRowItemId.Similar.id,
                 )
             }
 

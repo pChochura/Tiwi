@@ -1,60 +1,9 @@
 package com.pointlessapps.filman.ui.details
 
-import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.model.EpisodeItem
 import com.pointlessapps.filman.data.model.MediaRef
 import com.pointlessapps.filman.data.model.ProgressItem
 import com.pointlessapps.filman.data.model.Season
-import com.pointlessapps.filman.ui.components.sections.TabRowSectionItem
-
-val MovieDetailsState.tabs: List<TabRowSectionItem>
-    get() =
-        buildList {
-            if (mediaDetails?.baseItem?.seasons != null) {
-                add(
-                    TabRowSectionItem(
-                        title = R.string.details_episodes,
-                        id = TabRowItemId.Episodes.id,
-                    ),
-                )
-            }
-
-            if (tmdbRecommendations.isNotEmpty()) {
-                add(
-                    TabRowSectionItem(
-                        title = R.string.details_recommended,
-                        id = TabRowItemId.Recommended.id,
-                    ),
-                )
-            }
-
-            if ((mediaDetails?.collectionMovies?.size ?: 0) > 1) {
-                add(
-                    TabRowSectionItem(
-                        title = R.string.details_collection,
-                        id = TabRowItemId.Collection.id,
-                    ),
-                )
-            }
-
-            if (mediaDetails?.similarMovies?.isNotEmpty() == true) {
-                add(
-                    TabRowSectionItem(
-                        title = R.string.details_similar,
-                        id = TabRowItemId.Similar.id,
-                    ),
-                )
-            }
-
-            if (mediaDetails?.actors?.isNotEmpty() == true) {
-                add(
-                    TabRowSectionItem(
-                        title = R.string.details_about,
-                        id = TabRowItemId.Details.id,
-                    ),
-                )
-            }
-        }
 
 fun MovieDetailsState.getSeasonEpisodes(
     season: Season,

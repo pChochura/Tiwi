@@ -1,9 +1,7 @@
 package com.pointlessapps.filman
 
+import android.content.Context
 import android.content.Intent
-import androidx.activity.ComponentActivity
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.IntentSenderRequest
 import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -214,13 +212,10 @@ internal class MainViewModel(
         syncManager?.triggerSync()
     }
 
-    fun checkForAppUpdate(
-        activity: ComponentActivity? = null,
-        launcher: ActivityResultLauncher<IntentSenderRequest>? = null,
-    ) {
+    fun checkForAppUpdate() {
         val helper = appUpdateHelper ?: return
         viewModelScope.launch {
-            helper.checkForUpdate(activity = activity, launcher = launcher)
+            helper.checkForUpdate()
         }
     }
 
@@ -228,15 +223,8 @@ internal class MainViewModel(
         appUpdateHelper?.dismissPopupForSession()
     }
 
-    fun triggerAppUpdate(
-        activity: ComponentActivity,
-        launcher: ActivityResultLauncher<IntentSenderRequest>,
-    ) {
-        appUpdateHelper?.triggerUpdate(activity = activity, launcher = launcher)
-    }
-
-    fun openPlayStore() {
-        appUpdateHelper?.openPlayStore()
+    fun triggerAppUpdate(context: Context) {
+        appUpdateHelper?.triggerUpdate(context)
     }
 
     fun initBackStack(startDestination: Route) {

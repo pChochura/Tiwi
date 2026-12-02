@@ -71,7 +71,14 @@ private val dataModule = module {
     singleOf(::ProgressManager)
     singleOf(::TvRecommendationManager)
     singleOf(::SyncManager)
-    single { AppUpdateHelper(androidContext()) }
+    single {
+        AppUpdateHelper(
+            context = androidContext(),
+            okHttpClient = get(),
+            baseUrl = BuildConfig.STREAM_API_BASE_URL,
+            apiKey = BuildConfig.STREAM_API_KEY,
+        )
+    }
     single {
         RemoteDeviceManager(
             context = androidContext(),

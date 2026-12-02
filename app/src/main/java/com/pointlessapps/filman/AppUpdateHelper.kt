@@ -4,29 +4,32 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.activity.ComponentActivity
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.IntentSenderRequest
-import com.google.android.play.core.appupdate.AppUpdateInfo
-import com.google.android.play.core.appupdate.AppUpdateManager
-import com.google.android.play.core.appupdate.AppUpdateManagerFactory
-import com.google.android.play.core.appupdate.AppUpdateOptions
-import com.google.android.play.core.install.model.AppUpdateType
-import com.google.android.play.core.install.model.UpdateAvailability
-import com.google.android.play.core.ktx.requestAppUpdateInfo
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+@Serializable
+internal data class AppVersionResponse(
+    val ok: Boolean = false,
+    val versionCode: Int? = null,
+    val versionName: String? = null,
+)
 
 internal class AppUpdateHelper(
     private val context: Context,
-    private val appUpdateManagerProvider: () -> AppUpdateManager = {
-        AppUpdateManagerFactory.create(context)
-    },
+    private val okHttpClient: OkHttpClient,
+    private val baseUrl: String,
+    private val apiKey: String = "",
+    private val currentVersionCode: Int = BuildConfig.VERSION_CODE,
+    private val currentVersionName: String = BuildConfig.VERSION_NAME,
 ) {
-    private val appUpdateManager by lazy { appUpdateManagerProvider() }
-
-    private var latestUpdateInfo: AppUpdateInfo? = null
+    private val json = Json { ignoreUnknownKeys = true }
     private var hasDismissedForSession = false
 
     private val _isUpdateAvailable = MutableStateFlow(false)
@@ -35,23 +38,34 @@ internal class AppUpdateHelper(
     private val _shouldShowPopup = MutableStateFlow(false)
     val shouldShowPopup: StateFlow<Boolean> = _shouldShowPopup.asStateFlow()
 
-    suspend fun checkForUpdate(
-        activity: ComponentActivity? = null,
-        launcher: ActivityResultLauncher<IntentSenderRequest>? = null,
-    ) {
-        val info = runCatching { appUpdateManager.requestAppUpdateInfo() }.getOrNull() ?: return
-        latestUpdateInfo = info
+    suspend fun checkForUpdate() {
+        val trimmedBase = baseUrl.trim().trimEnd('/')
+        if (trimmedBase.isEmpty()) return
 
-        val availability = info.updateAvailability()
-        if (availability == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS &&
-            activity != null &&
-            launcher != null
-        ) {
-            startImmediateFlowOrFallback(activity, launcher, info)
-            return
+        val remote = withContext(Dispatchers.IO) {
+            runCatching {
+                val request = Request.Builder()
+                    .url("$trimmedBase/api/app-version")
+                    .apply {
+                        if (apiKey.isNotBlank()) {
+                            header("X-Api-Key", apiKey)
+                        }
+                    }
+                    .build()
+                okHttpClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    val body = response.body?.string().orEmpty()
+                    if (body.isBlank()) return@use null
+                    json.decodeFromString<AppVersionResponse>(body)
+                }
+            }.getOrNull()
+        } ?: return
+
+        val available = when {
+            remote.versionCode != null -> remote.versionCode > currentVersionCode
+            remote.versionName != null -> remote.versionName != currentVersionName
+            else -> false
         }
-
-        val available = availability == UpdateAvailability.UPDATE_AVAILABLE
         _isUpdateAvailable.value = available
         _shouldShowPopup.value = available && !hasDismissedForSession
     }
@@ -61,17 +75,9 @@ internal class AppUpdateHelper(
         _shouldShowPopup.value = false
     }
 
-    fun triggerUpdate(
-        activity: ComponentActivity,
-        launcher: ActivityResultLauncher<IntentSenderRequest>,
-    ) {
+    fun triggerUpdate(context: Context = this.context) {
         _shouldShowPopup.value = false
-        val info = latestUpdateInfo
-        if (info != null && info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) {
-            startImmediateFlowOrFallback(activity, launcher, info)
-        } else {
-            openPlayStore(activity)
-        }
+        openPlayStore(context)
     }
 
     fun openPlayStore(context: Context = this.context) {
@@ -89,24 +95,6 @@ internal class AppUpdateHelper(
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             runCatching { context.startActivity(webIntent) }
-        }
-    }
-
-    private fun startImmediateFlowOrFallback(
-        activity: ComponentActivity,
-        launcher: ActivityResultLauncher<IntentSenderRequest>,
-        info: AppUpdateInfo,
-    ) {
-        val started = runCatching {
-            appUpdateManager.startUpdateFlowForResult(
-                info,
-                launcher,
-                AppUpdateOptions.defaultOptions(AppUpdateType.IMMEDIATE),
-            )
-        }.getOrDefault(false)
-
-        if (!started) {
-            openPlayStore(activity)
         }
     }
 }

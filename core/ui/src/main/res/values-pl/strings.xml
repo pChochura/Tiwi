@@ -139,6 +139,7 @@
         <item quantity="many">%1$d Sezonów</item>
         <item quantity="other">%1$d Sezonów</item>
     </plurals>
+    <string name="details_collection">Kolekcja</string>
     <string name="details_recommended">Polecane</string>
     <string name="player_roll_credits">Oglądaj napisy</string>
     <string name="player_season">%1$d Sezon</string>

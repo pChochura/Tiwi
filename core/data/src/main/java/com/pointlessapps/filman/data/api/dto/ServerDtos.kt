@@ -45,6 +45,7 @@ data class Movie(
     val recommendations: List<MediaSummary> = emptyList(),
     val recommendationsTotalPages: Int = 1,
     val similar: List<MediaSummary> = emptyList(),
+    val collectionParts: List<MediaSummary> = emptyList(),
     val trailerUrl: String? = null,
     val originalLanguage: String? = null,
 )
@@ -68,6 +69,7 @@ data class TvShow(
     val recommendations: List<MediaSummary> = emptyList(),
     val recommendationsTotalPages: Int = 1,
     val similar: List<MediaSummary> = emptyList(),
+    val collectionParts: List<MediaSummary> = emptyList(),
     val trailerUrl: String? = null,
     val originalLanguage: String? = null,
 )

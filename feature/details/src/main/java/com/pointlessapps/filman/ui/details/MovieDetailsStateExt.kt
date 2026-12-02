@@ -28,6 +28,15 @@ val MovieDetailsState.tabs: List<TabRowSectionItem>
                 )
             }
 
+            if ((mediaDetails?.collectionMovies?.size ?: 0) > 1) {
+                add(
+                    TabRowSectionItem(
+                        title = R.string.details_collection,
+                        id = TabRowItemId.Collection.id,
+                    ),
+                )
+            }
+
             if (mediaDetails?.similarMovies?.isNotEmpty() == true) {
                 add(
                     TabRowSectionItem(

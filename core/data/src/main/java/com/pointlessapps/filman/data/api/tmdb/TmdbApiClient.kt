@@ -157,8 +157,16 @@ class TmdbApiClient(
     ): Movie {
         val resolvedLanguage = language ?: localeProvider.languageTag()
         val videoLanguages = preferredVideoLanguages()
-        val url = TmdbUrlBuilder.movieDetailsUrl(getApiKey(), id, resolvedLanguage, videoLanguages)
-        return executeGet(url).jsonObject.toFullMovie(localeProvider.languageCode())
+        val apiKey = getApiKey()
+        val url = TmdbUrlBuilder.movieDetailsUrl(apiKey, id, resolvedLanguage, videoLanguages)
+        val root = executeGet(url).jsonObject
+        val movie = root.toFullMovie(localeProvider.languageCode())
+        val collectionId = root.parseCollectionId() ?: return movie
+        val parts = runCatching {
+            val colUrl = TmdbUrlBuilder.collectionDetailsUrl(apiKey, collectionId, resolvedLanguage)
+            executeGet(colUrl).jsonObject.toCollectionParts()
+        }.getOrDefault(emptyList())
+        return if (parts.size > 1) movie.copy(collectionParts = parts) else movie
     }
 
     suspend fun getTvShowDetails(

@@ -128,6 +128,7 @@ export const STRINGS_PL = {
     many: '%1$d Sezonów',
     other: '%1$d Sezonów',
   },
+  details_collection: 'Kolekcja',
   details_recommended: 'Polecane',
   player_roll_credits: 'Oglądaj napisy',
   details_season_number: 'Sezon %1$d',

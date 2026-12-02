@@ -77,4 +77,41 @@ class RecommendationManagerTest {
         assertEquals("movie_200", movies[0].url)
         assertFalse(hasMore)
     }
+
+    @Test
+    fun `excludes favorites beyond first 6, filters low voteCount, caps per seed, and ignores abandoned progress`() = runTest {
+        val favorites = (1..8).map { i ->
+            MovieItem(url = "movie_$i", titlePl = "Fav $i", posterUrl = "p$i", genreIds = listOf(28))
+        }
+        val abandonedProgress = ProgressItem.InProgress(
+            url = "movie_50",
+            parentUrl = null,
+            progressPercentage = 0.1f,
+            progressMs = 1000L,
+            timestamp = System.currentTimeMillis(),
+        )
+
+        every { favoritesManager.getFavorites() } returns favorites
+        every { progressManager.progressItemsFlow } returns MutableStateFlow(listOf(abandonedProgress))
+
+        val recFav7 = MediaSummary(id = 7, title = "Fav 7", overview = "", posterPath = "/7.jpg", mediaType = "MOVIE", voteCount = 500, voteAverage = 8.0)
+        val recLowVotes = MediaSummary(id = 301, title = "Low Votes", overview = "", posterPath = "/l.jpg", mediaType = "MOVIE", voteCount = 10, voteAverage = 9.0)
+        val recsValid = (401..406).map { id ->
+            MediaSummary(id = id, title = "Rec $id", overview = "", posterPath = "/$id.jpg", mediaType = "MOVIE", voteCount = 500, voteAverage = 7.0 + (id - 400) * 0.1)
+        }
+
+        coEvery { tmdbApiClient.fetchFeed(any<TmdbFeed.Recommendations>(), any()) } returns PaginatedResponse(
+            page = 1,
+            results = listOf(recFav7, recLowVotes) + recsValid,
+            totalPages = 1,
+            totalResults = 8,
+        )
+
+        val (movies, _) = manager.getPersonalizedRecommendations()
+
+        // Fav 7 excluded, low-vote 301 filtered out, and per-seed cap of 4 takes top 4 from first seed
+        assertFalse(movies.any { it.url == "movie_7" })
+        assertFalse(movies.any { it.url == "movie_301" })
+        assertEquals(4, movies.size)
+    }
 }

@@ -126,6 +126,7 @@ export const STRINGS_EN = {
     one: '%1$d Season',
     other: '%1$d Seasons',
   },
+  details_collection: 'Collection',
   details_recommended: 'Recommended',
   player_roll_credits: 'Roll credits',
   details_season_number: 'Season %1$d',

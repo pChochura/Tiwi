@@ -137,6 +137,7 @@
         <item quantity="one">%1$d Season</item>
         <item quantity="other">%1$d Seasons</item>
     </plurals>
+    <string name="details_collection">Collection</string>
     <string name="details_recommended">Recommended</string>
     <string name="player_roll_credits">Roll credits</string>
     <string name="player_season">%1$d Season</string>

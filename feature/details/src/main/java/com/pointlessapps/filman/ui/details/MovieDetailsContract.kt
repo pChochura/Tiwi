@@ -59,8 +59,9 @@ enum class TabRowItemId(
 ) {
     Episodes(0),
     Recommended(1),
-    Similar(2),
-    Details(3),
+    Collection(2),
+    Similar(3),
+    Details(4),
 }
 
 sealed interface WatchButtonState {

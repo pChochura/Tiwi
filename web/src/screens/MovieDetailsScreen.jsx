@@ -36,8 +36,9 @@ import ErrorSection from '../components/sections/ErrorSection.jsx';
 const TabId = {
   EPISODES: 0,
   RECOMMENDED: 1,
-  SIMILAR: 2,
-  DETAILS: 3,
+  COLLECTION: 2,
+  SIMILAR: 3,
+  DETAILS: 4,
 };
 
 function computeWatchButtonState({
@@ -198,6 +199,7 @@ export default function MovieDetailsScreen({
       const initialTabs = [];
       if (details.baseItem.seasons) initialTabs.push(TabId.EPISODES);
       if ((details.recommendations || []).length > 0) initialTabs.push(TabId.RECOMMENDED);
+      if ((details.collectionMovies || []).length > 1) initialTabs.push(TabId.COLLECTION);
       if ((details.similarMovies || []).length > 0) initialTabs.push(TabId.SIMILAR);
       if ((details.actors || []).length > 0) initialTabs.push(TabId.DETAILS);
       setSelectedTabId(initialTabs[0] ?? TabId.SIMILAR);
@@ -276,6 +278,9 @@ export default function MovieDetailsScreen({
     }
     if (recommendations.length > 0) {
       list.push({ id: TabId.RECOMMENDED, label: t('details_recommended') });
+    }
+    if ((detailedMedia.collectionMovies || []).length > 1) {
+      list.push({ id: TabId.COLLECTION, label: t('details_collection') });
     }
     if ((detailedMedia.similarMovies || []).length > 0) {
       list.push({ id: TabId.SIMILAR, label: t('details_similar') });
@@ -442,6 +447,18 @@ export default function MovieDetailsScreen({
           onItemClick={(m) => openDetails(m, `details_rec_${m.url}`)}
           onItemLongClick={(m) => openStandardContextMenu(m, `details_rec_${m.url}`)}
           onLoadNextPage={handleLoadMoreRecommendations}
+        />
+      )}
+
+      {selectedTabId === TabId.COLLECTION && (
+        <MoviesGridSection
+          items={detailedMedia.collectionMovies || []}
+          progressMap={progressMap}
+          hasMore={false}
+          showLoadMoreButton={false}
+          focusPrefix="details_col_"
+          onItemClick={(m) => openDetails(m, `details_col_${m.url}`)}
+          onItemLongClick={(m) => openStandardContextMenu(m, `details_col_${m.url}`)}
         />
       )}
 

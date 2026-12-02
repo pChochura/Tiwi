@@ -515,6 +515,25 @@ async function fetchMediaDetailsDirect(ref) {
     const data = await fetchJson(
       `${BASE_URL}/movie/${ref.tmdbId}?api_key=${TMDB_API_KEY}&language=${lang}&append_to_response=${append}&include_video_language=${encodeURIComponent(videoLangs)}`,
     );
+    const collectionId = data.belongs_to_collection?.id;
+    let collectionMovies = [];
+    if (collectionId) {
+      try {
+        const colData = await fetchJson(
+          `${BASE_URL}/collection/${collectionId}?api_key=${TMDB_API_KEY}&language=${lang}`,
+        );
+        const mapped = (colData?.parts || [])
+          .slice()
+          .sort((a, b) => (a.release_date || '9999').localeCompare(b.release_date || '9999'))
+          .map((r) => mapSummaryToMovieItem(r, 'MOVIE'))
+          .filter(Boolean);
+        if (mapped.length > 1) {
+          collectionMovies = mapped;
+        }
+      } catch {
+        // Collection fetch is best-effort; ignore failures
+      }
+    }
     const voteAvg = typeof data.vote_average === 'number' && data.vote_average > 0 ? data.vote_average : null;
     const year = data.release_date ? Number.parseInt(data.release_date.slice(0, 4), 10) : null;
     return {
@@ -546,6 +565,7 @@ async function fetchMediaDetailsDirect(ref) {
       similarMovies: (data.similar?.results || [])
         .map((r) => mapSummaryToMovieItem(r, 'MOVIE'))
         .filter(Boolean),
+      collectionMovies,
       recommendations: (data.recommendations?.results || [])
         .map((r) => mapSummaryToMovieItem(r, 'MOVIE'))
         .filter(Boolean),

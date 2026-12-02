@@ -173,6 +173,11 @@ internal fun Movie.toDetailedMedia(): DetailedMedia = DetailedMedia(
         countries = countries,
     ),
     similarMovies = similar.filter { !it.posterPath.isNullOrBlank() }.map { it.toMovieItem() },
+    collectionMovies = collectionParts
+        .filter { !it.posterPath.isNullOrBlank() }
+        .map { it.toMovieItem() }
+        .takeIf { it.size > 1 }
+        .orEmpty(),
     recommendations = recommendations.filter { !it.posterPath.isNullOrBlank() }.map { it.toMovieItem() },
     recommendationsTotalPages = recommendationsTotalPages,
     trailerUrl = trailerUrl,

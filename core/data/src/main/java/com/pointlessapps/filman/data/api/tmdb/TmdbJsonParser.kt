@@ -131,6 +131,21 @@ internal fun JsonObject.toFullMovie(preferredLanguageCode: String): Movie {
     )
 }
 
+internal fun JsonObject.parseCollectionId(): Int? =
+    this["belongs_to_collection"]
+        ?.takeIf { it !is JsonNull }
+        ?.jsonObject
+        ?.get("id")
+        ?.jsonPrimitive
+        ?.contentOrNull
+        ?.toIntOrNull()
+
+internal fun JsonObject.toCollectionParts(): List<MediaSummary> =
+    this["parts"]?.jsonArray
+        ?.mapNotNull { it.toMediaSummary(defaultMediaType = "MOVIE") }
+        ?.sortedBy { it.releaseDate?.ifBlank { null } ?: "9999" }
+        ?: emptyList()
+
 internal fun JsonObject.toFullTvShow(preferredLanguageCode: String): TvShow {
     val id = this["id"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
     val title = this["name"]?.jsonPrimitive?.contentOrNull

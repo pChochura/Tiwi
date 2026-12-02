@@ -275,14 +275,16 @@ is WatchButtonState.Unavailable -> {
                         )
                     }
 
-                    TabRowItemId.Similar.id -> {
+                    TabRowItemId.Similar.id,
+                    TabRowItemId.Collection.id -> {
+                        val gridMovies = if (state.selectedTabId == TabRowItemId.Collection.id) {
+                            state.mediaDetails?.collectionMovies.orEmpty()
+                        } else {
+                            state.mediaDetails?.similarMovies.orEmpty()
+                        }
                         moviesGridSection(
                             title = null,
-                            items =
-                                state.mediaDetails
-                                    ?.similarMovies
-                                    .orEmpty()
-                                    .map(MoviesGridItem::Single),
+                            items = gridMovies.map(MoviesGridItem::Single),
                             isLoadingNextPage = false,
                             onItemClicked = {
                                 onMovieClicked(RECOMMENDED.prefix, it.movieItem)

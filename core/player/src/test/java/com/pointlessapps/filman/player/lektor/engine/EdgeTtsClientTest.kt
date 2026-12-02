@@ -55,6 +55,22 @@ class EdgeTtsClientTest {
             val ssml = EdgeTtsClient.ssmlMessage("id", "timestamp", "Dzień dobry", voice)
             assertTrue(ssml.contains("<voice name=\"${voice.edgeVoiceName}\">"))
         }
+
+        val englishSsml = EdgeTtsClient.ssmlMessage("id", "timestamp", "Hello!", LektorVoice.EDGE_ANDREW)
+        assertTrue(englishSsml.contains("xml:lang=\"en-US\""))
+
+        val expressiveSsml = EdgeTtsClient.ssmlMessage(
+            requestId = "id",
+            timestamp = "timestamp",
+            text = "Czekaj! Co się stało? Nie wiem...",
+            voice = LektorVoice.EDGE,
+            rate = "+10%",
+            pitch = "+0Hz",
+            volume = "+0%",
+        )
+        assertTrue(expressiveSsml.contains("<prosody rate=\"+14%\" pitch=\"+5Hz\" volume=\"+6%\">Czekaj!</prosody>"))
+        assertTrue(expressiveSsml.contains("<prosody rate=\"+10%\" pitch=\"+3Hz\" volume=\"+0%\">Co się stało?</prosody>"))
+        assertTrue(expressiveSsml.contains("<prosody rate=\"+4%\" pitch=\"-3Hz\" volume=\"-6%\">Nie wiem...</prosody>"))
     }
 
     @Test(expected = IllegalArgumentException::class)

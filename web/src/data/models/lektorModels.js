@@ -91,7 +91,7 @@ export const LektorEdgeVoiceOptions = {
   DEFAULT_RATE: '+10%',
   DEFAULT_PITCH: '+0Hz',
   DEFAULT_VOLUME: '+0%',
-  DEFAULT_CALM_MODE: true,
+  DEFAULT_CALM_MODE: false,
   DEFAULT_RATE_PERCENT: 10,
   MIN_RATE_PERCENT: -30,
   MAX_RATE_PERCENT: 45,

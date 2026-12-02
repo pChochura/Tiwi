@@ -13,10 +13,12 @@ internal object LektorSentenceGrouper {
     private const val MAX_DURATION_MS = 20_000L
     private const val MAX_CUES = 8
     private const val MAX_TEXT_LENGTH = 600
-    private const val MICRO_MERGE_MAX_GAP_MS = 250L
-    private const val MICRO_MERGE_MAX_DURATION_MS = 4_500L
-    private const val MICRO_MERGE_MAX_LENGTH = 150
-    private const val MICRO_MERGE_MAX_CUES = 3
+    private const val MICRO_MERGE_MAX_GAP_MS = 500L
+    private const val MICRO_MERGE_MAX_DURATION_MS = 8_000L
+    private const val MICRO_MERGE_MAX_LENGTH = 280
+    private const val MICRO_MERGE_MAX_CUES = 5
+    private const val ESTIMATED_MS_PER_CHAR = 62L
+    private const val MICRO_MERGE_FIT_SLACK_MS = 600L
     private const val PAUSE_COMMA_MIN_GAP_MS = 350L
     private const val HESITATION_BREAK_MIN_GAP_MS = 450L
 
@@ -208,9 +210,11 @@ internal object LektorSentenceGrouper {
     ): Boolean {
         val gapMs = cue.startMs - endMs
         if (gapMs !in 0..MICRO_MERGE_MAX_GAP_MS) return false
-        if (currentText.length > 45 && nextText.length > 35) return false
-        if (currentText.length + 1 + nextText.length > MICRO_MERGE_MAX_LENGTH) return false
-        if (cue.endMs - start.startMs > MICRO_MERGE_MAX_DURATION_MS) return false
+        val combinedLength = currentText.length + 1 + nextText.length
+        if (combinedLength > MICRO_MERGE_MAX_LENGTH) return false
+        val combinedWindowMs = cue.endMs - start.startMs
+        if (combinedWindowMs > MICRO_MERGE_MAX_DURATION_MS) return false
+        if (combinedLength * ESTIMATED_MS_PER_CHAR > combinedWindowMs + MICRO_MERGE_FIT_SLACK_MS) return false
         return count < MICRO_MERGE_MAX_CUES
     }
 

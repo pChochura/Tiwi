@@ -450,26 +450,94 @@ class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
             volume: String = LektorEdgeVoiceOptions.DEFAULT_VOLUME,
         ): String {
             val voiceName = requireNotNull(voice.edgeVoiceName) { "Voice must be an Edge neural voice" }
-            val safeText = buildString {
-                text.codePoints().forEach { code ->
-                    when (code) {
-                        38 -> append("&amp;")
-                        60 -> append("&lt;")
-                        62 -> append("&gt;")
-                        34 -> append("&quot;")
-                        39 -> append("&apos;")
-                        9, 10, 13 -> appendCodePoint(code)
-                        in 0x20..0xD7FF, in 0xE000..0xFFFD, in 0x10000..0x10FFFF -> appendCodePoint(code)
-                        else -> append(' ')
-                    }
-                }
-            }
+            val lang = voiceLanguageTag(voiceName)
+            val prosodyBody = buildProsodyBody(text, rate, pitch, volume)
             return "X-RequestId:$requestId\r\nContent-Type:application/ssml+xml\r\n" +
                 "X-Timestamp:$timestamp\r\nPath:ssml\r\n\r\n" +
-                "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"pl-PL\">" +
-                "<voice name=\"$voiceName\"><prosody rate=\"$rate\" pitch=\"$pitch\" volume=\"$volume\">" +
-                "$safeText</prosody></voice></speak>"
+                "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"$lang\">" +
+                "<voice name=\"$voiceName\">$prosodyBody</voice></speak>"
         }
+
+        private fun voiceLanguageTag(voiceName: String): String {
+            val parts = voiceName.split('-')
+            return if (parts.size >= 2) "${parts[0]}-${parts[1]}" else "pl-PL"
+        }
+
+        private fun escapeXml(text: String): String = buildString {
+            text.codePoints().forEach { code ->
+                when (code) {
+                    38 -> append("&amp;")
+                    60 -> append("&lt;")
+                    62 -> append("&gt;")
+                    34 -> append("&quot;")
+                    39 -> append("&apos;")
+                    9, 10, 13 -> appendCodePoint(code)
+                    in 0x20..0xD7FF, in 0xE000..0xFFFD, in 0x10000..0x10FFFF -> appendCodePoint(code)
+                    else -> append(' ')
+                }
+            }
+        }
+
+        private fun shiftPercent(base: String, delta: Int, min: Int, max: Int): String {
+            if (delta == 0) return base
+            val parsed = base.trim().removeSuffix("%").toIntOrNull() ?: return base
+            val shifted = (parsed + delta).coerceIn(min, max)
+            return if (shifted >= 0) "+$shifted%" else "$shifted%"
+        }
+
+        private fun shiftHz(base: String, delta: Int, min: Int = -30, max: Int = 30): String {
+            if (delta == 0) return base
+            val parsed = base.trim().removeSuffix("Hz").toIntOrNull() ?: return base
+            val shifted = (parsed + delta).coerceIn(min, max)
+            return if (shifted >= 0) "+${shifted}Hz" else "${shifted}Hz"
+        }
+
+        private fun buildProsodyBody(
+            text: String,
+            baseRate: String,
+            basePitch: String,
+            baseVolume: String,
+        ): String {
+            val segments = text.split(SENTENCE_SPLIT_REGEX).filter { it.isNotEmpty() }
+            if (segments.size <= 1) {
+                val (r, p, v) = clauseProsody(text, baseRate, basePitch, baseVolume)
+                return "<prosody rate=\"$r\" pitch=\"$p\" volume=\"$v\">${escapeXml(text)}</prosody>"
+            }
+            return segments.joinToString(" ") { segment ->
+                val (r, p, v) = clauseProsody(segment, baseRate, basePitch, baseVolume)
+                "<prosody rate=\"$r\" pitch=\"$p\" volume=\"$v\">${escapeXml(segment)}</prosody>"
+            }
+        }
+
+        private fun clauseProsody(
+            segment: String,
+            baseRate: String,
+            basePitch: String,
+            baseVolume: String,
+        ): Triple<String, String, String> {
+            val core = segment.trimEnd().trimEnd { it in CLOSING_PUNCT }.trimEnd()
+            return when {
+                core.endsWith("...") || core.endsWith("…") -> Triple(
+                    shiftPercent(baseRate, -6, -30, 45),
+                    shiftHz(basePitch, -3),
+                    shiftPercent(baseVolume, -6, -50, 30),
+                )
+                core.endsWith("!") -> Triple(
+                    shiftPercent(baseRate, 4, -30, 45),
+                    shiftHz(basePitch, 5),
+                    shiftPercent(baseVolume, 6, -50, 30),
+                )
+                core.endsWith("?") -> Triple(
+                    baseRate,
+                    shiftHz(basePitch, 3),
+                    baseVolume,
+                )
+                else -> Triple(baseRate, basePitch, baseVolume)
+            }
+        }
+
+        private val SENTENCE_SPLIT_REGEX = Regex("(?<=[.!?…])\\s+")
+        private val CLOSING_PUNCT = setOf('"', '\'', '”', '’', ')', ']', '»')
 
         internal fun parseAudioFrame(frame: ByteArray): ByteArray {
             if (frame.size < 2) throw IOException("Missing speech frame header length")

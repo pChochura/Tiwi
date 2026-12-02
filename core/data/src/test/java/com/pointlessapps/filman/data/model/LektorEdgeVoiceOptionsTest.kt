@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.data.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -11,7 +12,7 @@ class LektorEdgeVoiceOptionsTest {
         assertEquals("+10%", LektorEdgeVoiceOptions.DEFAULT_RATE)
         assertEquals("+0Hz", LektorEdgeVoiceOptions.DEFAULT_PITCH)
         assertEquals("+0%", LektorEdgeVoiceOptions.DEFAULT_VOLUME)
-        assertTrue(LektorEdgeVoiceOptions.DEFAULT_CALM_MODE)
+        assertFalse(LektorEdgeVoiceOptions.DEFAULT_CALM_MODE)
 
         assertTrue(LektorEdgeVoiceOptions.DEFAULT_RATE in LektorEdgeVoiceOptions.rates)
         assertTrue("+5%" in LektorEdgeVoiceOptions.rates)

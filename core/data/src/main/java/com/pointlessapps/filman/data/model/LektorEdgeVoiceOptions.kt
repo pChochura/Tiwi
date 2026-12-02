@@ -4,7 +4,7 @@ object LektorEdgeVoiceOptions {
     const val DEFAULT_RATE = "+10%"
     const val DEFAULT_PITCH = "+0Hz"
     const val DEFAULT_VOLUME = "+0%"
-    const val DEFAULT_CALM_MODE = true
+    const val DEFAULT_CALM_MODE = false
 
     private const val DEFAULT_RATE_PERCENT = 10
     private const val MIN_RATE_PERCENT = -30

@@ -219,4 +219,30 @@ class LektorSentenceGrouperTest {
         )
         assertEquals(listOf(cue(1, 14_000, 17_000, "Przepraszam.")), result)
     }
+
+    @Test
+    fun `neural mode merges dense independent sentences within fit budget`() {
+        val neural = PolishNormalizationOptions(mode = PolishNormalizationMode.NEURAL)
+        val denseBurst = LektorSentenceGrouper.group(
+            listOf(
+                cue(1, 0, 1_200, "Gdzie oni są?"),
+                cue(2, 1_550, 2_900, "Nie mam pojęcia."),
+                cue(3, 3_250, 4_800, "Musimy ich znaleźć!"),
+            ),
+            neural,
+        )
+        assertEquals(
+            listOf("Gdzie oni są? Nie mam pojęcia. Musimy ich znaleźć!"),
+            denseBurst.map { it.text },
+        )
+
+        val overflowBurst = LektorSentenceGrouper.group(
+            listOf(
+                cue(1, 0, 1_000, "To bardzo długie zdanie, które zajmuje dużo czasu."),
+                cue(2, 1_100, 2_000, "A to kolejne bardzo długie zdanie, które nie zmieści się razem."),
+            ),
+            neural,
+        )
+        assertEquals(2, overflowBurst.size)
+    }
 }

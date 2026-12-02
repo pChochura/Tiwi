@@ -80,6 +80,68 @@ export function buildConfigMessage(timestamp) {
   );
 }
 
+const CLOSING_PUNCT = new Set(['"', "'", '”', '’', ')', ']', '»']);
+
+function voiceLanguageTag(voiceName) {
+  const parts = String(voiceName || '').split('-');
+  return parts.length >= 2 ? `${parts[0]}-${parts[1]}` : 'pl-PL';
+}
+
+function shiftPercent(base, delta, min, max) {
+  if (!delta) return base;
+  const parsed = Number.parseInt(String(base || '').trim().replace(/%$/, ''), 10);
+  if (!Number.isFinite(parsed)) return base;
+  const shifted = Math.max(min, Math.min(max, parsed + delta));
+  return shifted >= 0 ? `+${shifted}%` : `${shifted}%`;
+}
+
+function shiftHz(base, delta, min = -30, max = 30) {
+  if (!delta) return base;
+  const parsed = Number.parseInt(String(base || '').trim().replace(/Hz$/i, ''), 10);
+  if (!Number.isFinite(parsed)) return base;
+  const shifted = Math.max(min, Math.min(max, parsed + delta));
+  return shifted >= 0 ? `+${shifted}Hz` : `${shifted}Hz`;
+}
+
+function clauseProsody(segment, baseRate, basePitch, baseVolume) {
+  let core = String(segment || '').trimEnd();
+  while (core.length > 0 && CLOSING_PUNCT.has(core[core.length - 1])) {
+    core = core.slice(0, -1).trimEnd();
+  }
+  if (core.endsWith('...') || core.endsWith('…')) {
+    return {
+      rate: shiftPercent(baseRate, -6, -30, 45),
+      pitch: shiftHz(basePitch, -3),
+      volume: shiftPercent(baseVolume, -6, -50, 30),
+    };
+  }
+  if (core.endsWith('!')) {
+    return {
+      rate: shiftPercent(baseRate, 4, -30, 45),
+      pitch: shiftHz(basePitch, 5),
+      volume: shiftPercent(baseVolume, 6, -50, 30),
+    };
+  }
+  if (core.endsWith('?')) {
+    return { rate: baseRate, pitch: shiftHz(basePitch, 3), volume: baseVolume };
+  }
+  return { rate: baseRate, pitch: basePitch, volume: baseVolume };
+}
+
+function buildProsodyBody(text, baseRate, basePitch, baseVolume) {
+  const segments = String(text || '').split(/(?<=[.!?…])\s+/).filter(Boolean);
+  if (segments.length <= 1) {
+    const { rate, pitch, volume } = clauseProsody(text, baseRate, basePitch, baseVolume);
+    return `<prosody rate="${rate}" pitch="${pitch}" volume="${volume}">${escapeXmlText(text)}</prosody>`;
+  }
+  return segments
+    .map((segment) => {
+      const { rate, pitch, volume } = clauseProsody(segment, baseRate, basePitch, baseVolume);
+      return `<prosody rate="${rate}" pitch="${pitch}" volume="${volume}">${escapeXmlText(segment)}</prosody>`;
+    })
+    .join(' ');
+}
+
 export function buildSsmlMessage({
   requestId,
   timestamp,
@@ -92,15 +154,15 @@ export function buildSsmlMessage({
   if (!ALLOWED_EDGE_VOICES.has(voiceName)) {
     throw new Error(`Voice must be an Edge neural voice: ${voiceName}`);
   }
-  const safeText = escapeXmlText(text);
+  const lang = voiceLanguageTag(voiceName);
+  const prosodyBody = buildProsodyBody(text, rate, pitch, volume);
   return (
     `X-RequestId:${requestId}\r\n` +
     `Content-Type:application/ssml+xml\r\n` +
     `X-Timestamp:${timestamp}\r\n` +
     `Path:ssml\r\n\r\n` +
-    `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="pl-PL">` +
-    `<voice name="${voiceName}"><prosody rate="${rate}" pitch="${pitch}" volume="${volume}">` +
-    `${safeText}</prosody></voice></speak>`
+    `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${lang}">` +
+    `<voice name="${voiceName}">${prosodyBody}</voice></speak>`
   );
 }
 

@@ -110,6 +110,16 @@ test('groupLektorSentences ignores punctuation-only ellipsis cues so following d
   assert.equal(grouped[0].text, 'Przepraszam.');
 });
 
+test('groupLektorSentences merges dense independent sentences within fit budget and defaults to expressive mode', () => {
+  const denseBurst = groupLektorSentences([
+    { index: 1, startMs: 0, endMs: 1200, durationMs: 1200, text: 'Gdzie oni są?' },
+    { index: 2, startMs: 1550, endMs: 2900, durationMs: 1350, text: 'Nie mam pojęcia.' },
+    { index: 3, startMs: 3250, endMs: 4800, durationMs: 1550, text: 'Musimy ich znaleźć!' },
+  ]);
+  assert.equal(denseBurst.length, 1);
+  assert.equal(denseBurst[0].text, 'Gdzie oni są? Nie mam pojęcia. Musimy ich znaleźć!');
+});
+
 test('synthesizeEdgeTts resolves blank or empty subtitle text with empty buffer without error', async () => {
   const res1 = await synthesizeEdgeTts({ text: '' });
   assert.equal(res1.audio.length, 0);

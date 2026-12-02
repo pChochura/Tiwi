@@ -441,4 +441,50 @@ class EdgeLektorPlaybackTest {
             playback.release()
         }
     }
+
+    @Test
+    fun `rescues late quick cue when runway before next cue is sufficient`() = runTest {
+        val context = mockk<Context>()
+        every { context.applicationContext } returns context
+        val player = mockk<ExoPlayer>(relaxed = true)
+        val listener = slot<Player.Listener>()
+        every { player.addListener(capture(listener)) } returns Unit
+        val prepared = mutableListOf<Int>()
+        var posMs = 500L
+        val playback = EdgeLektorPlayback(
+            context = context,
+            onSpeechStart = {},
+            onSpeechEnd = {},
+            nativePosition = { posMs },
+            scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler)),
+            synthesize = { text, _ ->
+                if (text == "long") byteArrayOf(1) else byteArrayOf(2)
+            },
+            playerFactory = { player },
+            prepareAudio = { _, audio -> prepared.add(audio[0].toInt()) },
+        )
+        try {
+            playback.setCues(
+                listOf(
+                    SubtitleCue(0, 500, 1_000, "long"),
+                    SubtitleCue(1, 1_100, 1_400, "quick"),
+                    SubtitleCue(2, 5_000, 7_000, "later"),
+                ),
+            )
+            playback.setEnabled(true)
+            playback.update(500L, true)
+            runCurrent()
+            advanceTimeBy(31)
+            runCurrent()
+            assertEquals(listOf(1), prepared)
+
+            // Previous cue finishes at 2300ms (past quick cue endMs+800=2200), but next cue is at 5000ms
+            posMs = 2_300L
+            listener.captured.onPlaybackStateChanged(Player.STATE_ENDED)
+            runCurrent()
+            assertEquals(listOf(1, 2), prepared)
+        } finally {
+            playback.release()
+        }
+    }
 }

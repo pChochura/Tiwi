@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 internal class LektorPcmAudioPlayer {
     @Volatile
     private var audioTrack: AudioTrack? = null
+    private val speechEnhancer = LektorSpeechEnhancer()
 
     private var currentSampleRate: Int = 22050
 
@@ -50,6 +51,7 @@ internal class LektorPcmAudioPlayer {
             )
             track.play()
             audioTrack = track
+            speechEnhancer.attach(track.audioSessionId)
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -114,6 +116,7 @@ internal class LektorPcmAudioPlayer {
 
     fun release() {
         stop()
+        speechEnhancer.release()
         audioTrack?.release()
         audioTrack = null
     }

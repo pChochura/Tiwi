@@ -86,6 +86,7 @@ internal class EdgeLektorPlayback(
     private var naturalMsPerChar: Double? = null
     private var retryAfterElapsedMs = 0L
     private var speechPlayer: ExoPlayer? = null
+    private val speechEnhancer = LektorSpeechEnhancer()
 
     init {
         scope.launch {
@@ -164,9 +165,12 @@ internal class EdgeLektorPlayback(
     }
 
     private fun tick() {
+        if (playing) {
+            positionMs = nativePosition() ?: positionMs
+        }
         val adjustedPosition = LektorCueTiming.position(positionMs, timingOffsetMs)
         val window = cues.asSequence()
-            .filter { it.index > lastSpoken && (it.endMs + CUE_DEADLINE_GRACE_MS >= adjustedPosition || it.index in pendingJobs) }
+            .filter { it.index > lastSpoken && (cueDeadline(it) >= adjustedPosition || it.index in pendingJobs) }
             .take(PREFETCH_CUES)
             .toList()
         val wanted = window.mapTo(mutableSetOf()) { it.index }
@@ -212,15 +216,22 @@ internal class EdgeLektorPlayback(
         jobsToCancel.forEach { it.cancel() }
     }
 
+    private fun cueDeadline(cue: SubtitleCue): Long {
+        val nextCueStart = cues.find { it.index == cue.index + 1 }?.startMs
+        return if (nextCueStart != null && nextCueStart > cue.startMs) {
+            val runwayDeadline = (nextCueStart - MIN_LATE_CUE_RUNWAY_MS).coerceAtLeast(cue.startMs)
+            maxOf(
+                minOf(nextCueStart + LektorSpeedCalculator.SOFT_SPILL_MS, cue.endMs + CUE_DEADLINE_GRACE_MS),
+                runwayDeadline,
+            )
+        } else {
+            cue.endMs + CUE_DEADLINE_GRACE_MS
+        }
+    }
+
     private fun findDueCue(window: List<SubtitleCue>, adjustedPosition: Long): SubtitleCue? =
         window.firstOrNull { cue ->
-            val nextCueStart = cues.find { it.index == cue.index + 1 }?.startMs
-            val deadline = if (nextCueStart != null && nextCueStart > cue.startMs) {
-                minOf(nextCueStart + LektorSpeedCalculator.SOFT_SPILL_MS, cue.endMs + CUE_DEADLINE_GRACE_MS)
-            } else {
-                cue.endMs + CUE_DEADLINE_GRACE_MS
-            }
-            adjustedPosition >= cue.startMs && adjustedPosition <= deadline
+            adjustedPosition >= cue.startMs && adjustedPosition <= cueDeadline(cue)
         }
 
     private fun isStaleDueCue(cue: SubtitleCue, adjustedPosition: Long): Boolean {
@@ -323,9 +334,16 @@ internal class EdgeLektorPlayback(
                     }
                 }
 
+                override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                    speechEnhancer.attach(audioSessionId)
+                }
+
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (playbackState == Player.STATE_ENDED) {
                         finishSpeech(keepDuckedIfImminent = true)
+                        if (enabled && playing) {
+                            tick()
+                        }
                     }
                 }
 
@@ -334,6 +352,7 @@ internal class EdgeLektorPlayback(
                     reportError("Edge voice playback failed", error)
                 }
             })
+            runCatching { speechEnhancer.attach(created.audioSessionId) }
             speechPlayer = created
         }
         player.stop()
@@ -375,6 +394,7 @@ internal class EdgeLektorPlayback(
 
     fun release() {
         cancelPlayback()
+        speechEnhancer.release()
         speechPlayer?.release()
         speechPlayer = null
         client.close()
@@ -388,6 +408,7 @@ internal class EdgeLektorPlayback(
         private const val DUCK_HYSTERESIS_MS = 400L
         private const val RETRY_DELAY_MS = 5_000L
         private const val CUE_DEADLINE_GRACE_MS = 800L
+        private const val MIN_LATE_CUE_RUNWAY_MS = 600L
         private const val MAX_LATE_START_MS = 1_500L
         private const val STALE_NEXT_CUE_MARGIN_MS = 200L
         private const val MIN_CHARS_FOR_EMA = 12

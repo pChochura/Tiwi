@@ -9,10 +9,12 @@ const NEURAL_MAX_GAP_MS = 750;
 const MAX_DURATION_MS = 20000;
 const MAX_CUES = 8;
 const MAX_TEXT_LENGTH = 600;
-const MICRO_MERGE_MAX_GAP_MS = 250;
-const MICRO_MERGE_MAX_DURATION_MS = 4500;
-const MICRO_MERGE_MAX_LENGTH = 150;
-const MICRO_MERGE_MAX_CUES = 3;
+const MICRO_MERGE_MAX_GAP_MS = 500;
+const MICRO_MERGE_MAX_DURATION_MS = 8000;
+const MICRO_MERGE_MAX_LENGTH = 280;
+const MICRO_MERGE_MAX_CUES = 5;
+const ESTIMATED_MS_PER_CHAR = 62;
+const MICRO_MERGE_FIT_SLACK_MS = 600;
 const PAUSE_COMMA_MIN_GAP_MS = 350;
 const HESITATION_BREAK_MIN_GAP_MS = 450;
 
@@ -120,9 +122,11 @@ function shouldInsertJoinComma(currentText, nextText, gapMs) {
 function canMicroMerge(start, endMs, count, currentText, cue, nextText) {
   const gapMs = cue.startMs - endMs;
   if (gapMs < 0 || gapMs > MICRO_MERGE_MAX_GAP_MS) return false;
-  if (currentText.length > 45 && nextText.length > 35) return false;
-  if (currentText.length + 1 + nextText.length > MICRO_MERGE_MAX_LENGTH) return false;
-  if (cue.endMs - start.startMs > MICRO_MERGE_MAX_DURATION_MS) return false;
+  const combinedLength = currentText.length + 1 + nextText.length;
+  if (combinedLength > MICRO_MERGE_MAX_LENGTH) return false;
+  const combinedWindowMs = cue.endMs - start.startMs;
+  if (combinedWindowMs > MICRO_MERGE_MAX_DURATION_MS) return false;
+  if (combinedLength * ESTIMATED_MS_PER_CHAR > combinedWindowMs + MICRO_MERGE_FIT_SLACK_MS) return false;
   return count < MICRO_MERGE_MAX_CUES;
 }
 
@@ -164,7 +168,7 @@ function shouldJoin({
 
 export function groupLektorSentences(
   rawCues,
-  options = { mode: PolishNormalizationMode.NEURAL, calmExclamations: true },
+  options = { mode: PolishNormalizationMode.NEURAL, calmExclamations: false },
 ) {
   const isNeural = options.mode === PolishNormalizationMode.NEURAL;
   const result = [];

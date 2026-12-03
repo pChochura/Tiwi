@@ -80,6 +80,7 @@ internal fun TiwiApp(
     var showScreensaver by remember { mutableStateOf(false) }
     val isPlayingLocal = remember { mutableStateOf(false) }
 
+    val isVolumeNormalizationEnabled by viewModel.isVolumeNormalizationEnabled.collectAsStateWithLifecycle()
     val isScreensaverEnabled by viewModel.isScreensaverEnabled.collectAsStateWithLifecycle()
     val screensaverInactivityTime by viewModel.screensaverInactivityTime.collectAsStateWithLifecycle()
     val screensaverSlideDuration by viewModel.screensaverSlideDuration.collectAsStateWithLifecycle()
@@ -202,6 +203,7 @@ internal fun TiwiApp(
             secondaryAppearanceOffset = secondaryAppearanceOffset,
             secondaryTimerAmount = secondaryTimerAmount,
             isScreensaverEnabled = isScreensaverEnabled,
+            isVolumeNormalizationEnabled = isVolumeNormalizationEnabled,
             screensaverInactivityTime = screensaverInactivityTime,
             screensaverSlideDuration = screensaverSlideDuration,
             isLektorEnabled = isLektorEnabled,
@@ -226,6 +228,7 @@ internal fun TiwiApp(
             onContentRuleChanged = viewModel::setContentRule,
             onDismissRequest = { viewModel.setShowSettingsOverlay(false) },
             onScreensaverEnabledToggled = viewModel::onScreensaverEnabledToggled,
+            onVolumeNormalizationToggled = viewModel::onVolumeNormalizationToggled,
             onScreensaverInactivityTimeChanged = viewModel::onScreensaverInactivityTimeChanged,
             onScreensaverSlideDurationChanged = viewModel::onScreensaverSlideDurationChanged,
             onInitialAppearanceTypeToggled = viewModel::setInitialAppearanceType,

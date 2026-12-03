@@ -369,6 +369,31 @@ function buildContentRulesMenu(settings) {
   };
 }
 
+function buildVolumeNormalizationMenu(settings) {
+  const enabled = settings.volumeNormalizationEnabled !== false;
+  const option = (id, value) => ({
+    id,
+    type: 'option',
+    label: t(value ? 'common_enabled_true' : 'common_enabled_false'),
+    isSelected: enabled === value,
+    onClick: ({ popBack }) => {
+      updateSetting('volumeNormalizationEnabled', value);
+      popBack();
+    },
+  });
+  return {
+    id: 'volume_normalization',
+    type: 'nested',
+    label: t('player_volume_normalization'),
+    value: t(enabled ? 'common_enabled_true' : 'common_enabled_false'),
+    items: [
+      { id: 'header_volume_normalization', type: 'header', label: t('player_volume_normalization_description') },
+      option('volume_normalization_true', true),
+      option('volume_normalization_false', false),
+    ],
+  };
+}
+
 function buildScreensaverMenu(settings) {
   const inactivityMin = Math.max(1, Math.round(settings.screensaverInactivityTime / 60_000));
   const slideSec = Math.max(5, Math.round(settings.screensaverSlideDuration / 1000));
@@ -529,6 +554,7 @@ export function buildAppSettingsMenu({
       ...buildAutoPlayMenu(settings),
       label: t('overlay_menu_autoplay_timing'),
     },
+    buildVolumeNormalizationMenu(settings),
     buildScreensaverMenu(settings),
   ];
 
@@ -655,7 +681,7 @@ export function buildAppSettingsMenu({
   items.push({
     id: 'footer_version',
     type: 'footer',
-    label: t('overlay_menu_app_version', '2.67 (web)'),
+    label: t('overlay_menu_app_version', '2.69 (web)'),
   });
 
   return {

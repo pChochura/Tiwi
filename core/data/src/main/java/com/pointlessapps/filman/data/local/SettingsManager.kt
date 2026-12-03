@@ -59,7 +59,7 @@ class SettingsManager(
 
     val isLektorEnabled: StateFlow<Boolean> = stateFlow(false) { it[lektorEnabledKey] ?: false }
     val volumeNormalizationEnabled: StateFlow<Boolean> =
-        stateFlow(false) { it[volumeNormalizationKey] ?: false }
+        stateFlow(true) { it[volumeNormalizationKey] ?: true }
     val lektorHideSubtitles: StateFlow<Boolean> = stateFlow(true) { it[lektorHideSubtitlesKey] ?: true }
     val lektorVoiceId: StateFlow<String> = stateFlow("edge_marek") { it[lektorVoiceKey] ?: "edge_marek" }
     val lektorDuckingVolume: StateFlow<Float> = stateFlow(LektorDucking.DEFAULT_VOLUME) {

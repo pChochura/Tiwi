@@ -111,6 +111,7 @@ internal class MainViewModel(
     val secondaryAppearanceOffset = eagerState(settingsManager.secondaryAppearanceOffsetFlow, 15L)
     val secondaryTimerAmount = eagerState(settingsManager.secondaryTimerAmountFlow, 10L)
 
+    val isVolumeNormalizationEnabled = eagerState(settingsManager.volumeNormalizationEnabled, true)
     val isScreensaverEnabled = eagerState(settingsManager.isScreensaverEnabled, true)
     val screensaverInactivityTime = eagerState(settingsManager.screensaverInactivityTime, 120_000L)
     val screensaverSlideDuration = eagerState(settingsManager.screensaverSlideDuration, 10_000L)
@@ -283,6 +284,7 @@ internal class MainViewModel(
 
     fun clearWatchHistory() = progressManager.clearAll()
     fun clearSearchHistory() = searchHistoryManager.clearAll()
+    fun onVolumeNormalizationToggled(enabled: Boolean) = settingsManager.setVolumeNormalizationEnabled(enabled)
     fun onScreensaverEnabledToggled(enabled: Boolean) = settingsManager.setScreensaverEnabled(enabled)
     fun onScreensaverInactivityTimeChanged(timeMs: Long) = settingsManager.setScreensaverInactivityTime(timeMs)
     fun onScreensaverSlideDurationChanged(timeMs: Long) = settingsManager.setScreensaverSlideDuration(timeMs)

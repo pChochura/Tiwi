@@ -47,6 +47,7 @@ class MainViewModelTest {
             every { secondaryAppearanceOffsetFlow } returns MutableStateFlow(15L)
             every { secondaryTimerAmountFlow } returns MutableStateFlow(10L)
             every { isScreensaverEnabled } returns MutableStateFlow(true)
+            every { volumeNormalizationEnabled } returns MutableStateFlow(true)
             every { screensaverInactivityTime } returns MutableStateFlow(120_000L)
             every { screensaverSlideDuration } returns MutableStateFlow(10_000L)
             every { isLektorEnabled } returns MutableStateFlow(false)

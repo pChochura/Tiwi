@@ -29,6 +29,7 @@ internal fun AppOverlayMenu(
     secondaryAppearanceOffset: Long,
     secondaryTimerAmount: Long,
     isScreensaverEnabled: Boolean,
+    isVolumeNormalizationEnabled: Boolean,
     screensaverInactivityTime: Long,
     screensaverSlideDuration: Long,
     isLektorEnabled: Boolean,
@@ -55,6 +56,7 @@ internal fun AppOverlayMenu(
     onSecondaryAppearanceOffsetToggled: (Long) -> Unit,
     onSecondaryTimerAmountToggled: (Long) -> Unit,
     onScreensaverEnabledToggled: (Boolean) -> Unit,
+    onVolumeNormalizationToggled: (Boolean) -> Unit,
     onScreensaverInactivityTimeChanged: (Long) -> Unit,
     onScreensaverSlideDurationChanged: (Long) -> Unit,
     onToggleLektor: (Boolean) -> Unit,
@@ -191,6 +193,10 @@ internal fun AppOverlayMenu(
             onSecondaryAppearanceOffsetToggled = onSecondaryAppearanceOffsetToggled,
             onSecondaryTimerAmountToggled = onSecondaryTimerAmountToggled,
             onAutoPlayNextEpisodeToggled = onAutoPlayNextEpisodeToggled,
+        )
+        buildVolumeNormalizationSettings(
+            isEnabled = isVolumeNormalizationEnabled,
+            onToggled = onVolumeNormalizationToggled,
         )
         buildScreensaverSettings(
             isScreensaverEnabled = isScreensaverEnabled,

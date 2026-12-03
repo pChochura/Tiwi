@@ -30,7 +30,7 @@ export const DEFAULT_SETTINGS = {
   screensaverInactivityTime: 120_000,
   screensaverSlideDuration: 10_000,
   lektorEnabled: false,
-  volumeNormalizationEnabled: false,
+  volumeNormalizationEnabled: true,
   lektorHideSubtitles: true,
   lektorVoice: DEFAULT_LEKTOR_VOICE_ID,
   lektorDuckingVolume: LektorDucking.DEFAULT_VOLUME,
@@ -51,7 +51,7 @@ function sanitizeSettings(raw) {
   s.autoPlayNext = Boolean(s.autoPlayNext);
   s.screensaverEnabled = Boolean(s.screensaverEnabled);
   s.lektorEnabled = Boolean(s.lektorEnabled);
-  s.volumeNormalizationEnabled = Boolean(s.volumeNormalizationEnabled);
+  s.volumeNormalizationEnabled = s.volumeNormalizationEnabled !== false;
   s.lektorHideSubtitles = Boolean(s.lektorHideSubtitles);
   s.lektorDuckingVolume = LektorDucking.fromStored(s.lektorDuckingVolume);
   s.lektorTimingOffsetMs = LektorTiming.fromStored(s.lektorTimingOffsetMs);

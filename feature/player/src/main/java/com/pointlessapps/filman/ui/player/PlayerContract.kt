@@ -175,7 +175,7 @@ data class PlayerState(
     val startPositionMs: Long = 0,
     val playbackSpeed: Float = PlayerConstants.PlaybackSpeed.X1_0,
     val aspectRatioMode: Int = PlayerConstants.AspectRatio.FIT,
-    val volumeNormalizationEnabled: Boolean = false,
+    val volumeNormalizationEnabled: Boolean = true,
     val audioTracks: List<PlayerAudioTrack> = emptyList(),
     val selectedAudioTrackId: String? = null,
     val subtitles: List<Subtitle> = emptyList(),

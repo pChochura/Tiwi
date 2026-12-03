@@ -64,7 +64,7 @@ fun Player(
     selectedAudioTrackId: String? = null,
     startPositionMs: Long,
     initialPositionMs: Long = startPositionMs,
-    volumeNormalizationEnabled: Boolean = false,
+    volumeNormalizationEnabled: Boolean = true,
     playbackSpeed: Float,
     aspectRatioMode: Int,
     subtitleStylePreferences: SubtitleStylePreferences,
@@ -369,7 +369,10 @@ fun Player(
                     }
                 this.player = newPlayer
                 player = newPlayer
-                mediaSession = MediaSession.Builder(viewContext, newPlayer).build()
+                // The previous session may still be alive while the player is rebuilt
+                mediaSession = MediaSession.Builder(viewContext, newPlayer)
+                    .setId("player-${System.nanoTime()}")
+                    .build()
             }
         },
         update = { view ->

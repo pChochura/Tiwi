@@ -34,6 +34,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.ui.core.InterceptVoiceDictation
+import com.pointlessapps.filman.ui.core.rememberTvTextFieldKeyboard
 import com.pointlessapps.filman.ui.core.selectablePulse
 import com.pointlessapps.filman.ui.core.withFocusRestoration
 import com.pointlessapps.filman.ui.theme.spacing
@@ -76,6 +77,7 @@ private fun SearchBarSection(
     modifier: Modifier = Modifier,
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
+    val textFieldKeyboard = rememberTvTextFieldKeyboard()
     val hasActiveFilters = activeFilterCount > 0
     val shouldShowClearButton = searchFieldState.text.isNotEmpty() || hasActiveFilters
 
@@ -90,7 +92,8 @@ private fun SearchBarSection(
                     .padding(
                         top = paddingValues.calculateTopPadding(),
                         bottom = paddingValues.calculateBottomPadding(),
-                    ).padding(
+                    )
+                    .padding(
                         top = MaterialTheme.spacing.extraLarge,
                         bottom = MaterialTheme.spacing.small,
                     )
@@ -104,6 +107,7 @@ private fun SearchBarSection(
                     Modifier
                         .weight(1f)
                         .focusRequester(textFieldFocusRequester)
+                        .then(textFieldKeyboard.modifier)
                         .withFocusRestoration("search_bar")
                         .focusProperties { left = textFieldFocusRequester }
                         .selectablePulse(
@@ -137,7 +141,7 @@ private fun SearchBarSection(
                         autoCorrectEnabled = true,
                         keyboardType = KeyboardType.Text,
                         imeAction = ImeAction.Search,
-                        showKeyboardOnFocus = true,
+                        showKeyboardOnFocus = textFieldKeyboard.showKeyboardOnFocus,
                     ),
                 onKeyboardAction = {
                     onSearchRequested(searchFieldState.text.toString())

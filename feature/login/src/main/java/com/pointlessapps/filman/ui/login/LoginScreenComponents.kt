@@ -59,6 +59,7 @@ import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.ui.components.TiwiButton
 import com.pointlessapps.filman.ui.components.sections.TabRowSectionContent
 import com.pointlessapps.filman.ui.components.sections.TabRowSectionItem
+import com.pointlessapps.filman.ui.core.rememberTvTextFieldKeyboard
 import com.pointlessapps.filman.ui.core.selectablePulse
 import com.pointlessapps.filman.ui.theme.spacing
 import kotlinx.coroutines.delay
@@ -199,7 +200,10 @@ internal fun LoginScreenDivider(
         )
         Box(
             modifier = Modifier
-                .background(MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small)
+                .background(
+                    MaterialTheme.colorScheme.surfaceVariant,
+                    shape = MaterialTheme.shapes.small
+                )
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         ) {
             Text(
@@ -434,10 +438,12 @@ internal fun LoginScreenInputBox(
                         width = 1.dp,
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         shape = MaterialTheme.shapes.large,
-                    ).background(
+                    )
+                    .background(
                         color = MaterialTheme.colorScheme.surface,
                         shape = MaterialTheme.shapes.large,
-                    ).padding(
+                    )
+                    .padding(
                         horizontal = MaterialTheme.spacing.extraLarge,
                         vertical = MaterialTheme.spacing.extraLarge,
                     ),
@@ -457,23 +463,28 @@ internal fun LoginScreenInput(
     isPassword: Boolean,
     isError: Boolean = false,
 ) {
+    val textFieldKeyboard = rememberTvTextFieldKeyboard()
+
     TextField(
         state = state,
         isError = isError,
         modifier =
             Modifier
                 .fillMaxWidth()
+                .then(textFieldKeyboard.modifier)
                 .then(
                     if (textFieldFocusRequester != null) {
                         Modifier.focusRequester(textFieldFocusRequester)
                     } else {
                         Modifier
                     },
-                ).border(
+                )
+                .border(
                     width = 1.dp,
                     color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.surfaceVariant,
                     shape = MaterialTheme.shapes.medium,
-                ).selectablePulse(
+                )
+                .selectablePulse(
                     shape = MaterialTheme.shapes.medium,
                     focusedScale = 1f,
                     pressedScale = 1f,
@@ -504,7 +515,7 @@ internal fun LoginScreenInput(
                 autoCorrectEnabled = false,
                 keyboardType = if (isPassword) KeyboardType.Password else KeyboardType.Text,
                 imeAction = if (showDoneAction) ImeAction.Done else ImeAction.Next,
-                showKeyboardOnFocus = true,
+                showKeyboardOnFocus = textFieldKeyboard.showKeyboardOnFocus,
             ),
         outputTransformation =
             OutputTransformation {

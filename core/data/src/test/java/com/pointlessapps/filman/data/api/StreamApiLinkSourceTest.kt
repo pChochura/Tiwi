@@ -90,7 +90,7 @@ class StreamApiLinkSourceTest {
         server.start()
         try {
             server.enqueue(streamResponse(
-                """{"success":true,"streams":[{"url":"https://example.test/a.m3u8","name":"Server","quality":"1080p","headers":{"Referer":"https://example.test/"},"subtitles":[{"url":"https://example.test/en.vtt","lang":"en","label":"English"}]}]}""",
+                """{"success":true,"streams":[{"url":"https://example.test/a.m3u8","name":"Server","quality":"1080p","headers":{"Referer":"https://example.test/","Origin":"https://example.test"},"subtitles":[{"url":"https://example.test/en.vtt","lang":"en","label":"English"}]}]}""",
             ))
             val source = StreamApiLinkSource(OkHttpClient(), server.url("/prefix/").toString(), temporaryFolder.newFolder())
             source.startExtraction(123, isTvShow = true, season = 1, episode = 2)
@@ -103,6 +103,7 @@ class StreamApiLinkSourceTest {
             assertEquals("Server", response.links.single().serverName)
             assertEquals("1080p", response.links.single().quality)
             assertEquals("https://example.test/", response.links.single().headers["Referer"])
+            assertEquals("https://example.test", response.links.single().headers["Origin"])
             assertEquals("en", response.links.single().subtitles.single().language)
             assertEquals("English", response.links.single().subtitles.single().label)
             val request = server.takeRequest()

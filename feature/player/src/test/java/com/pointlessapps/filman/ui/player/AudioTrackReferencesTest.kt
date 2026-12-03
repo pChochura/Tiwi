@@ -71,6 +71,20 @@ class AudioTrackReferencesTest {
             mapOf("Referer" to "https://player.vidzee.wtf/", "User-Agent" to defaultUa),
             resolvePlaybackHeaders(mapOf("Referer" to "https://player.vidzee.wtf/"), defaultUa),
         )
+        assertEquals(
+            mapOf(
+                "Referer" to "https://bysesukior.com/",
+                "Origin" to "https://bysesukior.com",
+                "User-Agent" to defaultUa,
+            ),
+            resolvePlaybackHeaders(
+                mapOf(
+                    "Referer" to "https://bysesukior.com/",
+                    "Origin" to "https://bysesukior.com",
+                ),
+                defaultUa,
+            ),
+        )
         val customHeaders = mapOf("user-agent" to "CustomUA/1.0", "Referer" to "https://example.test/")
         assertEquals(
             customHeaders,

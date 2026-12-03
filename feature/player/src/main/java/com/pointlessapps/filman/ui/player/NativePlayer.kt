@@ -192,6 +192,8 @@ fun Player(
     val defaultUserAgent = remember(context) {
         Util.getUserAgent(context, "Tiwi")
     }
+    val playbackHeaders = resolvePlaybackHeaders(headers, defaultUserAgent)
+    var appliedPlaybackHeaders by remember { mutableStateOf<Map<String, String>?>(null) }
     val dataSourceFactory = remember {
         OkHttpDataSource.Factory(createOkHttpClient()).setUserAgent(null)
     }
@@ -257,9 +259,8 @@ fun Player(
                     ),
                 )
 
-                dataSourceFactory.setDefaultRequestProperties(
-                    resolvePlaybackHeaders(headers, defaultUserAgent),
-                )
+                dataSourceFactory.setDefaultRequestProperties(playbackHeaders)
+                appliedPlaybackHeaders = playbackHeaders
                 val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
                 val audioAttributes = AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -383,15 +384,15 @@ fun Player(
             val currentSubtitles = currentPlayer?.currentMediaItem?.localConfiguration?.subtitleConfigurations
                 ?.map { it.uri.toString() } ?: emptyList()
             val newSubtitles = subtitles.map { it.url }
+            val headersChanged = appliedPlaybackHeaders != playbackHeaders
+            dataSourceFactory.setDefaultRequestProperties(playbackHeaders)
 
-            if (currentPlayer != null && (currentUri != videoUrl || currentSubtitles != newSubtitles)) {
+            if (currentPlayer != null && (currentUri != videoUrl || currentSubtitles != newSubtitles || headersChanged)) {
                 val currentPosition =
                     if (currentUri == videoUrl) currentPlayer.currentPosition else startPositionMs
                 val playWhenReady = currentPlayer.playWhenReady
 
-                dataSourceFactory.setDefaultRequestProperties(
-                    resolvePlaybackHeaders(headers, defaultUserAgent),
-                )
+                appliedPlaybackHeaders = playbackHeaders
                 val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
 
                 currentPlayer.stop()

@@ -22,6 +22,38 @@ export function parseQualityResolution(quality) {
   return match ? parseInt(match[0], 10) : 0;
 }
 
+// Canonical provider name: strips quality/size/bracket noise so e.g. "4KHD 1080p [2.1GB]" and "4KHD - 4K" match.
+export function providerKey(video) {
+  let name = String(video?.serverName || '').toLowerCase().trim();
+  if (/(^|[^a-z0-9])4k\s*hd(hub)?\b/.test(name)) return '4khdhub';
+  name = name
+    .replace(/[[(][^\])]*[\])]/g, ' ')
+    .replace(/\b\d+(\.\d+)?\s?(gb|mb)\b/g, ' ')
+    .replace(/\b(\d{3,4}p|[248]k|uhd|fhd|hd|sd|hdr|dv)\b/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+  return name || String(video?.serverName || '').toLowerCase().trim();
+}
+
+export function sourceGroupKey(video) {
+  return [
+    String(video?.sourceWebsite || '').trim().toLowerCase(),
+    providerKey(video),
+    String(video?.version || '').trim().toLowerCase(),
+  ].join('|||');
+}
+
+// Next untried source, preferring ones from the same provider group as the current one.
+export function pickNextSource(sources, current, failedUrls) {
+  const untried = (sources || []).filter((s) => !failedUrls.has(s.url));
+  if (current) {
+    const key = sourceGroupKey(current);
+    const sameGroup = untried.find((s) => sourceGroupKey(s) === key);
+    if (sameGroup) return sameGroup;
+  }
+  return untried[0] || null;
+}
+
 export function qualityRank(quality, version, preferred) {
   const pref = String(preferred || 'auto').toLowerCase().trim();
   const qLower = String(quality || '').toLowerCase().trim();

@@ -7,6 +7,7 @@ import {
   findBestSource,
   isEmbedUrl,
   isPolishSource,
+  pickNextSource,
   prefetchStreamsForMediaUrl,
   resolveStreamsWithUpdates,
 } from '../data/api/videoUrlResolver.js';
@@ -655,7 +656,7 @@ function VideoPlayerCore({
 
     // Step 2: mark current failed and advance to next untried alternative source
     failedUrlsRef.current.add(current.url);
-    const nextCandidate = alternativeSources.find((s) => !failedUrlsRef.current.has(s.url));
+    const nextCandidate = pickNextSource(alternativeSources, current, failedUrlsRef.current);
     if (nextCandidate) {
       selectSourceInternal(nextCandidate, true);
       return;
@@ -941,7 +942,7 @@ function VideoPlayerCore({
             if (activeSource?.url) {
               failedUrlsRef.current.add(activeSource.url);
             }
-            const nextCandidate = alternativeSources.find((s) => !failedUrlsRef.current.has(s.url));
+            const nextCandidate = pickNextSource(alternativeSources, activeSource, failedUrlsRef.current);
             if (nextCandidate) {
               selectSourceInternal(nextCandidate, true);
               return;

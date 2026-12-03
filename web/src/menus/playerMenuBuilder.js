@@ -13,7 +13,12 @@ import {
 } from '../data/models/playerConstants.js';
 import { updateSubtitleStyle } from '../data/local/settingsStore.js';
 import { buildLektorSettingsMenu } from './lektorSettingsMenu.js';
-import { parseQualityResolution, selectVideoMatchingQuality } from '../data/api/videoUrlResolver.js';
+import {
+  parseQualityResolution,
+  selectVideoMatchingQuality,
+  providerKey,
+  sourceGroupKey,
+} from '../data/api/videoUrlResolver.js';
 
 const SUBTITLE_LANGUAGES = ['pl', 'en', 'es', 'fr', 'de', 'it'];
 const OFFSET_PRESETS = [-5000, -2500, -1000, -500, -200, 0, 200, 500, 1000, 2500, 5000];
@@ -27,6 +32,11 @@ function formatWebsiteHeader(sourceWebsite) {
   if (!sourceWebsite) return t('player_unknown_source');
   if (sourceWebsite === 'stream_api') return t('player_source_stream_api');
   return sourceWebsite.charAt(0).toUpperCase() + sourceWebsite.slice(1);
+}
+
+function displayProvider(video) {
+  const key = providerKey(video);
+  return key === '4khdhub' ? '4KHDHub' : key.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
 }
 
 function formatOffsetLabel(offsetMs) {
@@ -62,7 +72,7 @@ function buildSourceItems({
 
     const serverGroups = new Map();
     for (const src of sources) {
-      const serverKey = `${(src.serverName || '').trim().toLowerCase()}|||${(src.version || '').trim().toLowerCase()}`;
+      const serverKey = sourceGroupKey(src);
       if (!serverGroups.has(serverKey)) serverGroups.set(serverKey, []);
       serverGroups.get(serverKey).push(src);
     }
@@ -70,7 +80,9 @@ function buildSourceItems({
     let i = 0;
     for (const groupVideos of serverGroups.values()) {
       const rep = groupVideos[0];
-      const label = [rep.serverName, rep.version].filter(Boolean).join(' • ');
+      const distinctNames = new Set(groupVideos.map((v) => v.serverName));
+      const providerLabel = distinctNames.size > 1 ? displayProvider(rep) : rep.serverName;
+      const label = [providerLabel, rep.version].filter(Boolean).join(' • ');
       const isSelected = groupVideos.some((s) => s.url === videoUrl);
       items.push({
         id: `src_${rep.url}_${i++}`,
@@ -126,17 +138,8 @@ function buildQualityItems({ alternativeSources, videoUrl, onSelectSource, onClo
   const activeSource = alternativeSources.find((s) => s.url === videoUrl);
   if (!activeSource) return [];
 
-  const activeServer = (activeSource.serverName || '').trim().toLowerCase();
-  const activeVersion = (activeSource.version || '').trim().toLowerCase();
-  const activeWebsite = (activeSource.sourceWebsite || '').trim().toLowerCase();
-
-  const groupVideos = alternativeSources.filter((s) => {
-    return (
-      (s.sourceWebsite || '').trim().toLowerCase() === activeWebsite &&
-      (s.serverName || '').trim().toLowerCase() === activeServer &&
-      (s.version || '').trim().toLowerCase() === activeVersion
-    );
-  });
+  const activeKey = sourceGroupKey(activeSource);
+  const groupVideos = alternativeSources.filter((s) => sourceGroupKey(s) === activeKey);
 
   const seenQualities = new Set();
   const distinct = [];

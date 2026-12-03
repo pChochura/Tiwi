@@ -6,6 +6,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.tv.material3.Icon
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -52,27 +60,59 @@ internal fun AppUpdateDialog(
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 520.dp)
+                    .widthIn(max = 480.dp)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                        shape = MaterialTheme.shapes.extraLarge,
+                    )
                     .background(
                         color = MaterialTheme.colorScheme.surface,
-                        shape = MaterialTheme.shapes.large,
+                        shape = MaterialTheme.shapes.extraLarge,
                     )
-                    .padding(MaterialTheme.spacing.large)
+                    .padding(
+                        horizontal = MaterialTheme.spacing.extraLarge,
+                        vertical = MaterialTheme.spacing.extraLarge,
+                    )
                     .focusGroup(),
-                verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                            shape = CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_down),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
+
+                Spacer(Modifier.height(MaterialTheme.spacing.small))
+
                 Text(
                     text = stringResource(R.string.app_update_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
                 )
 
                 Text(
                     text = stringResource(R.string.app_update_message),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                 )
+
+                Spacer(Modifier.height(MaterialTheme.spacing.medium))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -82,6 +122,7 @@ internal fun AppUpdateDialog(
                         text = stringResource(R.string.app_update_action_update),
                         iconRes = null,
                         onClick = onUpdateClick,
+                        fullWidth = true,
                         modifier = Modifier
                             .weight(1f)
                             .focusRequester(updateFocusRequester),
@@ -90,6 +131,7 @@ internal fun AppUpdateDialog(
                         text = stringResource(R.string.app_update_action_later),
                         iconRes = null,
                         onClick = onLaterClick,
+                        fullWidth = true,
                         modifier = Modifier.weight(1f),
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,

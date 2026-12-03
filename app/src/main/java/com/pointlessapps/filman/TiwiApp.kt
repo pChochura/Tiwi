@@ -11,6 +11,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -50,11 +51,24 @@ internal fun TiwiApp(
         wasSettingsOverlayOpen = showSettingsOverlay
     }
 
+    // The transition target is focusable only briefly during navigation so that it never steals focus otherwise
+    var isTransitionTargetActive by remember { mutableStateOf(false) }
+    var pendingNavigation by remember { mutableStateOf<PendingNavigation?>(null) }
+    LaunchedEffect(pendingNavigation) {
+        val pending = pendingNavigation ?: return@LaunchedEffect
+        // Wait for the target to become focusable, capture focus, and only then swap the screens
+        withFrameNanos { }
+        runCatching { transitionFocusRequester.requestFocus() }
+        viewModel.handleNavigateTo(pending.route)
+        delay(600.milliseconds)
+        isTransitionTargetActive = false
+    }
+
     val handleNavigateTo: (Route?) -> Unit =
-        remember(backStack, transitionFocusRequester, viewModel) {
+        remember(backStack, viewModel) {
             { route ->
-                runCatching { transitionFocusRequester.requestFocus() }
-                viewModel.handleNavigateTo(route)
+                isTransitionTargetActive = true
+                pendingNavigation = PendingNavigation(route)
             }
         }
 
@@ -140,6 +154,7 @@ internal fun TiwiApp(
                 AppContent(
                     backStack = backStack,
                     transitionFocusRequester = transitionFocusRequester,
+                    isTransitionTargetActive = isTransitionTargetActive,
                     contentFocusRequester = contentFocusRequester,
                     onNavigateTo = handleNavigateTo,
                     paddingValues = paddingValues,
@@ -266,3 +281,5 @@ internal fun FilmanApp(
     activity: MainActivity,
     onTriggerAppUpdate: () -> Unit = {},
 ) = TiwiApp(viewModel, activity, onTriggerAppUpdate)
+
+private class PendingNavigation(val route: Route?)

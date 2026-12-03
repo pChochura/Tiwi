@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -88,19 +89,12 @@ internal fun AppNavigationBar(
 internal fun AppContent(
     backStack: List<Any>,
     transitionFocusRequester: FocusRequester,
+    isTransitionTargetActive: Boolean,
     contentFocusRequester: FocusRequester,
     onNavigateTo: (Route?) -> Unit,
     paddingValues: PaddingValues,
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier =
-                Modifier
-                    .size(1.dp)
-                    .focusRequester(transitionFocusRequester)
-                    .focusable(),
-        )
-
         NavDisplay(
             backStack = backStack,
             onBack = { onNavigateTo(null) },
@@ -195,6 +189,15 @@ internal fun AppContent(
                         )
                     }
                 },
+        )
+
+        Box(
+            modifier =
+                Modifier
+                    .size(1.dp)
+                    .focusProperties { canFocus = isTransitionTargetActive }
+                    .focusRequester(transitionFocusRequester)
+                    .focusable(),
         )
     }
 }

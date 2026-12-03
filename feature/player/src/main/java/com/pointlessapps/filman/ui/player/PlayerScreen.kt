@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -215,6 +216,7 @@ private fun PlayerContent(
 ) {
     val context = LocalContext.current
     var playerReference by remember { mutableStateOf<WeakReference<ExoPlayer>?>(null) }
+    val duckingVolume = remember { floatArrayOf(1.0f) }
     val currentUrl = state.detailedMedia?.baseItem?.url
     val currentPositionMs by rememberUpdatedState(state.currentPositionMs)
     val currentSubtitleOffsetMs by rememberUpdatedState(state.subtitleOffsetMs)
@@ -231,6 +233,7 @@ private fun PlayerContent(
             context = context,
             modelManager = lektorModelManager,
             onDuckingVolumeChange = { duckedVolume ->
+                duckingVolume[0] = duckedVolume
                 playerReference?.get()?.volume = duckedVolume
             },
             nativePosition = { toCuePosition(playerReference?.get()?.currentPosition) },
@@ -296,6 +299,7 @@ private fun PlayerContent(
     LaunchedEffect(state.isLektorEnabled) {
         lektorController.setEnabled(state.isLektorEnabled)
         if (!state.isLektorEnabled) {
+            duckingVolume[0] = 1.0f
             playerReference?.get()?.volume = 1.0f
         }
     }
@@ -448,34 +452,50 @@ private fun PlayerContent(
             contentAlignment = Alignment.Center,
         ) {
             state.videoUrl?.let { url ->
-                Player(
-                    videoUrl = url,
-                    audioUrl = state.alternativeSources.find { it.url == url }?.audioUrl,
-                    headers = state.videoHeaders,
-                    subtitles = state.subtitles + state.openSubtitles,
-                    selectedSubtitleUrl = state.selectedSubtitleUrl,
-                    selectedAudioTrackId = state.selectedAudioTrackId,
-                    startPositionMs = state.startPositionMs,
-                    playbackSpeed = state.playbackSpeed,
-                    aspectRatioMode = state.aspectRatioMode,
-                    subtitleStylePreferences = state.subtitleStylePreferences,
-                    subtitleTimeline = timeline,
-                    isLektorEnabled = state.isLektorEnabled,
-                    showSubtitles = state.showSubtitles,
-                    isPlaying = state.isPlaying,
-                    hasNextEpisode = state.detailedMedia?.baseItem?.nextEpisodeUrl != null,
-                    autoPlayNextEpisode = state.autoPlayNextEpisode,
-                    onNextEpisodeRequested = { onEvent(PlayerEvent.NextEpisodeRequested) },
-                    onPlaybackEnded = onBackClicked,
-                    onIsPlayingChanged = { onEvent(PlayerEvent.IsPlayingChanged(it)) },
-                    onIsBufferingChanged = { onEvent(PlayerEvent.IsBufferingChanged(it)) },
-                    onDurationProvided = { onEvent(PlayerEvent.DurationProvided(it)) },
-                    onCurrentPositionChanged = { onEvent(PlayerEvent.CurrentPositionChanged(it)) },
-                    onAudioTracksChanged = { onEvent(PlayerEvent.AudioTracksChanged(it)) },
-                    onEmbeddedSubtitlesDiscovered = { onEvent(PlayerEvent.AudioTracksChanged(state.audioTracks)) },
-                    onPlayerProvided = { playerReference = it },
-                    onPlayerError = { onEvent(PlayerEvent.PlayerError) },
-                )
+                val initialPosition = remember(state.volumeNormalizationEnabled) {
+                    playerReference?.get()?.currentPosition ?: state.startPositionMs
+                }
+                key(state.volumeNormalizationEnabled) {
+                    Player(
+                        videoUrl = url,
+                        audioUrl = state.alternativeSources.find { it.url == url }?.audioUrl,
+                        headers = state.videoHeaders,
+                        subtitles = state.subtitles + state.openSubtitles,
+                        selectedSubtitleUrl = state.selectedSubtitleUrl,
+                        selectedAudioTrackId = state.selectedAudioTrackId,
+                        startPositionMs = state.startPositionMs,
+                        initialPositionMs = initialPosition,
+                        volumeNormalizationEnabled = state.volumeNormalizationEnabled,
+                        playbackSpeed = state.playbackSpeed,
+                        aspectRatioMode = state.aspectRatioMode,
+                        subtitleStylePreferences = state.subtitleStylePreferences,
+                        subtitleTimeline = timeline,
+                        isLektorEnabled = state.isLektorEnabled,
+                        showSubtitles = state.showSubtitles,
+                        isPlaying = state.isPlaying,
+                        hasNextEpisode = state.detailedMedia?.baseItem?.nextEpisodeUrl != null,
+                        autoPlayNextEpisode = state.autoPlayNextEpisode,
+                        onNextEpisodeRequested = { onEvent(PlayerEvent.NextEpisodeRequested) },
+                        onPlaybackEnded = onBackClicked,
+                        onIsPlayingChanged = { onEvent(PlayerEvent.IsPlayingChanged(it)) },
+                        onIsBufferingChanged = { onEvent(PlayerEvent.IsBufferingChanged(it)) },
+                        onDurationProvided = { onEvent(PlayerEvent.DurationProvided(it)) },
+                        onCurrentPositionChanged = { onEvent(PlayerEvent.CurrentPositionChanged(it)) },
+                        onAudioTracksChanged = { onEvent(PlayerEvent.AudioTracksChanged(it)) },
+                        onEmbeddedSubtitlesDiscovered = {
+                            onEvent(
+                                PlayerEvent.AudioTracksChanged(
+                                    state.audioTracks,
+                                ),
+                            )
+                        },
+                        onPlayerProvided = {
+                            it.get()?.volume = duckingVolume[0]
+                            playerReference = it
+                        },
+                        onPlayerError = { onEvent(PlayerEvent.PlayerError) },
+                    )
+                }
             }
 
             PlayerControls(

@@ -32,6 +32,7 @@ import {
 import { alignSubtitleTracks } from '../data/api/subtitleTrackAligner.js';
 import { parseSrtOrVtt } from '../player/lektor/srtParser.js';
 import { createLektorPlaybackController } from '../player/lektor/lektorPlaybackController.js';
+import { canNormalizeSource, createLoudnessController } from '../player/loudnessAudio.js';
 import { getPolishSystemVoices } from '../player/lektor/systemLektorSpeech.js';
 import {
   getProgressForUrl,
@@ -261,6 +262,7 @@ function VideoPlayerCore({
   const [fatalError, setFatalError] = useState(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
+  const [videoRevision, setVideoRevision] = useState(0);
   const [isBuffering, setIsBuffering] = useState(true);
   const [showBufferingPrompt, setShowBufferingPrompt] = useState(false);
   const [positionMs, setPositionMs] = useState(0);
@@ -344,9 +346,13 @@ function VideoPlayerCore({
   const playBtnRef = useRef(null);
   const seekBarRef = useRef(null);
   const lektorRef = useRef(null);
+  const loudnessRef = useRef(null);
+  const onToastRef = useRef(onToast);
+  onToastRef.current = onToast;
   const clickTimerRef = useRef(null);
 
   const resumeMsRef = useRef(0);
+  const resumePlaybackAfterRebuildRef = useRef(null);
   const initialResumeMsRef = useRef(0);
   const hasResumedPlaybackRef = useRef(false);
   const failedUrlsRef = useRef(new Set());
@@ -380,6 +386,9 @@ function VideoPlayerCore({
 
   const isMenuOpen = Boolean(menuOpenTarget);
   const isEmbed = Boolean(activeSource && isEmbedUrl(activeSource.url));
+  const videoKey = settings.volumeNormalizationEnabled
+    ? `${activeSource?.url || ''}:${useProxyForSource}:${videoRevision}`
+    : `native:${videoRevision}`;
   isEmbedRef.current = isEmbed;
   playbackSpeedRef.current = playbackSpeed;
   subtitleOffsetRef.current = subtitleOffsetMs;
@@ -426,7 +435,9 @@ function VideoPlayerCore({
       onDuckingVolumeChange: (vol) => {
         const clamped = Math.max(0, Math.min(1, Number(vol) || 1));
         duckVolumeRef.current = clamped;
-        if (videoRef.current) {
+        if (loudnessRef.current) {
+          loudnessRef.current.setDucking(clamped);
+        } else if (videoRef.current) {
           videoRef.current.volume = clamped;
         }
       },
@@ -648,6 +659,9 @@ function VideoPlayerCore({
 
     // Step 1: retry same source via /api/proxy if not already proxied
     if (!useProxyRef.current) {
+      if (videoRef.current && Number.isFinite(videoRef.current.currentTime)) {
+        resumeMsRef.current = Math.round(videoRef.current.currentTime * 1000);
+      }
       useProxyRef.current = true;
       setUseProxyForSource(true);
       setIsBuffering(true);
@@ -667,6 +681,55 @@ function VideoPlayerCore({
       setFatalError(t('player_all_sources_failed'));
     }
   }, [activeSource, alternativeSources, streamsSettled, selectSourceInternal]);
+
+  const preservePlaybackForRebuild = useCallback((video) => {
+    resumeMsRef.current = Number.isFinite(video.currentTime) ? Math.round(video.currentTime * 1000) : 0;
+    initialResumeMsRef.current = resumeMsRef.current;
+    hasResumedPlaybackRef.current = false;
+    resumePlaybackAfterRebuildRef.current = !video.paused;
+  }, []);
+
+  const rebuildNativeAudio = useCallback((video) => {
+    preservePlaybackForRebuild(video);
+    setVideoRevision((revision) => revision + 1);
+  }, [preservePlaybackForRebuild]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !activeSource || isEmbed) return undefined;
+    video.volume = duckVolumeRef.current;
+    const supported = canNormalizeSource(activeSource, useProxyForSource, Hls.isSupported(), window.location.origin);
+    const controller = createLoudnessController(video, supported, (error) => {
+      console.warn('[Player] Volume matching unavailable', error);
+      onToastRef.current?.(t('player_volume_normalization_unavailable'));
+      if (error.name === 'LoudnessBindingError') {
+        updateSetting('volumeNormalizationEnabled', false);
+        rebuildNativeAudio(video);
+      }
+    });
+    loudnessRef.current = controller;
+    const onSeek = () => controller.reset();
+    video.addEventListener('seeking', onSeek);
+    return () => {
+      video.removeEventListener('seeking', onSeek);
+      controller.dispose();
+      if (loudnessRef.current === controller) loudnessRef.current = null;
+    };
+  }, [videoKey, isEmbed, rebuildNativeAudio]);
+
+  useEffect(() => {
+    if (isEmbed && settings.volumeNormalizationEnabled) {
+      onToastRef.current?.(t('player_volume_normalization_unavailable'));
+    } else if (!settings.volumeNormalizationEnabled && loudnessRef.current?.isBound() && videoRef.current) {
+      rebuildNativeAudio(videoRef.current);
+    } else {
+      loudnessRef.current?.setEnabled(Boolean(settings.volumeNormalizationEnabled));
+    }
+  }, [settings.volumeNormalizationEnabled, videoKey, isEmbed, rebuildNativeAudio]);
+
+  useEffect(() => {
+    loudnessRef.current?.reset();
+  }, [selectedAudioTrackId]);
 
   // Attach HLS or native HTML5 video whenever activeSource or proxy mode changes
   useEffect(() => {
@@ -714,11 +777,16 @@ function VideoPlayerCore({
         } catch {}
       }
       videoEl.playbackRate = playbackSpeedRef.current;
-      videoEl.volume = duckVolumeRef.current;
-      videoEl.play().catch(() => {
-        setIsBuffering(false);
-        setHudVisible(true);
-      });
+      if (loudnessRef.current) loudnessRef.current.setDucking(duckVolumeRef.current);
+      else videoEl.volume = duckVolumeRef.current;
+      const shouldPlay = resumePlaybackAfterRebuildRef.current ?? true;
+      resumePlaybackAfterRebuildRef.current = null;
+      if (shouldPlay) {
+        videoEl.play().catch(() => {
+          setIsBuffering(false);
+          setHudVisible(true);
+        });
+      }
     };
 
     if (isHlsUrl(activeSource.url) && Hls.isSupported()) {
@@ -860,7 +928,7 @@ function VideoPlayerCore({
       videoEl.removeAttribute('src');
       videoEl.load();
     };
-  }, [activeSource, useProxyForSource, handleSourcePlaybackFailure]);
+  }, [activeSource, useProxyForSource, videoKey, handleSourcePlaybackFailure]);
 
   // Apply playbackSpeed live
   useEffect(() => {
@@ -1012,7 +1080,7 @@ function VideoPlayerCore({
       videoEl.removeEventListener('timeupdate', onTimeUpdate);
       videoEl.removeEventListener('ended', onEnded);
     };
-  }, [isEmbed, detailedMedia, settings.autoPlayNext, persistCurrentProgress, navigateNextEpisode]);
+  }, [isEmbed, videoKey, detailedMedia, settings.autoPlayNext, persistCurrentProgress, navigateNextEpisode]);
 
   // Save progress every 30s while playing + on unmount
   useEffect(() => {
@@ -2130,6 +2198,12 @@ function VideoPlayerCore({
         setAspectRatioMode(mode);
         if (tvShowKey) saveTvShowSourceSettings(tvShowKey, { aspectRatioMode: mode });
       },
+      onSetVolumeNormalization: (enabled) => {
+        if (enabled !== Boolean(settings.volumeNormalizationEnabled) && videoRef.current) {
+          preservePlaybackForRebuild(videoRef.current);
+        }
+        updateSetting('volumeNormalizationEnabled', enabled);
+      },
       onClose: () => setMenuOpenTarget(null),
       onToast,
     });
@@ -2156,6 +2230,7 @@ function VideoPlayerCore({
     connectedDevices,
     isLoadingDevices,
     handleCastToDevice,
+    preservePlaybackForRebuild,
     tvShowKey,
     selectSourceInternal,
     handleSelectSubtitle,
@@ -2262,10 +2337,10 @@ function VideoPlayerCore({
           />
         ) : (
           <video
+            key={videoKey}
             ref={videoRef}
             className={getAspectClass(aspectRatioMode)}
             playsInline
-            autoPlay
           />
         )}
 

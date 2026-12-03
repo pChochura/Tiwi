@@ -323,6 +323,20 @@ test('buildPlayerMenu includes sources menu with loader when isLoadingSources is
   assert.ok(loader);
 });
 
+test('player volume matching menu selects and dispatches the preference', () => {
+  let selected;
+  const menu = buildPlayerMenu({
+    alternativeSources: [],
+    settings: { ...DEFAULT_SETTINGS },
+    onSetVolumeNormalization: (enabled) => { selected = enabled; },
+  });
+  const more = menu.items.find((item) => item.id === 'menu_more');
+  const normalization = more.items.find((item) => item.id === 'menu_volume_normalization');
+  const option = normalization.items.find((item) => item.id === 'volume_normalization_true');
+  option.onClick();
+  assert.equal(selected, true);
+});
+
 test('buildPlayerMenu groups sources by server/version and builds quality menu respecting preferences', () => {
   const selectedSources = [];
   const v1080 = { url: 'https://cdn/1080.m3u8', serverName: 'StreamA', sourceWebsite: 'stream_api', version: 'Lektor', quality: '1080p' };

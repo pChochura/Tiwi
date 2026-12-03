@@ -1,9 +1,10 @@
 package com.pointlessapps.filman.ui.player
 
 import androidx.lifecycle.viewModelScope
-import com.pointlessapps.filman.data.api.TiwiRepository
+import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.OpenSubtitlesClient
 import com.pointlessapps.filman.data.api.SubtitleRepository
+import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.api.VideoHasher
 import com.pointlessapps.filman.data.api.VideoUrlResolver
 import com.pointlessapps.filman.data.api.WyzieSubsClient
@@ -14,7 +15,6 @@ import com.pointlessapps.filman.player.lektor.controller.LektorControllerDelegat
 import com.pointlessapps.filman.player.lektor.engine.LektorModelManager
 import com.pointlessapps.filman.player.lektor.engine.LektorVoiceTester
 import com.pointlessapps.filman.player.lektor.engine.SystemVoiceCatalog
-import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.ui.base.BaseViewModel
 import com.pointlessapps.filman.ui.core.TextValue
 import kotlinx.coroutines.launch
@@ -31,6 +31,7 @@ class PlayerViewModel(
 ) : BaseViewModel<PlayerState, PlayerEvent, PlayerEffect>(
     initialState = PlayerState(
         isLektorEnabled = settingsManager.isLektorEnabled.value,
+        volumeNormalizationEnabled = settingsManager.volumeNormalizationEnabled.value,
         lektorHideSubtitles = settingsManager.lektorHideSubtitles.value,
         lektorVoiceId = settingsManager.lektorVoiceId.value,
         lektorDuckingVolume = settingsManager.lektorDuckingVolume.value,
@@ -113,6 +114,13 @@ class PlayerViewModel(
                 launchHandled(context = context, onError = onError, block = block)
             },
         )
+
+        launchHandled {
+            settingsManager.volumeNormalizationEnabled.collect { enabled ->
+                updateState { it.copy(volumeNormalizationEnabled = enabled) }
+                if (state.value.shared.overlayMenuData != null) refreshOverlayMenu()
+            }
+        }
 
         launchHandled {
             settingsManager.subtitleStylePreferencesFlow.collect { preferences ->
@@ -204,6 +212,12 @@ class PlayerViewModel(
             is PlayerEvent.ChangePlaybackSpeed -> {
                 updateState { it.copy(playbackSpeed = event.speed) }
                 sourceDelegate.updateTvShowSettings { it.copy(playbackSpeed = event.speed) }
+                refreshOverlayMenu()
+            }
+
+            is PlayerEvent.SetVolumeNormalization -> {
+                settingsManager.setVolumeNormalizationEnabled(event.enabled)
+                updateState { it.copy(volumeNormalizationEnabled = event.enabled) }
                 refreshOverlayMenu()
             }
 

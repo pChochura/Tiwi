@@ -192,6 +192,8 @@
     <string name="player_lektor_title">Polski Lektor AI</string>
     <string name="player_lektor_description">Generuje polskiego lektora z napisów za pomocą głosu na urządzeniu.</string>
     <string name="player_lektor_enabled">Włączony</string>
+    <string name="player_volume_normalization">Wyrównuj głośność między tytułami</string>
+    <string name="player_volume_normalization_description">Dostosowuje głośność stopniowo podczas odtwarzania. Wyłącza przekazywanie dźwięku bez dekodowania.</string>
     <string name="player_lektor_disabled">Wyłączony</string>
     <string name="player_lektor_voice">Głos lektora</string>
     <string name="player_lektor_online_models">Modele online</string>

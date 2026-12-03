@@ -24,6 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
@@ -33,7 +35,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -57,6 +63,8 @@ fun Player(
     selectedSubtitleUrl: String?,
     selectedAudioTrackId: String? = null,
     startPositionMs: Long,
+    initialPositionMs: Long = startPositionMs,
+    volumeNormalizationEnabled: Boolean = false,
     playbackSpeed: Float,
     aspectRatioMode: Int,
     subtitleStylePreferences: SubtitleStylePreferences,
@@ -81,12 +89,17 @@ fun Player(
     var mediaSession by remember { mutableStateOf<MediaSession?>(null) }
     var playerViewRef by remember { mutableStateOf<PlayerView?>(null) }
     var mySubtitleViewRef by remember { mutableStateOf<SubtitleView?>(null) }
+    val loudnessProcessor = remember { LoudnessAudioProcessor() }
     val context = LocalContext.current
     val currentOnAudioTracksChanged by rememberUpdatedState(onAudioTracksChanged)
     val currentOnEmbeddedSubtitlesDiscovered by rememberUpdatedState(onEmbeddedSubtitlesDiscovered)
     val currentSubtitleTimelineState = rememberUpdatedState(subtitleTimeline)
     val areSubtitlesVisible = selectedSubtitleUrl != null && showSubtitles
     val currentAreSubtitlesVisibleState = rememberUpdatedState(areSubtitlesVisible)
+
+    LaunchedEffect(videoUrl, audioUrl, selectedAudioTrackId) {
+        loudnessProcessor.requestReset()
+    }
 
     LaunchedEffect(playbackSpeed) {
         player?.setPlaybackSpeed(playbackSpeed)
@@ -263,7 +276,38 @@ fun Player(
                     .setPrioritizeTimeOverSizeThresholds(true)
                     .build()
 
-                val newPlayer = ExoPlayer.Builder(viewContext)
+                val renderersFactory = if (volumeNormalizationEnabled) {
+                    object : DefaultRenderersFactory(viewContext) {
+                        override fun buildAudioSink(
+                            context: android.content.Context,
+                            enableFloatOutput: Boolean,
+                            enableAudioOutputPlaybackParams: Boolean,
+                        ): AudioSink {
+                            val sink = DefaultAudioSink.Builder(context)
+                                .setEnableFloatOutput(false)
+                                .setEnableAudioOutputPlaybackParameters(
+                                    enableAudioOutputPlaybackParams,
+                                )
+                                .setAudioProcessors(arrayOf(loudnessProcessor))
+                                .build()
+                            return object : ForwardingAudioSink(sink) {
+                                override fun supportsFormat(format: Format): Boolean =
+                                    format.sampleMimeType == MimeTypes.AUDIO_RAW && super.supportsFormat(
+                                        format,
+                                    )
+
+                                override fun getFormatSupport(format: Format): Int =
+                                    if (format.sampleMimeType == MimeTypes.AUDIO_RAW) super.getFormatSupport(
+                                        format,
+                                    )
+                                    else AudioSink.SINK_FORMAT_UNSUPPORTED
+                            }
+                        }
+                    }
+                } else {
+                    DefaultRenderersFactory(viewContext)
+                }
+                val newPlayer = ExoPlayer.Builder(viewContext, renderersFactory)
                     .setMediaSourceFactory(mediaSourceFactory)
                     .setLoadControl(loadControl)
                     .setAudioAttributes(audioAttributes, true)
@@ -314,9 +358,9 @@ fun Player(
                             ),
                         )
                         prepare()
-                        if (startPositionMs > 0) seekTo(startPositionMs)
+                        if (initialPositionMs > 0) seekTo(initialPositionMs)
                         setPlaybackSpeed(playbackSpeed)
-                        playWhenReady = true
+                        playWhenReady = isPlaying
 
                         if (duration != C.TIME_UNSET && duration > 0) {
                             onDurationProvided(duration)

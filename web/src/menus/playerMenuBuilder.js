@@ -481,6 +481,7 @@ export function buildPlayerMenu({
   onRefreshSystemVoices,
   onSetPlaybackSpeed,
   onSetAspectRatio,
+  onSetVolumeNormalization,
   onClose,
   onToast,
 }) {
@@ -741,6 +742,22 @@ export function buildPlayerMenu({
             popBack();
           },
         })),
+      },
+      {
+        id: 'menu_volume_normalization',
+        type: 'nested',
+        label: t('player_volume_normalization'),
+        value: t(settings.volumeNormalizationEnabled ? 'player_lektor_enabled' : 'player_lektor_disabled'),
+        items: [
+          { id: 'header_volume_normalization', type: 'header', label: t('player_volume_normalization_description') },
+          ...[false, true].map((enabled) => ({
+            id: `volume_normalization_${enabled}`,
+            type: 'option',
+            label: t(enabled ? 'player_lektor_enabled' : 'player_lektor_disabled'),
+            isSelected: Boolean(settings.volumeNormalizationEnabled) === enabled,
+            onClick: () => onSetVolumeNormalization?.(enabled),
+          })),
+        ],
       },
     ],
   });

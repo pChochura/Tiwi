@@ -23,6 +23,7 @@ internal object SettingsPreferenceKeys {
     val screensaverInactivityTimeKey = stringPreferencesKey("screensaver_inactivity_time")
     val screensaverSlideDurationKey = stringPreferencesKey("screensaver_slide_duration")
     val lektorEnabledKey = booleanPreferencesKey("lektor_enabled")
+    val volumeNormalizationKey = booleanPreferencesKey("volume_normalization")
     val lektorHideSubtitlesKey = booleanPreferencesKey("lektor_hide_subtitles")
     val lektorVoiceKey = stringPreferencesKey("lektor_voice")
     val lektorDuckingVolumeKey = floatPreferencesKey("lektor_ducking_volume")

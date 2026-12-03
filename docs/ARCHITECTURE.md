@@ -470,6 +470,12 @@ grouped into `networkModule`, `dataModule`, `playerModule`, `viewModelModule`, c
   and `PlayerViewModel` (in-player menu) drive the same `LektorControllerDelegate`.
 - Player menus are built as `TiwiOverlayMenuItem` trees in pure functions and unit-tested
   (`PlayerMenuBuilderTest`, `LektorSettingsMenuTest`). Keep new menus testable the same way.
+- Android's optional title volume matching estimates gated PCM energy during playback, gradually
+  adjusts bounded gain and protects peaks. It restarts its estimate after source, track or seek
+  changes; it is not LUFS measurement or dynamic-range compression. It disables encoded audio
+  passthrough when enabled and does not affect the separate Lektor voice. Estimates are not cached.
+- Web uses the same estimator in an AudioWorklet for hls.js and proxied media.
+  Cross-origin native and embedded playback are left unchanged and reported as unsupported.
 
 ---
 

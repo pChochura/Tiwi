@@ -30,6 +30,7 @@ import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.secondaryAppea
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.secondaryAppearanceTypeKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.secondaryTimerAmountKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.subtitleStyleKey
+import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.volumeNormalizationKey
 import com.pointlessapps.filman.data.model.ContentCategory
 import com.pointlessapps.filman.data.model.ContentRule
 import com.pointlessapps.filman.data.model.ContentRulesPreferences
@@ -37,7 +38,6 @@ import com.pointlessapps.filman.data.model.LektorDucking
 import com.pointlessapps.filman.data.model.LektorEdgeVoiceOptions
 import com.pointlessapps.filman.data.model.LektorTiming
 import com.pointlessapps.filman.data.model.SubtitleStylePreferences
-import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 private val Context.settingsDataStore by preferencesDataStore(name = "filman_settings")
 
@@ -57,6 +58,8 @@ class SettingsManager(
     private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
     val isLektorEnabled: StateFlow<Boolean> = stateFlow(false) { it[lektorEnabledKey] ?: false }
+    val volumeNormalizationEnabled: StateFlow<Boolean> =
+        stateFlow(false) { it[volumeNormalizationKey] ?: false }
     val lektorHideSubtitles: StateFlow<Boolean> = stateFlow(true) { it[lektorHideSubtitlesKey] ?: true }
     val lektorVoiceId: StateFlow<String> = stateFlow("edge_marek") { it[lektorVoiceKey] ?: "edge_marek" }
     val lektorDuckingVolume: StateFlow<Float> = stateFlow(LektorDucking.DEFAULT_VOLUME) {
@@ -185,6 +188,7 @@ class SettingsManager(
     fun setScreensaverInactivityTime(durationMs: Long) = setPref(screensaverInactivityTimeKey, durationMs.toString())
     fun setScreensaverSlideDuration(durationMs: Long) = setPref(screensaverSlideDurationKey, durationMs.toString())
     fun setLektorEnabled(enabled: Boolean) = setPref(lektorEnabledKey, enabled)
+    fun setVolumeNormalizationEnabled(enabled: Boolean) = setPref(volumeNormalizationKey, enabled)
     fun setLektorHideSubtitles(hide: Boolean) = setPref(lektorHideSubtitlesKey, hide)
     fun setLektorVoiceId(voiceId: String) = setPref(lektorVoiceKey, voiceId)
 

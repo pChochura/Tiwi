@@ -3,11 +3,11 @@ package com.pointlessapps.filman.ui.player
 import com.pointlessapps.filman.data.api.VideoUrlResolver
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.local.SettingsManager
-import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem
-import com.pointlessapps.filman.ui.components.TiwiOverlayClickScope
-import com.pointlessapps.filman.ui.base.TiwiEvent
 import com.pointlessapps.filman.player.lektor.engine.SystemVoiceList
 import com.pointlessapps.filman.player.lektor.model.LektorVoice
+import com.pointlessapps.filman.ui.base.TiwiEvent
+import com.pointlessapps.filman.ui.components.TiwiOverlayClickScope
+import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem
 import com.pointlessapps.filman.ui.core.PlayerConstants
 import com.pointlessapps.filman.ui.core.TextValue
 import io.mockk.every
@@ -19,6 +19,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayerMenuBuilderTest {
+    @Test
+    fun `volume matching menu dispatches selection`() {
+        val settings = mockk<SettingsManager>(relaxed = true)
+        val resolver = mockk<VideoUrlResolver> {
+            every { settingsManager } returns settings
+        }
+        val events = mutableListOf<TiwiEvent>()
+        val menu =
+            PlayerMenuBuilder.buildOverlayMenuData(PlayerState(), resolver, null) { events.add(it) }
+        val more = menu.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
+            .single { it.id == "menu_more" }
+        val normalization = more.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
+            .single { it.id == "menu_volume_normalization" }
+        normalization.items.filterIsInstance<TiwiOverlayMenuItem.Option>()
+            .single { it.id == "volume_normalization_true" }.onClick()
+        assertEquals(PlayerEvent.SetVolumeNormalization(true), events.single())
+    }
+
     @Test
     fun `voice only option dispatches preference even when lektor is disabled`() {
         val settings = mockk<SettingsManager>(relaxed = true)

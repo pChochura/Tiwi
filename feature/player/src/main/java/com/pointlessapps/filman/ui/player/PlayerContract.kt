@@ -1,20 +1,19 @@
 package com.pointlessapps.filman.ui.player
 
 import androidx.compose.runtime.Immutable
+import com.pointlessapps.filman.data.api.OpenSubtitleCandidate
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.api.extractors.Subtitle
-import com.pointlessapps.filman.data.local.SettingsConstants
 import com.pointlessapps.filman.data.model.DetailedMedia
 import com.pointlessapps.filman.data.model.LektorDucking
 import com.pointlessapps.filman.data.model.LektorEdgeVoiceOptions
 import com.pointlessapps.filman.data.model.LektorTiming
 import com.pointlessapps.filman.data.model.SubtitleCandidate
 import com.pointlessapps.filman.data.model.SubtitleStylePreferences
-import com.pointlessapps.filman.data.api.OpenSubtitleCandidate
 import com.pointlessapps.filman.player.lektor.engine.SystemVoiceList
-import com.pointlessapps.filman.ui.base.TiwiEvent
 import com.pointlessapps.filman.ui.base.SharedState
 import com.pointlessapps.filman.ui.base.StateWithShared
+import com.pointlessapps.filman.ui.base.TiwiEvent
 import com.pointlessapps.filman.ui.core.PlayerConstants
 import com.pointlessapps.filman.ui.core.TextValue
 import com.pointlessapps.filman.ui.player.model.NextEpisodeButtonUIState
@@ -117,6 +116,8 @@ sealed interface PlayerEvent : TiwiEvent {
         val mode: Int,
     ) : PlayerEvent
 
+    data class SetVolumeNormalization(val enabled: Boolean) : PlayerEvent
+
     data class ToggleLektor(
         val enabled: Boolean,
     ) : PlayerEvent
@@ -174,6 +175,7 @@ data class PlayerState(
     val startPositionMs: Long = 0,
     val playbackSpeed: Float = PlayerConstants.PlaybackSpeed.X1_0,
     val aspectRatioMode: Int = PlayerConstants.AspectRatio.FIT,
+    val volumeNormalizationEnabled: Boolean = false,
     val audioTracks: List<PlayerAudioTrack> = emptyList(),
     val selectedAudioTrackId: String? = null,
     val subtitles: List<Subtitle> = emptyList(),

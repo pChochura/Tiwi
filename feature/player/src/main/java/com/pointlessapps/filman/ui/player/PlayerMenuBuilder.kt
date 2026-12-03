@@ -3,8 +3,8 @@ package com.pointlessapps.filman.ui.player
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.VideoUrlResolver
 import com.pointlessapps.filman.ui.base.TiwiEvent
-import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem
 import com.pointlessapps.filman.ui.components.OverlayMenuData
+import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem
 import com.pointlessapps.filman.ui.core.TextValue
 
 object PlayerMenuBuilder {
@@ -49,6 +49,29 @@ object PlayerMenuBuilder {
                     buildStyleMenu(state, onEvent),
                     buildSpeedMenu(state, onEvent),
                     buildAspectRatioMenu(state, onEvent),
+                    TiwiOverlayMenuItem.NestedMenu(
+                        id = "menu_volume_normalization",
+                        label = TextValue.StringResource(R.string.player_volume_normalization),
+                        value = TextValue.StringResource(
+                            if (state.volumeNormalizationEnabled) R.string.player_lektor_enabled
+                            else R.string.player_lektor_disabled,
+                        ),
+                        items = listOf(
+                            TiwiOverlayMenuItem.Header(
+                                id = "header_volume_normalization",
+                                label = TextValue.StringResource(R.string.player_volume_normalization_description),
+                            ),
+                        ) + listOf(false, true).map { enabled ->
+                            TiwiOverlayMenuItem.Option(
+                                id = "volume_normalization_$enabled",
+                                label = TextValue.StringResource(
+                                    if (enabled) R.string.player_lektor_enabled else R.string.player_lektor_disabled,
+                                ),
+                                isSelected = state.volumeNormalizationEnabled == enabled,
+                                onClick = { onEvent(PlayerEvent.SetVolumeNormalization(enabled)) },
+                            )
+                        },
+                    ),
                 ),
             ),
         )

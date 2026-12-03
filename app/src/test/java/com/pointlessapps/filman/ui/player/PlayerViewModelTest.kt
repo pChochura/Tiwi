@@ -1,22 +1,22 @@
 package com.pointlessapps.filman.ui.player
 
 import app.cash.turbine.test
+import com.pointlessapps.filman.data.api.OpenSubtitleCandidate
+import com.pointlessapps.filman.data.api.OpenSubtitlesClient
+import com.pointlessapps.filman.data.api.OpenSubtitlesDownloadResponse
+import com.pointlessapps.filman.data.api.TiwiRepository
+import com.pointlessapps.filman.data.api.VideoHasher
+import com.pointlessapps.filman.data.api.VideoUrlResolver
+import com.pointlessapps.filman.data.api.WyzieSubsClient
+import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SettingsConstants
 import com.pointlessapps.filman.data.local.SettingsManager
 import com.pointlessapps.filman.data.local.TvShowSettingsManager
-import com.pointlessapps.filman.data.model.SubtitleStylePreferences
 import com.pointlessapps.filman.data.model.DetailedMedia
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
-import com.pointlessapps.filman.data.api.TiwiRepository
-import com.pointlessapps.filman.data.api.OpenSubtitlesClient
-import com.pointlessapps.filman.data.api.OpenSubtitleCandidate
-import com.pointlessapps.filman.data.api.OpenSubtitlesDownloadResponse
-import com.pointlessapps.filman.data.api.VideoHasher
-import com.pointlessapps.filman.data.api.WyzieSubsClient
-import com.pointlessapps.filman.data.api.VideoUrlResolver
-import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
+import com.pointlessapps.filman.data.model.SubtitleStylePreferences
 import com.pointlessapps.filman.player.lektor.engine.LektorVoiceTester
 import com.pointlessapps.filman.ui.core.TextValue
 import com.pointlessapps.filman.utils.MainDispatcherRule
@@ -67,6 +67,7 @@ class PlayerViewModelTest {
         every { settingsManager.autoPlayNextFlow } returns MutableStateFlow(true)
         every { settingsManager.preferredQualityFlow } returns MutableStateFlow("1080p")
         every { settingsManager.isLektorEnabled } returns MutableStateFlow(isLektorEnabled)
+        every { settingsManager.volumeNormalizationEnabled } returns MutableStateFlow(false)
         every { settingsManager.contentRulesFlow } returns MutableStateFlow(com.pointlessapps.filman.data.model.ContentRulesPreferences())
         every { settingsManager.lektorHideSubtitles } returns MutableStateFlow(false)
         every { settingsManager.lektorVoiceId } returns MutableStateFlow("meski")
@@ -88,6 +89,19 @@ class PlayerViewModelTest {
             this.wyzieSubsClient = this@PlayerViewModelTest.wyzieSubsClient
             this.openSubtitlesHasher = this@PlayerViewModelTest.openSubtitlesHasher
         }
+    }
+
+    @Test
+    fun `volume matching selection updates state and is persisted`() = runTest {
+        every { settingsManager.setVolumeNormalizationEnabled(true) } returns Unit
+        every { videoUrlResolver.settingsManager } returns settingsManager
+        val viewModel = createViewModel()
+        testScheduler.runCurrent()
+
+        viewModel.onEvent(PlayerEvent.SetVolumeNormalization(true))
+
+        assertTrue(viewModel.state.value.volumeNormalizationEnabled)
+        verify { settingsManager.setVolumeNormalizationEnabled(true) }
     }
 
     @Test

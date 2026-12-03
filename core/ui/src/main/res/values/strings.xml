@@ -190,6 +190,8 @@
     <string name="player_lektor_title">Polish AI Lektor</string>
     <string name="player_lektor_description">Generates Polish voice-over from Polish subtitles using an on-device voice.</string>
     <string name="player_lektor_enabled">Enabled</string>
+    <string name="player_volume_normalization">Match volume between titles</string>
+    <string name="player_volume_normalization_description">Adjusts gradually during playback. Disables audio passthrough.</string>
     <string name="player_lektor_disabled">Disabled</string>
     <string name="player_lektor_voice">Lektor Voice</string>
     <string name="player_lektor_online_models">Online models</string>

@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,12 +47,13 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
-import com.pointlessapps.filman.data.api.createOkHttpClient
+import com.pointlessapps.filman.data.api.createPlaybackOkHttpClient
 import com.pointlessapps.filman.data.api.extractors.Subtitle
 import com.pointlessapps.filman.data.model.SubtitleStylePreferences
 import com.pointlessapps.filman.ui.core.PlayerConstants
 import kotlinx.coroutines.delay
 import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicReference
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -193,9 +195,14 @@ fun Player(
         Util.getUserAgent(context, "Tiwi")
     }
     val playbackHeaders = resolvePlaybackHeaders(headers, defaultUserAgent)
+    val playbackHeaderRef = remember { AtomicReference(playbackHeaders) }
+    SideEffect {
+        playbackHeaderRef.set(playbackHeaders)
+    }
     var appliedPlaybackHeaders by remember { mutableStateOf<Map<String, String>?>(null) }
     val dataSourceFactory = remember {
-        OkHttpDataSource.Factory(createOkHttpClient()).setUserAgent(null)
+        OkHttpDataSource.Factory(createPlaybackOkHttpClient { playbackHeaderRef.get() })
+            .setUserAgent(null)
     }
 
     val subtitleTextColor = MaterialTheme.colorScheme.background.toArgb()

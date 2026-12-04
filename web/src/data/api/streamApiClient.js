@@ -1,4 +1,5 @@
 import { languageCode } from '../../i18n/locale.js';
+import { extractBysePlayback } from './byseExtractor.js';
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const ERROR_CACHE_TTL_MS = 5 * 1000;
@@ -85,6 +86,33 @@ export function toExtractedVideo(stream) {
     headers: stream.headers && typeof stream.headers === 'object' ? stream.headers : {},
     subtitles,
   };
+}
+
+/**
+ * Prefer a locally extracted Byse media URL over the API proxy.
+ * The embed URL is not playable; extraction failure keeps `stream.url`.
+ */
+export async function resolveExtractedVideo(stream, extract = extractBysePlayback) {
+  const video = toExtractedVideo(stream);
+  if (!video) return null;
+  const embedUrl = stream?.byseEmbed?.url;
+  if (typeof embedUrl !== 'string' || !/^https?:\/\//i.test(embedUrl)) return video;
+  try {
+    const extracted = await extract(embedUrl);
+    if (!extracted?.url || !/^https?:\/\//i.test(extracted.url)) return video;
+    return {
+      ...video,
+      url: extracted.url,
+      headers: extracted.headers && typeof extracted.headers === 'object' ? extracted.headers : video.headers,
+    };
+  } catch {
+    return video;
+  }
+}
+
+async function mapStreams(streams, extract) {
+  return (await Promise.all((Array.isArray(streams) ? streams : []).map((stream) => resolveExtractedVideo(stream, extract))))
+    .filter(Boolean);
 }
 
 function readDiskCache(key) {
@@ -239,7 +267,7 @@ export function startExtraction({ tmdbId, isTvShow = false, season = null, episo
 
       if (contentType.includes('application/json')) {
         const json = await res.json();
-        const mapped = (json.streams || []).map(toExtractedVideo).filter(Boolean);
+        const mapped = await mapStreams(json.streams);
         links.push(...mapped);
       } else if (res.body) {
         const reader = res.body.getReader();
@@ -249,7 +277,7 @@ export function startExtraction({ tmdbId, isTvShow = false, season = null, episo
         let dataLines = [];
         let complete = false;
 
-        const dispatchEvent = () => {
+        const dispatchEvent = async () => {
           if (dataLines.length === 0) {
             eventName = '';
             return;
@@ -262,7 +290,7 @@ export function startExtraction({ tmdbId, isTvShow = false, season = null, episo
             const parsed = JSON.parse(payload);
             if ((ev === 'provider' || !ev) && Array.isArray(parsed.streams)) {
               if (parsed.success !== false) {
-                const mapped = parsed.streams.map(toExtractedVideo).filter(Boolean);
+                const mapped = await mapStreams(parsed.streams);
                 if (mapped.length > 0) {
                   links.push(...mapped);
                   updatePartial(links);
@@ -287,7 +315,7 @@ export function startExtraction({ tmdbId, isTvShow = false, season = null, episo
                 else if (rem.startsWith('data:')) dataLines.push(rem.slice(5).trimStart());
               }
             }
-            dispatchEvent();
+            await dispatchEvent();
             break;
           }
           buffer += decoder.decode(value, { stream: true });
@@ -295,7 +323,7 @@ export function startExtraction({ tmdbId, isTvShow = false, season = null, episo
           buffer = lines.pop() ?? '';
           for (const line of lines) {
             if (line === '') {
-              dispatchEvent();
+              await dispatchEvent();
             } else if (!line.startsWith(':')) {
               if (line.startsWith('event:')) {
                 eventName = line.slice(6).trim();
@@ -327,7 +355,7 @@ export function startExtraction({ tmdbId, isTvShow = false, season = null, episo
           const fbRes = await fetch(fallbackEndpoint, { signal: controller.signal });
           if (fbRes.ok) {
             const json = await fbRes.json();
-            const mapped = (json.streams || []).map(toExtractedVideo).filter(Boolean);
+            const mapped = await mapStreams(json.streams);
             if (mapped.length > 0) {
               const fbResp = { status: 'READY', links: mapped, message: null };
               writeDiskCache(key, fbResp);

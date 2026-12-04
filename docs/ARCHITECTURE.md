@@ -583,6 +583,7 @@ To ensure algorithmic and behavioral parity, domain logic in Android (`:core:dat
 | Subtitle diagnostics & cue checks | `SubtitleDiagnostics.kt` | `data/api/subtitleDiagnostics.js` |
 | Polish subtitle cleaning for TTS | `PolishSubtitleCleaner.kt` | `player/lektor/polishSubtitleCleaner.js` |
 | Stream API extraction & links | `StreamApiLinkSource.kt`, `VideoLink` | `data/api/streamApiClient.js` |
+| Byse embed extraction | `ByseFrontendExtractor.kt`, `ByseCrypto.kt` | `data/api/byseExtractor.js` |
 | Player subtitle state & auto-align | `PlayerSubtitleDelegate.kt` | `screens/PlayerScreen.jsx` |
 | Lektor voice-over engine | `core/player/.../lektor/*` | `player/lektor/*` |
 | Canonical media keys | `MediaRef.kt` | `data/models/mediaRef.js` |

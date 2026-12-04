@@ -15,7 +15,9 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.After
 import org.junit.Test
 
@@ -90,5 +92,12 @@ class AudioTrackReferencesTest {
             customHeaders,
             resolvePlaybackHeaders(customHeaders, defaultUa),
         )
+    }
+
+    @Test
+    fun `sprintcdn and hls2 URLs are treated as HLS`() {
+        assertTrue(looksLikeHlsUrl("https://edge2-waw-sprintcdn.r66nv9ed.com/hls2/abc123/index"))
+        assertTrue(looksLikeHlsUrl("https://cdn.example.test/hls/master.m3u8"))
+        assertFalse(looksLikeHlsUrl("https://cdn.example.test/video.mp4"))
     }
 }

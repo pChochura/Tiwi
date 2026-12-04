@@ -4,6 +4,8 @@ import android.util.Log
 import com.pointlessapps.filman.data.api.dto.LinksResponse
 import com.pointlessapps.filman.data.api.dto.SubtitleTrack
 import com.pointlessapps.filman.data.api.dto.VideoLink
+import com.pointlessapps.filman.data.api.extractors.ByseFrontendExtractor
+import com.pointlessapps.filman.data.api.extractors.ByseStreamExtractor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +36,12 @@ internal data class StreamApiComplete(val success: Boolean)
 internal data class StreamApiError(val error: String)
 
 @Serializable
+internal data class StreamApiByseEmbed(
+    val url: String = "",
+    val description: String = "",
+)
+
+@Serializable
 internal data class StreamApiStream(
     val url: String,
     val name: String = "",
@@ -43,6 +51,7 @@ internal data class StreamApiStream(
     val quality: String = "",
     val headers: Map<String, String> = emptyMap(),
     val subtitles: List<StreamApiSubtitle> = emptyList(),
+    val byseEmbed: StreamApiByseEmbed? = null,
 )
 
 @Serializable
@@ -58,6 +67,7 @@ class StreamApiLinkSource(
     cacheDirectory: File,
     private val apiKey: String = "",
     private val languageSupplier: () -> String = { "" },
+    private val byseExtractor: ByseStreamExtractor = ByseFrontendExtractor(client),
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val client = client.newBuilder()
@@ -296,7 +306,8 @@ class StreamApiLinkSource(
     }
 
     private fun toVideoLink(stream: StreamApiStream): VideoLink? {
-        if (stream.url.toHttpUrlOrNull() == null) {
+        val resolved = resolveByseEmbed(stream)
+        if (resolved.url.toHttpUrlOrNull() == null) {
             Log.w("StreamApiLinkSource", "Skipping stream with invalid URL")
             return null
         }
@@ -334,15 +345,34 @@ class StreamApiLinkSource(
             else -> stream.name.ifBlank { stream.provider }
         }
         return VideoLink(
-            url = stream.url,
-            quality = stream.quality,
+            url = resolved.url,
+            quality = resolved.quality,
             language = detectedVersion,
             serverName = resolvedServerName,
             filename = resolvedFilename,
             sourceWebsite = "stream_api",
-            headers = stream.headers,
+            headers = resolved.headers,
             subtitles = subtitles,
         )
+    }
+
+    /**
+     * A Byse stream's `url` is an API proxy. When `byseEmbed.url` is present, extract
+     * the media URL on-device and play that instead. Keep the proxy if extraction fails.
+     * `byseEmbed.url` itself is an embed page and must never be sent to the player.
+     */
+    private fun resolveByseEmbed(stream: StreamApiStream): StreamApiStream {
+        val embedUrl = stream.byseEmbed?.url?.trim().orEmpty()
+        if (embedUrl.toHttpUrlOrNull() == null) return stream
+        val extracted = try {
+            byseExtractor.extract(embedUrl)
+        } catch (e: Exception) {
+            Log.w("StreamApiLinkSource", "Local Byse extraction failed", e)
+            null
+        } ?: return stream
+        if (extracted.url.toHttpUrlOrNull() == null) return stream
+        Log.d("StreamApiLinkSource", "Using local Byse extraction for ${embedUrl.toHttpUrlOrNull()?.host}")
+        return stream.copy(url = extracted.url, headers = extracted.headers)
     }
 
     suspend fun clearCache() = withContext(Dispatchers.IO) {

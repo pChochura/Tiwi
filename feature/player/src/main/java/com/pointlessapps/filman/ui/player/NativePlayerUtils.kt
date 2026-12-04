@@ -67,6 +67,15 @@ internal fun resolvePlaybackHeaders(
     return headers + ("User-Agent" to defaultUserAgent)
 }
 
+internal fun looksLikeHlsUrl(url: String): Boolean {
+    val lower = url.lowercase()
+    return lower.contains(".m3u8") ||
+        lower.contains("m3u8-proxy") ||
+        lower.contains("/hls/") ||
+        lower.contains("/hls2/") ||
+        lower.contains("sprintcdn")
+}
+
 @OptIn(UnstableApi::class)
 internal fun inferVideoMimeType(url: String): String? {
     val uri = url.toUri()
@@ -75,8 +84,8 @@ internal fun inferVideoMimeType(url: String): String? {
     val host = uri.host?.lowercase() ?: ""
     val fullUrl = url.lowercase()
 
-    // 1. HLS / m3u8 playlists
-    if (path.endsWith("/m3u8-proxy") || path.endsWith(".m3u8") || queryUrl.contains(".m3u8")) {
+    // 1. HLS / m3u8 playlists (Filemoon/Byse often use /hls2/ without .m3u8)
+    if (looksLikeHlsUrl(url) || path.endsWith("/m3u8-proxy") || path.endsWith(".m3u8") || queryUrl.contains(".m3u8")) {
         return MimeTypes.APPLICATION_M3U8
     }
 

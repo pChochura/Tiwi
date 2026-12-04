@@ -3,6 +3,8 @@ package com.pointlessapps.filman.data.api
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import com.pointlessapps.filman.data.api.extractors.ByseExtractedStream
+import com.pointlessapps.filman.data.api.extractors.ByseStreamExtractor
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -414,6 +416,48 @@ class StreamApiLinkSourceTest {
             assertEquals("[PL Dubbing] Epoka lodowcowa - 1080p", link?.filename)
             assertEquals("Dubbing", link?.language)
             assertEquals("Polish [CDA]", link?.serverName)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun `byse embed url is extracted locally and the proxy is kept when extraction fails`() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(streamResponse(
+                """{"success":true,"streams":[{"url":"https://api.test/m3u8-proxy?url=signed","headers":{"Referer":"https://proxy.test/"},"byseEmbed":{"url":"https://byse.test/e/video123","description":"client-side"}},{"url":"https://api.test/m3u8-proxy?url=other","byseEmbed":{"url":"https://byse.test/e/missing"}},{"url":"https://example.test/direct.mp4"}]}""",
+            ))
+            val extractor = object : ByseStreamExtractor {
+                val calls = mutableListOf<String>()
+                override fun extract(embedUrl: String): ByseExtractedStream? {
+                    calls += embedUrl
+                    if (embedUrl.endsWith("/missing")) return null
+                    return ByseExtractedStream(
+                        url = "https://cdn.test/master.m3u8",
+                        headers = mapOf("Referer" to "https://byse.test/", "Origin" to "https://byse.test"),
+                    )
+                }
+            }
+            val source = StreamApiLinkSource(
+                OkHttpClient(),
+                server.url("/").toString(),
+                temporaryFolder.newFolder(),
+                byseExtractor = extractor,
+            )
+            val key = source.linkKey(7)
+            source.startExtraction(7)
+            withTimeout(5_000) {
+                while (source.getLinks(key)?.status in listOf("PENDING", "PARTIAL")) delay(10)
+            }
+            val links = source.getLinks(key)!!.links
+            assertEquals("https://cdn.test/master.m3u8", links[0].url)
+            assertEquals("https://byse.test/", links[0].headers["Referer"])
+            assertEquals("https://byse.test", links[0].headers["Origin"])
+            assertEquals("https://api.test/m3u8-proxy?url=other", links[1].url)
+            assertEquals("https://example.test/direct.mp4", links[2].url)
+            assertEquals(listOf("https://byse.test/e/video123", "https://byse.test/e/missing"), extractor.calls)
         } finally {
             server.shutdown()
         }

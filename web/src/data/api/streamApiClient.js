@@ -4,7 +4,7 @@ import { extractBysePlayback } from './byseExtractor.js';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const ERROR_CACHE_TTL_MS = 5 * 1000;
 const MAX_CACHE_SIZE = 100;
-const SESSION_PREFIX = 'tiwi_stream_cache_v1_';
+const SESSION_PREFIX = 'tiwi_stream_cache_v2_';
 
 const memoryCache = new Map();
 const inFlightControllers = new Map();
@@ -88,25 +88,31 @@ export function toExtractedVideo(stream) {
   };
 }
 
-/**
- * Prefer a locally extracted Byse media URL over the API proxy.
- * The embed URL is not playable; extraction failure keeps `stream.url`.
- */
 export async function resolveExtractedVideo(stream, extract = extractBysePlayback) {
   const video = toExtractedVideo(stream);
   if (!video) return null;
+  if (stream.byseEmbed == null) return video;
   const embedUrl = stream?.byseEmbed?.url;
-  if (typeof embedUrl !== 'string' || !/^https?:\/\//i.test(embedUrl)) return video;
+  if (typeof embedUrl !== 'string' || !/^https?:\/\//i.test(embedUrl)) {
+    console.warn('[Stream API] Skipping Byse stream with invalid embed URL');
+    return null;
+  }
   try {
     const extracted = await extract(embedUrl);
-    if (!extracted?.url || !/^https?:\/\//i.test(extracted.url)) return video;
+    if (!extracted?.url || !/^https?:\/\//i.test(extracted.url) ||
+        extracted.url === stream.url || extracted.url === embedUrl) {
+      console.warn('[Stream API] Skipping Byse stream: local extraction did not produce a media URL');
+      return null;
+    }
     return {
       ...video,
       url: extracted.url,
       headers: extracted.headers && typeof extracted.headers === 'object' ? extracted.headers : video.headers,
+      directOnly: true,
     };
-  } catch {
-    return video;
+  } catch (error) {
+    console.warn('[Stream API] Local Byse extraction failed', error);
+    return null;
   }
 }
 

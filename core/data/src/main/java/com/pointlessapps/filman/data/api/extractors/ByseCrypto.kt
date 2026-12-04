@@ -7,7 +7,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import java.util.Base64
+import okio.ByteString.Companion.decodeBase64
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -155,7 +155,7 @@ internal object ByseCrypto {
             append(value.replace('-', '+').replace('_', '/'))
             while (length % 4 != 0) append('=')
         }
-        return Base64.getDecoder().decode(normalized)
+        return requireNotNull(normalized.decodeBase64()) { "Invalid Byse base64" }.toByteArray()
     }
 
     private fun JsonObject.string(key: String): String = this[key]?.jsonPrimitive?.contentOrNull.orEmpty()

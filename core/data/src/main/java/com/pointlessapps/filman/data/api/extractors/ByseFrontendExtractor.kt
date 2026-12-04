@@ -30,7 +30,7 @@ fun interface ByseStreamExtractor {
 
 /**
  * Solves the Byse frontend captcha and decrypts the playback payload for an embed page.
- * Failures return null so the caller can keep the API proxy URL.
+ * Failures return null so the caller can skip the unavailable source.
  */
 class ByseFrontendExtractor(
     client: OkHttpClient,

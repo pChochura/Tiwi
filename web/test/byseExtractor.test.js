@@ -7,6 +7,7 @@ import {
   extractVideoId,
 } from '../src/data/api/byseExtractor.js';
 import { resolveExtractedVideo } from '../src/data/api/streamApiClient.js';
+import { needsProxyByDefault, shouldRetryWithProxy } from '../src/data/api/videoUrlResolver.js';
 
 const fixture = {
   algorithm: 'AES-256-GCM',
@@ -40,6 +41,9 @@ test('extractVideoId reads embed paths', () => {
 
 test('extractBysePlayback solves the challenge and resolveExtractedVideo replaces the proxy', async () => {
   const fetchImpl = async (url, init) => {
+    assert.equal(init.headers.Referer, undefined);
+    assert.equal(init.headers.Origin, undefined);
+    assert.equal(init.headers['User-Agent'], undefined);
     if (String(url).endsWith('/captcha/verify')) {
       return jsonResponse({ status: 'ok', token: 'captcha-token' });
     }
@@ -65,12 +69,29 @@ test('extractBysePlayback solves the challenge and resolveExtractedVideo replace
   }, async () => extracted);
   assert.equal(resolved.url, 'https://example.com/master.m3u8');
   assert.equal(resolved.headers.Origin, 'https://byse.test');
+  assert.equal(resolved.directOnly, true);
+  assert.equal(needsProxyByDefault(resolved, 'https:'), false);
+  assert.equal(shouldRetryWithProxy(resolved, false), false);
 
   const fallback = await resolveExtractedVideo({
     url: 'https://api.test/m3u8-proxy?url=signed',
     byseEmbed: { url: 'https://byse.test/e/missing' },
   }, async () => null);
-  assert.equal(fallback.url, 'https://api.test/m3u8-proxy?url=signed');
+  assert.equal(fallback, null);
+  assert.equal(await resolveExtractedVideo({
+    url: 'https://api.test/m3u8-proxy?url=signed',
+    byseEmbed: { url: 'not-a-url' },
+  }), null);
+  assert.equal(await resolveExtractedVideo({
+    url: 'https://api.test/m3u8-proxy?url=signed',
+    byseEmbed: { url: 'https://byse.test/e/video' },
+  }, async () => ({ url: 'https://api.test/m3u8-proxy?url=signed' })), null);
+  assert.equal(await resolveExtractedVideo({
+    url: 'https://api.test/m3u8-proxy?url=signed',
+    byseEmbed: { url: 'https://byse.test/e/video' },
+  }, async () => ({ url: 'https://byse.test/e/video' })), null);
+  assert.equal(needsProxyByDefault({ url: 'https://cdn.test/a', headers: { Referer: 'https://example.test' } }, 'https:'), true);
+  assert.equal(shouldRetryWithProxy({ url: 'https://cdn.test/a' }, false), true);
 });
 
 function jsonResponse(body) {

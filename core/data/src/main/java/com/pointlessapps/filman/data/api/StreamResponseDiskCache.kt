@@ -12,6 +12,7 @@ import java.security.MessageDigest
 internal data class CachedStreamResponse(
     val timestamp: Long,
     val response: LinksResponse,
+    val version: Int = 0,
 )
 
 internal class StreamResponseDiskCache(private val directory: File) {
@@ -22,7 +23,7 @@ internal class StreamResponseDiskCache(private val directory: File) {
         if (!file.exists()) return null
         return try {
             val entry = json.decodeFromString<CachedStreamResponse>(file.readText())
-            if (entry.response.status != "READY" || entry.response.links.isEmpty() ||
+            if (entry.version != CACHE_VERSION || entry.response.status != "READY" || entry.response.links.isEmpty() ||
                 now < entry.timestamp || now - entry.timestamp > ttl
             ) {
                 delete(file)
@@ -44,7 +45,7 @@ internal class StreamResponseDiskCache(private val directory: File) {
             val temporary = File.createTempFile("stream-", ".tmp", directory)
             try {
                 FileOutputStream(temporary).use {
-                    it.write(json.encodeToString(entry).toByteArray(Charsets.UTF_8))
+                    it.write(json.encodeToString(entry.copy(version = CACHE_VERSION)).toByteArray(Charsets.UTF_8))
                     it.fd.sync()
                 }
                 check(temporary.renameTo(destination)) { "Could not replace stream cache entry" }
@@ -85,5 +86,6 @@ internal class StreamResponseDiskCache(private val directory: File) {
     private companion object {
         const val TAG = "StreamResponseDiskCache"
         const val MAX_ENTRIES = 100
+        const val CACHE_VERSION = 1
     }
 }

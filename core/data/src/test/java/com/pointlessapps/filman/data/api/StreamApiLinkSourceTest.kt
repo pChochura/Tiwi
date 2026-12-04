@@ -422,12 +422,12 @@ class StreamApiLinkSourceTest {
     }
 
     @Test
-    fun `byse embed url is extracted locally and the proxy is kept when extraction fails`() = runBlocking {
+    fun `byse sources are only included after successful local extraction`() = runBlocking {
         val server = MockWebServer()
         server.start()
         try {
             server.enqueue(streamResponse(
-                """{"success":true,"streams":[{"url":"https://api.test/m3u8-proxy?url=signed","headers":{"Referer":"https://proxy.test/"},"byseEmbed":{"url":"https://byse.test/e/video123","description":"client-side"}},{"url":"https://api.test/m3u8-proxy?url=other","byseEmbed":{"url":"https://byse.test/e/missing"}},{"url":"https://example.test/direct.mp4"}]}""",
+                """{"success":true,"streams":[{"url":"https://api.test/m3u8-proxy?url=signed","headers":{"Referer":"https://proxy.test/"},"byseEmbed":{"url":"https://byse.test/e/video123","description":"client-side"}},{"url":"https://api.test/m3u8-proxy?url=other","byseEmbed":{"url":"https://byse.test/e/missing"}},{"url":"https://api.test/m3u8-proxy?url=invalid","byseEmbed":{"url":"invalid"}},{"url":"https://example.test/direct.mp4"}]}""",
             ))
             val extractor = object : ByseStreamExtractor {
                 val calls = mutableListOf<String>()
@@ -455,12 +455,25 @@ class StreamApiLinkSourceTest {
             assertEquals("https://cdn.test/master.m3u8", links[0].url)
             assertEquals("https://byse.test/", links[0].headers["Referer"])
             assertEquals("https://byse.test", links[0].headers["Origin"])
-            assertEquals("https://api.test/m3u8-proxy?url=other", links[1].url)
-            assertEquals("https://example.test/direct.mp4", links[2].url)
+            assertEquals(listOf("https://cdn.test/master.m3u8", "https://example.test/direct.mp4"), links.map { it.url })
             assertEquals(listOf("https://byse.test/e/video123", "https://byse.test/e/missing"), extractor.calls)
         } finally {
             server.shutdown()
         }
+    }
+
+    @Test
+    fun `legacy disk cache entries are discarded`() {
+        val directory = temporaryFolder.newFolder()
+        val cache = StreamResponseDiskCache(directory)
+        val response = com.pointlessapps.filman.data.api.dto.LinksResponse(
+            status = "READY",
+            links = listOf(com.pointlessapps.filman.data.api.dto.VideoLink(url = "https://api.test/m3u8-proxy")),
+        )
+        cache.write("server", "movie:7", CachedStreamResponse(100L, response))
+        val file = directory.listFiles()!!.single()
+        file.writeText(file.readText().replace(",\"version\":1", ""))
+        assertNull(cache.read("server", "movie:7", 100L, 1_000L))
     }
 
     private fun streamResponse(provider: String): MockResponse =

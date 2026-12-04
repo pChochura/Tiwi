@@ -306,7 +306,7 @@ class StreamApiLinkSource(
     }
 
     private fun toVideoLink(stream: StreamApiStream): VideoLink? {
-        val resolved = resolveByseEmbed(stream)
+        val resolved = resolveByseEmbed(stream) ?: return null
         if (resolved.url.toHttpUrlOrNull() == null) {
             Log.w("StreamApiLinkSource", "Skipping stream with invalid URL")
             return null
@@ -356,21 +356,27 @@ class StreamApiLinkSource(
         )
     }
 
-    /**
-     * A Byse stream's `url` is an API proxy. When `byseEmbed.url` is present, extract
-     * the media URL on-device and play that instead. Keep the proxy if extraction fails.
-     * `byseEmbed.url` itself is an embed page and must never be sent to the player.
-     */
-    private fun resolveByseEmbed(stream: StreamApiStream): StreamApiStream {
-        val embedUrl = stream.byseEmbed?.url?.trim().orEmpty()
-        if (embedUrl.toHttpUrlOrNull() == null) return stream
+    private fun resolveByseEmbed(stream: StreamApiStream): StreamApiStream? {
+        val embed = stream.byseEmbed ?: return stream
+        val embedUrl = embed.url.trim()
+        if (embedUrl.toHttpUrlOrNull() == null) {
+            Log.w("StreamApiLinkSource", "Skipping Byse stream with invalid embed URL")
+            return null
+        }
         val extracted = try {
             byseExtractor.extract(embedUrl)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w("StreamApiLinkSource", "Local Byse extraction failed", e)
             null
-        } ?: return stream
-        if (extracted.url.toHttpUrlOrNull() == null) return stream
+        }
+        if (extracted == null || extracted.url.toHttpUrlOrNull() == null ||
+            extracted.url == stream.url || extracted.url == embedUrl
+        ) {
+            Log.w("StreamApiLinkSource", "Skipping Byse stream: local extraction did not produce a media URL")
+            return null
+        }
         Log.d("StreamApiLinkSource", "Using local Byse extraction for ${embedUrl.toHttpUrlOrNull()?.host}")
         return stream.copy(url = extracted.url, headers = extracted.headers)
     }

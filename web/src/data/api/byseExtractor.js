@@ -175,7 +175,7 @@ async function postJson(fetchImpl, url, headers, body, timeout) {
       body: JSON.stringify(body),
       signal: controller.signal,
     });
-    if (!response.ok) return null;
+    if (!response.ok) throw new Error(`Byse request returned HTTP ${response.status}`);
     return await response.json();
   } finally {
     clearTimeout(timer);
@@ -206,11 +206,8 @@ export async function extractBysePlayback(embedUrl, options = {}) {
   const origin = `${parsed.protocol}//${parsed.host}`;
   const endpoint = `${origin}/api/videos/${videoId}/embed`;
   const headers = {
-    'User-Agent': USER_AGENT,
     Accept: 'application/json',
     'Content-Type': 'application/json',
-    Referer: embedUrl,
-    Origin: origin,
   };
 
   try {
@@ -245,7 +242,8 @@ export async function extractBysePlayback(embedUrl, options = {}) {
     };
     storePlayback(embedUrl, stream, now());
     return stream;
-  } catch {
+  } catch (error) {
+    console.warn('[Byse] Local extraction failed', error);
     return null;
   }
 }

@@ -7,9 +7,11 @@ import {
   findBestSource,
   isEmbedUrl,
   isPolishSource,
+  needsProxyByDefault,
   pickNextSource,
   prefetchStreamsForMediaUrl,
   resolveStreamsWithUpdates,
+  shouldRetryWithProxy,
 } from '../data/api/videoUrlResolver.js';
 import {
   downloadSubtitleCandidate,
@@ -84,20 +86,7 @@ const PREFETCH_THRESHOLD_MS = 180_000;
 function isHlsUrl(rawUrl) {
   if (!rawUrl) return false;
   const lower = String(rawUrl).toLowerCase();
-  return lower.includes('.m3u8') || lower.includes('m3u8-proxy') || lower.includes('/hls/');
-}
-
-function needsProxyByDefault(src) {
-  if (!src?.url) return false;
-  if (src.headers && Object.keys(src.headers).length > 0) return true;
-  if (
-    typeof window !== 'undefined' &&
-    window.location.protocol === 'https:' &&
-    String(src.url).startsWith('http:')
-  ) {
-    return true;
-  }
-  return false;
+  return lower.includes('.m3u8') || lower.includes('m3u8-proxy') || lower.includes('/hls/') || lower.includes('/hls2/');
 }
 
 function buildProxiedUrl(rawUrl, headers = {}) {
@@ -551,7 +540,7 @@ function VideoPlayerCore({
       }
     }
     hasResumedPlaybackRef.current = false;
-    const useProxy = needsProxyByDefault(src);
+    const useProxy = needsProxyByDefault(src, window.location.protocol);
     useProxyRef.current = useProxy;
     mediaErrorRecoveryUsedRef.current = false;
     setFatalError(null);
@@ -621,7 +610,7 @@ function VideoPlayerCore({
               findBestSource(candidates, targetSettingsWithRule) ||
               findBestSource(candidates, tvShowSettingsRef.current);
             if (picked) {
-              const useProxy = needsProxyByDefault(picked);
+              const useProxy = needsProxyByDefault(picked, window.location.protocol);
               useProxyRef.current = useProxy;
               mediaErrorRecoveryUsedRef.current = false;
               setFatalError(null);
@@ -658,7 +647,7 @@ function VideoPlayerCore({
     if (!current) return;
 
     // Step 1: retry same source via /api/proxy if not already proxied
-    if (!useProxyRef.current) {
+    if (shouldRetryWithProxy(current, useProxyRef.current)) {
       if (videoRef.current && Number.isFinite(videoRef.current.currentTime)) {
         resumeMsRef.current = Math.round(videoRef.current.currentTime * 1000);
       }
@@ -750,7 +739,7 @@ function VideoPlayerCore({
       hlsRef.current = null;
     }
 
-    const playbackUrl = useProxyForSource
+    const playbackUrl = useProxyForSource && !activeSource.directOnly
       ? buildProxiedUrl(activeSource.url, activeSource.headers)
       : activeSource.url;
 

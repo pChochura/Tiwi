@@ -588,6 +588,11 @@ To ensure algorithmic and behavioral parity, domain logic in Android (`:core:dat
 | Lektor voice-over engine | `core/player/.../lektor/*` | `player/lektor/*` |
 | Canonical media keys | `MediaRef.kt` | `data/models/mediaRef.js` |
 
+Byse streams are playable only after local extraction succeeds; neither the stream API proxy
+nor the web playback proxy is used for them. Browsers cannot set arbitrary Referer, Origin or
+User-Agent headers, and direct extraction and playback require the embed host and CDN to allow
+cross-origin requests. If they do not, the source cannot be played in the web client.
+
 ### 15.3 Parity Rules & Checklist
 1. **Reset Offsets on Track Selection**: Switching subtitles must immediately reset `subtitleOffsetMs` to 0 and `subtitleFpsScale` to 1.0 on both platforms.
 2. **Auto-Alignment Reference Integrity**: Auto-alignment must ONLY use stream-provided subtitles as local ground truth references; it must never align against arbitrary downloaded community subtitles. If no stream track exists, both platforms must fetch a release-matched English track via OpenSubtitles.

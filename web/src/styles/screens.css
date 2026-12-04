@@ -130,7 +130,7 @@
   position: relative;
   left: auto;
   bottom: auto;
-  margin: var(--spacing-xl) 0 var(--spacing-lg) var(--spacing-xl);
+  margin: var(--spacing-xl) 0 var(--spacing-lg);
 }
 
 .poster-info {
@@ -146,9 +146,12 @@
 }
 
 @media (max-width: 840px) {
-  .featured-info,
-  .poster-info {
+  .featured-info {
     width: calc(100% - 64px);
+  }
+
+  .poster-info {
+    width: 100%;
   }
 }
 

@@ -84,7 +84,6 @@ PLandroidx/activity/OnBackPressedCallback;->setEnabled(Z)V
 Landroidx/activity/OnBackPressedDispatcher;
 PLandroidx/activity/OnBackPressedDispatcher;-><init>(Ljava/lang/Runnable;)V
 PLandroidx/activity/OnBackPressedDispatcher;-><init>(Ljava/lang/Runnable;Landroidx/core/util/Consumer;)V
-... (+29077 lines) [see remaining: rtk proxy git -C /Users/pipistrelus/AndroidStudioProjects/filman.cc show HEAD:app/src/release/generated/baselineProfiles/baseline-prof.txt | tail -n +87]
 SPLandroidx/activity/ActivityFlags;-><clinit>()V
 SPLandroidx/activity/ActivityFlags;-><init>()V
 SPLandroidx/activity/ComponentActivity;-><clinit>()V

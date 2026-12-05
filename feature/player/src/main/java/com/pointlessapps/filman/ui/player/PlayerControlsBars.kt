@@ -181,11 +181,31 @@ internal fun PlayerControlsBottomBar(
 
             val modes = remember(hasDubbing) {
                 buildList {
-                    add(WatchMode.ORIGINAL to TiwiNavigationItem.Text(R.string.player_mode_original, null))
-                    add(WatchMode.SUBTITLES to TiwiNavigationItem.Text(R.string.player_mode_subtitles, null))
-                    add(WatchMode.LEKTOR to TiwiNavigationItem.Text(R.string.player_mode_lektor, null))
+                    add(
+                        WatchMode.ORIGINAL to TiwiNavigationItem.Text(
+                            R.string.player_mode_original,
+                            null,
+                        ),
+                    )
+                    add(
+                        WatchMode.SUBTITLES to TiwiNavigationItem.Text(
+                            R.string.player_mode_subtitles,
+                            null,
+                        ),
+                    )
+                    add(
+                        WatchMode.LEKTOR to TiwiNavigationItem.Text(
+                            R.string.player_mode_lektor,
+                            null,
+                        ),
+                    )
                     if (hasDubbing) {
-                        add(WatchMode.DUBBING to TiwiNavigationItem.Text(R.string.player_mode_dubbing, null))
+                        add(
+                            WatchMode.DUBBING to TiwiNavigationItem.Text(
+                                R.string.player_mode_dubbing,
+                                null,
+                            ),
+                        )
                     }
                 }
             }
@@ -194,7 +214,8 @@ internal fun PlayerControlsBottomBar(
             val moreButtonFocusRequester = remember { FocusRequester() }
 
             val activeModeIndex = modes.indexOfFirst { it.first == watchMode }.coerceAtLeast(0)
-            val currentModeFocusRequester = modeFocusRequesters.getOrElse(activeModeIndex) { modeFocusRequesters[0] }
+            val currentModeFocusRequester =
+                modeFocusRequesters.getOrElse(activeModeIndex) { modeFocusRequesters[0] }
 
             Row(
                 modifier = Modifier.graphicsLayer { alpha = animatedAlpha },
@@ -208,7 +229,8 @@ internal fun PlayerControlsBottomBar(
                     areControlsVisible = areControlsVisible,
                     modifier =
                         Modifier.focusProperties {
-                            up = if (isNextEpisodeVisible) nextEpisodeButtonFocusRequester else backButtonFocusRequester
+                            up =
+                                if (isNextEpisodeVisible) nextEpisodeButtonFocusRequester else backButtonFocusRequester
                             left = playButtonFocusRequester
                             down = currentModeFocusRequester
                             right = progressBarFocusRequester
@@ -229,7 +251,8 @@ internal fun PlayerControlsBottomBar(
                             .weight(1f)
                             .focusRequester(progressBarFocusRequester)
                             .focusProperties {
-                                up = if (isNextEpisodeVisible) nextEpisodeButtonFocusRequester else backButtonFocusRequester
+                                up =
+                                    if (isNextEpisodeVisible) nextEpisodeButtonFocusRequester else backButtonFocusRequester
                                 left = playButtonFocusRequester
                                 down = currentModeFocusRequester
                             },
@@ -242,7 +265,10 @@ internal fun PlayerControlsBottomBar(
                         .fillMaxWidth()
                         .graphicsLayer { alpha = animatedAlpha },
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(
+                    MaterialTheme.spacing.small,
+                    Alignment.CenterHorizontally,
+                ),
             ) {
                 modes.forEachIndexed { index, (mode, item) ->
                     PlayerModeButton(
@@ -337,7 +363,8 @@ private fun PlayerModeButton(
                             .padding(
                                 horizontal = MaterialTheme.spacing.medium,
                                 vertical = MaterialTheme.spacing.extraSmall,
-                            ).align(Alignment.Center),
+                            )
+                            .align(Alignment.Center),
                     text = stringResource(item.title),
                     style = MaterialTheme.typography.labelMedium,
                     textAlign = TextAlign.Center,

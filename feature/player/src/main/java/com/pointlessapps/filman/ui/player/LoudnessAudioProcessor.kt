@@ -29,6 +29,7 @@ internal class LoudnessAudioProcessor : BaseAudioProcessor() {
     private var gainStep = 0.0
     private var peakRelease = 0.0
     private var windowSize = 1
+
     @Volatile
     private var resetRequested = false
 

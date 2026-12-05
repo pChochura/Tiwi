@@ -158,7 +158,8 @@ internal object ByseCrypto {
         return requireNotNull(normalized.decodeBase64()) { "Invalid Byse base64" }.toByteArray()
     }
 
-    private fun JsonObject.string(key: String): String = this[key]?.jsonPrimitive?.contentOrNull.orEmpty()
+    private fun JsonObject.string(key: String): String =
+        this[key]?.jsonPrimitive?.contentOrNull.orEmpty()
 
     private fun JsonObject.array(key: String): JsonArray? = this[key] as? JsonArray
 

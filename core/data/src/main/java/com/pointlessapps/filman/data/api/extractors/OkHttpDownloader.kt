@@ -16,9 +16,13 @@ class OkHttpDownloader(
 
         val requestBody =
             if (dataToSend != null) {
-                val contentType = request.headers()["Content-Type"]?.firstOrNull() ?: "application/octet-stream"
+                val contentType =
+                    request.headers()["Content-Type"]?.firstOrNull() ?: "application/octet-stream"
                 dataToSend.toRequestBody(contentType.toMediaTypeOrNull())
-            } else if (method.equals("POST", ignoreCase = true) || method.equals("PUT", ignoreCase = true) ||
+            } else if (method.equals("POST", ignoreCase = true) || method.equals(
+                    "PUT",
+                    ignoreCase = true,
+                ) ||
                 method.equals("PATCH", ignoreCase = true)
             ) {
                 ByteArray(0).toRequestBody(null)

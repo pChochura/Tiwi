@@ -1,12 +1,9 @@
 package com.pointlessapps.filman.data.local
 
-import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.emptyPreferences
 import com.pointlessapps.filman.data.model.AudioPreferenceMode
 import com.pointlessapps.filman.data.model.ContentCategory
 import com.pointlessapps.filman.data.model.ContentRule
-import com.pointlessapps.filman.data.model.ContentRulesPreferences
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull

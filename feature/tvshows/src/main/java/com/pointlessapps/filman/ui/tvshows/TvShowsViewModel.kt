@@ -48,7 +48,12 @@ class TvShowsViewModel(
                 val fullyWatchedUrls = items.distinctBySeries().extractFullyWatchedUrls()
                 if (fullyWatchedUrls.isEmpty()) return@collect
                 updateSharedState { state ->
-                    state.copy(moviesSections = filterNewEpisodesSection(state.moviesSections, fullyWatchedUrls))
+                    state.copy(
+                        moviesSections = filterNewEpisodesSection(
+                            state.moviesSections,
+                            fullyWatchedUrls,
+                        ),
+                    )
                 }
             }
         }
@@ -85,7 +90,8 @@ class TvShowsViewModel(
         autoplay: Boolean,
         episodeUrl: String?,
         request: DetailsRequest?,
-    ): TvShowsEffect = TvShowsEffect.NavigateToDetails(request ?: DetailsRequest.Url(url, isTvShow = true))
+    ): TvShowsEffect =
+        TvShowsEffect.NavigateToDetails(request ?: DetailsRequest.Url(url, isTvShow = true))
 
     override fun handleBaseEvent(event: BaseEvent) {
         if (event is BaseEvent.CloseContextMenu) {
@@ -152,7 +158,10 @@ class TvShowsViewModel(
                     availableGenres = genres,
                     shared = state.shared.copy(
                         featuredItems = catalog.featuredItems,
-                        moviesSections = filterNewEpisodesSection(catalog.sections, currentFullyWatchedUrls()),
+                        moviesSections = filterNewEpisodesSection(
+                            catalog.sections,
+                            currentFullyWatchedUrls(),
+                        ),
                         isLoading = false,
                     ),
                 )
@@ -163,7 +172,8 @@ class TvShowsViewModel(
 
     private fun openFilterMenu() {
         isFilterMenuOpen = true
-        val menuData = buildFilterOverlayMenu(currentState.filterState, currentState.availableGenres)
+        val menuData =
+            buildFilterOverlayMenu(currentState.filterState, currentState.availableGenres)
         updateSharedState { it.copy(overlayMenuData = menuData) }
     }
 
@@ -308,7 +318,10 @@ class TvShowsViewModel(
             updateSharedState { state ->
                 if (updatedSections != null) {
                     state.copy(
-                        moviesSections = filterNewEpisodesSection(updatedSections, currentFullyWatchedUrls()),
+                        moviesSections = filterNewEpisodesSection(
+                            updatedSections,
+                            currentFullyWatchedUrls(),
+                        ),
                         isLoadingNextPage = false,
                     )
                 } else {
@@ -352,9 +365,21 @@ class TvShowsViewModel(
 
     private companion object {
         val FEED_SPECS = listOf(
-            FeedSectionSpec(R.string.tvshows_new_episodes, TmdbFeed.TvOnTheAir, includeInFeatured = true),
-            FeedSectionSpec(R.string.common_most_viewed, TmdbFeed.TvPopular, includeInFeatured = true),
-            FeedSectionSpec(R.string.common_highest_rating, TmdbFeed.TvTopRated, includeInFeatured = true),
+            FeedSectionSpec(
+                R.string.tvshows_new_episodes,
+                TmdbFeed.TvOnTheAir,
+                includeInFeatured = true,
+            ),
+            FeedSectionSpec(
+                R.string.common_most_viewed,
+                TmdbFeed.TvPopular,
+                includeInFeatured = true,
+            ),
+            FeedSectionSpec(
+                R.string.common_highest_rating,
+                TmdbFeed.TvTopRated,
+                includeInFeatured = true,
+            ),
             FeedSectionSpec(R.string.common_recently_added, TmdbFeed.TvNewReleases),
         )
     }

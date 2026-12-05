@@ -225,7 +225,8 @@ private fun PlayerContent(
     fun toCuePosition(videoPositionMs: Long?): Long? {
         if (videoPositionMs == null) return null
         val scale = currentSubtitleFpsScale.coerceAtLeast(0.001)
-        return ((videoPositionMs - currentSubtitleOffsetMs).toDouble() / scale).toLong().coerceAtLeast(0L)
+        return ((videoPositionMs - currentSubtitleOffsetMs).toDouble() / scale).toLong()
+            .coerceAtLeast(0L)
     }
 
     val lektorController = remember(context, lektorModelManager) {
@@ -285,12 +286,19 @@ private fun PlayerContent(
                     val percent = (downloadState.progress * 100).toInt()
                     if (percent % 25 == 0 && percent != lastToastPercent) {
                         lastToastPercent = percent
-                        onToast(context.getString(R.string.player_lektor_model_downloading, percent))
+                        onToast(
+                            context.getString(
+                                R.string.player_lektor_model_downloading,
+                                percent,
+                            ),
+                        )
                     }
                 }
+
                 ModelDownloadState.Extracting -> {
                     onToast(context.getString(R.string.player_lektor_model_extracting))
                 }
+
                 else -> {}
             }
         }
@@ -341,7 +349,13 @@ private fun PlayerContent(
         }
     }
 
-    LaunchedEffect(state.currentPositionMs, state.isPlaying, state.isBuffering, state.subtitleOffsetMs, state.subtitleFpsScale) {
+    LaunchedEffect(
+        state.currentPositionMs,
+        state.isPlaying,
+        state.isBuffering,
+        state.subtitleOffsetMs,
+        state.subtitleFpsScale,
+    ) {
         val cuePos = toCuePosition(state.currentPositionMs) ?: 0L
         lektorController.updatePlaybackState(cuePos, state.isPlaying, state.isBuffering)
     }
@@ -380,16 +394,20 @@ private fun PlayerContent(
         }
     }
 
-    val timeline = remember(state.rawSubtitleContent, state.subtitleOffsetMs, state.subtitleFpsScale) {
-        state.rawSubtitleContent?.let { content ->
-            val cues = com.pointlessapps.filman.player.lektor.parser.SrtParser.parse(content, normalizePolish = false)
-            com.pointlessapps.filman.player.lektor.model.SubtitleTimeline(
-                cues = cues,
-                offsetMs = state.subtitleOffsetMs,
-                fpsScale = state.subtitleFpsScale,
-            )
+    val timeline =
+        remember(state.rawSubtitleContent, state.subtitleOffsetMs, state.subtitleFpsScale) {
+            state.rawSubtitleContent?.let { content ->
+                val cues = com.pointlessapps.filman.player.lektor.parser.SrtParser.parse(
+                    content,
+                    normalizePolish = false,
+                )
+                com.pointlessapps.filman.player.lektor.model.SubtitleTimeline(
+                    cues = cues,
+                    offsetMs = state.subtitleOffsetMs,
+                    fpsScale = state.subtitleFpsScale,
+                )
+            }
         }
-    }
 
     val movieRecommendations = remember(state.detailedMedia) {
         if (state.detailedMedia?.baseItem?.nextEpisodeUrl == null) {

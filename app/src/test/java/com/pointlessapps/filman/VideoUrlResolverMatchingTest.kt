@@ -1,7 +1,7 @@
 package com.pointlessapps.filman
 
-import com.pointlessapps.filman.data.model.TvShowSourceSettings
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
+import com.pointlessapps.filman.data.model.TvShowSourceSettings
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.net.URL
@@ -29,17 +29,17 @@ class VideoUrlResolverMatchingTest {
 
         val serverMatches =
             !targetServer.isNullOrEmpty() && (
-                videoServer == targetServer ||
-                    videoServer.contains(targetServer) ||
-                    targetServer.contains(videoServer)
-            )
+                    videoServer == targetServer ||
+                            videoServer.contains(targetServer) ||
+                            targetServer.contains(videoServer)
+                    )
 
         val versionMatches =
             !targetVersion.isNullOrEmpty() && (
-                videoVersion == targetVersion ||
-                    videoVersion.contains(targetVersion) ||
-                    targetVersion.contains(videoVersion)
-            )
+                    videoVersion == targetVersion ||
+                            videoVersion.contains(targetVersion) ||
+                            targetVersion.contains(videoVersion)
+                    )
 
         if (serverMatches && versionMatches) {
             score += 1000
@@ -49,7 +49,10 @@ class VideoUrlResolverMatchingTest {
             score += 300
         }
 
-        if (!targetQuality.isNullOrEmpty() && (videoQuality.contains(targetQuality) || targetQuality.contains(videoQuality))) {
+        if (!targetQuality.isNullOrEmpty() && (videoQuality.contains(targetQuality) || targetQuality.contains(
+                videoQuality,
+            ))
+        ) {
             score += 50
         }
 
@@ -151,7 +154,8 @@ class VideoUrlResolverMatchingTest {
                 latency = 100,
             )
 
-        val selected = selectBestMatch(listOf(candidateVidozaLektor, candidateUpstreamDubbing), target)
+        val selected =
+            selectBestMatch(listOf(candidateVidozaLektor, candidateUpstreamDubbing), target)
         assertEquals("https://upstream.to/v1", selected?.url)
     }
 

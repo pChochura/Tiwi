@@ -56,7 +56,8 @@ class EdgeTtsClientTest {
             assertTrue(ssml.contains("<voice name=\"${voice.edgeVoiceName}\">"))
         }
 
-        val englishSsml = EdgeTtsClient.ssmlMessage("id", "timestamp", "Hello!", LektorVoice.EDGE_ANDREW)
+        val englishSsml =
+            EdgeTtsClient.ssmlMessage("id", "timestamp", "Hello!", LektorVoice.EDGE_ANDREW)
         assertTrue(englishSsml.contains("xml:lang=\"en-US\""))
 
         val exclamationSsml = EdgeTtsClient.ssmlMessage(
@@ -70,10 +71,12 @@ class EdgeTtsClientTest {
         )
         assertTrue(exclamationSsml.contains("<prosody rate=\"+14%\" pitch=\"+5Hz\" volume=\"+6%\">Czekaj!</prosody>"))
 
-        val questionSsml = EdgeTtsClient.ssmlMessage("id", "timestamp", "Co się stało?", LektorVoice.EDGE)
+        val questionSsml =
+            EdgeTtsClient.ssmlMessage("id", "timestamp", "Co się stało?", LektorVoice.EDGE)
         assertTrue(questionSsml.contains("<prosody rate=\"+10%\" pitch=\"+3Hz\" volume=\"+0%\">Co się stało?</prosody>"))
 
-        val ellipsisSsml = EdgeTtsClient.ssmlMessage("id", "timestamp", "Nie wiem...", LektorVoice.EDGE)
+        val ellipsisSsml =
+            EdgeTtsClient.ssmlMessage("id", "timestamp", "Nie wiem...", LektorVoice.EDGE)
         assertTrue(ellipsisSsml.contains("<prosody rate=\"+4%\" pitch=\"-3Hz\" volume=\"-6%\">Nie wiem...</prosody>"))
     }
 
@@ -86,16 +89,24 @@ class EdgeTtsClientTest {
     fun `binary frame strips unsigned length and headers`() {
         val header = "Path:audio\r\nContent-Type:audio/mpeg\r\n".toByteArray()
         val payload = byteArrayOf(1, 2, 3)
-        val frame = byteArrayOf((header.size shr 8).toByte(), header.size.toByte()) + header + payload
+        val frame =
+            byteArrayOf((header.size shr 8).toByte(), header.size.toByte()) + header + payload
         assertArrayEquals(payload, EdgeTtsClient.parseAudioFrame(frame))
         val terminator = "Path:audio\r\n".toByteArray()
-        assertArrayEquals(byteArrayOf(), EdgeTtsClient.parseAudioFrame(byteArrayOf(0, terminator.size.toByte()) + terminator))
+        assertArrayEquals(
+            byteArrayOf(),
+            EdgeTtsClient.parseAudioFrame(byteArrayOf(0, terminator.size.toByte()) + terminator),
+        )
     }
 
     @Test
     fun `binary header length is unsigned`() {
-        val header = ("Path:audio\r\nContent-Type:audio/mpeg\r\nPadding:" + "x".repeat(32_768) + "\r\n").toByteArray()
-        val frame = byteArrayOf((header.size shr 8).toByte(), header.size.toByte()) + header + byteArrayOf(42)
+        val header =
+            ("Path:audio\r\nContent-Type:audio/mpeg\r\nPadding:" + "x".repeat(32_768) + "\r\n").toByteArray()
+        val frame =
+            byteArrayOf((header.size shr 8).toByte(), header.size.toByte()) + header + byteArrayOf(
+                42,
+            )
         assertArrayEquals(byteArrayOf(42), EdgeTtsClient.parseAudioFrame(frame))
     }
 
@@ -107,13 +118,23 @@ class EdgeTtsClientTest {
     @Test(expected = IOException::class)
     fun `audio without content type fails explicitly`() {
         val header = "Path:audio\r\n".toByteArray()
-        EdgeTtsClient.parseAudioFrame(byteArrayOf(0, header.size.toByte()) + header + byteArrayOf(1))
+        EdgeTtsClient.parseAudioFrame(
+            byteArrayOf(
+                0,
+                header.size.toByte(),
+            ) + header + byteArrayOf(1),
+        )
     }
 
     @Test(expected = IOException::class)
     fun `unexpected binary path fails explicitly`() {
         val header = "Path:metadata\r\nContent-Type:audio/mpeg\r\n".toByteArray()
-        EdgeTtsClient.parseAudioFrame(byteArrayOf(0, header.size.toByte()) + header + byteArrayOf(1))
+        EdgeTtsClient.parseAudioFrame(
+            byteArrayOf(
+                0,
+                header.size.toByte(),
+            ) + header + byteArrayOf(1),
+        )
     }
 
     @Test
@@ -167,16 +188,18 @@ class EdgeTtsClientTest {
         assertEquals(null, EdgeTtsClient.parseWordBoundaryRangeMs("not json"))
         assertEquals(null, EdgeTtsClient.parseWordBoundaryRangeMs("""{"Metadata":[]}"""))
 
-        val result = EdgeSynthesisResult(byteArrayOf(1, 2), speechStartMs = 100L, speechEndMs = 700L)
+        val result =
+            EdgeSynthesisResult(byteArrayOf(1, 2), speechStartMs = 100L, speechEndMs = 700L)
         assertEquals(600L, result.speechDurationMs)
     }
 
     @Test
-    fun `synthesizeWithMetadata returns empty audio on blank text without throwing`() = kotlinx.coroutines.test.runTest {
-        val client = EdgeTtsClient()
-        val emptyResult = client.synthesizeWithMetadata("   ")
-        assertEquals(0, emptyResult.audio.size)
-        org.junit.Assert.assertNull(emptyResult.speechStartMs)
-        org.junit.Assert.assertNull(emptyResult.speechEndMs)
-    }
+    fun `synthesizeWithMetadata returns empty audio on blank text without throwing`() =
+        kotlinx.coroutines.test.runTest {
+            val client = EdgeTtsClient()
+            val emptyResult = client.synthesizeWithMetadata("   ")
+            assertEquals(0, emptyResult.audio.size)
+            org.junit.Assert.assertNull(emptyResult.speechStartMs)
+            org.junit.Assert.assertNull(emptyResult.speechEndMs)
+        }
 }

@@ -48,13 +48,14 @@ object VideoQualityUtils {
 
         val exactMatch = videos.find {
             it.quality.contains(pref, ignoreCase = true) ||
-                it.version.contains(pref, ignoreCase = true)
+                    it.version.contains(pref, ignoreCase = true)
         }
         if (exactMatch != null) return exactMatch
 
         val preferredRes = parseQualityResolution(pref)
         if (preferredRes > 0) {
-            val belowOrEqual = videos.filter { parseQualityResolution(it.quality) in 1..preferredRes }
+            val belowOrEqual =
+                videos.filter { parseQualityResolution(it.quality) in 1..preferredRes }
             if (belowOrEqual.isNotEmpty()) {
                 return belowOrEqual.maxByOrNull { parseQualityResolution(it.quality) }
             }

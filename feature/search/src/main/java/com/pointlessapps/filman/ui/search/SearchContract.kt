@@ -6,9 +6,9 @@ import com.pointlessapps.filman.data.model.FilterOption
 import com.pointlessapps.filman.data.model.MediaFilterState
 import com.pointlessapps.filman.data.model.MediaTypeFilter
 import com.pointlessapps.filman.data.model.SortOption
-import com.pointlessapps.filman.ui.base.TiwiEvent
 import com.pointlessapps.filman.ui.base.SharedState
 import com.pointlessapps.filman.ui.base.StateWithShared
+import com.pointlessapps.filman.ui.base.TiwiEvent
 
 sealed interface SearchEvent : TiwiEvent {
     data object RetrySearch : SearchEvent

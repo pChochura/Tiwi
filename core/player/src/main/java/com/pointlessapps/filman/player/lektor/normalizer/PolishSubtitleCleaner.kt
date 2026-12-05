@@ -15,33 +15,34 @@ internal object PolishSubtitleCleaner {
     private val ASTERISK_SFX_REGEX = Pattern.compile("\\*[^*]+\\*")
     private val PARENTHESIS_SFX_REGEX = Pattern.compile(
         "\\((?:[\\p{L}\\s,'-]*?(?:muzyk[\\p{L}]*|westchn[\\p{L}]*|wzdych[\\p{L}]*|" +
-            "śmiech[\\p{L}]*|śmiej[\\p{L}]*|chichot[\\p{L}]*|dźwięk[\\p{L}]*|" +
-            "braw[\\p{L}]*|oklask[\\p{L}]*|szept[\\p{L}]*|krzyk[\\p{L}]*|krzycz[\\p{L}]*|" +
-            "wrzask[\\p{L}]*|telefon|dzwon[\\p{L}]*|płacz[\\p{L}]*|szloch[\\p{L}]*|" +
-            "kaszl[\\p{L}]*|kich[\\p{L}]*|strzał[\\p{L}]*|wystrzał[\\p{L}]*|pukan[\\p{L}]*|" +
-            "syren[\\p{L}]*|cisz[\\p{L}]*|jęk[\\p{L}]*|stęk[\\p{L}]*|chrząk[\\p{L}]*|" +
-            "oddech[\\p{L}]*|dyszy|sapie|gwizd[\\p{L}]*|wybuch[\\p{L}]*|eksplozj[\\p{L}]*|" +
-            "krok[\\p{L}]*|trzask[\\p{L}]*|drzwi[\\p{L}]*|silnik[\\p{L}]*|klakson[\\p{L}]*|" +
-            "alarm[\\p{L}]*|pisk[\\p{L}]*|szum[\\p{L}]*|grzmot[\\p{L}]*|deszcz[\\p{L}]*|" +
-            "wiatr[\\p{L}]*|pies|szczek[\\p{L}]*|miau|ptak[\\p{L}]*|radio|telewiz[\\p{L}]*|" +
-            "głośnik[\\p{L}]*|z\\s+offu|w\\s+tle|po\\s+angielsku|po\\s+francusku|" +
-            "po\\s+niemiecku|po\\s+hiszpańsku|po\\s+rosyjsku|po\\s+włosku|" +
-            "po\\s+japońsku|niezrozumiał[\\p{L}]*)[\\p{L}\\s,'-]*?)\\)",
+                "śmiech[\\p{L}]*|śmiej[\\p{L}]*|chichot[\\p{L}]*|dźwięk[\\p{L}]*|" +
+                "braw[\\p{L}]*|oklask[\\p{L}]*|szept[\\p{L}]*|krzyk[\\p{L}]*|krzycz[\\p{L}]*|" +
+                "wrzask[\\p{L}]*|telefon|dzwon[\\p{L}]*|płacz[\\p{L}]*|szloch[\\p{L}]*|" +
+                "kaszl[\\p{L}]*|kich[\\p{L}]*|strzał[\\p{L}]*|wystrzał[\\p{L}]*|pukan[\\p{L}]*|" +
+                "syren[\\p{L}]*|cisz[\\p{L}]*|jęk[\\p{L}]*|stęk[\\p{L}]*|chrząk[\\p{L}]*|" +
+                "oddech[\\p{L}]*|dyszy|sapie|gwizd[\\p{L}]*|wybuch[\\p{L}]*|eksplozj[\\p{L}]*|" +
+                "krok[\\p{L}]*|trzask[\\p{L}]*|drzwi[\\p{L}]*|silnik[\\p{L}]*|klakson[\\p{L}]*|" +
+                "alarm[\\p{L}]*|pisk[\\p{L}]*|szum[\\p{L}]*|grzmot[\\p{L}]*|deszcz[\\p{L}]*|" +
+                "wiatr[\\p{L}]*|pies|szczek[\\p{L}]*|miau|ptak[\\p{L}]*|radio|telewiz[\\p{L}]*|" +
+                "głośnik[\\p{L}]*|z\\s+offu|w\\s+tle|po\\s+angielsku|po\\s+francusku|" +
+                "po\\s+niemiecku|po\\s+hiszpańsku|po\\s+rosyjsku|po\\s+włosku|" +
+                "po\\s+japońsku|niezrozumiał[\\p{L}]*)[\\p{L}\\s,'-]*?)\\)",
         Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE,
     )
     private val STANDALONE_PAREN_LINE = Regex("^([-—–]\\s*)?\\([^)]+\\)$")
     private val LEADING_COLON_AFTER_STRIP = Regex("^([-—–]\\s*)?:\\s+")
-    private val SPEAKER_PREFIX_REGEX = Regex("^([-—–]\\s*)?([A-ZĄĆĘŁŃÓŚŹŻ][A-ZĄĆĘŁŃÓŚŹŻ0-9\\s]{1,22}):\\s+")
+    private val SPEAKER_PREFIX_REGEX =
+        Regex("^([-—–]\\s*)?([A-ZĄĆĘŁŃÓŚŹŻ][A-ZĄĆĘŁŃÓŚŹŻ0-9\\s]{1,22}):\\s+")
 
     private val CREDIT_LINE_REGEX = Regex(
         "^\\s*(?:tłumaczenie|korekta|napisy|synchro|synchronizacja|opracowanie|" +
-            "tłum\\.|kor\\.|subtitles\\s+by|synced\\s+and\\s+corrected)\\s*[:\\-].*",
+                "tłum\\.|kor\\.|subtitles\\s+by|synced\\s+and\\s+corrected)\\s*[:\\-].*",
         setOf(RegexOption.IGNORE_CASE),
     )
     private val WATERMARK_REGEX = Regex(
         ".*(?:opensubtitles\\.(?:org|com)|napiprojekt(?:\\.pl)?|grupahatak(?:\\.pl)?|" +
-            "napisy24\\.pl|subscene\\.com|addic7ed\\.com|podnapisi\\.net|" +
-            "www\\.[a-z0-9\\-]+\\.[a-z]{2,}).*",
+                "napisy24\\.pl|subscene\\.com|addic7ed\\.com|podnapisi\\.net|" +
+                "www\\.[a-z0-9\\-]+\\.[a-z]{2,}).*",
         setOf(RegexOption.IGNORE_CASE),
     )
 
@@ -131,13 +132,18 @@ internal object PolishSubtitleCleaner {
         var seenSentenceStart = false
         return WORD_TOKEN_REGEX.replace(line) { match ->
             val token = match.value
-            val atSentenceStart = !seenSentenceStart || isAfterSentenceBoundary(line, match.range.first)
+            val atSentenceStart =
+                !seenSentenceStart || isAfterSentenceBoundary(line, match.range.first)
             seenSentenceStart = true
             transformToken(token, isShoutingLine, atSentenceStart)
         }
     }
 
-    private fun transformToken(token: String, isShoutingLine: Boolean, atSentenceStart: Boolean): String {
+    private fun transformToken(
+        token: String,
+        isShoutingLine: Boolean,
+        atSentenceStart: Boolean,
+    ): String {
         val isAllUpper = token.length >= 2 && token.all { !it.isLetter() || it.isUpperCase() }
         val isSingleUpperInShouting = isShoutingLine && token.length == 1 && token[0].isUpperCase()
         if (!isAllUpper && !isSingleUpperInShouting) return token
@@ -160,7 +166,17 @@ internal object PolishSubtitleCleaner {
 
     private fun isAfterSentenceBoundary(line: String, tokenStart: Int): Boolean {
         var i = tokenStart - 1
-        while (i >= 0 && (line[i].isWhitespace() || line[i] in setOf('"', '”', '„', '(', '[', '—', '–', '-'))) {
+        while (i >= 0 && (line[i].isWhitespace() || line[i] in setOf(
+                '"',
+                '”',
+                '„',
+                '(',
+                '[',
+                '—',
+                '–',
+                '-',
+            ))
+        ) {
             if (line[i] in setOf('-', '—', '–') && i == 0) return true
             i--
         }

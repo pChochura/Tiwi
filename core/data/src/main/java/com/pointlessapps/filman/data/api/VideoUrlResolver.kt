@@ -3,7 +3,6 @@ package com.pointlessapps.filman.data.api
 import android.util.Log
 import com.pointlessapps.filman.data.api.dto.LinksResponse
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
-import com.pointlessapps.filman.data.local.SettingsConstants
 import com.pointlessapps.filman.data.local.SettingsManager
 import com.pointlessapps.filman.data.model.DetailedMedia
 import com.pointlessapps.filman.data.model.EmbedLink
@@ -52,10 +51,16 @@ class VideoUrlResolver(
             if (!targetVersion.isNullOrBlank()) {
                 val fullWithVersionMatch = sources.find { video ->
                     val serverMatches = targetSettings.serverName.isNullOrBlank() ||
-                        video.serverName.contains(targetSettings.serverName, ignoreCase = true) ||
-                        targetSettings.serverName.contains(video.serverName, ignoreCase = true)
+                            video.serverName.contains(
+                                targetSettings.serverName,
+                                ignoreCase = true,
+                            ) ||
+                            targetSettings.serverName.contains(video.serverName, ignoreCase = true)
                     val websiteMatches = targetSettings.sourceWebsite.isNullOrBlank() ||
-                        video.sourceWebsite.equals(targetSettings.sourceWebsite, ignoreCase = true)
+                            video.sourceWebsite.equals(
+                                targetSettings.sourceWebsite,
+                                ignoreCase = true,
+                            )
                     val versionMatches = video.version.contains(targetVersion, ignoreCase = true)
                     serverMatches && websiteMatches && versionMatches
                 }
@@ -69,14 +74,14 @@ class VideoUrlResolver(
 
             val matched = sources.find { video ->
                 val serverMatches = targetSettings.serverName.isNullOrBlank() ||
-                    video.serverName.contains(targetSettings.serverName, ignoreCase = true) ||
-                    targetSettings.serverName.contains(video.serverName, ignoreCase = true)
+                        video.serverName.contains(targetSettings.serverName, ignoreCase = true) ||
+                        targetSettings.serverName.contains(video.serverName, ignoreCase = true)
                 val websiteMatches = targetSettings.sourceWebsite.isNullOrBlank() ||
-                    video.sourceWebsite.equals(targetSettings.sourceWebsite, ignoreCase = true)
+                        video.sourceWebsite.equals(targetSettings.sourceWebsite, ignoreCase = true)
                 serverMatches && websiteMatches
             } ?: sources.find { video ->
                 !targetSettings.sourceWebsite.isNullOrBlank() &&
-                    video.sourceWebsite.equals(targetSettings.sourceWebsite, ignoreCase = true)
+                        video.sourceWebsite.equals(targetSettings.sourceWebsite, ignoreCase = true)
             }
             if (matched != null) return matched
         }
@@ -147,7 +152,7 @@ class VideoUrlResolver(
                 isPolishSource(video)
             }.thenBy { video ->
                 VideoQualityUtils.qualityRank(video.quality, video.version, preferredQuality)
-            }
+            },
         )
     }
 
@@ -158,15 +163,23 @@ class VideoUrlResolver(
             val filename = video.filename.lowercase()
             val url = video.url.lowercase()
             return server.contains("polish") ||
-                version.contains("dub") || version.contains("lektor") || version.contains("napisy") || version == "pl" ||
-                filename.contains("[pl") || filename.contains("dubbing") || filename.contains("lektor") ||
-                url.contains("cda.pl") || url.contains("bajeczki24") || url.contains("obejrzyj") || url.contains("vider")
+                    version.contains("dub") || version.contains("lektor") || version.contains("napisy") || version == "pl" ||
+                    filename.contains("[pl") || filename.contains("dubbing") || filename.contains("lektor") ||
+                    url.contains("cda.pl") || url.contains("bajeczki24") || url.contains("obejrzyj") || url.contains(
+                "vider",
+            )
         }
     }
 
     fun sortEmbeds(embeds: List<EmbedLink>): List<EmbedLink> {
         val preferredQuality = settingsManager.preferredQualityFlow.value
-        return embeds.sortedBy { VideoQualityUtils.qualityRank(it.quality, it.version, preferredQuality) }
+        return embeds.sortedBy {
+            VideoQualityUtils.qualityRank(
+                it.quality,
+                it.version,
+                preferredQuality,
+            )
+        }
     }
 }
 

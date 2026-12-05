@@ -2,24 +2,12 @@ package com.pointlessapps.filman.ui.details
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.plus
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -32,47 +20,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
 import com.pointlessapps.filman.Route
-import com.pointlessapps.filman.core.ui.R
-import com.pointlessapps.filman.data.local.ProgressManager.Companion.MARK_AS_WATCHED_PROGRESS_THRESHOLD
 import com.pointlessapps.filman.data.model.DetailsRequest
-import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.ui.base.BaseEvent
-import com.pointlessapps.filman.ui.base.ContextMenuOption
 import com.pointlessapps.filman.ui.components.DetailsSkeleton
-import com.pointlessapps.filman.ui.components.TiwiFullscreenLoader
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenu
 import com.pointlessapps.filman.ui.components.TiwiToast
-import com.pointlessapps.filman.ui.components.MediaCard
-import com.pointlessapps.filman.ui.components.sections.MoviesGridItem
-import com.pointlessapps.filman.ui.components.sections.TabRowSectionItem
-import com.pointlessapps.filman.ui.components.sections.episodesRowSection
-import com.pointlessapps.filman.ui.components.sections.errorSection
-import com.pointlessapps.filman.ui.components.sections.movieDetailsSection
-import com.pointlessapps.filman.ui.components.sections.moviesGridSection
-import com.pointlessapps.filman.ui.components.sections.posterSection
-import com.pointlessapps.filman.ui.components.sections.tabRowSection
 import com.pointlessapps.filman.ui.core.CollectEffect
 import com.pointlessapps.filman.ui.core.Event
 import com.pointlessapps.filman.ui.core.FocusRestorationState
 import com.pointlessapps.filman.ui.core.LocalEventDispatcher
-import com.pointlessapps.filman.ui.core.LocalFocusRestorationState
-import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.CREW
-import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.EPISODES
-import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.FEATURED
-import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.RECOMMENDED
 import com.pointlessapps.filman.ui.theme.spacing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -123,6 +84,7 @@ fun MovieDetailsScreen(
                     isTrailer = effect.isTrailer,
                 ),
             )
+
             is MovieDetailsEffect.NavigateToDetails -> onNavigateTo(Route.Details(effect.request))
             is MovieDetailsEffect.NavigateToActor -> onNavigateTo(Route.Actor(effect.url))
             is MovieDetailsEffect.ShowToast -> toastMessage = effect.message.asString(context)

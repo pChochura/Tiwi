@@ -30,11 +30,11 @@ import com.pointlessapps.filman.data.api.StreamApiLinkSource
 import com.pointlessapps.filman.ui.components.TiwiToast
 import com.pointlessapps.filman.ui.theme.TiwiTheme
 import com.pointlessapps.filman.ui.theme.spacing
-import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
 
@@ -70,7 +70,10 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(Unit) {
                 viewModel.remotePlayEvent.collect { title ->
-                    toastMessage = getString(com.pointlessapps.filman.core.ui.R.string.remote_playback_toast, title)
+                    toastMessage = getString(
+                        com.pointlessapps.filman.core.ui.R.string.remote_playback_toast,
+                        title,
+                    )
                 }
             }
 

@@ -40,14 +40,20 @@ class PolishTextNormalizerTest {
             które nie mieści się w jednej linii
         """.trimIndent()
         val multiLineOutput = PolishTextNormalizer.normalize(multiLineSentence)
-        assertEquals("To jest bardzo długie zdanie które nie mieści się w jednej linii", multiLineOutput)
+        assertEquals(
+            "To jest bardzo długie zdanie które nie mieści się w jednej linii",
+            multiLineOutput,
+        )
     }
 
     @Test
     fun testAbbreviationExpansion() {
         val input = "np. dr Jan Kowalski przy ul. Długiej w 1999 r."
         val output = PolishTextNormalizer.normalize(input)
-        assertEquals("na przykład doktor Jan Kowalski przy ulica Długiej w tysiąc dziewięćset dziewięćdziesiąt dziewięć roku", output)
+        assertEquals(
+            "na przykład doktor Jan Kowalski przy ulica Długiej w tysiąc dziewięćset dziewięćdziesiąt dziewięć roku",
+            output,
+        )
     }
 
     @Test
@@ -59,7 +65,10 @@ class PolishTextNormalizerTest {
         assertEquals("sto dwadzieścia trzy", PolishTextNormalizer.numberToPolishWords(123))
         assertEquals("tysiąc", PolishTextNormalizer.numberToPolishWords(1000))
         assertEquals("dwa tysiące", PolishTextNormalizer.numberToPolishWords(2000))
-        assertEquals("pięć tysięcy trzysta dwadzieścia jeden", PolishTextNormalizer.numberToPolishWords(5321))
+        assertEquals(
+            "pięć tysięcy trzysta dwadzieścia jeden",
+            PolishTextNormalizer.numberToPolishWords(5321),
+        )
     }
 
     @Test
@@ -72,7 +81,10 @@ class PolishTextNormalizerTest {
         assertEquals(trickyWords, PolishTextNormalizer.normalize(trickyWords, offline))
 
         assertEquals("Mam 50 złotych.", PolishTextNormalizer.normalize("Mam 50 zł.", neural))
-        assertEquals("Mam pięćdziesiąt złotych.", PolishTextNormalizer.normalize("Mam 50 zł.", offline))
+        assertEquals(
+            "Mam pięćdziesiąt złotych.",
+            PolishTextNormalizer.normalize("Mam 50 zł.", offline),
+        )
         assertEquals("Kosztuje 1 złoty.", PolishTextNormalizer.normalize("Kosztuje 1 zł.", neural))
         assertEquals("Kosztuje 2 złote.", PolishTextNormalizer.normalize("Kosztuje 2 zł.", neural))
         assertEquals("To 50 dolarów.", PolishTextNormalizer.normalize("To $50.", neural))
@@ -91,7 +103,7 @@ class PolishTextNormalizerTest {
     fun testHtmlEntitiesInvisibleCharsAndPolishSdhCleanup() {
         val neural = PolishNormalizationOptions(mode = PolishNormalizationMode.NEURAL)
         val input = "&quot;Cześć&quot;&#39; \u200B&nbsp;(westchnęła)\n♪ La la la ♪\n" +
-            "(śmieją się) [MAREK]: Co?\nTłumaczenie: Jan\nJAN: Chodź. (po angielsku)"
+                "(śmieją się) [MAREK]: Co?\nTłumaczenie: Jan\nJAN: Chodź. (po angielsku)"
         assertEquals("\"Cześć\"' Co? Chodź.", PolishTextNormalizer.normalize(input, neural))
     }
 
@@ -100,7 +112,10 @@ class PolishTextNormalizerTest {
         val neural = PolishNormalizationOptions(mode = PolishNormalizationMode.NEURAL)
         assertEquals(
             "Trzy lata później agent FBI w USA i ONZ oraz CBŚ.",
-            PolishTextNormalizer.normalize("TRZY LATA PÓŹNIEJ AGENT FBI W USA I ONZ ORAZ CBŚ.", neural),
+            PolishTextNormalizer.normalize(
+                "TRZY LATA PÓŹNIEJ AGENT FBI W USA I ONZ ORAZ CBŚ.",
+                neural,
+            ),
         )
         assertEquals(
             "Powiedziałem nie! To nie jest DNA.",

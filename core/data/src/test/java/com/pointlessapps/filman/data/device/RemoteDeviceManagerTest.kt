@@ -6,9 +6,7 @@ import com.pointlessapps.filman.data.local.SessionManager
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -35,7 +33,12 @@ class RemoteDeviceManagerTest {
         sharedPrefs = mockk(relaxed = true)
         prefsEditor = mockk(relaxed = true)
 
-        every { context.getSharedPreferences("tiwi_device", Context.MODE_PRIVATE) } returns sharedPrefs
+        every {
+            context.getSharedPreferences(
+                "tiwi_device",
+                Context.MODE_PRIVATE,
+            )
+        } returns sharedPrefs
         every { sharedPrefs.getString("device_id", null) } returns "test-device-uuid-123"
         every { sharedPrefs.edit() } returns prefsEditor
         every { prefsEditor.putString(any(), any()) } returns prefsEditor

@@ -15,13 +15,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
-import okhttp3.HttpUrl
 import okhttp3.Request
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
-import java.io.File
 
 @Serializable
 internal data class StreamApiProvider(
@@ -121,7 +121,8 @@ class StreamApiLinkSource(
     }
 
     fun linkKey(tmdbId: Int, season: Int? = null, episode: Int? = null): String {
-        val base = if (season != null && episode != null) "show:$tmdbId:$season:$episode" else "movie:$tmdbId"
+        val base =
+            if (season != null && episode != null) "show:$tmdbId:$season:$episode" else "movie:$tmdbId"
         val lang = languageSupplier().trim()
         return if (lang.isNotBlank()) "$base:$lang" else base
     }
@@ -146,11 +147,13 @@ class StreamApiLinkSource(
         episode: Int? = null,
         force: Boolean = false,
     ): LinksResponse {
-        require(tmdbId > 0 && if (isTvShow) {
-            season != null && season >= 0 && episode != null && episode > 0
-        } else {
-            season == null && episode == null
-        }) {
+        require(
+            tmdbId > 0 && if (isTvShow) {
+                season != null && season >= 0 && episode != null && episode > 0
+            } else {
+                season == null && episode == null
+            },
+        ) {
             "Invalid TMDB ID or episode"
         }
         val key = linkKey(tmdbId, season, episode)
@@ -213,9 +216,11 @@ class StreamApiLinkSource(
                 val links = mutableListOf<VideoLink>()
                 client.newCall(request).execute().use { response ->
                     check(response.isSuccessful) { "Stream API returned HTTP ${response.code}" }
-                    check(response.body.contentType()?.let {
-                        it.type == "text" && it.subtype == "event-stream"
-                    } == true) { "Stream API returned an invalid event stream content type" }
+                    check(
+                        response.body.contentType()?.let {
+                            it.type == "text" && it.subtype == "event-stream"
+                        } == true,
+                    ) { "Stream API returned an invalid event stream content type" }
                     val source = response.body.source()
                     var event = ""
                     val data = mutableListOf<String>()
@@ -228,23 +233,29 @@ class StreamApiLinkSource(
                                 val payload = data.joinToString("\n")
                                 when (event) {
                                     "provider" -> {
-                                        val provider = json.decodeFromString<StreamApiProvider>(payload)
+                                        val provider =
+                                            json.decodeFromString<StreamApiProvider>(payload)
                                         if (provider.success) {
                                             links.addAll(provider.streams.mapNotNull(::toVideoLink))
                                             synchronized(this@StreamApiLinkSource) {
                                                 if (inFlight[key] == requestGeneration && generation == requestGeneration) {
-                                                    cache[key] = LinksResponse(status = "PARTIAL", links = links.toList())
+                                                    cache[key] = LinksResponse(
+                                                        status = "PARTIAL",
+                                                        links = links.toList(),
+                                                    )
                                                     timestamps[key] = now()
                                                 }
                                             }
                                         }
                                     }
+
                                     "complete" -> {
                                         check(json.decodeFromString<StreamApiComplete>(payload).success) {
                                             "Stream API reported an error"
                                         }
                                         complete = true
                                     }
+
                                     "error" -> {
                                         val error = json.decodeFromString<StreamApiError>(payload)
                                         throw IllegalStateException("Stream API error: ${error.error}")
@@ -255,7 +266,8 @@ class StreamApiLinkSource(
                             data.clear()
                         } else if (!line.startsWith(':')) {
                             val field = line.substringBefore(':')
-                            val value = if (':' in line) line.substringAfter(':').removePrefix(" ") else ""
+                            val value =
+                                if (':' in line) line.substringAfter(':').removePrefix(" ") else ""
                             when (field) {
                                 "event" -> event = value
                                 "data" -> data.add(value)
@@ -288,13 +300,23 @@ class StreamApiLinkSource(
                         emptyList()
                     }
                 }
-                LinksResponse(status = "ERROR", links = partialLinks, message = e.message, completedSources = 1, totalSources = 1)
+                LinksResponse(
+                    status = "ERROR",
+                    links = partialLinks,
+                    message = e.message,
+                    completedSources = 1,
+                    totalSources = 1,
+                )
             }
             synchronized(this@StreamApiLinkSource) {
                 if (inFlight[key] == requestGeneration && generation == requestGeneration) {
                     val timestamp = now()
                     if (result.status == "READY") {
-                        diskCache.write(baseUrl.trim(), key, CachedStreamResponse(timestamp, result))
+                        diskCache.write(
+                            baseUrl.trim(),
+                            key,
+                            CachedStreamResponse(timestamp, result),
+                        )
                     }
                     cache[key] = result
                     timestamps[key] = timestamp
@@ -340,7 +362,10 @@ class StreamApiLinkSource(
             else -> ""
         }
         val resolvedServerName = when {
-            providerLower == "febbox fid" || nameLower.startsWith("febbox fid") || nameLower.contains("febbox fid") -> "Febbox FID"
+            providerLower == "febbox fid" || nameLower.startsWith("febbox fid") || nameLower.contains(
+                "febbox fid",
+            ) -> "Febbox FID"
+
             providerLower == "febbox direct" || nameLower.startsWith("febbox direct") -> "Febbox Direct"
             else -> stream.name.ifBlank { stream.provider }
         }
@@ -374,10 +399,16 @@ class StreamApiLinkSource(
         if (extracted == null || extracted.url.toHttpUrlOrNull() == null ||
             extracted.url == stream.url || extracted.url == embedUrl
         ) {
-            Log.w("StreamApiLinkSource", "Skipping Byse stream: local extraction did not produce a media URL")
+            Log.w(
+                "StreamApiLinkSource",
+                "Skipping Byse stream: local extraction did not produce a media URL",
+            )
             return null
         }
-        Log.d("StreamApiLinkSource", "Using local Byse extraction for ${embedUrl.toHttpUrlOrNull()?.host}")
+        Log.d(
+            "StreamApiLinkSource",
+            "Using local Byse extraction for ${embedUrl.toHttpUrlOrNull()?.host}",
+        )
         return stream.copy(url = extracted.url, headers = extracted.headers)
     }
 

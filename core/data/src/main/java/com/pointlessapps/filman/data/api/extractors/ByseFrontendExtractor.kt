@@ -11,11 +11,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -74,7 +74,8 @@ class ByseFrontendExtractor(
                 put("pow_token", powToken)
                 put("solution", solution)
             }
-            val verified = post("$endpoint/captcha/verify", headers, verifyBody.toString())?.jsonObject
+            val verified =
+                post("$endpoint/captcha/verify", headers, verifyBody.toString())?.jsonObject
             val captchaToken = verified?.get("token")?.jsonPrimitive?.contentOrNull
             if (verified?.get("status")?.jsonPrimitive?.contentOrNull != "ok" || captchaToken.isNullOrBlank()) {
                 return null
@@ -113,14 +114,19 @@ class ByseFrontendExtractor(
         val sources = decoded["sources"] as? JsonArray ?: return null
         val parsed = sources.mapNotNull { element ->
             val source = element as? JsonObject ?: return@mapNotNull null
-            val url = source["url"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val url = source["url"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
             url to source["mime_type"]?.jsonPrimitive?.contentOrNull.orEmpty()
         }
         return parsed.firstOrNull { (url, mime) -> url.contains(".m3u8") || mime.contains("mpegurl") }?.first
             ?: parsed.firstOrNull()?.first
     }
 
-    private fun post(url: String, headers: Map<String, String>, body: String): kotlinx.serialization.json.JsonElement? {
+    private fun post(
+        url: String,
+        headers: Map<String, String>,
+        body: String,
+    ): kotlinx.serialization.json.JsonElement? {
         val builder = Request.Builder().url(url).post(body.toRequestBody(jsonMediaType))
         headers.forEach { (name, value) -> builder.header(name, value) }
         client.newCall(builder.build()).execute().use { response ->

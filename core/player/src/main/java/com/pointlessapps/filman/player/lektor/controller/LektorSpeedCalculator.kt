@@ -43,12 +43,14 @@ internal object LektorSpeedCalculator {
                 val requiredSpeed = audioDurationMs.toFloat() / availableWindowMs.toFloat()
                 requiredSpeed.coerceIn(NORMAL_SPEED, MAX_SPEED)
             }
+
             availableWindowMs > (audioDurationMs * 1.4f).toLong() &&
-                (cue.durationMs - startDelayMs) > (audioDurationMs * 1.2f).toLong() -> {
+                    (cue.durationMs - startDelayMs) > (audioDurationMs * 1.2f).toLong() -> {
                 val relaxedTarget = (cue.durationMs - startDelayMs).coerceAtLeast(audioDurationMs)
                 val relaxedSpeed = audioDurationMs.toFloat() / relaxedTarget.toFloat()
                 relaxedSpeed.coerceIn(MIN_SPEED, NORMAL_SPEED)
             }
+
             else -> NORMAL_SPEED
         }
     }
@@ -80,18 +82,24 @@ internal object LektorSpeedCalculator {
 
         return when {
             estimatedBaseMs > availableWindowMs + SOFT_SPILL_MS -> {
-                val targetMultiplier = baseMultiplier * (estimatedBaseMs.toDouble() / (availableWindowMs + SOFT_SPILL_MS).toDouble())
+                val targetMultiplier =
+                    baseMultiplier * (estimatedBaseMs.toDouble() / (availableWindowMs + SOFT_SPILL_MS).toDouble())
                 val rawPercent = ((targetMultiplier - 1.0) * 100.0).roundToInt()
-                val maxAllowed = (baseRatePercent + NEURAL_MAX_SPEEDUP_DELTA).coerceAtMost(NEURAL_MAX_RATE)
+                val maxAllowed =
+                    (baseRatePercent + NEURAL_MAX_SPEEDUP_DELTA).coerceAtMost(NEURAL_MAX_RATE)
                 rawPercent.coerceIn(baseRatePercent, maxAllowed)
             }
+
             availableWindowMs > (estimatedBaseMs * 1.5).toLong() &&
-                cue.durationMs > (estimatedBaseMs * 1.3).toLong() -> {
-                val relaxedPercent = (((estimatedNaturalMs.toDouble() / cue.durationMs.toDouble()) - 1.0) * 100.0)
-                    .roundToInt()
-                val minAllowed = (baseRatePercent - NEURAL_MAX_RELAX_DELTA).coerceAtLeast(NEURAL_MIN_RELAXED_RATE)
+                    cue.durationMs > (estimatedBaseMs * 1.3).toLong() -> {
+                val relaxedPercent =
+                    (((estimatedNaturalMs.toDouble() / cue.durationMs.toDouble()) - 1.0) * 100.0)
+                        .roundToInt()
+                val minAllowed =
+                    (baseRatePercent - NEURAL_MAX_RELAX_DELTA).coerceAtLeast(NEURAL_MIN_RELAXED_RATE)
                 relaxedPercent.coerceIn(minAllowed, baseRatePercent)
             }
+
             else -> baseRatePercent
         }
     }

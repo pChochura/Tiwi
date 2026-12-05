@@ -24,16 +24,26 @@ class SubtitleTrackSelectionTest {
         mockkStatic(TextUtils::class)
         every { TextUtils.isEmpty(any()) } answers { firstArg<CharSequence?>().isNullOrEmpty() }
         fun group(id: String): Tracks.Group {
-            val format = Format.Builder().setId(id).setLanguage("pl").setSampleMimeType(MimeTypes.APPLICATION_SUBRIP).build()
-            return Tracks.Group(TrackGroup(id, format), false, intArrayOf(C.FORMAT_HANDLED), booleanArrayOf(false))
+            val format = Format.Builder().setId(id).setLanguage("pl")
+                .setSampleMimeType(MimeTypes.APPLICATION_SUBRIP).build()
+            return Tracks.Group(
+                TrackGroup(id, format),
+                false,
+                intArrayOf(C.FORMAT_HANDLED),
+                booleanArrayOf(false),
+            )
         }
+
         val first = group("first")
         val second = group("second")
         val tracks = Tracks(listOf(first, second))
         val selected = subtitleTrackOverride(tracks, "second", "pl")!!
         assertSame(second.mediaTrackGroup, selected.mediaTrackGroup)
         assertEquals(listOf(0), selected.trackIndices)
-        assertSame(first.mediaTrackGroup, subtitleTrackOverride(tracks, "missing", "pl")!!.mediaTrackGroup)
+        assertSame(
+            first.mediaTrackGroup,
+            subtitleTrackOverride(tracks, "missing", "pl")!!.mediaTrackGroup,
+        )
         assertNull(subtitleTrackOverride(tracks, "missing", null))
     }
 }

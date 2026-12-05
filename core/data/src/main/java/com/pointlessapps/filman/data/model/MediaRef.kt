@@ -35,7 +35,10 @@ data class MediaRef(
         fun parse(raw: String?, isTvShowHint: Boolean? = null): MediaRef? {
             if (raw.isNullOrBlank()) return null
             val trimmed = raw.trim()
-            if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.contains("/")) {
+            if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.contains(
+                    "/",
+                )
+            ) {
                 return null
             }
             val explicitlyTv = when {

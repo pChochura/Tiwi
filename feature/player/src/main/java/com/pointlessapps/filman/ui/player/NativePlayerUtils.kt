@@ -1,61 +1,20 @@
 package com.pointlessapps.filman.ui.player
-import com.pointlessapps.filman.ui.core.PlayerConstants
 
 import android.content.Context
-import android.graphics.Color
-import android.graphics.Typeface
-import android.util.TypedValue
-import android.view.View
-import android.view.ViewGroup
-import android.widget.FrameLayout
 import androidx.annotation.OptIn
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFontFamilyResolver
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
-import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
-import androidx.media3.common.VideoSize
-import androidx.media3.common.text.Cue
-import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
-import androidx.media3.session.MediaSession
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.CaptionStyleCompat
-import androidx.media3.ui.PlayerView
-import androidx.media3.ui.SubtitleView
 import com.pointlessapps.filman.core.ui.R
-import com.pointlessapps.filman.data.model.SubtitleStylePreferences
 import com.pointlessapps.filman.data.api.extractors.Subtitle
-import kotlinx.coroutines.delay
-import java.lang.ref.WeakReference
 import java.util.Locale
-import kotlin.time.Duration.Companion.seconds
 
 internal fun resolvePlaybackHeaders(
     headers: Map<String, String>,
@@ -70,10 +29,10 @@ internal fun resolvePlaybackHeaders(
 internal fun looksLikeHlsUrl(url: String): Boolean {
     val lower = url.lowercase()
     return lower.contains(".m3u8") ||
-        lower.contains("m3u8-proxy") ||
-        lower.contains("/hls/") ||
-        lower.contains("/hls2/") ||
-        lower.contains("sprintcdn")
+            lower.contains("m3u8-proxy") ||
+            lower.contains("/hls/") ||
+            lower.contains("/hls2/") ||
+            lower.contains("sprintcdn")
 }
 
 @OptIn(UnstableApi::class)
@@ -85,7 +44,10 @@ internal fun inferVideoMimeType(url: String): String? {
     val fullUrl = url.lowercase()
 
     // 1. HLS / m3u8 playlists (Filemoon/Byse often use /hls2/ without .m3u8)
-    if (looksLikeHlsUrl(url) || path.endsWith("/m3u8-proxy") || path.endsWith(".m3u8") || queryUrl.contains(".m3u8")) {
+    if (looksLikeHlsUrl(url) || path.endsWith("/m3u8-proxy") || path.endsWith(".m3u8") || queryUrl.contains(
+            ".m3u8",
+        )
+    ) {
         return MimeTypes.APPLICATION_M3U8
     }
 
@@ -96,14 +58,16 @@ internal fun inferVideoMimeType(url: String): String? {
 
     // 3. Matroska / MKV
     val isMkv = path.endsWith(".mkv") ||
-        queryUrl.contains(".mkv") ||
-        fullUrl.contains(".mkv?") ||
-        fullUrl.contains(".mkv&") ||
-        fullUrl.endsWith(".mkv") ||
-        host.contains("googleusercontent.com") ||
-        queryUrl.contains("googleusercontent.com") ||
-        (path.endsWith("/ts-proxy") && (queryUrl.contains("mkv") || queryUrl.contains("pixeldrain") || queryUrl.contains("workers.dev"))) ||
-        fullUrl.contains("pixeldrain")
+            queryUrl.contains(".mkv") ||
+            fullUrl.contains(".mkv?") ||
+            fullUrl.contains(".mkv&") ||
+            fullUrl.endsWith(".mkv") ||
+            host.contains("googleusercontent.com") ||
+            queryUrl.contains("googleusercontent.com") ||
+            (path.endsWith("/ts-proxy") && (queryUrl.contains("mkv") || queryUrl.contains("pixeldrain") || queryUrl.contains(
+                "workers.dev",
+            ))) ||
+            fullUrl.contains("pixeldrain")
 
     if (isMkv && !path.endsWith(".mp4") && !queryUrl.contains(".mp4")) {
         return MimeTypes.VIDEO_MATROSKA

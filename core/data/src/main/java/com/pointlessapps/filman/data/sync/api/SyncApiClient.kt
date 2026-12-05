@@ -1,6 +1,5 @@
 package com.pointlessapps.filman.data.sync.api
 
-import android.util.Log
 import com.pointlessapps.filman.data.sync.model.DevicePairCodeRequest
 import com.pointlessapps.filman.data.sync.model.DevicePairCodeResponse
 import com.pointlessapps.filman.data.sync.model.DevicePairStatusResponse
@@ -14,7 +13,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -22,8 +20,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.io.IOException
+import java.io.InputStreamReader
 import java.util.concurrent.TimeUnit
 
 class SyncApiClient(
@@ -58,180 +56,187 @@ class SyncApiClient(
         return this
     }
 
-    suspend fun login(request: SyncAuthRequest): Result<SyncAuthResponse> = withContext(Dispatchers.IO) {
-        runCatching {
-            val urlBuilder = getBaseUrlBuilder()
-                ?: throw IllegalStateException("Sync API base URL is not configured")
-            val url = urlBuilder
-                .addPathSegment("api")
-                .addPathSegment("auth")
-                .addPathSegment("login")
-                .build()
+    suspend fun login(request: SyncAuthRequest): Result<SyncAuthResponse> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val urlBuilder = getBaseUrlBuilder()
+                    ?: throw IllegalStateException("Sync API base URL is not configured")
+                val url = urlBuilder
+                    .addPathSegment("api")
+                    .addPathSegment("auth")
+                    .addPathSegment("login")
+                    .build()
 
-            val body = json.encodeToString(request).toRequestBody(jsonMediaType)
-            val httpRequest = Request.Builder()
-                .url(url)
-                .withApiKey()
-                .post(body)
-                .build()
+                val body = json.encodeToString(request).toRequestBody(jsonMediaType)
+                val httpRequest = Request.Builder()
+                    .url(url)
+                    .withApiKey()
+                    .post(body)
+                    .build()
 
-            client.newCall(httpRequest).execute().use { response ->
-                val responseBody = response.body?.string() ?: ""
-                if (!response.isSuccessful) {
-                    val errorMsg = runCatching {
-                        json.decodeFromString<SyncAuthResponse>(responseBody).message
-                    }.getOrNull() ?: "HTTP ${response.code}: ${response.message}"
-                    throw IOException(errorMsg)
+                client.newCall(httpRequest).execute().use { response ->
+                    val responseBody = response.body?.string() ?: ""
+                    if (!response.isSuccessful) {
+                        val errorMsg = runCatching {
+                            json.decodeFromString<SyncAuthResponse>(responseBody).message
+                        }.getOrNull() ?: "HTTP ${response.code}: ${response.message}"
+                        throw IOException(errorMsg)
+                    }
+                    json.decodeFromString<SyncAuthResponse>(responseBody)
                 }
-                json.decodeFromString<SyncAuthResponse>(responseBody)
             }
         }
-    }
 
-    suspend fun register(request: SyncAuthRequest): Result<SyncAuthResponse> = withContext(Dispatchers.IO) {
-        runCatching {
-            val urlBuilder = getBaseUrlBuilder()
-                ?: throw IllegalStateException("Sync API base URL is not configured")
-            val url = urlBuilder
-                .addPathSegment("api")
-                .addPathSegment("auth")
-                .addPathSegment("register")
-                .build()
+    suspend fun register(request: SyncAuthRequest): Result<SyncAuthResponse> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val urlBuilder = getBaseUrlBuilder()
+                    ?: throw IllegalStateException("Sync API base URL is not configured")
+                val url = urlBuilder
+                    .addPathSegment("api")
+                    .addPathSegment("auth")
+                    .addPathSegment("register")
+                    .build()
 
-            val body = json.encodeToString(request).toRequestBody(jsonMediaType)
-            val httpRequest = Request.Builder()
-                .url(url)
-                .withApiKey()
-                .post(body)
-                .build()
+                val body = json.encodeToString(request).toRequestBody(jsonMediaType)
+                val httpRequest = Request.Builder()
+                    .url(url)
+                    .withApiKey()
+                    .post(body)
+                    .build()
 
-            client.newCall(httpRequest).execute().use { response ->
-                val responseBody = response.body?.string() ?: ""
-                if (!response.isSuccessful) {
-                    val errorMsg = runCatching {
-                        json.decodeFromString<SyncAuthResponse>(responseBody).message
-                    }.getOrNull() ?: "HTTP ${response.code}: ${response.message}"
-                    throw IOException(errorMsg)
+                client.newCall(httpRequest).execute().use { response ->
+                    val responseBody = response.body?.string() ?: ""
+                    if (!response.isSuccessful) {
+                        val errorMsg = runCatching {
+                            json.decodeFromString<SyncAuthResponse>(responseBody).message
+                        }.getOrNull() ?: "HTTP ${response.code}: ${response.message}"
+                        throw IOException(errorMsg)
+                    }
+                    json.decodeFromString<SyncAuthResponse>(responseBody)
                 }
-                json.decodeFromString<SyncAuthResponse>(responseBody)
             }
         }
-    }
 
-    suspend fun pull(since: Long, token: String): Result<SyncPullResponse> = withContext(Dispatchers.IO) {
-        runCatching {
-            val urlBuilder = getBaseUrlBuilder()
-                ?: throw IllegalStateException("Sync API base URL is not configured")
-            val url = urlBuilder
-                .addPathSegment("api")
-                .addPathSegment("sync")
-                .addPathSegment("pull")
-                .addQueryParameter("since", since.toString())
-                .build()
+    suspend fun pull(since: Long, token: String): Result<SyncPullResponse> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val urlBuilder = getBaseUrlBuilder()
+                    ?: throw IllegalStateException("Sync API base URL is not configured")
+                val url = urlBuilder
+                    .addPathSegment("api")
+                    .addPathSegment("sync")
+                    .addPathSegment("pull")
+                    .addQueryParameter("since", since.toString())
+                    .build()
 
-            val httpRequest = Request.Builder()
-                .url(url)
-                .withApiKey()
-                .header("Authorization", "Bearer $token")
-                .get()
-                .build()
+                val httpRequest = Request.Builder()
+                    .url(url)
+                    .withApiKey()
+                    .header("Authorization", "Bearer $token")
+                    .get()
+                    .build()
 
-            client.newCall(httpRequest).execute().use { response ->
-                val responseBody = response.body?.string() ?: ""
-                if (!response.isSuccessful) {
-                    throw IOException("HTTP ${response.code}: ${response.message}")
+                client.newCall(httpRequest).execute().use { response ->
+                    val responseBody = response.body?.string() ?: ""
+                    if (!response.isSuccessful) {
+                        throw IOException("HTTP ${response.code}: ${response.message}")
+                    }
+                    json.decodeFromString<SyncPullResponse>(responseBody)
                 }
-                json.decodeFromString<SyncPullResponse>(responseBody)
             }
         }
-    }
 
-    suspend fun push(request: SyncPushRequest, token: String): Result<SyncPushResponse> = withContext(Dispatchers.IO) {
-        runCatching {
-            val urlBuilder = getBaseUrlBuilder()
-                ?: throw IllegalStateException("Sync API base URL is not configured")
-            val url = urlBuilder
-                .addPathSegment("api")
-                .addPathSegment("sync")
-                .addPathSegment("push")
-                .build()
+    suspend fun push(request: SyncPushRequest, token: String): Result<SyncPushResponse> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val urlBuilder = getBaseUrlBuilder()
+                    ?: throw IllegalStateException("Sync API base URL is not configured")
+                val url = urlBuilder
+                    .addPathSegment("api")
+                    .addPathSegment("sync")
+                    .addPathSegment("push")
+                    .build()
 
-            val body = json.encodeToString(request).toRequestBody(jsonMediaType)
-            val httpRequest = Request.Builder()
-                .url(url)
-                .withApiKey()
-                .header("Authorization", "Bearer $token")
-                .post(body)
-                .build()
+                val body = json.encodeToString(request).toRequestBody(jsonMediaType)
+                val httpRequest = Request.Builder()
+                    .url(url)
+                    .withApiKey()
+                    .header("Authorization", "Bearer $token")
+                    .post(body)
+                    .build()
 
-            client.newCall(httpRequest).execute().use { response ->
-                val responseBody = response.body?.string() ?: ""
-                if (!response.isSuccessful) {
-                    throw IOException("HTTP ${response.code}: ${response.message}")
+                client.newCall(httpRequest).execute().use { response ->
+                    val responseBody = response.body?.string() ?: ""
+                    if (!response.isSuccessful) {
+                        throw IOException("HTTP ${response.code}: ${response.message}")
+                    }
+                    json.decodeFromString<SyncPushResponse>(responseBody)
                 }
-                json.decodeFromString<SyncPushResponse>(responseBody)
             }
         }
-    }
 
-    suspend fun requestDevicePairCode(clientName: String = "Android TV"): Result<DevicePairCodeResponse> = withContext(Dispatchers.IO) {
-        runCatching {
-            val urlBuilder = getBaseUrlBuilder()
-                ?: throw IllegalStateException("Sync API base URL is not configured")
-            val url = urlBuilder
-                .addPathSegment("api")
-                .addPathSegment("devices")
-                .addPathSegment("pair")
-                .addPathSegment("code")
-                .build()
+    suspend fun requestDevicePairCode(clientName: String = "Android TV"): Result<DevicePairCodeResponse> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val urlBuilder = getBaseUrlBuilder()
+                    ?: throw IllegalStateException("Sync API base URL is not configured")
+                val url = urlBuilder
+                    .addPathSegment("api")
+                    .addPathSegment("devices")
+                    .addPathSegment("pair")
+                    .addPathSegment("code")
+                    .build()
 
-            val body = json.encodeToString(DevicePairCodeRequest(clientName = clientName)).toRequestBody(jsonMediaType)
-            val httpRequest = Request.Builder()
-                .url(url)
-                .withApiKey()
-                .post(body)
-                .build()
+                val body = json.encodeToString(DevicePairCodeRequest(clientName = clientName))
+                    .toRequestBody(jsonMediaType)
+                val httpRequest = Request.Builder()
+                    .url(url)
+                    .withApiKey()
+                    .post(body)
+                    .build()
 
-            client.newCall(httpRequest).execute().use { response ->
-                val responseBody = response.body?.string() ?: ""
-                if (!response.isSuccessful) {
-                    val errorMsg = runCatching {
-                        json.decodeFromString<DevicePairCodeResponse>(responseBody).message
-                    }.getOrNull() ?: "HTTP ${response.code}: ${response.message}"
-                    throw IOException(errorMsg)
+                client.newCall(httpRequest).execute().use { response ->
+                    val responseBody = response.body?.string() ?: ""
+                    if (!response.isSuccessful) {
+                        val errorMsg = runCatching {
+                            json.decodeFromString<DevicePairCodeResponse>(responseBody).message
+                        }.getOrNull() ?: "HTTP ${response.code}: ${response.message}"
+                        throw IOException(errorMsg)
+                    }
+                    json.decodeFromString<DevicePairCodeResponse>(responseBody)
                 }
-                json.decodeFromString<DevicePairCodeResponse>(responseBody)
             }
         }
-    }
 
-    suspend fun checkDevicePairStatus(deviceCode: String): Result<DevicePairStatusResponse> = withContext(Dispatchers.IO) {
-        runCatching {
-            val urlBuilder = getBaseUrlBuilder()
-                ?: throw IllegalStateException("Sync API base URL is not configured")
-            val url = urlBuilder
-                .addPathSegment("api")
-                .addPathSegment("devices")
-                .addPathSegment("pair")
-                .addPathSegment("status")
-                .addQueryParameter("deviceCode", deviceCode)
-                .build()
+    suspend fun checkDevicePairStatus(deviceCode: String): Result<DevicePairStatusResponse> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val urlBuilder = getBaseUrlBuilder()
+                    ?: throw IllegalStateException("Sync API base URL is not configured")
+                val url = urlBuilder
+                    .addPathSegment("api")
+                    .addPathSegment("devices")
+                    .addPathSegment("pair")
+                    .addPathSegment("status")
+                    .addQueryParameter("deviceCode", deviceCode)
+                    .build()
 
-            val httpRequest = Request.Builder()
-                .url(url)
-                .withApiKey()
-                .get()
-                .build()
+                val httpRequest = Request.Builder()
+                    .url(url)
+                    .withApiKey()
+                    .get()
+                    .build()
 
-            client.newCall(httpRequest).execute().use { response ->
-                val responseBody = response.body?.string() ?: ""
-                if (!response.isSuccessful) {
-                    throw IOException("HTTP ${response.code}: ${response.message}")
+                client.newCall(httpRequest).execute().use { response ->
+                    val responseBody = response.body?.string() ?: ""
+                    if (!response.isSuccessful) {
+                        throw IOException("HTTP ${response.code}: ${response.message}")
+                    }
+                    json.decodeFromString<DevicePairStatusResponse>(responseBody)
                 }
-                json.decodeFromString<DevicePairStatusResponse>(responseBody)
             }
         }
-    }
 
     suspend fun listenDevicePairEvents(
         deviceCode: String,
@@ -257,7 +262,8 @@ class SyncApiClient(
             if (!response.isSuccessful) {
                 throw IOException("SSE connection returned HTTP ${response.code}")
             }
-            val reader = BufferedReader(InputStreamReader(response.body?.byteStream() ?: return@use))
+            val reader =
+                BufferedReader(InputStreamReader(response.body?.byteStream() ?: return@use))
             var currentEvent = "message"
 
             while (currentCoroutineContext().isActive) {

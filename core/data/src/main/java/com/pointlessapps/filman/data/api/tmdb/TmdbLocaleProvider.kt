@@ -84,7 +84,8 @@ class TmdbLocaleProvider(
         isTvShow: Boolean,
     ): Boolean {
         if (selectedGenreId in itemGenreIds) return true
-        val mapped = if (isTvShow) mapTvGenreIds(selectedGenreId) else mapMovieGenreIds(selectedGenreId)
+        val mapped =
+            if (isTvShow) mapTvGenreIds(selectedGenreId) else mapMovieGenreIds(selectedGenreId)
         return mapped
             .split('|')
             .mapNotNull { it.toIntOrNull() }

@@ -218,13 +218,16 @@ data class PlayerState(
 
     val currentWatchMode: WatchMode
         get() {
-            val activeTrack = audioTracks.find { it.id == selectedAudioTrackId || (selectedAudioTrackId == null && it.isSelected) }
+            val activeTrack =
+                audioTracks.find { it.id == selectedAudioTrackId || (selectedAudioTrackId == null && it.isSelected) }
             val activeTrackName = activeTrack?.label?.lowercase().orEmpty()
             val activeTrackLang = activeTrack?.language?.lowercase().orEmpty()
-            val isDubbingTrack = activeTrackName.contains("dubbing") || activeTrackLang.contains("dubbing")
+            val isDubbingTrack =
+                activeTrackName.contains("dubbing") || activeTrackLang.contains("dubbing")
             if (isDubbingTrack) return WatchMode.DUBBING
 
-            val isLektorTrack = activeTrackName.contains("lektor") || activeTrackLang.contains("lektor")
+            val isLektorTrack =
+                activeTrackName.contains("lektor") || activeTrackLang.contains("lektor")
             if (isLektorEnabled || isLektorTrack) return WatchMode.LEKTOR
 
             if (selectedSubtitleUrl != null && showSubtitles) return WatchMode.SUBTITLES

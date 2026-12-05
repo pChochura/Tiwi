@@ -8,7 +8,6 @@ import com.pointlessapps.filman.ui.base.TiwiEvent
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -66,7 +65,8 @@ class SubtitleMenuTest {
         }
         val sub1 = Subtitle(url = "https://subtitles.com/pl.srt", label = "Polish (Voice-over)")
         val sub2 = Subtitle(url = "https://subtitles.com/pl.srt", label = "Polish (Voice-over)")
-        val embeddedSub = Subtitle(url = "https://subtitles.com/embedded.vtt", label = "English Embedded")
+        val embeddedSub =
+            Subtitle(url = "https://subtitles.com/embedded.vtt", label = "English Embedded")
         val state = PlayerState(
             isLektorEnabled = true,
             selectedSubtitleUrl = "https://subtitles.com/pl.srt",

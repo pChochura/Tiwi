@@ -61,37 +61,43 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `search keeps same-title results separate and excludes results without posters`() = runTest {
-        every { repository.searchMovies("Dune") } returns flow {
-            emit(
-                SearchResults(
-                    movies = listOf(
-                        MovieItem(url = "movie_1", titlePl = "Dune", posterUrl = "poster1"),
-                        MovieItem(url = "movie_2", titlePl = "Dune", posterUrl = "poster2"),
-                        MovieItem(url = "movie_3", titlePl = "No poster", posterUrl = ""),
-                        MovieItem(url = "movie_4", titlePl = "Blank poster", posterUrl = "  "),
-                        MovieItem(url = "movie_1", titlePl = "Duplicate", posterUrl = "poster1"),
+    fun `search keeps same-title results separate and excludes results without posters`() =
+        runTest {
+            every { repository.searchMovies("Dune") } returns flow {
+                emit(
+                    SearchResults(
+                        movies = listOf(
+                            MovieItem(url = "movie_1", titlePl = "Dune", posterUrl = "poster1"),
+                            MovieItem(url = "movie_2", titlePl = "Dune", posterUrl = "poster2"),
+                            MovieItem(url = "movie_3", titlePl = "No poster", posterUrl = ""),
+                            MovieItem(url = "movie_4", titlePl = "Blank poster", posterUrl = "  "),
+                            MovieItem(
+                                url = "movie_1",
+                                titlePl = "Duplicate",
+                                posterUrl = "poster1",
+                            ),
+                        ),
+                        tvShows = listOf(
+                            MovieItem(url = "show_5", titlePl = "Dune", posterUrl = "poster5"),
+                            MovieItem(url = "show_6", titlePl = "No poster show", posterUrl = ""),
+                        ),
                     ),
-                    tvShows = listOf(
-                        MovieItem(url = "show_5", titlePl = "Dune", posterUrl = "poster5"),
-                        MovieItem(url = "show_6", titlePl = "No poster show", posterUrl = ""),
-                    ),
-                ),
-            )
-        }
-        val viewModel = createViewModel()
-        viewModel.onEvent(SearchEvent.LoadSearchData("Dune", force = true))
-        advanceUntilIdle()
+                )
+            }
+            val viewModel = createViewModel()
+            viewModel.onEvent(SearchEvent.LoadSearchData("Dune", force = true))
+            advanceUntilIdle()
 
-        val items = viewModel.state.value.shared.moviesSections.single().movies
-        assertEquals(listOf("movie_1", "movie_2", "show_5"), items.map { it.movieItem.url })
-        assertTrue(items.all { it is MoviesGridItem.Single })
-        assertTrue(items.last().movieItem.isTvShow)
-    }
+            val items = viewModel.state.value.shared.moviesSections.single().movies
+            assertEquals(listOf("movie_1", "movie_2", "show_5"), items.map { it.movieItem.url })
+            assertTrue(items.all { it is MoviesGridItem.Single })
+            assertTrue(items.last().movieItem.isTvShow)
+        }
 
     @Test
     fun `category results can load more after a page without posters`() = runTest {
-        val noPosters = (1..20).map { MovieItem(url = "movie_$it", titlePl = "Dune", posterUrl = "") }
+        val noPosters =
+            (1..20).map { MovieItem(url = "movie_$it", titlePl = "Dune", posterUrl = "") }
         val nextPage = listOf(
             MovieItem(url = "movie_21", titlePl = "Dune", posterUrl = "poster1"),
             MovieItem(url = "movie_22", titlePl = "Dune", posterUrl = "poster2"),
@@ -116,7 +122,12 @@ class SearchViewModelTest {
         coEvery { repository.getFeedPage(tvFeed, 1) } returns PageResult(emptyList(), emptyList())
 
         val viewModel = createViewModel()
-        viewModel.onEvent(SearchEvent.LoadSearchDataByCategory(FilterOption("1", "Category"), force = true))
+        viewModel.onEvent(
+            SearchEvent.LoadSearchDataByCategory(
+                FilterOption("1", "Category"),
+                force = true,
+            ),
+        )
         advanceUntilIdle()
 
         val section = viewModel.state.value.shared.moviesSections.single()
@@ -213,7 +224,10 @@ class SearchViewModelTest {
         assertEquals(R.string.common_results_tv_shows, sections.single().title)
         assertEquals(listOf("show_9"), sections.single().movies.map { it.movieItem.url })
         coVerify(exactly = 0) {
-            repository.getFeedPage(match { it is TmdbFeed.DiscoverFiltered && it.mediaType == MediaType.MOVIE }, any())
+            repository.getFeedPage(
+                match { it is TmdbFeed.DiscoverFiltered && it.mediaType == MediaType.MOVIE },
+                any(),
+            )
         }
     }
 
@@ -223,7 +237,12 @@ class SearchViewModelTest {
             emit(
                 SearchResults(
                     movies = listOf(
-                        MovieItem(url = "movie_1", titlePl = "Dune", posterUrl = "p1", genreIds = listOf(878)),
+                        MovieItem(
+                            url = "movie_1",
+                            titlePl = "Dune",
+                            posterUrl = "p1",
+                            genreIds = listOf(878),
+                        ),
                     ),
                 ),
             )
@@ -235,7 +254,13 @@ class SearchViewModelTest {
         val moviesFeed = TmdbFeed.DiscoverFiltered(MediaType.MOVIE, activeFilter)
         coEvery { repository.getFeedPage(moviesFeed, 1) } returns PageResult(
             featuredItems = emptyList(),
-            movies = listOf(MovieItem(url = "movie_77", titlePl = "Discover Sci-Fi", posterUrl = "p77")),
+            movies = listOf(
+                MovieItem(
+                    url = "movie_77",
+                    titlePl = "Discover Sci-Fi",
+                    posterUrl = "p77",
+                ),
+            ),
             feed = moviesFeed,
             page = 1,
             totalPages = 1,

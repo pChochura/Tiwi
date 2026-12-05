@@ -124,12 +124,14 @@ class OpenSubtitlesClient(
                     .addQueryParameter("languages", language)
 
             if (tmdbId != null && tmdbId > 0) {
-                val idParameter = if (season != null && episode != null) "parent_tmdb_id" else "tmdb_id"
+                val idParameter =
+                    if (season != null && episode != null) "parent_tmdb_id" else "tmdb_id"
                 urlBuilder.addQueryParameter(idParameter, tmdbId.toString())
             } else if (!imdbId.isNullOrBlank()) {
                 val numericImdb = imdbId.removePrefix("tt").toIntOrNull()
                 if (numericImdb != null) {
-                    val idParameter = if (season != null && episode != null) "parent_imdb_id" else "imdb_id"
+                    val idParameter =
+                        if (season != null && episode != null) "parent_imdb_id" else "imdb_id"
                     urlBuilder.addQueryParameter(idParameter, numericImdb.toString())
                 } else if (query.isNotBlank()) {
                     urlBuilder.addQueryParameter("query", query.trim())
@@ -145,10 +147,10 @@ class OpenSubtitlesClient(
 
             val searchUrl = urlBuilder.build()
             val hasCriteria = searchUrl.queryParameter("tmdb_id") != null ||
-                searchUrl.queryParameter("parent_tmdb_id") != null ||
-                searchUrl.queryParameter("imdb_id") != null ||
-                searchUrl.queryParameter("parent_imdb_id") != null ||
-                searchUrl.queryParameter("query") != null
+                    searchUrl.queryParameter("parent_tmdb_id") != null ||
+                    searchUrl.queryParameter("imdb_id") != null ||
+                    searchUrl.queryParameter("parent_imdb_id") != null ||
+                    searchUrl.queryParameter("query") != null
             if (hasCriteria) {
                 val idCandidates = executeSearch(searchUrl)
                 candidates.addAll(idCandidates)
@@ -227,7 +229,7 @@ private val KNOWN_GROUPS = setOf(
 private val STOP_WORDS = setOf(
     "the", "a", "an", "and", "or", "in", "of", "to", "for", "with",
     "pl", "pol", "polish", "polski", "napisy", "srt", "sub", "vtt",
-    "lektor", "dubbing", "audio", "video", "multisubs", "multi", "264", "265"
+    "lektor", "dubbing", "audio", "video", "multisubs", "multi", "264", "265",
 )
 
 fun extractReleaseGroup(name: String): String? {
@@ -235,7 +237,22 @@ fun extractReleaseGroup(name: String): String? {
     val groupMatch = Regex("""-([a-zA-Z0-9]+)(?:\[.*?\])?$""").find(clean)
     val group = groupMatch?.groupValues?.get(1)?.lowercase()
     if (!group.isNullOrBlank() && group.length >= 2 && group !in setOf(
-            "x264", "x265", "hevc", "h264", "h265", "aac", "ddp5", "1080p", "720p", "2160p", "4k", "dl", "rip", "web", "sub", "srt"
+            "x264",
+            "x265",
+            "hevc",
+            "h264",
+            "h265",
+            "aac",
+            "ddp5",
+            "1080p",
+            "720p",
+            "2160p",
+            "4k",
+            "dl",
+            "rip",
+            "web",
+            "sub",
+            "srt",
         )
     ) {
         return group
@@ -292,7 +309,8 @@ internal fun detectCodec(name: String): String? {
 
 internal fun tokenize(name: String): Set<String> = VideoSignatureExtractor.tokenize(name)
 
-internal fun jaccardSimilarity(a: Set<String>, b: Set<String>): Double = VideoSignatureExtractor.jaccardSimilarity(a, b)
+internal fun jaccardSimilarity(a: Set<String>, b: Set<String>): Double =
+    VideoSignatureExtractor.jaccardSimilarity(a, b)
 
 internal fun normalizedBase(name: String): String =
     name.substringAfterLast('/')
@@ -370,8 +388,8 @@ internal fun calculateCandidateScore(
             val candClean = VideoSignatureExtractor.cleanFilename(name).lowercase()
             val candGroup = extractReleaseGroup(candClean)
             (candGroup != null && candGroup.equals(preferredGroup, ignoreCase = true)) ||
-                candClean.contains("-${preferredGroup.lowercase()}") ||
-                candClean.endsWith(preferredGroup.lowercase())
+                    candClean.contains("-${preferredGroup.lowercase()}") ||
+                    candClean.endsWith(preferredGroup.lowercase())
         }
         if (matchesPrefGroup) {
             score += 250.0
@@ -379,7 +397,8 @@ internal fun calculateCandidateScore(
     }
 
     if (!preferredSource.isNullOrBlank()) {
-        val candSource = candidateNames.firstNotNullOfOrNull { detectSourceType(it.lowercase()) }?.name
+        val candSource =
+            candidateNames.firstNotNullOfOrNull { detectSourceType(it.lowercase()) }?.name
         if (candSource != null && candSource.equals(preferredSource, ignoreCase = true)) {
             score += 150.0
         } else if (candSource != null) {
@@ -393,8 +412,8 @@ internal fun calculateCandidateScore(
             val candClean = VideoSignatureExtractor.cleanFilename(name).lowercase()
             val candGroup = extractReleaseGroup(candClean)
             (candGroup != null && candGroup == targetLower) ||
-                candClean.contains("-$targetLower") ||
-                candClean.endsWith(targetLower)
+                    candClean.contains("-$targetLower") ||
+                    candClean.endsWith(targetLower)
         }
         if (matchesTargetGroup) {
             score -= 300.0
@@ -423,8 +442,8 @@ internal fun calculateCandidateScore(
             val candClean = VideoSignatureExtractor.cleanFilename(name).lowercase()
             val candGroup = extractReleaseGroup(candClean)
             (candGroup != null && candGroup == videoGroup) ||
-                candClean.contains("-$videoGroup") ||
-                candClean.endsWith(videoGroup)
+                    candClean.contains("-$videoGroup") ||
+                    candClean.endsWith(videoGroup)
         }
         if (matchesGroup) {
             score += 200.0
@@ -433,7 +452,8 @@ internal fun calculateCandidateScore(
 
     // Streaming service match
     val videoService = detectStreamingService(videoClean)
-    val candidateService = candidateNames.firstNotNullOfOrNull { detectStreamingService(it.lowercase()) }
+    val candidateService =
+        candidateNames.firstNotNullOfOrNull { detectStreamingService(it.lowercase()) }
     if (videoService != null && candidateService != null) {
         if (videoService == candidateService) {
             score += 150.0
@@ -495,6 +515,12 @@ fun rankOpenSubtitleCandidates(
     targetGroupToAvoid: String? = null,
 ): List<OpenSubtitleCandidate> {
     return candidates.sortedByDescending { candidate ->
-        calculateCandidateScore(candidate, videoFileName, preferredGroup, preferredSource, targetGroupToAvoid)
+        calculateCandidateScore(
+            candidate,
+            videoFileName,
+            preferredGroup,
+            preferredSource,
+            targetGroupToAvoid,
+        )
     }
 }

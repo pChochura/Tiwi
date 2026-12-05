@@ -138,7 +138,8 @@ fun TabRowSectionContent(
                         Modifier
                             .drawBehind {
                                 val trackStartX = if (centered) startX.toFloat() else 0f
-                                val trackEndX = if (centered) (startX + totalTabsWidth).toFloat() else size.width
+                                val trackEndX =
+                                    if (centered) (startX + totalTabsWidth).toFloat() else size.width
                                 drawLine(
                                     color = trackColor,
                                     strokeWidth = 2f,
@@ -194,11 +195,13 @@ private fun TabRowSectionItem(
                             bottomEnd = CornerSize(0),
                             bottomStart = CornerSize(0),
                         ),
-                ).clickable { onItemSelected() }
+                )
+                .clickable { onItemSelected() }
                 .padding(
                     vertical = MaterialTheme.spacing.small,
                     horizontal = MaterialTheme.spacing.medium,
-                ).onFocusChanged { if (it.isFocused) onItemSelected() }
+                )
+                .onFocusChanged { if (it.isFocused) onItemSelected() }
                 .focusable(),
         text = stringResource(item.title),
         style = MaterialTheme.typography.titleMedium,

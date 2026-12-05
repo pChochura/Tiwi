@@ -17,53 +17,54 @@ class YoutubeSearchService {
         private const val MIN_MOVIE_DURATION_SEC = 15 * 60L // 15 minutes
         private const val MAX_DURATION_DEVIATION_RATIO = 0.30 // 30% deviation from expected runtime
         private val EXCLUDED_TITLE_KEYWORDS = listOf(
-            "trailer", "teaser", "review", "reaction", "video essay", "behind the scenes"
+            "trailer", "teaser", "review", "reaction", "video essay", "behind the scenes",
         )
     }
 
-    suspend fun searchFullMovie(detailedMedia: DetailedMedia): String? = withContext(Dispatchers.IO) {
-        val baseItem = detailedMedia.baseItem
-        val titleEn = baseItem.titleEn?.trim()?.ifBlank { null }
-        val titlePl = baseItem.titlePl.trim().ifBlank { null }
-        val primaryTitle = titleEn ?: titlePl ?: return@withContext null
+    suspend fun searchFullMovie(detailedMedia: DetailedMedia): String? =
+        withContext(Dispatchers.IO) {
+            val baseItem = detailedMedia.baseItem
+            val titleEn = baseItem.titleEn?.trim()?.ifBlank { null }
+            val titlePl = baseItem.titlePl.trim().ifBlank { null }
+            val primaryTitle = titleEn ?: titlePl ?: return@withContext null
 
-        val year = detailedMedia.metaInfo?.year ?: baseItem.year
-        val expectedDurationSec = detailedMedia.metaInfo?.duration?.inWholeSeconds
+            val year = detailedMedia.metaInfo?.year ?: baseItem.year
+            val expectedDurationSec = detailedMedia.metaInfo?.duration?.inWholeSeconds
 
-        val queries = buildList {
-            val yearSuffix = if (year != null) " $year" else ""
-            if (titleEn != null) {
-                add("$titleEn$yearSuffix full movie")
-            }
-            if (titlePl != null && titlePl != titleEn) {
-                add("$titlePl$yearSuffix cały film")
-            }
-            if (titleEn != null) {
-                add("$titleEn$yearSuffix")
-            }
-        }.distinct()
-
-        for (query in queries) {
-            try {
-                Log.d(TAG, "Searching YouTube with query: '$query'")
-                val matchedUrl = executeSearch(
-                    query = query,
-                    titleEn = titleEn,
-                    titlePl = titlePl,
-                    year = year,
-                    expectedDurationSec = expectedDurationSec,
-                )
-                if (matchedUrl != null) {
-                    Log.d(TAG, "Found matching YouTube movie: $matchedUrl for query '$query'")
-                    return@withContext matchedUrl
+            val queries = buildList {
+                val yearSuffix = if (year != null) " $year" else ""
+                if (titleEn != null) {
+                    add("$titleEn$yearSuffix full movie")
                 }
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to search YouTube for query: '$query'", e)
-            }
-        }
+                if (titlePl != null && titlePl != titleEn) {
+                    add("$titlePl$yearSuffix cały film")
+                }
+                if (titleEn != null) {
+                    add("$titleEn$yearSuffix")
+                }
+            }.distinct()
 
-        null
-    }
+            for (query in queries) {
+                try {
+                    Log.d(TAG, "Searching YouTube with query: '$query'")
+                    val matchedUrl = executeSearch(
+                        query = query,
+                        titleEn = titleEn,
+                        titlePl = titlePl,
+                        year = year,
+                        expectedDurationSec = expectedDurationSec,
+                    )
+                    if (matchedUrl != null) {
+                        Log.d(TAG, "Found matching YouTube movie: $matchedUrl for query '$query'")
+                        return@withContext matchedUrl
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to search YouTube for query: '$query'", e)
+                }
+            }
+
+            null
+        }
 
     private fun executeSearch(
         query: String,
@@ -97,7 +98,7 @@ class YoutubeSearchService {
             }
 
             val isMatch = isCandidateMatch(item.name, titleEn, year) ||
-                isCandidateMatch(item.name, titlePl, year)
+                    isCandidateMatch(item.name, titlePl, year)
 
             if (isMatch) {
                 return item.url
@@ -130,7 +131,8 @@ class YoutubeSearchService {
             return true
         }
 
-        val confidence = VideoSignatureExtractor.computeConfidence(candidateTitle, expectedTitle, expectedYear)
+        val confidence =
+            VideoSignatureExtractor.computeConfidence(candidateTitle, expectedTitle, expectedYear)
         if (confidence >= 10) {
             return true
         }

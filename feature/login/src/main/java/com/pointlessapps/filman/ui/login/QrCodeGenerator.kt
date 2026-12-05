@@ -21,14 +21,16 @@ object QrCodeGenerator {
                 EncodeHintType.MARGIN to 1,
                 EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
             )
-            val bitMatrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
+            val bitMatrix =
+                QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
             val width = bitMatrix.width
             val height = bitMatrix.height
             val pixels = IntArray(width * height)
             for (y in 0 until height) {
                 val offset = y * width
                 for (x in 0 until width) {
-                    pixels[offset + x] = if (bitMatrix.get(x, y)) foregroundColor else backgroundColor
+                    pixels[offset + x] =
+                        if (bitMatrix.get(x, y)) foregroundColor else backgroundColor
                 }
             }
             val bitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)

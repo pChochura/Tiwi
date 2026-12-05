@@ -6,14 +6,14 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pointlessapps.filman.data.api.StreamApiLinkSource
+import com.pointlessapps.filman.data.device.RemoteDeviceManager
+import com.pointlessapps.filman.data.device.RemotePlayCommand
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SearchHistoryManager
 import com.pointlessapps.filman.data.local.SessionManager
 import com.pointlessapps.filman.data.local.SettingsConstants
 import com.pointlessapps.filman.data.local.SettingsConstants.Quality.AUTO
 import com.pointlessapps.filman.data.local.SettingsManager
-import com.pointlessapps.filman.data.device.RemoteDeviceManager
-import com.pointlessapps.filman.data.device.RemotePlayCommand
 import com.pointlessapps.filman.data.model.ContentCategory
 import com.pointlessapps.filman.data.model.ContentRule
 import com.pointlessapps.filman.data.model.ContentRulesPreferences
@@ -89,13 +89,21 @@ internal class MainViewModel(
     }
 
     val downloadedLektorVoices: StateFlow<Set<String>> =
-        eagerState(lektorController.state.map { it.downloadedVoices }, lektorModelManager.getDownloadedVoices())
+        eagerState(
+            lektorController.state.map { it.downloadedVoices },
+            lektorModelManager.getDownloadedVoices(),
+        )
     val lektorModelDownloadProgress: StateFlow<Float?> =
         eagerState(lektorController.state.map { it.modelDownloadProgress }, null)
     val isLektorModelExtracting: StateFlow<Boolean> =
         eagerState(lektorController.state.map { it.isModelExtracting }, false)
     val systemVoices: StateFlow<SystemVoiceList> =
-        systemVoiceCatalog?.voices ?: MutableStateFlow(SystemVoiceList(loading = false, failed = true))
+        systemVoiceCatalog?.voices ?: MutableStateFlow(
+            SystemVoiceList(
+                loading = false,
+                failed = true,
+            ),
+        )
 
     val preferredQuality = eagerState(settingsManager.preferredQualityFlow, AUTO)
     val autoPlayNextEpisode = eagerState(settingsManager.autoPlayNextFlow, true)
@@ -172,7 +180,7 @@ internal class MainViewModel(
                 Route.Details(
                     request = DetailsRequest.Url(parentUrl),
                     autoPlay = false,
-                )
+                ),
             )
         }
         backStack.add(
@@ -180,7 +188,7 @@ internal class MainViewModel(
                 url = playUrl,
                 title = mediaTitle,
                 isTrailer = false,
-            )
+            ),
         )
         if (mediaTitle.isNotBlank()) {
             _remotePlayEvent.tryEmit(mediaTitle)
@@ -188,7 +196,11 @@ internal class MainViewModel(
     }
 
     private fun <T> eagerState(flow: Flow<T>, initialValue: T): StateFlow<T> =
-        flow.stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = initialValue)
+        flow.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = initialValue,
+        )
 
     fun onToggleLektor(enabled: Boolean) = lektorController.setEnabled(enabled)
     fun onSelectLektorVoice(voiceId: String) = lektorController.selectVoice(voiceId)
@@ -269,13 +281,20 @@ internal class MainViewModel(
     fun setAppLanguage(language: String) = settingsManager.setAppLanguage(language)
     fun getEffectiveLanguage(savedLanguage: String? = appLanguage.value): String =
         settingsManager.getEffectiveLanguage(savedLanguage)
+
     fun setAutoPlayNext(enabled: Boolean) = settingsManager.setAutoPlayNext(enabled)
     fun setInitialAppearanceType(type: SettingsConstants.NextEpisodeAppearance) =
         settingsManager.setInitialAppearanceType(type)
-    fun setInitialAppearanceOffset(offset: Long) = settingsManager.setInitialAppearanceOffset(offset)
+
+    fun setInitialAppearanceOffset(offset: Long) =
+        settingsManager.setInitialAppearanceOffset(offset)
+
     fun setSecondaryAppearanceType(type: SettingsConstants.NextEpisodeAppearance) =
         settingsManager.setSecondaryAppearanceType(type)
-    fun setSecondaryAppearanceOffset(offset: Long) = settingsManager.setSecondaryAppearanceOffset(offset)
+
+    fun setSecondaryAppearanceOffset(offset: Long) =
+        settingsManager.setSecondaryAppearanceOffset(offset)
+
     fun setSecondaryTimerAmount(amount: Long) = settingsManager.setSecondaryTimerAmount(amount)
 
     fun clearCache() {
@@ -284,10 +303,17 @@ internal class MainViewModel(
 
     fun clearWatchHistory() = progressManager.clearAll()
     fun clearSearchHistory() = searchHistoryManager.clearAll()
-    fun onVolumeNormalizationToggled(enabled: Boolean) = settingsManager.setVolumeNormalizationEnabled(enabled)
-    fun onScreensaverEnabledToggled(enabled: Boolean) = settingsManager.setScreensaverEnabled(enabled)
-    fun onScreensaverInactivityTimeChanged(timeMs: Long) = settingsManager.setScreensaverInactivityTime(timeMs)
-    fun onScreensaverSlideDurationChanged(timeMs: Long) = settingsManager.setScreensaverSlideDuration(timeMs)
+    fun onVolumeNormalizationToggled(enabled: Boolean) =
+        settingsManager.setVolumeNormalizationEnabled(enabled)
+
+    fun onScreensaverEnabledToggled(enabled: Boolean) =
+        settingsManager.setScreensaverEnabled(enabled)
+
+    fun onScreensaverInactivityTimeChanged(timeMs: Long) =
+        settingsManager.setScreensaverInactivityTime(timeMs)
+
+    fun onScreensaverSlideDurationChanged(timeMs: Long) =
+        settingsManager.setScreensaverSlideDuration(timeMs)
 
     override fun onCleared() {
         super.onCleared()

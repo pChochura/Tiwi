@@ -110,11 +110,12 @@ fun classifyContent(
         lang == "en" || countries.any {
             val c = it.lowercase().trim()
             c.contains("united states") ||
-                c.contains("united kingdom") ||
-                c.contains("stany zjednoczone") ||
-                c.contains("wielka brytania") ||
-                c == "us" || c == "gb" || c == "uk"
+                    c.contains("united kingdom") ||
+                    c.contains("stany zjednoczone") ||
+                    c.contains("wielka brytania") ||
+                    c == "us" || c == "gb" || c == "uk"
         } -> ContentCategory.FOREIGN_MAINSTREAM
+
         else -> ContentCategory.FOREIGN_WORLD
     }
 }
@@ -129,17 +130,18 @@ fun isOriginallyPolish(
     val lang = originalLanguage?.lowercase()?.trim()
     if (lang == "pl" || lang == "pol") return true
     if (countries.any {
-        val c = it.lowercase().trim()
-        c == "pl" || c == "pol" || c == "poland" || c == "polska"
-    }) return true
+            val c = it.lowercase().trim()
+            c == "pl" || c == "pol" || c == "poland" || c == "polska"
+        }) return true
 
     fun checkSource(ver: String?, file: String?): Boolean {
         val v = ver?.lowercase()?.trim().orEmpty()
         val f = file?.lowercase()?.trim().orEmpty()
         val isExplicitForeign = v.contains("dub") || v.contains("lektor") || v.contains("lek") ||
-            v.contains("napisy") || v.contains("sub") || f.contains("dubbing") || f.contains("pldub") ||
-            f.contains("lektor") || f.contains("pllek") || f.contains("plsub")
-        val isExplicitPolish = (v == "pl" || v == "org" || v.contains("oryg") || f.contains(".pl.") || f.contains("[pl]")) && !isExplicitForeign
+                v.contains("napisy") || v.contains("sub") || f.contains("dubbing") || f.contains("pldub") ||
+                f.contains("lektor") || f.contains("pllek") || f.contains("plsub")
+        val isExplicitPolish =
+            (v == "pl" || v == "org" || v.contains("oryg") || f.contains(".pl.") || f.contains("[pl]")) && !isExplicitForeign
         return isExplicitPolish
     }
 
@@ -164,9 +166,12 @@ fun hasPolishSpokenAudio(
     val v = sourceVersion?.lowercase()?.trim().orEmpty()
     val f = sourceFilename?.lowercase()?.trim().orEmpty()
 
-    val isForeignTrack = v.contains("eng") || v.contains("en") || f.contains(".en.") || f.contains("[eng]")
-    val isDubbed = (v.contains("dub") || f.contains("dubbing") || f.contains("pldub")) && !isForeignTrack
-    val isLektor = v.contains("lektor") || v.contains("lek") || f.contains("lektor") || f.contains("pllek")
+    val isForeignTrack =
+        v.contains("eng") || v.contains("en") || f.contains(".en.") || f.contains("[eng]")
+    val isDubbed =
+        (v.contains("dub") || f.contains("dubbing") || f.contains("pldub")) && !isForeignTrack
+    val isLektor =
+        v.contains("lektor") || v.contains("lek") || f.contains("lektor") || f.contains("pllek")
     if (isDubbed || isLektor) return true
 
     if (isPolishProduction) {
@@ -174,7 +179,7 @@ fun hasPolishSpokenAudio(
     }
 
     val isExplicitPlAudio = (v == "pl" || v == "pol" || f.contains(".pl.") || f.contains("[pl]")) &&
-        !v.contains("napisy") && !v.contains("sub") && !f.contains("plsub") && !f.contains("napisy")
+            !v.contains("napisy") && !v.contains("sub") && !f.contains("plsub") && !f.contains("napisy")
     return isExplicitPlAudio
 }
 
@@ -209,6 +214,7 @@ fun resolveSubtitlesEnabled(
         AudioPreferenceMode.ORIGINAL_SUBTITLES -> true
         AudioPreferenceMode.ORIGINAL_ONLY -> false
         AudioPreferenceMode.DUBBING_PREFERRED,
-        AudioPreferenceMode.LEKTOR_PREFERRED -> contentRule.subtitlesEnabled
+        AudioPreferenceMode.LEKTOR_PREFERRED,
+            -> contentRule.subtitlesEnabled
     }
 }

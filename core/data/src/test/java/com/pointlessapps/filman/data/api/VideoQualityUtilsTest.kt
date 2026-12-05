@@ -2,7 +2,6 @@ package com.pointlessapps.filman.data.api
 
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 

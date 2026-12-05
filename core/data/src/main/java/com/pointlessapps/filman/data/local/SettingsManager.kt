@@ -60,8 +60,10 @@ class SettingsManager(
     val isLektorEnabled: StateFlow<Boolean> = stateFlow(false) { it[lektorEnabledKey] ?: false }
     val volumeNormalizationEnabled: StateFlow<Boolean> =
         stateFlow(true) { it[volumeNormalizationKey] ?: true }
-    val lektorHideSubtitles: StateFlow<Boolean> = stateFlow(true) { it[lektorHideSubtitlesKey] ?: true }
-    val lektorVoiceId: StateFlow<String> = stateFlow("edge_marek") { it[lektorVoiceKey] ?: "edge_marek" }
+    val lektorHideSubtitles: StateFlow<Boolean> =
+        stateFlow(true) { it[lektorHideSubtitlesKey] ?: true }
+    val lektorVoiceId: StateFlow<String> =
+        stateFlow("edge_marek") { it[lektorVoiceKey] ?: "edge_marek" }
     val lektorDuckingVolume: StateFlow<Float> = stateFlow(LektorDucking.DEFAULT_VOLUME) {
         LektorDucking.fromStored(it[lektorDuckingVolumeKey] ?: LektorDucking.DEFAULT_VOLUME)
     }
@@ -77,9 +79,10 @@ class SettingsManager(
     val lektorEdgeVolume: StateFlow<String> = stateFlow(LektorEdgeVoiceOptions.DEFAULT_VOLUME) {
         LektorEdgeVoiceOptions.fromStoredVolume(it[lektorEdgeVolumeKey])
     }
-    val lektorEdgeCalmMode: StateFlow<Boolean> = stateFlow(LektorEdgeVoiceOptions.DEFAULT_CALM_MODE) {
-        it[lektorEdgeCalmModeKey] ?: LektorEdgeVoiceOptions.DEFAULT_CALM_MODE
-    }
+    val lektorEdgeCalmMode: StateFlow<Boolean> =
+        stateFlow(LektorEdgeVoiceOptions.DEFAULT_CALM_MODE) {
+            it[lektorEdgeCalmModeKey] ?: LektorEdgeVoiceOptions.DEFAULT_CALM_MODE
+        }
     val isScreensaverEnabled: StateFlow<Boolean> = stateFlow(true) {
         it[screensaverEnabledKey]?.toBooleanStrictOrNull() ?: true
     }
@@ -89,39 +92,43 @@ class SettingsManager(
     val screensaverSlideDuration: StateFlow<Long> = stateFlow(10_000L) {
         it[screensaverSlideDurationKey]?.toLongOrNull() ?: 10_000L
     }
-    val subtitleStylePreferencesFlow: StateFlow<SubtitleStylePreferences> = stateFlow(SubtitleStylePreferences()) { prefs ->
-        val jsonString = prefs[subtitleStyleKey] ?: return@stateFlow SubtitleStylePreferences()
-        runCatching { json.decodeFromString<SubtitleStylePreferences>(jsonString) }
-            .getOrDefault(SubtitleStylePreferences())
-    }
-    val contentRulesFlow: StateFlow<ContentRulesPreferences> = stateFlow(ContentRulesPreferences()) { prefs ->
-        val jsonString = prefs[contentRulesKey] ?: return@stateFlow ContentRulesPreferences()
-        runCatching {
-            val rulesMap = json.decodeFromString<Map<String, ContentRule>>(jsonString)
-            ContentRulesPreferences(rules = ContentRulesPreferences.DEFAULT_CONTENT_RULES + rulesMap)
-        }.getOrDefault(ContentRulesPreferences())
-    }
+    val subtitleStylePreferencesFlow: StateFlow<SubtitleStylePreferences> =
+        stateFlow(SubtitleStylePreferences()) { prefs ->
+            val jsonString = prefs[subtitleStyleKey] ?: return@stateFlow SubtitleStylePreferences()
+            runCatching { json.decodeFromString<SubtitleStylePreferences>(jsonString) }
+                .getOrDefault(SubtitleStylePreferences())
+        }
+    val contentRulesFlow: StateFlow<ContentRulesPreferences> =
+        stateFlow(ContentRulesPreferences()) { prefs ->
+            val jsonString = prefs[contentRulesKey] ?: return@stateFlow ContentRulesPreferences()
+            runCatching {
+                val rulesMap = json.decodeFromString<Map<String, ContentRule>>(jsonString)
+                ContentRulesPreferences(rules = ContentRulesPreferences.DEFAULT_CONTENT_RULES + rulesMap)
+            }.getOrDefault(ContentRulesPreferences())
+        }
     val preferredQualityFlow: StateFlow<String> = stateFlow(SettingsConstants.Quality.AUTO) {
         it[preferredQualityKey] ?: SettingsConstants.Quality.AUTO
     }
     val autoPlayNextFlow: StateFlow<Boolean> = stateFlow(true) {
         it[autoPlayNextKey]?.toBoolean() ?: true
     }
-    val initialAppearanceTypeFlow: StateFlow<NextEpisodeAppearance> = stateFlow(SHOW_IN_OVERLAY) { prefs ->
-        runCatching { prefs[initialAppearanceTypeKey]?.let(NextEpisodeAppearance::valueOf) }
-            .getOrNull() ?: SHOW_IN_OVERLAY
-    }
+    val initialAppearanceTypeFlow: StateFlow<NextEpisodeAppearance> =
+        stateFlow(SHOW_IN_OVERLAY) { prefs ->
+            runCatching { prefs[initialAppearanceTypeKey]?.let(NextEpisodeAppearance::valueOf) }
+                .getOrNull() ?: SHOW_IN_OVERLAY
+        }
     val initialAppearanceOffsetFlow: StateFlow<Long> = stateFlow(2L) {
         it[initialAppearanceOffsetKey]?.toLongOrNull() ?: 2L
     }
-    val secondaryAppearanceTypeFlow: StateFlow<NextEpisodeAppearance> = stateFlow(NextEpisodeAppearance.SHOW_WITH_TIMER) { prefs ->
-        runCatching { prefs[secondaryAppearanceTypeKey]?.let(NextEpisodeAppearance::valueOf) }
-            .getOrNull() ?: if (prefs[autoPlayNextKey]?.toBoolean() == false) {
-            NextEpisodeAppearance.SHOW
-        } else {
-            NextEpisodeAppearance.SHOW_WITH_TIMER
+    val secondaryAppearanceTypeFlow: StateFlow<NextEpisodeAppearance> =
+        stateFlow(NextEpisodeAppearance.SHOW_WITH_TIMER) { prefs ->
+            runCatching { prefs[secondaryAppearanceTypeKey]?.let(NextEpisodeAppearance::valueOf) }
+                .getOrNull() ?: if (prefs[autoPlayNextKey]?.toBoolean() == false) {
+                NextEpisodeAppearance.SHOW
+            } else {
+                NextEpisodeAppearance.SHOW_WITH_TIMER
+            }
         }
-    }
     val secondaryAppearanceOffsetFlow: StateFlow<Long> = stateFlow(15L) {
         it[secondaryAppearanceOffsetKey]?.toLongOrNull() ?: 15L
     }
@@ -170,23 +177,38 @@ class SettingsManager(
     }
 
     fun setAutoPlayNext(enabled: Boolean) = setPref(autoPlayNextKey, enabled.toString())
-    fun setInitialAppearanceType(type: NextEpisodeAppearance) = setPref(initialAppearanceTypeKey, type.name)
+    fun setInitialAppearanceType(type: NextEpisodeAppearance) =
+        setPref(initialAppearanceTypeKey, type.name)
+
     fun setInitialAppearanceOffset(offset: Long) {
         setPref(initialAppearanceOffsetKey, offset.toString())
         if (secondaryAppearanceOffsetFlow.value <= offset) {
-            val nextSecondary = listOf(0L, 2L, 5L, 10L, 15L, 20L, 30L, 45L, 60L).firstOrNull { it > offset } ?: 60L
+            val nextSecondary =
+                listOf(0L, 2L, 5L, 10L, 15L, 20L, 30L, 45L, 60L).firstOrNull { it > offset } ?: 60L
             setPref(secondaryAppearanceOffsetKey, nextSecondary.toString())
         }
     }
-    fun setSecondaryAppearanceType(type: NextEpisodeAppearance) = setPref(secondaryAppearanceTypeKey, type.name)
-    fun setSecondaryAppearanceOffset(offset: Long) = setPref(secondaryAppearanceOffsetKey, offset.toString())
+
+    fun setSecondaryAppearanceType(type: NextEpisodeAppearance) =
+        setPref(secondaryAppearanceTypeKey, type.name)
+
+    fun setSecondaryAppearanceOffset(offset: Long) =
+        setPref(secondaryAppearanceOffsetKey, offset.toString())
+
     fun setSecondaryTimerAmount(amount: Long) = setPref(secondaryTimerAmountKey, amount.toString())
-    fun setNotificationsEnabled(enabled: Boolean) = setPref(notificationsEnabledKey, enabled.toString())
+    fun setNotificationsEnabled(enabled: Boolean) =
+        setPref(notificationsEnabledKey, enabled.toString())
+
     fun setSubtitleStylePreferences(preferences: SubtitleStylePreferences) =
         setPref(subtitleStyleKey, json.encodeToString(preferences))
+
     fun setScreensaverEnabled(enabled: Boolean) = setPref(screensaverEnabledKey, enabled.toString())
-    fun setScreensaverInactivityTime(durationMs: Long) = setPref(screensaverInactivityTimeKey, durationMs.toString())
-    fun setScreensaverSlideDuration(durationMs: Long) = setPref(screensaverSlideDurationKey, durationMs.toString())
+    fun setScreensaverInactivityTime(durationMs: Long) =
+        setPref(screensaverInactivityTimeKey, durationMs.toString())
+
+    fun setScreensaverSlideDuration(durationMs: Long) =
+        setPref(screensaverSlideDurationKey, durationMs.toString())
+
     fun setLektorEnabled(enabled: Boolean) = setPref(lektorEnabledKey, enabled)
     fun setVolumeNormalizationEnabled(enabled: Boolean) = setPref(volumeNormalizationKey, enabled)
     fun setLektorHideSubtitles(hide: Boolean) = setPref(lektorHideSubtitlesKey, hide)

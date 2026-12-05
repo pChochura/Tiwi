@@ -24,7 +24,8 @@ class YoutubeSearchServiceTest {
     fun setup() {
         try {
             NewPipe.init(OkHttpDownloader(OkHttpClient()), Localization.DEFAULT)
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
     }
 
     @Test
@@ -40,7 +41,7 @@ class YoutubeSearchServiceTest {
                 titlePl = "",
                 titleEn = "",
                 posterUrl = "",
-            )
+            ),
         )
         val result = service.searchFullMovie(emptyMovie)
         assertNull(result)
@@ -79,7 +80,13 @@ class YoutubeSearchServiceTest {
         if (videos.isEmpty()) return@runTest
         println("EXTRACTED VIDEOS: size=${videos.size}")
         for (v in videos) {
-            println("Video quality=${v.quality}, url=${v.url.take(60)}, audioUrl=${v.audioUrl?.take(60)}")
+            println(
+                "Video quality=${v.quality}, url=${v.url.take(60)}, audioUrl=${
+                    v.audioUrl?.take(
+                        60,
+                    )
+                }",
+            )
         }
         assertTrue(videos.isNotEmpty())
 

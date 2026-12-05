@@ -18,7 +18,8 @@ data class SubtitleTimeline(
         if (cues.isEmpty()) return emptyList()
         // Reverse transform positionMs to original cue time domain:
         // cueTime = (positionMs - offsetMs) / fpsScale
-        val targetCueTime = ((positionMs - offsetMs).toDouble() / fpsScale.coerceAtLeast(0.001)).toLong()
+        val targetCueTime =
+            ((positionMs - offsetMs).toDouble() / fpsScale.coerceAtLeast(0.001)).toLong()
         return cues.filter { targetCueTime in it.startMs..it.endMs }
     }
 

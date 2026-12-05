@@ -98,7 +98,8 @@ fun TiwiSeekBar(
                 .onFocusChanged {
                     isFocused = it.isFocused
                     if (!isFocused) onFocusLost()
-                }.focusable()
+                }
+                .focusable()
                 .onKeyEvent {
                     when (it.key) {
                         Key.DirectionLeft -> {
@@ -189,7 +190,8 @@ private fun FilmanSeekBarTrack(
                 .background(
                     color = trackColor,
                     shape = shape,
-                ).drawWithContent {
+                )
+                .drawWithContent {
                     drawContent()
                     val progress = progressProvider()
                     val seekTarget = seekTargetProvider()
@@ -271,7 +273,8 @@ private fun FilmanSeekBarPopup(
                             width = 1.dp,
                             color = MaterialTheme.colorScheme.primary,
                             shape = MaterialTheme.shapes.small,
-                        ).padding(
+                        )
+                        .padding(
                             vertical = MaterialTheme.spacing.small,
                             horizontal = MaterialTheme.spacing.medium,
                         ),

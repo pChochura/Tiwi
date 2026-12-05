@@ -4,9 +4,9 @@ import androidx.compose.runtime.Immutable
 import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
-import com.pointlessapps.filman.ui.base.TiwiEvent
 import com.pointlessapps.filman.ui.base.SharedState
 import com.pointlessapps.filman.ui.base.StateWithShared
+import com.pointlessapps.filman.ui.base.TiwiEvent
 
 sealed interface HomeEvent : TiwiEvent {
     data object LoadHomeData : HomeEvent

@@ -7,8 +7,8 @@ import androidx.core.net.toUri
 import androidx.tvprovider.media.tv.Channel
 import androidx.tvprovider.media.tv.PreviewProgram
 import androidx.tvprovider.media.tv.TvContractCompat
-import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.config.TiwiConfig
+import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.model.ProgressItem
 
 class TvRecommendationManager(
@@ -100,7 +100,10 @@ class TvRecommendationManager(
             val cursor =
                 context.contentResolver.query(
                     TvContractCompat.Channels.CONTENT_URI,
-                    arrayOf(TvContractCompat.Channels._ID, TvContractCompat.Channels.COLUMN_DISPLAY_NAME),
+                    arrayOf(
+                        TvContractCompat.Channels._ID,
+                        TvContractCompat.Channels.COLUMN_DISPLAY_NAME,
+                    ),
                     null,
                     null,
                     null,

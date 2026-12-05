@@ -69,7 +69,13 @@ internal fun JsonObject.parseSeason(seasonNumber: Int): Season {
         val epName = epObj["name"]?.jsonPrimitive?.content ?: "Episode"
         val epNum = epObj["episode_number"]?.jsonPrimitive?.content?.toIntOrNull() ?: 1
         val epRuntime = epObj["runtime"]?.jsonPrimitive?.content?.toIntOrNull()?.takeIf { it > 0 }
-        Episode(id = epId, name = epName, episodeNumber = epNum, seasonNumber = seasonNumber, runtime = epRuntime)
+        Episode(
+            id = epId,
+            name = epName,
+            episodeNumber = epNum,
+            seasonNumber = seasonNumber,
+            runtime = epRuntime,
+        )
     }
     return Season(name = seasonName, seasonNumber = seasonNumber, episodes = episodes)
 }
@@ -156,8 +162,9 @@ internal fun JsonObject.toFullTvShow(preferredLanguageCode: String): TvShow {
     val backdropPath = this["backdrop_path"]?.jsonPrimitive?.contentOrNull
     val firstAirDate = this["first_air_date"]?.jsonPrimitive?.contentOrNull
     val voteAverage = this["vote_average"]?.jsonPrimitive?.content?.toDoubleOrNull()
-    val duration = this["episode_run_time"]?.jsonArray?.firstOrNull()?.jsonPrimitive?.content?.toIntOrNull()
-        ?: this["last_episode_to_air"]?.jsonObject?.get("runtime")?.jsonPrimitive?.content?.toIntOrNull()
+    val duration =
+        this["episode_run_time"]?.jsonArray?.firstOrNull()?.jsonPrimitive?.content?.toIntOrNull()
+            ?: this["last_episode_to_air"]?.jsonObject?.get("runtime")?.jsonPrimitive?.content?.toIntOrNull()
 
     val rawTvImdb = this["external_ids"]?.jsonObject?.get("imdb_id")
     val imdbId = if (rawTvImdb != null && rawTvImdb !is JsonNull) {
@@ -251,7 +258,8 @@ private fun JsonElement.toMediaSummary(defaultMediaType: String? = null): MediaS
         "tv" -> "TV_SHOW"
         "movie" -> "MOVIE"
         "person" -> "PERSON"
-        else -> defaultMediaType ?: if (obj.containsKey("first_air_date") || obj.containsKey("name")) "TV_SHOW" else "MOVIE"
+        else -> defaultMediaType
+            ?: if (obj.containsKey("first_air_date") || obj.containsKey("name")) "TV_SHOW" else "MOVIE"
     }
 
     val title = obj["title"]?.jsonPrimitive?.contentOrNull
@@ -364,7 +372,7 @@ private fun JsonObject.extractTrailerUrl(preferredLanguageCode: String): String?
     }
     val best = youtubeVideos.firstOrNull {
         it["type"]?.jsonPrimitive?.contentOrNull == "Trailer" &&
-            it["iso_639_1"]?.jsonPrimitive?.contentOrNull == preferredLanguageCode
+                it["iso_639_1"]?.jsonPrimitive?.contentOrNull == preferredLanguageCode
     } ?: youtubeVideos.firstOrNull {
         it["type"]?.jsonPrimitive?.contentOrNull == "Trailer"
     } ?: youtubeVideos.firstOrNull()

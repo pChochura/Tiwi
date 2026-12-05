@@ -48,15 +48,21 @@ class PlayerViewModel(
 
     var openSubtitlesClient: OpenSubtitlesClient
         get() = subtitleRepository.openSubtitlesClient
-        set(value) { subtitleRepository.openSubtitlesClient = value }
+        set(value) {
+            subtitleRepository.openSubtitlesClient = value
+        }
 
     var wyzieSubsClient: WyzieSubsClient
         get() = subtitleRepository.wyzieSubsClient
-        set(value) { subtitleRepository.wyzieSubsClient = value }
+        set(value) {
+            subtitleRepository.wyzieSubsClient = value
+        }
 
     var openSubtitlesHasher: VideoHasher
         get() = subtitleRepository.openSubtitlesHasher
-        set(value) { subtitleRepository.openSubtitlesHasher = value }
+        set(value) {
+            subtitleRepository.openSubtitlesHasher = value
+        }
 
     private val lektorController = LektorControllerDelegate(
         scope = viewModelScope,
@@ -67,7 +73,11 @@ class PlayerViewModel(
         onDownloadError = { errorState ->
             val raw = errorState.rawMessage
             val toast = when {
-                errorState.messageRes != 0 -> TextValue.StringResource(errorState.messageRes, errorState.formatArgs)
+                errorState.messageRes != 0 -> TextValue.StringResource(
+                    errorState.messageRes,
+                    errorState.formatArgs,
+                )
+
                 !raw.isNullOrBlank() -> TextValue.DynamicString(raw)
                 else -> TextValue.StringResource(R.string.error_unknown)
             }
@@ -172,12 +182,16 @@ class PlayerViewModel(
                 description = event.description,
                 isTrailer = event.isTrailer,
             )
+
             is PlayerEvent.IsPlayingChanged -> updateState { it.copy(isPlaying = event.isPlaying) }
             is PlayerEvent.IsBufferingChanged -> updateState { it.copy(isBuffering = event.isBuffering) }
             is PlayerEvent.DurationProvided -> {
                 if (sourceDelegate.validateDuration(event.duration)) {
                     updateState { it.copy(duration = event.duration) }
-                    nextEpisodeDelegate.checkPrefetchNextEpisode(state.value.currentPositionMs, event.duration)
+                    nextEpisodeDelegate.checkPrefetchNextEpisode(
+                        state.value.currentPositionMs,
+                        event.duration,
+                    )
                 }
             }
 
@@ -202,13 +216,18 @@ class PlayerViewModel(
             is PlayerEvent.CancelNextEpisodeTimer -> updateState { it.copy(isTimerCancelled = true) }
             is PlayerEvent.NextEpisodeRequested -> sourceDelegate.loadNextEpisode()
             is PlayerEvent.SaveProgress -> sourceDelegate.saveProgress(event.url, event.positionMs)
-            is PlayerEvent.OpenSettingsMenu -> openSettingsMenu(event.currentPositionMs, event.initialMenuId)
+            is PlayerEvent.OpenSettingsMenu -> openSettingsMenu(
+                event.currentPositionMs,
+                event.initialMenuId,
+            )
+
             is PlayerEvent.ChangeVideoSource -> sourceDelegate.changeVideoSource(event.source)
             is PlayerEvent.AudioTracksChanged -> subtitleDelegate.onAudioTracksChanged(event.audioTracks)
             is PlayerEvent.SelectAudioTrack -> {
                 subtitleDelegate.selectAudioTrack(event.trackId)
                 refreshOverlayMenu()
             }
+
             is PlayerEvent.ChangePlaybackSpeed -> {
                 updateState { it.copy(playbackSpeed = event.speed) }
                 sourceDelegate.updateTvShowSettings { it.copy(playbackSpeed = event.speed) }
@@ -232,6 +251,7 @@ class PlayerViewModel(
                 subtitleDelegate.selectSubtitle(event.subtitleUrl)
                 refreshOverlayMenu()
             }
+
             is PlayerEvent.SelectWatchMode -> {
                 val currentState = state.value
                 when (event.mode) {
@@ -246,13 +266,14 @@ class PlayerViewModel(
                                 val name = track.label.lowercase()
                                 val lang = track.language?.lowercase().orEmpty()
                                 !name.contains("dubbing") && !name.contains("lektor") &&
-                                    !lang.contains("dubbing") && !lang.contains("lektor")
+                                        !lang.contains("dubbing") && !lang.contains("lektor")
                             }
                             if (origTrack != null && origTrack.id != currentState.selectedAudioTrackId) {
                                 subtitleDelegate.selectAudioTrack(origTrack.id)
                             }
                         }
                     }
+
                     WatchMode.SUBTITLES -> {
                         if (currentState.isLektorEnabled) {
                             lektorController.setEnabled(false)
@@ -260,7 +281,8 @@ class PlayerViewModel(
                         }
                         if (currentState.selectedSubtitleUrl == null) {
                             val allSubs = currentState.subtitles + currentState.openSubtitles
-                            val targetSub = allSubs.find { subtitleRepository.isPolishSubtitle(it) } ?: allSubs.firstOrNull()
+                            val targetSub = allSubs.find { subtitleRepository.isPolishSubtitle(it) }
+                                ?: allSubs.firstOrNull()
                             if (targetSub != null) {
                                 subtitleDelegate.selectSubtitle(targetSub.url)
                             } else {
@@ -272,13 +294,14 @@ class PlayerViewModel(
                                 val name = track.label.lowercase()
                                 val lang = track.language?.lowercase().orEmpty()
                                 !name.contains("dubbing") && !name.contains("lektor") &&
-                                    !lang.contains("dubbing") && !lang.contains("lektor")
+                                        !lang.contains("dubbing") && !lang.contains("lektor")
                             }
                             if (origTrack != null && origTrack.id != currentState.selectedAudioTrackId) {
                                 subtitleDelegate.selectAudioTrack(origTrack.id)
                             }
                         }
                     }
+
                     WatchMode.LEKTOR -> {
                         val lektorTrack = currentState.audioTracks.find { track ->
                             val name = track.label.lowercase()
@@ -297,6 +320,7 @@ class PlayerViewModel(
                             subtitleDelegate.onLektorEnabled()
                         }
                     }
+
                     WatchMode.DUBBING -> {
                         if (currentState.isLektorEnabled) {
                             lektorController.setEnabled(false)
@@ -315,18 +339,22 @@ class PlayerViewModel(
                 }
                 refreshOverlayMenu()
             }
+
             is PlayerEvent.SetSubtitleOffset -> {
                 subtitleDelegate.setSubtitleOffset(event.offsetMs)
                 refreshOverlayMenu()
             }
+
             is PlayerEvent.AdjustSubtitleOffset -> {
                 subtitleDelegate.adjustSubtitleOffset(event.deltaMs)
                 refreshOverlayMenu()
             }
+
             is PlayerEvent.SetSubtitleFpsScale -> {
                 subtitleDelegate.setSubtitleFpsScale(event.fpsScale)
                 refreshOverlayMenu()
             }
+
             is PlayerEvent.AutoAlignCurrentSubtitles -> subtitleDelegate.autoAlignCurrentSubtitles()
             is PlayerEvent.AutoAlignSubtitles -> subtitleDelegate.autoAlignSubtitles(event.targetSubtitleUrl)
             is PlayerEvent.SearchSubtitles -> subtitleDelegate.searchSubtitles(event.language)
@@ -466,6 +494,7 @@ class PlayerViewModel(
 
     companion object {
         const val PREFETCH_LEAD_TIME_MS = 3 * 60 * 1000L // 3 minutes before end of episode
-        const val MIN_PREFETCH_BEFORE_BUTTON_MS = 60 * 1000L // At least 1 minute before next episode button appears
+        const val MIN_PREFETCH_BEFORE_BUTTON_MS =
+            60 * 1000L // At least 1 minute before next episode button appears
     }
 }

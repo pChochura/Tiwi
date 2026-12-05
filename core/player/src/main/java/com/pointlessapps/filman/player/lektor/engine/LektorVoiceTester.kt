@@ -7,7 +7,6 @@ import android.media.AudioManager
 import android.media.AudioTrack
 import android.util.Log
 import androidx.annotation.OptIn
-import androidx.media3.common.AudioAttributes as Media3AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -32,6 +31,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.media3.common.AudioAttributes as Media3AudioAttributes
 
 class LektorVoiceTester(
     context: Context,
@@ -87,18 +87,20 @@ class LektorVoiceTester(
 
                     val player = playerFactory()
                     activeExoPlayer = player
-                    player.addListener(object : Player.Listener {
-                        override fun onPlaybackStateChanged(state: Int) {
-                            if (state == Player.STATE_ENDED) {
-                                cleanupPlayer(player)
+                    player.addListener(
+                        object : Player.Listener {
+                            override fun onPlaybackStateChanged(state: Int) {
+                                if (state == Player.STATE_ENDED) {
+                                    cleanupPlayer(player)
+                                }
                             }
-                        }
 
-                        override fun onPlayerError(error: PlaybackException) {
-                            cleanupPlayer(player)
-                            reportError("Edge preview playback failed", error)
-                        }
-                    })
+                            override fun onPlayerError(error: PlaybackException) {
+                                cleanupPlayer(player)
+                                reportError("Edge preview playback failed", error)
+                            }
+                        },
+                    )
 
                     prepareAudio(player, audio)
                     player.play()
@@ -134,13 +136,19 @@ class LektorVoiceTester(
                     track.play()
                     val shortSamples = ShortArray(generated.samples.size)
                     for (i in generated.samples.indices) {
-                        shortSamples[i] = (generated.samples[i].coerceIn(-1.0f, 1.0f) * 32767f).toInt().toShort()
+                        shortSamples[i] =
+                            (generated.samples[i].coerceIn(-1.0f, 1.0f) * 32767f).toInt().toShort()
                     }
 
                     val startHead = track.playbackHeadPosition.toLong() and 0xffffffffL
                     var written = 0
                     while (written < shortSamples.size && isActive) {
-                        val count = track.write(shortSamples, written, shortSamples.size - written, AudioTrack.WRITE_NON_BLOCKING)
+                        val count = track.write(
+                            shortSamples,
+                            written,
+                            shortSamples.size - written,
+                            AudioTrack.WRITE_NON_BLOCKING,
+                        )
                         if (count < 0) {
                             safeLogE("LektorVoiceTester", "AudioTrack write failed: $count")
                             break
@@ -149,7 +157,8 @@ class LektorVoiceTester(
                         if (count == 0) delay(20)
                     }
 
-                    val maxDurationMs = (written * 1000L / (track.sampleRate.takeIf { it > 0 } ?: 22050)) + 500L
+                    val maxDurationMs =
+                        (written * 1000L / (track.sampleRate.takeIf { it > 0 } ?: 22050)) + 500L
                     val startTime = System.currentTimeMillis()
                     while (isActive &&
                         ((track.playbackHeadPosition.toLong() and 0xffffffffL) - startHead and 0xffffffffL) < written &&
@@ -284,7 +293,9 @@ class LektorVoiceTester(
             val dataSource = DataSource.Factory { ByteArrayDataSource(audio) }
             val mediaItem = MediaItem.Builder().setUri("memory:///lektor_preview.mp3")
                 .setMimeType(MimeTypes.AUDIO_MPEG).build()
-            player.setMediaSource(ProgressiveMediaSource.Factory(dataSource).createMediaSource(mediaItem))
+            player.setMediaSource(
+                ProgressiveMediaSource.Factory(dataSource).createMediaSource(mediaItem),
+            )
             player.prepare()
         }
 
@@ -316,7 +327,8 @@ class LektorVoiceTester(
         } catch (e: Throwable) {
             try {
                 Log.e("LektorVoiceTester", "Could not create AudioTrack", e)
-            } catch (_: Throwable) {}
+            } catch (_: Throwable) {
+            }
             null
         }
     }

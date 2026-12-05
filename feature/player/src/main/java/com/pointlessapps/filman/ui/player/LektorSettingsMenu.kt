@@ -125,7 +125,8 @@ fun buildLektorMenuItems(
         )
     }
 
-    val isOtherVoiceSelected = lektorVoiceId != LektorVoice.EDGE.id && lektorVoiceId != LektorVoice.EDGE_ZOFIA.id
+    val isOtherVoiceSelected =
+        lektorVoiceId != LektorVoice.EDGE.id && lektorVoiceId != LektorVoice.EDGE_ZOFIA.id
     val otherVoicesValue = if (isOtherVoiceSelected) {
         TextValue.DynamicString(selectedVoice.displayName)
     } else {

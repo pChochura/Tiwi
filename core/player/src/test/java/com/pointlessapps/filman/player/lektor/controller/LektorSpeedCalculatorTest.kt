@@ -129,7 +129,12 @@ class LektorSpeedCalculatorTest {
         // Tight cue: 60 chars (~3720ms natural, ~3381ms at +10%) in 2320ms window -> native speedup capped at +25%
         val tight = cue(1, 10_000, 12_000)
         val tightNext = cue(2, 12_500, 14_000)
-        val tightRate = LektorSpeedCalculator.calculateNeuralRatePercent(60, tight, tightNext, baseRatePercent = 10)
+        val tightRate = LektorSpeedCalculator.calculateNeuralRatePercent(
+            60,
+            tight,
+            tightNext,
+            baseRatePercent = 10,
+        )
         assertTrue("Expected rate > 10 and <= 25, got $tightRate", tightRate in 15..25)
 
         // Comfortable cue: 40 chars (~2480ms natural, ~2254ms at +10%) in 2820ms window -> base +10%
@@ -137,7 +142,12 @@ class LektorSpeedCalculatorTest {
         val comfyNext = cue(2, 13_000, 14_000)
         assertEquals(
             10,
-            LektorSpeedCalculator.calculateNeuralRatePercent(40, comfy, comfyNext, baseRatePercent = 10),
+            LektorSpeedCalculator.calculateNeuralRatePercent(
+                40,
+                comfy,
+                comfyNext,
+                baseRatePercent = 10,
+            ),
         )
 
         // Spacious cue: 20 chars (~1240ms natural) in 4500ms cue / 5000ms gap -> gentle relax below +10%

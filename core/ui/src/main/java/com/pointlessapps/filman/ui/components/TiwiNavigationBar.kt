@@ -1,7 +1,6 @@
 package com.pointlessapps.filman.ui.components
 
 import androidx.activity.compose.BackHandler
-import com.pointlessapps.filman.Route
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -40,6 +39,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.pointlessapps.filman.Route
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.ui.theme.spacing
 import kotlinx.coroutines.delay
@@ -98,7 +98,8 @@ fun TiwiNavigationBar(
                 .focusProperties {
                     onEnter = { tabFocusRequesters.getOrNull(selectedIndex)?.requestFocus() }
                     down = contentFocusRequester
-                }.onFocusChanged { hasFocus = it.hasFocus },
+                }
+                .onFocusChanged { hasFocus = it.hasFocus },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -115,7 +116,8 @@ fun TiwiNavigationBar(
                                     selectedIndex = index
                                     item.route?.let { route -> pendingRoute = route }
                                 }
-                            }.focusRequester(tabFocusRequesters[index])
+                            }
+                            .focusRequester(tabFocusRequesters[index])
                             .focusProperties {
                                 down = contentFocusRequester
                                 up = FocusRequester.Cancel
@@ -163,7 +165,8 @@ fun NavigationBarBackground(
                     MaterialTheme.colorScheme.surface.copy(
                         alpha = if (hasFocus) 0.9f else 0.6f,
                     ),
-                ).padding(MaterialTheme.spacing.extraSmall)
+                )
+                .padding(MaterialTheme.spacing.extraSmall)
                 .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
         content = content,
@@ -214,7 +217,8 @@ fun NavigationItem(
                             .padding(
                                 horizontal = MaterialTheme.spacing.medium,
                                 vertical = MaterialTheme.spacing.small,
-                            ).size(16.dp)
+                            )
+                            .size(16.dp)
                             .align(Alignment.Center),
                     painter = painterResource(item.icon),
                     contentDescription = stringResource(item.contentDescription),
@@ -228,7 +232,8 @@ fun NavigationItem(
                             .padding(
                                 horizontal = MaterialTheme.spacing.medium,
                                 vertical = MaterialTheme.spacing.small,
-                            ).align(Alignment.Center),
+                            )
+                            .align(Alignment.Center),
                     text = stringResource(item.title),
                     textAlign = TextAlign.Center,
                 )

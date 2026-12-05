@@ -28,7 +28,11 @@ internal fun buildSourcesMenu(
     grouped.forEach { (website, items) ->
         val label = when {
             website.isEmpty() -> TextValue.StringResource(R.string.player_unknown_source)
-            website.equals("stream_api", ignoreCase = true) -> TextValue.StringResource(R.string.player_source_stream_api)
+            website.equals(
+                "stream_api",
+                ignoreCase = true,
+            ) -> TextValue.StringResource(R.string.player_source_stream_api)
+
             else -> TextValue.DynamicString(
                 website.substringBefore(".").replaceFirstChar { it.titlecase() },
             )
@@ -64,7 +68,8 @@ internal fun buildSourcesMenu(
             }
 
             val isSelected = groupVideos.any { it.url == state.videoUrl }
-            val optionId = "source_${representative.sourceWebsite}_${serverName}_${representative.version}_${representative.url}"
+            val optionId =
+                "source_${representative.sourceWebsite}_${serverName}_${representative.version}_${representative.url}"
 
             menuItems.add(
                 TiwiOverlayMenuItem.Option(
@@ -72,7 +77,10 @@ internal fun buildSourcesMenu(
                     label = TextValue.DynamicString(labelText),
                     isSelected = isSelected,
                     onClick = {
-                        val chosen = VideoQualityUtils.selectVideoMatchingQuality(groupVideos, preferredQuality)
+                        val chosen = VideoQualityUtils.selectVideoMatchingQuality(
+                            groupVideos,
+                            preferredQuality,
+                        )
                             ?: representative
                         onEvent(BaseEvent.CloseContextMenu)
                         onEvent(PlayerEvent.ChangeVideoSource(chosen))
@@ -130,8 +138,8 @@ internal fun buildQualityMenu(
             }.ifEmpty { video.sourceWebsite }
 
             video.sourceWebsite.equals(currentWebsite, ignoreCase = true) &&
-                server.equals(currentServer, ignoreCase = true) &&
-                video.version.equals(currentVersion, ignoreCase = true)
+                    server.equals(currentServer, ignoreCase = true) &&
+                    video.version.equals(currentVersion, ignoreCase = true)
         }
     } else {
         emptyList()
@@ -151,7 +159,7 @@ internal fun buildQualityMenu(
     val qualityItems = if (distinctQualities.isNotEmpty()) {
         distinctQualities.map { video ->
             val isSelected = video.url == currentUrl ||
-                video.quality.equals(currentQuality, ignoreCase = true)
+                    video.quality.equals(currentQuality, ignoreCase = true)
             TiwiOverlayMenuItem.Option(
                 id = "quality_${video.quality.lowercase().trim()}",
                 label = TextValue.DynamicString(video.quality),
@@ -196,7 +204,7 @@ internal fun buildAudioMenu(
             id = "audio_${track.id}",
             label = TextValue.DynamicString(track.label),
             isSelected = track.id == state.selectedAudioTrackId ||
-                (state.selectedAudioTrackId == null && track.isSelected),
+                    (state.selectedAudioTrackId == null && track.isSelected),
             onClick = {
                 onEvent(BaseEvent.CloseContextMenu)
                 onEvent(PlayerEvent.SelectAudioTrack(track.id))

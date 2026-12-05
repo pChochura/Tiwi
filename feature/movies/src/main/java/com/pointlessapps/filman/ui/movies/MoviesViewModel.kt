@@ -46,7 +46,8 @@ class MoviesViewModel(
         autoplay: Boolean,
         episodeUrl: String?,
         request: DetailsRequest?,
-    ): MoviesEffect = MoviesEffect.NavigateToDetails(request ?: DetailsRequest.Url(url, isTvShow = false))
+    ): MoviesEffect =
+        MoviesEffect.NavigateToDetails(request ?: DetailsRequest.Url(url, isTvShow = false))
 
     override fun handleBaseEvent(event: BaseEvent) {
         if (event is BaseEvent.CloseContextMenu) {
@@ -124,7 +125,8 @@ class MoviesViewModel(
 
     private fun openFilterMenu() {
         isFilterMenuOpen = true
-        val menuData = buildFilterOverlayMenu(currentState.filterState, currentState.availableGenres)
+        val menuData =
+            buildFilterOverlayMenu(currentState.filterState, currentState.availableGenres)
         updateSharedState { it.copy(overlayMenuData = menuData) }
     }
 
@@ -310,9 +312,21 @@ class MoviesViewModel(
 
     private companion object {
         val FEED_SPECS = listOf(
-            FeedSectionSpec(R.string.movies_now_playing, TmdbFeed.MoviesNowPlaying, includeInFeatured = true),
-            FeedSectionSpec(R.string.common_most_viewed, TmdbFeed.MoviesPopular, includeInFeatured = true),
-            FeedSectionSpec(R.string.common_highest_rating, TmdbFeed.MoviesTopRated, includeInFeatured = true),
+            FeedSectionSpec(
+                R.string.movies_now_playing,
+                TmdbFeed.MoviesNowPlaying,
+                includeInFeatured = true,
+            ),
+            FeedSectionSpec(
+                R.string.common_most_viewed,
+                TmdbFeed.MoviesPopular,
+                includeInFeatured = true,
+            ),
+            FeedSectionSpec(
+                R.string.common_highest_rating,
+                TmdbFeed.MoviesTopRated,
+                includeInFeatured = true,
+            ),
             FeedSectionSpec(R.string.common_recently_added, TmdbFeed.MoviesNewReleases),
         )
     }

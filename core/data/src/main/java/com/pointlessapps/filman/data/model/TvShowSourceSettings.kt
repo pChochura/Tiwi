@@ -39,7 +39,10 @@ fun MovieItem.getTvShowKey(): String? {
     if (explicitSeriesRef != null) {
         return explicitSeriesRef.parentRef.canonicalKey
     }
-    val itemRef = MediaRef.parse(url, isTvShowHint = isTvShow || seasonNumber != null || episodeNumber != null || !seasons.isNullOrEmpty() || nextEpisodeUrl != null || prevEpisodeUrl != null)
+    val itemRef = MediaRef.parse(
+        url,
+        isTvShowHint = isTvShow || seasonNumber != null || episodeNumber != null || !seasons.isNullOrEmpty() || nextEpisodeUrl != null || prevEpisodeUrl != null,
+    )
     if (itemRef != null && itemRef.isTvShow) {
         return itemRef.parentRef.canonicalKey
     }

@@ -13,12 +13,11 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
-import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
-import org.junit.After
 import org.junit.Test
 
 class AudioTrackReferencesTest {
@@ -32,10 +31,25 @@ class AudioTrackReferencesTest {
         mockkStatic(TextUtils::class)
         every { TextUtils.isEmpty(any()) } answers { firstArg<CharSequence?>().isNullOrEmpty() }
         val format = Format.Builder().setId("0:").setSampleMimeType(MimeTypes.AUDIO_AAC).build()
-        val first = Tracks.Group(TrackGroup("same", format, format), false, intArrayOf(C.FORMAT_HANDLED, C.FORMAT_HANDLED), booleanArrayOf(false, false))
-        val second = Tracks.Group(TrackGroup("same", format), false, intArrayOf(C.FORMAT_HANDLED), booleanArrayOf(false))
+        val first = Tracks.Group(
+            TrackGroup("same", format, format),
+            false,
+            intArrayOf(C.FORMAT_HANDLED, C.FORMAT_HANDLED),
+            booleanArrayOf(false, false),
+        )
+        val second = Tracks.Group(
+            TrackGroup("same", format),
+            false,
+            intArrayOf(C.FORMAT_HANDLED),
+            booleanArrayOf(false),
+        )
         val videoFormat = Format.Builder().setSampleMimeType(MimeTypes.VIDEO_H264).build()
-        val video = Tracks.Group(TrackGroup(videoFormat), false, intArrayOf(C.FORMAT_HANDLED), booleanArrayOf(false))
+        val video = Tracks.Group(
+            TrackGroup(videoFormat),
+            false,
+            intArrayOf(C.FORMAT_HANDLED),
+            booleanArrayOf(false),
+        )
         val tracks = Tracks(listOf(video, first, second))
         val references = audioTrackReferences(tracks)
 
@@ -59,7 +73,10 @@ class AudioTrackReferencesTest {
         assertEquals(3, options.map { it.id }.distinct().size)
         options[2].onClick()
         assertEquals("1:0", (events.last() as PlayerEvent.SelectAudioTrack).trackId)
-        assertSame(second, references.single { it.id == (events.last() as PlayerEvent.SelectAudioTrack).trackId }.group)
+        assertSame(
+            second,
+            references.single { it.id == (events.last() as PlayerEvent.SelectAudioTrack).trackId }.group,
+        )
     }
 
     @Test
@@ -87,7 +104,8 @@ class AudioTrackReferencesTest {
                 defaultUa,
             ),
         )
-        val customHeaders = mapOf("user-agent" to "CustomUA/1.0", "Referer" to "https://example.test/")
+        val customHeaders =
+            mapOf("user-agent" to "CustomUA/1.0", "Referer" to "https://example.test/")
         assertEquals(
             customHeaders,
             resolvePlaybackHeaders(customHeaders, defaultUa),

@@ -38,32 +38,87 @@ internal object SettingsPreferenceKeys {
 }
 
 internal fun Preferences.toSettingsSnapshotMap(): Map<String, String> = buildMap {
-    this@toSettingsSnapshotMap[SettingsPreferenceKeys.preferredQualityKey]?.let { put("preferred_quality", it) }
-    this@toSettingsSnapshotMap[SettingsPreferenceKeys.autoPlayNextKey]?.let { put("autoplay_next", it) }
-    this@toSettingsSnapshotMap[SettingsPreferenceKeys.subtitleStyleKey]?.let { put("subtitle_style", it) }
-    this@toSettingsSnapshotMap[SettingsPreferenceKeys.contentRulesKey]?.let { put("content_rules", it) }
-    this@toSettingsSnapshotMap[SettingsPreferenceKeys.appLanguageKey]?.let { put("app_language", it) }
-    this@toSettingsSnapshotMap[SettingsPreferenceKeys.screensaverEnabledKey]?.let { put("screensaver_enabled", it) }
+    this@toSettingsSnapshotMap[SettingsPreferenceKeys.preferredQualityKey]?.let {
+        put(
+            "preferred_quality",
+            it,
+        )
+    }
+    this@toSettingsSnapshotMap[SettingsPreferenceKeys.autoPlayNextKey]?.let {
+        put(
+            "autoplay_next",
+            it,
+        )
+    }
+    this@toSettingsSnapshotMap[SettingsPreferenceKeys.subtitleStyleKey]?.let {
+        put(
+            "subtitle_style",
+            it,
+        )
+    }
+    this@toSettingsSnapshotMap[SettingsPreferenceKeys.contentRulesKey]?.let {
+        put(
+            "content_rules",
+            it,
+        )
+    }
+    this@toSettingsSnapshotMap[SettingsPreferenceKeys.appLanguageKey]?.let {
+        put(
+            "app_language",
+            it,
+        )
+    }
+    this@toSettingsSnapshotMap[SettingsPreferenceKeys.screensaverEnabledKey]?.let {
+        put(
+            "screensaver_enabled",
+            it,
+        )
+    }
     this@toSettingsSnapshotMap[SettingsPreferenceKeys.screensaverInactivityTimeKey]?.let {
         put("screensaver_inactivity_time", it)
     }
     this@toSettingsSnapshotMap[SettingsPreferenceKeys.screensaverSlideDurationKey]?.let {
         put("screensaver_slide_duration", it)
     }
-    this@toSettingsSnapshotMap[SettingsPreferenceKeys.lektorEnabledKey]?.let { put("lektor_enabled", it.toString()) }
+    this@toSettingsSnapshotMap[SettingsPreferenceKeys.lektorEnabledKey]?.let {
+        put(
+            "lektor_enabled",
+            it.toString(),
+        )
+    }
     this@toSettingsSnapshotMap[SettingsPreferenceKeys.lektorHideSubtitlesKey]?.let {
         put("lektor_hide_subtitles", it.toString())
     }
-    this@toSettingsSnapshotMap[SettingsPreferenceKeys.lektorVoiceKey]?.let { put("lektor_voice", it) }
+    this@toSettingsSnapshotMap[SettingsPreferenceKeys.lektorVoiceKey]?.let {
+        put(
+            "lektor_voice",
+            it,
+        )
+    }
     this@toSettingsSnapshotMap[SettingsPreferenceKeys.lektorDuckingVolumeKey]?.let {
         put("lektor_ducking_volume", it.toString())
     }
     this@toSettingsSnapshotMap[SettingsPreferenceKeys.lektorTimingOffsetKey]?.let {
         put("lektor_timing_offset_ms", it.toString())
     }
-    this@toSettingsSnapshotMap[SettingsPreferenceKeys.lektorEdgeRateKey]?.let { put("lektor_edge_rate", it) }
-    this@toSettingsSnapshotMap[SettingsPreferenceKeys.lektorEdgePitchKey]?.let { put("lektor_edge_pitch", it) }
-    this@toSettingsSnapshotMap[SettingsPreferenceKeys.lektorEdgeVolumeKey]?.let { put("lektor_edge_volume", it) }
+    this@toSettingsSnapshotMap[SettingsPreferenceKeys.lektorEdgeRateKey]?.let {
+        put(
+            "lektor_edge_rate",
+            it,
+        )
+    }
+    this@toSettingsSnapshotMap[SettingsPreferenceKeys.lektorEdgePitchKey]?.let {
+        put(
+            "lektor_edge_pitch",
+            it,
+        )
+    }
+    this@toSettingsSnapshotMap[SettingsPreferenceKeys.lektorEdgeVolumeKey]?.let {
+        put(
+            "lektor_edge_volume",
+            it,
+        )
+    }
     this@toSettingsSnapshotMap[SettingsPreferenceKeys.lektorEdgeCalmModeKey]?.let {
         put("lektor_edge_calm_mode", it.toString())
     }
@@ -80,9 +135,14 @@ internal fun MutablePreferences.applySettingsSnapshotMap(map: Map<String, String
         }
     }
     map["screensaver_enabled"]?.let { this[SettingsPreferenceKeys.screensaverEnabledKey] = it }
-    map["screensaver_inactivity_time"]?.let { this[SettingsPreferenceKeys.screensaverInactivityTimeKey] = it }
-    map["screensaver_slide_duration"]?.let { this[SettingsPreferenceKeys.screensaverSlideDurationKey] = it }
-    map["lektor_enabled"]?.toBooleanStrictOrNull()?.let { this[SettingsPreferenceKeys.lektorEnabledKey] = it }
+    map["screensaver_inactivity_time"]?.let {
+        this[SettingsPreferenceKeys.screensaverInactivityTimeKey] = it
+    }
+    map["screensaver_slide_duration"]?.let {
+        this[SettingsPreferenceKeys.screensaverSlideDurationKey] = it
+    }
+    map["lektor_enabled"]?.toBooleanStrictOrNull()
+        ?.let { this[SettingsPreferenceKeys.lektorEnabledKey] = it }
     map["lektor_hide_subtitles"]?.toBooleanStrictOrNull()?.let {
         this[SettingsPreferenceKeys.lektorHideSubtitlesKey] = it
     }
@@ -97,10 +157,12 @@ internal fun MutablePreferences.applySettingsSnapshotMap(map: Map<String, String
         if (it in LektorEdgeVoiceOptions.rates) this[SettingsPreferenceKeys.lektorEdgeRateKey] = it
     }
     map["lektor_edge_pitch"]?.let {
-        if (it in LektorEdgeVoiceOptions.pitches) this[SettingsPreferenceKeys.lektorEdgePitchKey] = it
+        if (it in LektorEdgeVoiceOptions.pitches) this[SettingsPreferenceKeys.lektorEdgePitchKey] =
+            it
     }
     map["lektor_edge_volume"]?.let {
-        if (it in LektorEdgeVoiceOptions.volumes) this[SettingsPreferenceKeys.lektorEdgeVolumeKey] = it
+        if (it in LektorEdgeVoiceOptions.volumes) this[SettingsPreferenceKeys.lektorEdgeVolumeKey] =
+            it
     }
     map["lektor_edge_calm_mode"]?.toBooleanStrictOrNull()?.let {
         this[SettingsPreferenceKeys.lektorEdgeCalmModeKey] = it

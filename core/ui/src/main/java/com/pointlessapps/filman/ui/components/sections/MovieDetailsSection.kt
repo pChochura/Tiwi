@@ -73,6 +73,7 @@ private fun MovieDetailsContent(
 ) {
     Column(
         modifier = modifier
+            .horizontalBleed(MaterialTheme.spacing.extraLarge)
             .fillMaxWidth()
             .animateContentSize(),
         horizontalAlignment = Alignment.Start,
@@ -120,6 +121,7 @@ private fun MovieDetailsActorsRow(
     Column(
         modifier =
             modifier
+                .padding(horizontal = MaterialTheme.spacing.extraLarge)
                 .focusGroup()
                 .sectionFocusRestorer(
                     sectionKeyPrefix = "${CREW.prefix}$title",

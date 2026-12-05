@@ -11,9 +11,9 @@ import com.pointlessapps.filman.data.sync.api.SyncApiClient
 import com.pointlessapps.filman.data.sync.model.SyncAuthRequest
 import com.pointlessapps.filman.data.sync.model.SyncUser
 import com.pointlessapps.filman.ui.base.BaseViewModel
-import com.pointlessapps.filman.ui.base.TiwiEvent
 import com.pointlessapps.filman.ui.base.SharedState
 import com.pointlessapps.filman.ui.base.StateWithShared
+import com.pointlessapps.filman.ui.base.TiwiEvent
 import com.pointlessapps.filman.ui.core.TextValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

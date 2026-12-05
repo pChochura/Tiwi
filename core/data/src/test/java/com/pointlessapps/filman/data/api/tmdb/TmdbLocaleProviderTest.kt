@@ -7,7 +7,8 @@ import java.util.Locale
 class TmdbLocaleProviderTest {
     @Test
     fun `languageTag, languageCode, and countryCode reflect device locale with fallbacks`() {
-        val polish = TmdbLocaleProvider { Locale.Builder().setLanguage("pl").setRegion("PL").build() }
+        val polish =
+            TmdbLocaleProvider { Locale.Builder().setLanguage("pl").setRegion("PL").build() }
         assertEquals("pl-PL", polish.languageTag())
         assertEquals("pl", polish.languageCode())
         assertEquals("PL", polish.countryCode())

@@ -32,7 +32,8 @@ internal class PlayerNextEpisodeDelegate(
     private var cachedRawContent: String? = null
     private var cachedOffsetMs: Int = 0
     private var cachedFpsScale: Double = 1.0
-    private var cachedTimeline: com.pointlessapps.filman.player.lektor.model.SubtitleTimeline? = null
+    private var cachedTimeline: com.pointlessapps.filman.player.lektor.model.SubtitleTimeline? =
+        null
 
     private fun getTimeline(state: PlayerState): com.pointlessapps.filman.player.lektor.model.SubtitleTimeline? {
         val raw = state.rawSubtitleContent ?: return null
@@ -45,7 +46,10 @@ internal class PlayerNextEpisodeDelegate(
         cachedRawContent = raw
         cachedOffsetMs = state.subtitleOffsetMs
         cachedFpsScale = state.subtitleFpsScale
-        val cues = com.pointlessapps.filman.player.lektor.parser.SrtParser.parse(raw, normalizePolish = false)
+        val cues = com.pointlessapps.filman.player.lektor.parser.SrtParser.parse(
+            raw,
+            normalizePolish = false,
+        )
         cachedTimeline = com.pointlessapps.filman.player.lektor.model.SubtitleTimeline(
             cues = cues,
             offsetMs = state.subtitleOffsetMs,
@@ -121,13 +125,18 @@ internal class PlayerNextEpisodeDelegate(
         val isSpokenDialogueActive = timeline?.hasSpokenDialogueAt(currentPosition) == true
 
         fun isPastThreshold(appearance: AppearanceModel?, isSecondary: Boolean): Boolean {
-            val effectiveThreshold = computeThreshold(appearance, duration, lastDialogueEndMs, isSecondary)
-                ?: return false
+            val effectiveThreshold =
+                computeThreshold(appearance, duration, lastDialogueEndMs, isSecondary)
+                    ?: return false
             return currentPosition >= effectiveThreshold
         }
 
-        val isInitialPhase = isPastThreshold(model.initialAppearanceModel, isSecondary = false) && !isSpokenDialogueActive
-        val isSecondaryPhase = isPastThreshold(model.appearanceModel, isSecondary = true) && !isSpokenDialogueActive
+        val isInitialPhase = isPastThreshold(
+            model.initialAppearanceModel,
+            isSecondary = false,
+        ) && !isSpokenDialogueActive
+        val isSecondaryPhase =
+            isPastThreshold(model.appearanceModel, isSecondary = true) && !isSpokenDialogueActive
         val activeModel = when {
             isSecondaryPhase -> model.appearanceModel
             isInitialPhase -> model.initialAppearanceModel
@@ -143,8 +152,10 @@ internal class PlayerNextEpisodeDelegate(
             is ShowInOverlay -> isVisible = areControlsVisible
             is ShowWithTimer -> {
                 isVisible = true
-                shouldRunTimer = autoPlayNextEpisode && !areControlsVisible && !currentState.isTimerCancelled
+                shouldRunTimer =
+                    autoPlayNextEpisode && !areControlsVisible && !currentState.isTimerCancelled
             }
+
             null -> isVisible = false
         }
 
@@ -182,8 +193,18 @@ internal class PlayerNextEpisodeDelegate(
         val lastDialogueEndMs = timeline?.lastDialogueEndMs(duration)
 
         val earliestButtonThreshold = listOfNotNull(
-            computeThreshold(nextEpisodeButtonModel.initialAppearanceModel, duration, lastDialogueEndMs, isSecondary = false),
-            computeThreshold(nextEpisodeButtonModel.appearanceModel, duration, lastDialogueEndMs, isSecondary = true),
+            computeThreshold(
+                nextEpisodeButtonModel.initialAppearanceModel,
+                duration,
+                lastDialogueEndMs,
+                isSecondary = false,
+            ),
+            computeThreshold(
+                nextEpisodeButtonModel.appearanceModel,
+                duration,
+                lastDialogueEndMs,
+                isSecondary = true,
+            ),
         ).minOrNull()
 
         val standardThreshold = if (duration > PlayerViewModel.PREFETCH_LEAD_TIME_MS * 2) {
@@ -193,7 +214,8 @@ internal class PlayerNextEpisodeDelegate(
         }
 
         val prefetchThreshold = if (earliestButtonThreshold != null) {
-            val beforeButton = earliestButtonThreshold - PlayerViewModel.MIN_PREFETCH_BEFORE_BUTTON_MS
+            val beforeButton =
+                earliestButtonThreshold - PlayerViewModel.MIN_PREFETCH_BEFORE_BUTTON_MS
             minOf(standardThreshold, beforeButton).coerceAtLeast(duration / 2)
         } else {
             standardThreshold
@@ -211,10 +233,21 @@ internal class PlayerNextEpisodeDelegate(
         prefetchJob?.cancel()
         prefetchJob = launchPrefetch(
             { t ->
-                runCatching { Log.w("PlayerViewModel", "Failed to prefetch next episode sources: $nextEpisodeUrl", t) }
+                runCatching {
+                    Log.w(
+                        "PlayerViewModel",
+                        "Failed to prefetch next episode sources: $nextEpisodeUrl",
+                        t,
+                    )
+                }
             },
         ) {
-            runCatching { Log.d("PlayerViewModel", "Prefetching next episode sources for $nextEpisodeUrl") }
+            runCatching {
+                Log.d(
+                    "PlayerViewModel",
+                    "Prefetching next episode sources for $nextEpisodeUrl",
+                )
+            }
             videoUrlResolver.prefetch(nextEpisodeUrl)
         }
     }

@@ -22,25 +22,40 @@ sealed interface TmdbFeed {
     data class TrendingTv(val window: TrendingWindow = TrendingWindow.WEEK) : TmdbFeed
 
     // Movies
-    @Serializable data object MoviesNowPlaying : TmdbFeed
-    @Serializable data object MoviesPopular : TmdbFeed
-    @Serializable data object MoviesTopRated : TmdbFeed
-    @Serializable data object MoviesUpcoming : TmdbFeed
-    @Serializable data object MoviesNewReleases : TmdbFeed
+    @Serializable
+    data object MoviesNowPlaying : TmdbFeed
+    @Serializable
+    data object MoviesPopular : TmdbFeed
+    @Serializable
+    data object MoviesTopRated : TmdbFeed
+    @Serializable
+    data object MoviesUpcoming : TmdbFeed
+    @Serializable
+    data object MoviesNewReleases : TmdbFeed
 
     // TV Shows
-    @Serializable data object TvOnTheAir : TmdbFeed
-    @Serializable data object TvAiringToday : TmdbFeed
-    @Serializable data object TvPopular : TmdbFeed
-    @Serializable data object TvTopRated : TmdbFeed
-    @Serializable data object TvNewReleases : TmdbFeed
+    @Serializable
+    data object TvOnTheAir : TmdbFeed
+    @Serializable
+    data object TvAiringToday : TmdbFeed
+    @Serializable
+    data object TvPopular : TmdbFeed
+    @Serializable
+    data object TvTopRated : TmdbFeed
+    @Serializable
+    data object TvNewReleases : TmdbFeed
 
     // For Kids
-    @Serializable data object KidsPopularMovies : TmdbFeed
-    @Serializable data object KidsTvShows : TmdbFeed
-    @Serializable data object KidsTopRatedFamily : TmdbFeed
-    @Serializable data object KidsDisneyPixar : TmdbFeed
-    @Serializable data object KidsDreamWorksGhibli : TmdbFeed
+    @Serializable
+    data object KidsPopularMovies : TmdbFeed
+    @Serializable
+    data object KidsTvShows : TmdbFeed
+    @Serializable
+    data object KidsTopRatedFamily : TmdbFeed
+    @Serializable
+    data object KidsDisneyPixar : TmdbFeed
+    @Serializable
+    data object KidsDreamWorksGhibli : TmdbFeed
 
     // Discover by genre
     @Serializable

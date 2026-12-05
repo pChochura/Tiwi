@@ -1,14 +1,15 @@
 package com.pointlessapps.filman
 
 import com.pointlessapps.filman.core.data.BuildConfig
-import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.api.StreamApiLinkSource
 import com.pointlessapps.filman.data.api.SubtitleRepository
+import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.api.VideoUrlResolver
 import com.pointlessapps.filman.data.api.YoutubeSearchService
 import com.pointlessapps.filman.data.api.createOkHttpClient
 import com.pointlessapps.filman.data.api.tmdb.TmdbApiClient
 import com.pointlessapps.filman.data.api.tmdb.TmdbLocaleProvider
+import com.pointlessapps.filman.data.device.RemoteDeviceManager
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.NewEpisodesManager
 import com.pointlessapps.filman.data.local.ProgressManager
@@ -18,7 +19,6 @@ import com.pointlessapps.filman.data.local.SettingsManager
 import com.pointlessapps.filman.data.local.TvShowSettingsManager
 import com.pointlessapps.filman.data.local.WatchlistManager
 import com.pointlessapps.filman.data.recommendation.RecommendationManager
-import com.pointlessapps.filman.data.device.RemoteDeviceManager
 import com.pointlessapps.filman.data.sync.SyncManager
 import com.pointlessapps.filman.data.sync.api.SyncApiClient
 import com.pointlessapps.filman.data.tv.TvRecommendationManager
@@ -56,7 +56,13 @@ private val networkModule = module {
             languageSupplier = { get<SettingsManager>().getEffectiveLanguage() },
         )
     }
-    single { SyncApiClient(get(), BuildConfig.STREAM_API_BASE_URL, apiKey = BuildConfig.STREAM_API_KEY) }
+    single {
+        SyncApiClient(
+            get(),
+            BuildConfig.STREAM_API_BASE_URL,
+            apiKey = BuildConfig.STREAM_API_KEY,
+        )
+    }
     single { SubtitleRepository(httpClient = get()) }
 }
 

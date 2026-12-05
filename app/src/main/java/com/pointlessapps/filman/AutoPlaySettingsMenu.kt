@@ -62,14 +62,18 @@ internal fun MutableList<TiwiOverlayMenuItem>.buildAutoPlaySettings(
     }
 
     val secondaryDelayOptions = listOf(0L, 2L, 5L, 10L, 15L, 20L, 30L, 45L, 60L)
-    val secondaryOffsetItems = secondaryDelayOptions.filter { it > initialAppearanceOffset }.map { offset ->
-        TiwiOverlayMenuItem.Option(
-            id = "secondary_offset_$offset",
-            label = TextValue.StringResource(R.string.common_next_episode_seconds_format, offset),
-            isSelected = secondaryAppearanceOffset == offset,
-            onClick = { onSecondaryAppearanceOffsetToggled(offset) },
-        )
-    }
+    val secondaryOffsetItems =
+        secondaryDelayOptions.filter { it > initialAppearanceOffset }.map { offset ->
+            TiwiOverlayMenuItem.Option(
+                id = "secondary_offset_$offset",
+                label = TextValue.StringResource(
+                    R.string.common_next_episode_seconds_format,
+                    offset,
+                ),
+                isSelected = secondaryAppearanceOffset == offset,
+                onClick = { onSecondaryAppearanceOffsetToggled(offset) },
+            )
+        }
 
     val secondaryTimerAmountItems = listOf(5L, 10L, 15L, 20L).map { amount ->
         TiwiOverlayMenuItem.Option(
@@ -100,7 +104,10 @@ internal fun MutableList<TiwiOverlayMenuItem>.buildAutoPlaySettings(
                 TiwiOverlayMenuItem.NestedMenu(
                     id = "initial_appearance_offset",
                     label = TextValue.StringResource(R.string.overlay_menu_next_episode_initial_offset),
-                    value = stringResource(R.string.common_next_episode_seconds_format, initialAppearanceOffset),
+                    value = stringResource(
+                        R.string.common_next_episode_seconds_format,
+                        initialAppearanceOffset,
+                    ),
                     items = initialOffsetItems,
                 ),
             )
@@ -141,7 +148,10 @@ internal fun MutableList<TiwiOverlayMenuItem>.buildAutoPlaySettings(
                     TiwiOverlayMenuItem.NestedMenu(
                         id = "secondary_timer_amount",
                         label = TextValue.StringResource(R.string.overlay_menu_next_episode_secondary_timer),
-                        value = stringResource(R.string.common_next_episode_seconds_format, secondaryTimerAmount),
+                        value = stringResource(
+                            R.string.common_next_episode_seconds_format,
+                            secondaryTimerAmount,
+                        ),
                         items = secondaryTimerAmountItems,
                     ),
                 )

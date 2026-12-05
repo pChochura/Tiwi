@@ -71,8 +71,8 @@ internal fun TiwiOverlayTitleBar(
         targetState = title to showBackButton,
         transitionSpec = {
             fadeIn() + slideInHorizontally { multiplier * it / 2 } togetherWith
-                fadeOut() + slideOutHorizontally { -multiplier * it / 2 } using
-                SizeTransform(clip = false)
+                    fadeOut() + slideOutHorizontally { -multiplier * it / 2 } using
+                    SizeTransform(clip = false)
         },
         contentAlignment = Alignment.Center,
     ) { (title, showBackButton) ->
@@ -151,7 +151,9 @@ internal fun TiwiOverlayButtonItem(
     ListItem(
         modifier = modifier.selectablePulse(shape = MaterialTheme.shapes.small),
         selected = false,
-        onClick = if (item.isLoading) { {} } else onClick,
+        onClick = if (item.isLoading) {
+            {}
+        } else onClick,
         headlineContent = {
             if (item.isLoading) {
                 Box(
@@ -280,7 +282,7 @@ internal fun TiwiOverlayReorderableOptionItem(
 
                             KeyEvent.KEYCODE_BACK,
                             KeyEvent.KEYCODE_ESCAPE,
-                            -> {
+                                -> {
                                 isReordering = false
                                 return@onPreviewKeyEvent true
                             }
@@ -324,7 +326,11 @@ internal fun TiwiOverlayReorderableOptionItem(
 
                 val btnModifier = Modifier
                     .then(if (isFirst) focusModifier else Modifier)
-                    .then(if (isLast) Modifier.focusProperties { right = FocusRequester.Cancel } else Modifier)
+                    .then(
+                        if (isLast) Modifier.focusProperties {
+                            right = FocusRequester.Cancel
+                        } else Modifier,
+                    )
                     .then(if (isLast) Modifier.padding(end = MaterialTheme.spacing.medium) else Modifier)
 
                 when (button) {

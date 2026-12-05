@@ -51,7 +51,8 @@ fun CollapsibleDescription(
                     focusedScale = 1f,
                     borderWidth = 1.dp,
                     borderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-                ).padding(MaterialTheme.spacing.small),
+                )
+                .padding(MaterialTheme.spacing.small),
         onClick = {
             val next = !showWholeDescription
             if (onExpandedChange != null) {

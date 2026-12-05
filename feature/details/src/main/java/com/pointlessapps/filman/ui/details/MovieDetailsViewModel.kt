@@ -129,7 +129,8 @@ class MovieDetailsViewModel(
                                 shared = it.shared.copy(overlayMenuData = null),
                             )
                         }
-                        val title = details.baseItem.titlePl.ifBlank { null } ?: details.baseItem.titleEn
+                        val title =
+                            details.baseItem.titlePl.ifBlank { null } ?: details.baseItem.titleEn
                         val description = details.baseItem.description
                         sendEffect(
                             NavigateToPlayer(
@@ -199,6 +200,7 @@ class MovieDetailsViewModel(
                     ),
                 )
             }
+
             is MovieDetailsEvent.WatchTrailer -> {
                 val details = currentState.mediaDetails?.baseItem
                 val title = details?.titlePl?.ifBlank { null } ?: details?.titleEn
@@ -212,6 +214,7 @@ class MovieDetailsViewModel(
                     ),
                 )
             }
+
             is MovieDetailsEvent.LoadMoreRecommendations -> loadMoreRecommendations()
         }
     }
@@ -349,7 +352,8 @@ class MovieDetailsViewModel(
             },
         ) {
             val nextPage = current.tmdbRecommendationsPage + 1
-            val pageResult = repository.getFeedPage(TmdbFeed.Recommendations(ref.parentRef), nextPage)
+            val pageResult =
+                repository.getFeedPage(TmdbFeed.Recommendations(ref.parentRef), nextPage)
 
             if (pageResult.movies.isNotEmpty()) {
                 updateState {

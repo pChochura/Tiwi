@@ -45,7 +45,10 @@ internal class StreamResponseDiskCache(private val directory: File) {
             val temporary = File.createTempFile("stream-", ".tmp", directory)
             try {
                 FileOutputStream(temporary).use {
-                    it.write(json.encodeToString(entry.copy(version = CACHE_VERSION)).toByteArray(Charsets.UTF_8))
+                    it.write(
+                        json.encodeToString(entry.copy(version = CACHE_VERSION))
+                            .toByteArray(Charsets.UTF_8),
+                    )
                     it.fd.sync()
                 }
                 check(temporary.renameTo(destination)) { "Could not replace stream cache entry" }
@@ -74,7 +77,8 @@ internal class StreamResponseDiskCache(private val directory: File) {
     }
 
     private fun fileFor(server: String, key: String): File {
-        val bytes = MessageDigest.getInstance("SHA-256").digest("$server\n$key".toByteArray(Charsets.UTF_8))
+        val bytes =
+            MessageDigest.getInstance("SHA-256").digest("$server\n$key".toByteArray(Charsets.UTF_8))
         val name = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
         return File(directory, "$name.json")
     }

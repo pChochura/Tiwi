@@ -1,9 +1,9 @@
 package com.pointlessapps.filman.data.api
 
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -47,14 +47,20 @@ class OpenSubtitlesHasherTest {
                 MockResponse()
                     .setResponseCode(206)
                     .setHeader("Content-Range", "bytes 0-${chunkSize - 1}/$totalSize")
-                    .setHeader("Content-Disposition", "attachment; filename=\"Test.Movie.2024.1080p.mkv\"")
-                    .setBody(okio.Buffer().write(ByteArray(chunkSize)))
+                    .setHeader(
+                        "Content-Disposition",
+                        "attachment; filename=\"Test.Movie.2024.1080p.mkv\"",
+                    )
+                    .setBody(okio.Buffer().write(ByteArray(chunkSize))),
             )
             server.enqueue(
                 MockResponse()
                     .setResponseCode(206)
-                    .setHeader("Content-Range", "bytes ${totalSize - chunkSize}-${totalSize - 1}/$totalSize")
-                    .setBody(okio.Buffer().write(ByteArray(chunkSize)))
+                    .setHeader(
+                        "Content-Range",
+                        "bytes ${totalSize - chunkSize}-${totalSize - 1}/$totalSize",
+                    )
+                    .setBody(okio.Buffer().write(ByteArray(chunkSize))),
             )
 
             val client = OkHttpClient()
@@ -64,7 +70,10 @@ class OpenSubtitlesHasherTest {
             assertNotNull(result)
             assertEquals(String.format("%016x", totalSize), result?.movieHash)
             assertEquals(totalSize, result?.fileSize)
-            assertEquals("attachment; filename=\"Test.Movie.2024.1080p.mkv\"", result?.contentDisposition)
+            assertEquals(
+                "attachment; filename=\"Test.Movie.2024.1080p.mkv\"",
+                result?.contentDisposition,
+            )
             assertEquals(2, server.requestCount)
         }
     }

@@ -134,7 +134,10 @@ fun Player(
                             lastRenderedCues = active
                             val cues = active.map { cue ->
                                 val text: CharSequence = if (cue.text.contains('<')) {
-                                    android.text.Html.fromHtml(cue.text, android.text.Html.FROM_HTML_MODE_LEGACY)
+                                    android.text.Html.fromHtml(
+                                        cue.text,
+                                        android.text.Html.FROM_HTML_MODE_LEGACY,
+                                    )
                                 } else {
                                     cue.text
                                 }
@@ -211,7 +214,10 @@ fun Player(
     val fontResolver = LocalFontFamilyResolver.current
     val fontFamily = MaterialTheme.typography.bodyLarge.fontFamily
     val typeface = remember(fontResolver, fontFamily) {
-        fontResolver.resolve(fontFamily = fontFamily, fontWeight = FontWeight.Bold).value as Typeface
+        fontResolver.resolve(
+            fontFamily = fontFamily,
+            fontWeight = FontWeight.Bold,
+        ).value as Typeface
     }
 
     LaunchedEffect(areSubtitlesVisible, mySubtitleViewRef) {
@@ -345,10 +351,14 @@ fun Player(
                                     }
                                 }
 
-                                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) =
+                                override fun onPlayWhenReadyChanged(
+                                    playWhenReady: Boolean,
+                                    reason: Int,
+                                ) =
                                     onIsPlayingChanged(playWhenReady)
 
-                                override fun onPlayerError(error: PlaybackException) = onPlayerError()
+                                override fun onPlayerError(error: PlaybackException) =
+                                    onPlayerError()
 
                                 override fun onVideoSizeChanged(videoSize: VideoSize) {
                                     requestLayout()
@@ -388,8 +398,9 @@ fun Player(
 
             val currentPlayer = view.player as? ExoPlayer
             val currentUri = currentPlayer?.currentMediaItem?.localConfiguration?.uri?.toString()
-            val currentSubtitles = currentPlayer?.currentMediaItem?.localConfiguration?.subtitleConfigurations
-                ?.map { it.uri.toString() } ?: emptyList()
+            val currentSubtitles =
+                currentPlayer?.currentMediaItem?.localConfiguration?.subtitleConfigurations
+                    ?.map { it.uri.toString() } ?: emptyList()
             val newSubtitles = subtitles.map { it.url }
             val headersChanged = appliedPlaybackHeaders != playbackHeaders
             dataSourceFactory.setDefaultRequestProperties(playbackHeaders)

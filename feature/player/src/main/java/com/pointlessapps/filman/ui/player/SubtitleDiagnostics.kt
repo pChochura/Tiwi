@@ -27,8 +27,8 @@ internal fun diagnoseSubtitle(content: String, durationMs: Long): SubtitleWarnin
         gap >= 10 * 60_000L
     }
     val endsEarly = durationMs >= 10 * 60_000L &&
-        lastEnd < durationMs * 0.7 &&
-        durationMs - lastEnd >= 10 * 60_000L
+            lastEnd < durationMs * 0.7 &&
+            durationMs - lastEnd >= 10 * 60_000L
     return if (cues.size < 10 || hasLongGap || endsEarly) SubtitleWarning.POSSIBLY_INCOMPLETE else null
 }
 
@@ -49,5 +49,5 @@ internal fun isLowQualityPolishSubtitle(content: String): Boolean {
         }
     }
     return letterCount >= MIN_LETTERS_FOR_DIACRITIC_CHECK &&
-        diacriticCount.toDouble() / letterCount.toDouble() < MIN_POLISH_DIACRITIC_RATIO
+            diacriticCount.toDouble() / letterCount.toDouble() < MIN_POLISH_DIACRITIC_RATIO
 }

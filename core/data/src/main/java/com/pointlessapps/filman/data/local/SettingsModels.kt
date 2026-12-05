@@ -67,23 +67,24 @@ fun SettingsManager.lektorPreferencesFlow(): Flow<LektorSettingsPreferences> {
     }
 }
 
-fun SettingsManager.nextEpisodePreferencesFlow(): Flow<NextEpisodeSettingsPreferences> = combine<Any, NextEpisodeSettingsPreferences>(
-    autoPlayNextFlow,
-    initialAppearanceTypeFlow,
-    initialAppearanceOffsetFlow,
-    secondaryAppearanceTypeFlow,
-    secondaryAppearanceOffsetFlow,
-    secondaryTimerAmountFlow,
-) { values ->
-    NextEpisodeSettingsPreferences(
-        autoPlayNext = values[0] as Boolean,
-        initialType = values[1] as NextEpisodeAppearance,
-        initialOffsetSec = values[2] as Long,
-        secondaryType = values[3] as NextEpisodeAppearance,
-        secondaryOffsetSec = values[4] as Long,
-        secondaryTimerSec = values[5] as Long,
-    )
-}
+fun SettingsManager.nextEpisodePreferencesFlow(): Flow<NextEpisodeSettingsPreferences> =
+    combine<Any, NextEpisodeSettingsPreferences>(
+        autoPlayNextFlow,
+        initialAppearanceTypeFlow,
+        initialAppearanceOffsetFlow,
+        secondaryAppearanceTypeFlow,
+        secondaryAppearanceOffsetFlow,
+        secondaryTimerAmountFlow,
+    ) { values ->
+        NextEpisodeSettingsPreferences(
+            autoPlayNext = values[0] as Boolean,
+            initialType = values[1] as NextEpisodeAppearance,
+            initialOffsetSec = values[2] as Long,
+            secondaryType = values[3] as NextEpisodeAppearance,
+            secondaryOffsetSec = values[4] as Long,
+            secondaryTimerSec = values[5] as Long,
+        )
+    }
 
 fun SettingsManager.screensaverPreferencesFlow(): Flow<ScreensaverSettingsPreferences> = combine(
     isScreensaverEnabled,

@@ -29,12 +29,12 @@ import androidx.compose.ui.input.key.type
 fun Modifier.suppressKeyRepeat(): Modifier =
     this.onKeyEvent { event ->
         event.type == KeyEventType.KeyDown &&
-            event.nativeKeyEvent.repeatCount > 0 &&
-            (
-                event.key == Key.DirectionCenter ||
-                    event.key == Key.Enter ||
-                    event.key == Key.NumPadEnter
-            )
+                event.nativeKeyEvent.repeatCount > 0 &&
+                (
+                        event.key == Key.DirectionCenter ||
+                                event.key == Key.Enter ||
+                                event.key == Key.NumPadEnter
+                        )
         // Consume the repeated key-down event so the platform click
         // dispatcher never sees it and onClick is not called again.
     }
@@ -51,8 +51,8 @@ fun Modifier.suppressInitialKeyUp(): Modifier {
     return this.onPreviewKeyEvent { event ->
         val isActionKey =
             event.key == Key.DirectionCenter ||
-                event.key == Key.Enter ||
-                event.key == Key.NumPadEnter
+                    event.key == Key.Enter ||
+                    event.key == Key.NumPadEnter
 
         if (isActionKey) {
             if (event.type == KeyEventType.KeyDown) {

@@ -13,7 +13,8 @@ internal fun DetailedMedia.collectEpisodesUpTo(
 
     return buildList {
         for ((sIndex, season) in seasons.withIndex()) {
-            val firstEpRef = season.episodes.firstOrNull()?.let { MediaRef.parse(it.url, isTvShowHint = true) }
+            val firstEpRef =
+                season.episodes.firstOrNull()?.let { MediaRef.parse(it.url, isTvShowHint = true) }
             val seasonNum = firstEpRef?.season ?: (sIndex + 1)
             if (seasonNum > currentSeason) continue
 

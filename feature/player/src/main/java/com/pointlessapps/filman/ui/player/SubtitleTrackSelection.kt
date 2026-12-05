@@ -14,7 +14,10 @@ internal fun subtitleTrackOverride(
         if (group.type != C.TRACK_TYPE_TEXT) continue
         for (index in 0 until group.length) {
             val format = group.getTrackFormat(index)
-            if (format.id == subtitleUrl) return TrackSelectionOverride(group.mediaTrackGroup, index)
+            if (format.id == subtitleUrl) return TrackSelectionOverride(
+                group.mediaTrackGroup,
+                index,
+            )
             if (languageFallback == null && language != null && format.language == language) {
                 languageFallback = TrackSelectionOverride(group.mediaTrackGroup, index)
             }

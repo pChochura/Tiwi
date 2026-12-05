@@ -43,9 +43,9 @@ class SubtitleRepository(
         val lang = sub.language.lowercase()
         val label = sub.label.lowercase()
         return lang == "pl" || lang == "pol" || lang.contains("pol") ||
-            label.contains("polsk") || label.contains("polish") ||
-            label == "pl" || label.startsWith("pl ") || label.startsWith("pl-") ||
-            label.endsWith("(pl)") || label.endsWith("pl")
+                label.contains("polsk") || label.contains("polish") ||
+                label == "pl" || label.startsWith("pl ") || label.startsWith("pl-") ||
+                label.endsWith("(pl)") || label.endsWith("pl")
     }
 
     fun findMatchingSubtitle(
@@ -60,7 +60,7 @@ class SubtitleRepository(
         if (!lang.isNullOrBlank() && !label.isNullOrBlank()) {
             val match = subtitles.find {
                 it.language.equals(lang, ignoreCase = true) &&
-                    it.label.equals(label, ignoreCase = true)
+                        it.label.equals(label, ignoreCase = true)
             }
             if (match != null) return match.url
         }
@@ -150,7 +150,8 @@ class SubtitleRepository(
 
         val openSubs = openSubsDeferred.await()
         val wyzieSubs = rankWyziePolishCandidates(
-            candidates = wyzieSubsDeferred.await().filter { it.language.equals(language, ignoreCase = true) },
+            candidates = wyzieSubsDeferred.await()
+                .filter { it.language.equals(language, ignoreCase = true) },
             videoFileName = videoFileName,
         )
 
@@ -239,11 +240,17 @@ class SubtitleRepository(
             onError = ::recordFailure,
         )
 
-        val rankedCandidates = if (!preferredGroup.isNullOrBlank() || !preferredSource.isNullOrBlank()) {
-            rankOpenSubtitleCandidates(candidates, videoFileName, preferredGroup, preferredSource)
-        } else {
-            candidates
-        }
+        val rankedCandidates =
+            if (!preferredGroup.isNullOrBlank() || !preferredSource.isNullOrBlank()) {
+                rankOpenSubtitleCandidates(
+                    candidates,
+                    videoFileName,
+                    preferredGroup,
+                    preferredSource,
+                )
+            } else {
+                candidates
+            }
 
         val primaryCandidate = rankedCandidates.firstOrNull()
         val found = if (primaryCandidate != null) {
@@ -300,7 +307,8 @@ class SubtitleRepository(
             filename = filename,
         )
         val targetGroup = extractReleaseGroup(currentTargetSubtitleLabel.orEmpty())
-        val cacheKey = "${detailedMedia.tmdbId ?: 0}_${season ?: 0}_${episode ?: 0}_${videoFileName ?: title}_${targetGroup.orEmpty()}"
+        val cacheKey =
+            "${detailedMedia.tmdbId ?: 0}_${season ?: 0}_${episode ?: 0}_${videoFileName ?: title}_${targetGroup.orEmpty()}"
         val cached = referenceSubtitleCache[cacheKey]
         if (cached != null) return@withContext cached
 
@@ -324,7 +332,8 @@ class SubtitleRepository(
             probe?.finalUrl ?: videoUrl,
         ).name
 
-        val videoCut = VideoSignatureExtractor.cleanFilename(videoFileName.orEmpty()).lowercase().let { detectCutEdition(it) }
+        val videoCut = VideoSignatureExtractor.cleanFilename(videoFileName.orEmpty()).lowercase()
+            .let { detectCutEdition(it) }
         val filtered = enCandidates.filter { candidate ->
             if (candidate.foreignPartsOnly) return@filter false
             val candNames = listOfNotNull(candidate.release, candidate.fileName)
@@ -342,7 +351,9 @@ class SubtitleRepository(
         )
 
         for (candidate in ranked.take(3)) {
-            val download = runCatching { openSubtitlesClient.download(candidate.fileId) }.getOrNull() ?: continue
+            val download =
+                runCatching { openSubtitlesClient.download(candidate.fileId) }.getOrNull()
+                    ?: continue
             val srtUrl = subtitleUrlWithFormat(
                 download.link,
                 download.fileName.substringAfterLast('.', "srt"),
@@ -520,6 +531,7 @@ class SubtitleRepository(
                 )
                 link to "${candidate.provider} (${candidate.language}) ${candidate.name}".trim()
             }
+
             directUrl != null -> directUrl to "${candidate.provider} (${candidate.name})".trim()
             else -> return null
         }
@@ -557,7 +569,12 @@ class SubtitleRepository(
             if (!isDownloaded) {
                 videoHeaders.forEach { (k, v) -> requestBuilder.header(k, v) }
             }
-            if (isDownloaded || videoHeaders.none { it.key.equals("User-Agent", ignoreCase = true) }) {
+            if (isDownloaded || videoHeaders.none {
+                    it.key.equals(
+                        "User-Agent",
+                        ignoreCase = true,
+                    )
+                }) {
                 requestBuilder.header("User-Agent", DEFAULT_SUBTITLE_USER_AGENT)
             }
             val subClient = if (isDownloaded) {
@@ -601,12 +618,18 @@ class SubtitleRepository(
             OpenSubtitlesHasher.probeVideo(videoUrl, videoHeaders)
         } else {
             val hash = openSubtitlesHasher.computeHash(videoUrl, videoHeaders)
-            VideoProbeResult(movieHash = hash, fileSize = null, finalUrl = null, contentDisposition = null)
+            VideoProbeResult(
+                movieHash = hash,
+                fileSize = null,
+                finalUrl = null,
+                contentDisposition = null,
+            )
         }
     }
 
     private companion object {
-        const val DEFAULT_SUBTITLE_USER_AGENT = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36"
+        const val DEFAULT_SUBTITLE_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36"
     }
 }
 

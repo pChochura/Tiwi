@@ -134,9 +134,24 @@ class ContentClassificationTest {
 
     @Test
     fun `isOriginallyPolish identifies Polish titles by TMDB data and sources`() {
-        org.junit.Assert.assertTrue(isOriginallyPolish(originalLanguage = "pl", countries = emptyList()))
-        org.junit.Assert.assertTrue(isOriginallyPolish(originalLanguage = "en", countries = listOf("PL")))
-        org.junit.Assert.assertTrue(isOriginallyPolish(originalLanguage = null, countries = listOf("Polska")))
+        org.junit.Assert.assertTrue(
+            isOriginallyPolish(
+                originalLanguage = "pl",
+                countries = emptyList(),
+            ),
+        )
+        org.junit.Assert.assertTrue(
+            isOriginallyPolish(
+                originalLanguage = "en",
+                countries = listOf("PL"),
+            ),
+        )
+        org.junit.Assert.assertTrue(
+            isOriginallyPolish(
+                originalLanguage = null,
+                countries = listOf("Polska"),
+            ),
+        )
         org.junit.Assert.assertTrue(
             isOriginallyPolish(
                 originalLanguage = null,
@@ -157,15 +172,50 @@ class ContentClassificationTest {
     @Test
     fun `hasPolishSpokenAudio correctly differentiates Polish dialogue from foreign tracks`() {
         // Polish production with native audio
-        org.junit.Assert.assertTrue(hasPolishSpokenAudio(isPolishProduction = true, sourceVersion = "PL"))
-        org.junit.Assert.assertTrue(hasPolishSpokenAudio(isPolishProduction = true, sourceVersion = "Oryginal"))
-        org.junit.Assert.assertFalse(hasPolishSpokenAudio(isPolishProduction = true, sourceVersion = "ENG Dub"))
+        org.junit.Assert.assertTrue(
+            hasPolishSpokenAudio(
+                isPolishProduction = true,
+                sourceVersion = "PL",
+            ),
+        )
+        org.junit.Assert.assertTrue(
+            hasPolishSpokenAudio(
+                isPolishProduction = true,
+                sourceVersion = "Oryginal",
+            ),
+        )
+        org.junit.Assert.assertFalse(
+            hasPolishSpokenAudio(
+                isPolishProduction = true,
+                sourceVersion = "ENG Dub",
+            ),
+        )
 
         // Foreign production with dubbed or lektor audio
-        org.junit.Assert.assertTrue(hasPolishSpokenAudio(isPolishProduction = false, sourceVersion = "Lektor PL"))
-        org.junit.Assert.assertTrue(hasPolishSpokenAudio(isPolishProduction = false, sourceVersion = "Dubbing"))
-        org.junit.Assert.assertFalse(hasPolishSpokenAudio(isPolishProduction = false, sourceVersion = "Napisy"))
-        org.junit.Assert.assertFalse(hasPolishSpokenAudio(isPolishProduction = false, sourceVersion = ""))
+        org.junit.Assert.assertTrue(
+            hasPolishSpokenAudio(
+                isPolishProduction = false,
+                sourceVersion = "Lektor PL",
+            ),
+        )
+        org.junit.Assert.assertTrue(
+            hasPolishSpokenAudio(
+                isPolishProduction = false,
+                sourceVersion = "Dubbing",
+            ),
+        )
+        org.junit.Assert.assertFalse(
+            hasPolishSpokenAudio(
+                isPolishProduction = false,
+                sourceVersion = "Napisy",
+            ),
+        )
+        org.junit.Assert.assertFalse(
+            hasPolishSpokenAudio(
+                isPolishProduction = false,
+                sourceVersion = "",
+            ),
+        )
     }
 
     @Test

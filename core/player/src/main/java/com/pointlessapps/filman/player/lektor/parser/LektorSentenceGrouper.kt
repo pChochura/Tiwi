@@ -103,8 +103,8 @@ internal object LektorSentenceGrouper {
                 .startsWithAny("-", "–", "—", "•")
             val currentText = acc.text.toString()
             val hasPairedEllipsis = acc.first != null &&
-                endsWithEllipsis(currentText) &&
-                startsWithEllipsis(normalizedText)
+                    endsWithEllipsis(currentText) &&
+                    startsWithEllipsis(normalizedText)
 
             val canJoin = canAppendToAccumulator(
                 acc = acc,
@@ -117,7 +117,13 @@ internal object LektorSentenceGrouper {
                 isNeural = isNeural,
             )
             if (canJoin) {
-                appendJoinedCue(acc.text, normalizedText, cue.startMs - acc.endMs, hasPairedEllipsis, isNeural)
+                appendJoinedCue(
+                    acc.text,
+                    normalizedText,
+                    cue.startMs - acc.endMs,
+                    hasPairedEllipsis,
+                    isNeural,
+                )
                 acc.endMs = maxOf(acc.endMs, cue.endMs)
                 acc.count++
             } else {
@@ -180,8 +186,8 @@ internal object LektorSentenceGrouper {
 
         val gapMs = cue.startMs - endMs
         val hesitationBreak = isNeural &&
-            !hasPairedEllipsis &&
-            isEllipsisHesitationBreak(currentText, nextText, gapMs)
+                !hasPairedEllipsis &&
+                isEllipsisHesitationBreak(currentText, nextText, gapMs)
         val currentEnded = endsSentence(currentText) || hesitationBreak
 
         if (currentEnded) {
@@ -195,7 +201,11 @@ internal object LektorSentenceGrouper {
         return currentText.length + 1 + nextText.length <= MAX_TEXT_LENGTH
     }
 
-    private fun isEllipsisHesitationBreak(currentText: String, nextText: String, gapMs: Long): Boolean {
+    private fun isEllipsisHesitationBreak(
+        currentText: String,
+        nextText: String,
+        gapMs: Long,
+    ): Boolean {
         if (gapMs <= HESITATION_BREAK_MIN_GAP_MS) return false
         return endsWithEllipsis(currentText) && startsWithUppercase(nextText)
     }
@@ -279,7 +289,8 @@ internal object LektorSentenceGrouper {
     }
 
     private fun startsWithUppercase(text: String): Boolean {
-        val ch = text.trimStart().trimStart { it in openingPunctuation }.trimStart().firstOrNull() ?: return false
+        val ch = text.trimStart().trimStart { it in openingPunctuation }.trimStart().firstOrNull()
+            ?: return false
         return ch.isUpperCase()
     }
 

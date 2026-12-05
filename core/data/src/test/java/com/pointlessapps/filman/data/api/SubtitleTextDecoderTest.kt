@@ -24,10 +24,12 @@ class SubtitleTextDecoderTest {
 
     @Test
     fun `decodes UTF-16LE and UTF-16BE BOMs`() {
-        val leBytes = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + polishSample.toByteArray(Charsets.UTF_16LE)
+        val leBytes =
+            byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + polishSample.toByteArray(Charsets.UTF_16LE)
         assertEquals(polishSample, SubtitleTextDecoder.decode(leBytes))
 
-        val beBytes = byteArrayOf(0xFE.toByte(), 0xFF.toByte()) + polishSample.toByteArray(Charsets.UTF_16BE)
+        val beBytes =
+            byteArrayOf(0xFE.toByte(), 0xFF.toByte()) + polishSample.toByteArray(Charsets.UTF_16BE)
         assertEquals(polishSample, SubtitleTextDecoder.decode(beBytes))
     }
 

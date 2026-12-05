@@ -245,12 +245,16 @@ private fun buildModelManagementItems(
             add(
                 TiwiOverlayMenuItem.Button(
                     id = "lektor_model_downloading",
-                    label = TextValue.StringResource(R.string.player_lektor_model_downloading, listOf(percent)),
+                    label = TextValue.StringResource(
+                        R.string.player_lektor_model_downloading,
+                        listOf(percent),
+                    ),
                     value = "$percent%",
                     onClick = {},
                 ),
             )
         }
+
         isExtracting -> {
             add(
                 TiwiOverlayMenuItem.Button(
@@ -261,6 +265,7 @@ private fun buildModelManagementItems(
                 ),
             )
         }
+
         isDownloaded -> {
             add(
                 TiwiOverlayMenuItem.Button(
@@ -281,6 +286,7 @@ private fun buildModelManagementItems(
                 ),
             )
         }
+
         else -> {
             add(
                 TiwiOverlayMenuItem.Button(

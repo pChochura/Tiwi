@@ -56,9 +56,10 @@ class PlaybackOkHttpClientTest {
                     "User-Agent" to "Mozilla/5.0",
                 )
             }
-            client.newCall(Request.Builder().url(server.url("/master.m3u8")).build()).execute().use { response ->
-                assertEquals(200, response.code)
-            }
+            client.newCall(Request.Builder().url(server.url("/master.m3u8")).build()).execute()
+                .use { response ->
+                    assertEquals(200, response.code)
+                }
             val first = server.takeRequest()
             val second = server.takeRequest()
             assertEquals("https://bysesukior.com/", first.getHeader("Referer"))

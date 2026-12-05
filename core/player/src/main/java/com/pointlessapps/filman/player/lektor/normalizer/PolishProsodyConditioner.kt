@@ -45,8 +45,8 @@ internal object PolishProsodyConditioner {
     )
     private val ROMAN_AFTER_MASC_REGAL_REGEX = Regex(
         "\\b(Jan\\s+Paweł|Henryk|Ludwik|Karol|Filip|Aleksander|Mikołaj|Zygmunt|Władysław|" +
-            "Bolesław|Kazimierz|Stanisław|August|Piotr|Fryderyk|Ryszard|Edward|Jerzy|Wilhelm|" +
-            "Napoleon|Benedykt|Król|Papież|Cesarz|Car|Książę)\\s+([IVX]+)\\b",
+                "Bolesław|Kazimierz|Stanisław|August|Piotr|Fryderyk|Ryszard|Edward|Jerzy|Wilhelm|" +
+                "Napoleon|Benedykt|Król|Papież|Cesarz|Car|Książę)\\s+([IVX]+)\\b",
     )
     private val ROMAN_AFTER_FEM_REGAL_REGEX = Regex(
         "\\b(Elżbieta|Katarzyna|Królowa)\\s+([IVX]+)\\b",
@@ -65,7 +65,7 @@ internal object PolishProsodyConditioner {
 
     private val SUBORDINATE_COMMA_REGEX = Regex(
         "(\\p{L}+)[ \\t]+(że|żeby|ponieważ|gdyż|chociaż|" +
-            "który|która|które|którego|której|którym|których|którą|którzy)\\b",
+                "który|która|które|którego|której|którym|których|którą|którzy)\\b",
         RegexOption.IGNORE_CASE,
     )
     private val NO_COMMA_BEFORE_SUBORDINATE = setOf(
@@ -133,9 +133,9 @@ internal object PolishProsodyConditioner {
         val nonBlankEntries = rawLines.mapNotNull { raw ->
             val trimmedStart = raw.trimStart()
             val hasDash = trimmedStart.startsWith("-") ||
-                trimmedStart.startsWith("—") ||
-                trimmedStart.startsWith("–") ||
-                trimmedStart.startsWith("•")
+                    trimmedStart.startsWith("—") ||
+                    trimmedStart.startsWith("–") ||
+                    trimmedStart.startsWith("•")
             val body = raw.trimStart('-', '—', '–', '•', ' ').trim()
             if (body.isEmpty()) null else hasDash to body
         }

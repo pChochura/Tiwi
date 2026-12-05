@@ -40,10 +40,10 @@ class MainViewModelTest {
             every { preferredQualityFlow } returns MutableStateFlow(SettingsConstants.Quality.AUTO)
             every { autoPlayNextFlow } returns MutableStateFlow(true)
             every { initialAppearanceTypeFlow } returns
-                MutableStateFlow(SettingsConstants.NextEpisodeAppearance.SHOW_IN_OVERLAY)
+                    MutableStateFlow(SettingsConstants.NextEpisodeAppearance.SHOW_IN_OVERLAY)
             every { initialAppearanceOffsetFlow } returns MutableStateFlow(2L)
             every { secondaryAppearanceTypeFlow } returns
-                MutableStateFlow(SettingsConstants.NextEpisodeAppearance.SHOW_WITH_TIMER)
+                    MutableStateFlow(SettingsConstants.NextEpisodeAppearance.SHOW_WITH_TIMER)
             every { secondaryAppearanceOffsetFlow } returns MutableStateFlow(15L)
             every { secondaryTimerAmountFlow } returns MutableStateFlow(10L)
             every { isScreensaverEnabled } returns MutableStateFlow(true)
@@ -88,12 +88,22 @@ class MainViewModelTest {
         viewModel.handleNavigateTo(Route.Home)
         assertEquals(listOf(Route.Home), viewModel.backStack.toList())
 
-        viewModel.handleNavigateTo(Route.Login(returnRoute = Route.Movies, replaceCurrentRoute = false))
+        viewModel.handleNavigateTo(
+            Route.Login(
+                returnRoute = Route.Movies,
+                replaceCurrentRoute = false,
+            ),
+        )
         val sizeAfterFirstLogin = viewModel.backStack.size
         assertTrue(viewModel.backStack.last() is Route.Login)
 
         // Second concurrent Route.Login emission (e.g. from parallel API failures) must be ignored
-        viewModel.handleNavigateTo(Route.Login(returnRoute = Route.Home, replaceCurrentRoute = true))
+        viewModel.handleNavigateTo(
+            Route.Login(
+                returnRoute = Route.Home,
+                replaceCurrentRoute = true,
+            ),
+        )
         assertEquals(sizeAfterFirstLogin, viewModel.backStack.size)
         assertEquals(Route.Movies, (viewModel.backStack.last() as Route.Login).returnRoute)
     }

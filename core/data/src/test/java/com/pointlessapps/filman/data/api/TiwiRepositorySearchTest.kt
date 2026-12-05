@@ -24,7 +24,7 @@ class TiwiRepositorySearchTest {
             MediaSummary(5, "Blank", "", posterPath = "  ", mediaType = "MOVIE"),
         )
         coEvery { tmdb.search(query = "query", page = 1) } returns
-            PaginatedResponse(1, results, 1, results.size)
+                PaginatedResponse(1, results, 1, results.size)
 
         val search = repository.searchMovies("query").toList().single()
 

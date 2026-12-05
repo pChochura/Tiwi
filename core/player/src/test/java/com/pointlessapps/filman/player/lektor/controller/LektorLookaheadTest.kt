@@ -34,8 +34,24 @@ class LektorLookaheadTest {
     @Test
     fun `paused playback prepares the current cue before later cues`() {
         val cues = listOf(cue(1, 5_000), cue(2, 20_000))
-        assertEquals(1, LektorLookahead.nextCue(cues, 5_000, 1_000.0, prioritizeCurrent = true) { false }?.index)
-        assertEquals(2, LektorLookahead.nextCue(cues, 5_000, 1_000.0, prioritizeCurrent = true) { it == 1 }?.index)
+        assertEquals(
+            1,
+            LektorLookahead.nextCue(
+                cues,
+                5_000,
+                1_000.0,
+                prioritizeCurrent = true,
+            ) { false }?.index,
+        )
+        assertEquals(
+            2,
+            LektorLookahead.nextCue(
+                cues,
+                5_000,
+                1_000.0,
+                prioritizeCurrent = true,
+            ) { it == 1 }?.index,
+        )
     }
 
     @Test
@@ -54,7 +70,8 @@ class LektorLookaheadTest {
         var playable = 0
 
         repeat(5) {
-            val selected = requireNotNull(LektorLookahead.nextCue(cues, positionMs, 750.0) { it in cached })
+            val selected =
+                requireNotNull(LektorLookahead.nextCue(cues, positionMs, 750.0) { it in cached })
             positionMs += 15_000L
             if (positionMs <= selected.startMs) playable++
             cached.add(selected.index)

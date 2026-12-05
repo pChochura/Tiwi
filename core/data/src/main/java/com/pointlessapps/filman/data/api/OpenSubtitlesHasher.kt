@@ -70,7 +70,8 @@ object OpenSubtitlesHasher : VideoHasher {
                 if (contentRange != null) {
                     val slashIdx = contentRange.lastIndexOf('/')
                     if (slashIdx != -1) {
-                        totalLength = contentRange.substring(slashIdx + 1).trim().toLongOrNull() ?: -1L
+                        totalLength =
+                            contentRange.substring(slashIdx + 1).trim().toLongOrNull() ?: -1L
                     }
                 }
                 headBytes = response.body.bytes()

@@ -116,7 +116,8 @@ class SyncManager(
                 val pulledProgress = pullResponse.progress.mapNotNull { p ->
                     val ref = p.resolveMediaRef() ?: return@mapNotNull null
                     val canonicalUrl = ref.canonicalKey
-                    val canonicalParent = if (ref.isTvShow) ref.parentRef.canonicalKey else canonicalUrl
+                    val canonicalParent =
+                        if (ref.isTvShow) ref.parentRef.canonicalKey else canonicalUrl
                     if (p.isWatched) {
                         ProgressItem.Watched(
                             url = canonicalUrl,
@@ -153,18 +154,19 @@ class SyncManager(
 
             // 3. Merge pulled watchlist
             if (pullResponse.watchlist.isNotEmpty()) {
-                val activeItems = pullResponse.watchlist.filterNot { it.isDeleted }.mapNotNull { entry ->
-                    val ref = entry.resolveMediaRef() ?: return@mapNotNull null
-                    MovieItem(
-                        url = ref.canonicalKey,
-                        titlePl = entry.titlePl,
-                        posterUrl = entry.posterUrl,
-                        backgroundUrl = entry.backgroundUrl,
-                        isTvShow = ref.isTvShow,
-                        year = entry.year,
-                        detailsRequest = DetailsRequest.Url(ref.canonicalKey, ref.isTvShow),
-                    )
-                }
+                val activeItems =
+                    pullResponse.watchlist.filterNot { it.isDeleted }.mapNotNull { entry ->
+                        val ref = entry.resolveMediaRef() ?: return@mapNotNull null
+                        MovieItem(
+                            url = ref.canonicalKey,
+                            titlePl = entry.titlePl,
+                            posterUrl = entry.posterUrl,
+                            backgroundUrl = entry.backgroundUrl,
+                            isTvShow = ref.isTvShow,
+                            year = entry.year,
+                            detailsRequest = DetailsRequest.Url(ref.canonicalKey, ref.isTvShow),
+                        )
+                    }
                 val deletedUrls = pullResponse.watchlist
                     .filter { it.isDeleted }
                     .mapNotNull { it.resolveMediaRef()?.canonicalKey }
@@ -174,18 +176,19 @@ class SyncManager(
 
             // 4. Merge pulled favorites
             if (pullResponse.favorites.isNotEmpty()) {
-                val activeItems = pullResponse.favorites.filterNot { it.isDeleted }.mapNotNull { entry ->
-                    val ref = entry.resolveMediaRef() ?: return@mapNotNull null
-                    MovieItem(
-                        url = ref.canonicalKey,
-                        titlePl = entry.titlePl,
-                        posterUrl = entry.posterUrl,
-                        backgroundUrl = entry.backgroundUrl,
-                        isTvShow = ref.isTvShow,
-                        year = entry.year,
-                        detailsRequest = DetailsRequest.Url(ref.canonicalKey, ref.isTvShow),
-                    )
-                }
+                val activeItems =
+                    pullResponse.favorites.filterNot { it.isDeleted }.mapNotNull { entry ->
+                        val ref = entry.resolveMediaRef() ?: return@mapNotNull null
+                        MovieItem(
+                            url = ref.canonicalKey,
+                            titlePl = entry.titlePl,
+                            posterUrl = entry.posterUrl,
+                            backgroundUrl = entry.backgroundUrl,
+                            isTvShow = ref.isTvShow,
+                            year = entry.year,
+                            detailsRequest = DetailsRequest.Url(ref.canonicalKey, ref.isTvShow),
+                        )
+                    }
                 val deletedUrls = pullResponse.favorites
                     .filter { it.isDeleted }
                     .mapNotNull { it.resolveMediaRef()?.canonicalKey }
@@ -227,7 +230,8 @@ class SyncManager(
             }
 
             val activeWatchlistEntries = watchlistManager.watchlistFlow.value.mapNotNull { movie ->
-                val ref = MediaRef.parse(movie.url, movie.isTvShow)?.parentRef ?: return@mapNotNull null
+                val ref =
+                    MediaRef.parse(movie.url, movie.isTvShow)?.parentRef ?: return@mapNotNull null
                 SyncMediaEntry(
                     url = ref.canonicalKey,
                     type = ref.type,
@@ -255,7 +259,8 @@ class SyncManager(
             val localWatchlistEntries = activeWatchlistEntries + tombstoneWatchlistEntries
 
             val activeFavoritesEntries = favoritesManager.favoritesFlow.value.mapNotNull { movie ->
-                val ref = MediaRef.parse(movie.url, movie.isTvShow)?.parentRef ?: return@mapNotNull null
+                val ref =
+                    MediaRef.parse(movie.url, movie.isTvShow)?.parentRef ?: return@mapNotNull null
                 SyncMediaEntry(
                     url = ref.canonicalKey,
                     type = ref.type,

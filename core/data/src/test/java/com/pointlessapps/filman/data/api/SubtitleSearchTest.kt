@@ -30,15 +30,20 @@ class SubtitleSearchTest {
     @Test
     fun `OpenSubtitles uses movie ID and downloads result`() = runBlocking {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody(
-                """{"data":[{"id":"1","attributes":{"subtitle_id":"1","language":"pl","files":[{"file_id":42,"file_name":"test.srt"}]}}]}""",
-            ))
+            server.enqueue(
+                MockResponse().setBody(
+                    """{"data":[{"id":"1","attributes":{"subtitle_id":"1","language":"pl","files":[{"file_id":42,"file_name":"test.srt"}]}}]}""",
+                ),
+            )
             server.enqueue(MockResponse().setBody("""{"link":"https://example.com/sub.srt","file_name":"test.srt"}"""))
             val client = OpenSubtitlesClient(clientFor(server))
 
             val candidates = client.search("Title", "pl", tmdbId = 123)
             assertEquals(42, candidates.single().fileId)
-            assertEquals("https://example.com/sub.srt", client.download(candidates.single().fileId).link)
+            assertEquals(
+                "https://example.com/sub.srt",
+                client.download(candidates.single().fileId).link,
+            )
             val search = server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!
             assertEquals("123", search.queryParameter("tmdb_id"))
             assertEquals("pl", search.queryParameter("languages"))
@@ -80,49 +85,67 @@ class SubtitleSearchTest {
     }
 
     @Test
-    fun `search ranks full matching releases before popular or forced tracks without downloading`() = runBlocking {
-        MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody(
-                """{"data":[
+    fun `search ranks full matching releases before popular or forced tracks without downloading`() =
+        runBlocking {
+            MockWebServer().use { server ->
+                server.enqueue(
+                    MockResponse().setBody(
+                        """{"data":[
                     {"id":"1","attributes":{"subtitle_id":"1","language":"en","foreign_parts_only":true,"download_count":9999,"files":[{"file_id":1,"file_name":"forced.srt"}]}},
                     {"id":"2","attributes":{"subtitle_id":"2","language":"en","download_count":1000,"files":[{"file_id":2,"file_name":"other.srt"}]}},
                     {"id":"3","attributes":{"subtitle_id":"3","language":"en","release":"Movie.2024.1080p.WEB-DL","download_count":2,"hearing_impaired":true,"files":[{"file_id":3,"file_name":"Movie.2024.1080p.WEB-DL.srt"}]}}
                 ]}""",
-            ))
-            val results = OpenSubtitlesClient(clientFor(server))
-                .search("Movie", "en", tmdbId = 123, videoFileName = "Movie.2024.1080p.WEB-DL.mkv")
-            assertEquals(listOf(3, 2, 1), results.map { it.fileId })
-            assertEquals(true, results.first().hearingImpaired)
-            assertEquals(1, server.requestCount)
+                    ),
+                )
+                val results = OpenSubtitlesClient(clientFor(server))
+                    .search(
+                        "Movie",
+                        "en",
+                        tmdbId = 123,
+                        videoFileName = "Movie.2024.1080p.WEB-DL.mkv",
+                    )
+                assertEquals(listOf(3, 2, 1), results.map { it.fileId })
+                assertEquals(true, results.first().hearingImpaired)
+                assertEquals(1, server.requestCount)
+            }
         }
-    }
 
     @Test
-    fun `search prefers matching release group and source format over popular mismatched track`() = runBlocking {
-        MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody(
-                """{"data":[
+    fun `search prefers matching release group and source format over popular mismatched track`() =
+        runBlocking {
+            MockWebServer().use { server ->
+                server.enqueue(
+                    MockResponse().setBody(
+                        """{"data":[
                     {"id":"1","attributes":{"subtitle_id":"1","language":"pl","release":"Gladiator.II.2024.1080p.BluRay.x264-SPARKS","download_count":50000,"files":[{"file_id":10,"file_name":"Gladiator.II.2024.1080p.BluRay.x264-SPARKS.srt"}]}},
                     {"id":"2","attributes":{"subtitle_id":"2","language":"pl","release":"Gladiator.II.2024.720p.WEB-DL.x264-FLUX","download_count":100,"files":[{"file_id":20,"file_name":"Gladiator.II.2024.720p.WEB-DL.x264-FLUX.srt"}]}}
                 ]}""",
-            ))
-            val results = OpenSubtitlesClient(clientFor(server))
-                .search("Gladiator II", "pl", tmdbId = 123, videoFileName = "Gladiator.II.2024.1080p.WEB-DL.DDP5.1.Atmos.H.264-FLUX.mkv")
-            // Candidate 20 (FLUX + WEB-DL) beats Candidate 10 (BluRay + SPARKS) despite lower downloads!
-            assertEquals(20, results.first().fileId)
-            assertEquals(10, results.last().fileId)
+                    ),
+                )
+                val results = OpenSubtitlesClient(clientFor(server))
+                    .search(
+                        "Gladiator II",
+                        "pl",
+                        tmdbId = 123,
+                        videoFileName = "Gladiator.II.2024.1080p.WEB-DL.DDP5.1.Atmos.H.264-FLUX.mkv",
+                    )
+                // Candidate 20 (FLUX + WEB-DL) beats Candidate 10 (BluRay + SPARKS) despite lower downloads!
+                assertEquals(20, results.first().fileId)
+                assertEquals(10, results.last().fileId)
+            }
         }
-    }
 
     @Test
     fun `search prioritizes moviehash match above all else`() = runBlocking {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody(
-                """{"data":[
+            server.enqueue(
+                MockResponse().setBody(
+                    """{"data":[
                     {"id":"1","attributes":{"subtitle_id":"1","language":"pl","download_count":50000,"files":[{"file_id":1,"file_name":"popular.srt"}]}},
                     {"id":"2","attributes":{"subtitle_id":"2","language":"pl","moviehash_match":true,"download_count":1,"files":[{"file_id":2,"file_name":"hash_match.srt"}]}}
                 ]}""",
-            ))
+                ),
+            )
             val results = OpenSubtitlesClient(clientFor(server))
                 .search("Movie", "pl", tmdbId = 123, videoFileName = "Movie.mkv")
             assertEquals(2, results.first().fileId)
@@ -130,41 +153,57 @@ class SubtitleSearchTest {
     }
 
     @Test
-    fun `search queries moviehash first and falls back to tmdbId when hash returns empty`() = runBlocking {
-        MockWebServer().use { server ->
-            // First request: moviehash search returns empty
-            server.enqueue(MockResponse().setBody("""{"data":[]}"""))
-            // Second request: fallback search returns data
-            server.enqueue(MockResponse().setBody(
-                """{"data":[{"id":"1","attributes":{"subtitle_id":"1","language":"pl","files":[{"file_id":99,"file_name":"fallback.srt"}]}}]}""",
-            ))
-            val results = OpenSubtitlesClient(clientFor(server))
-                .search("Movie", "pl", tmdbId = 123, videoFileName = "Movie.mkv", movieHash = "0123456789abcdef")
+    fun `search queries moviehash first and falls back to tmdbId when hash returns empty`() =
+        runBlocking {
+            MockWebServer().use { server ->
+                // First request: moviehash search returns empty
+                server.enqueue(MockResponse().setBody("""{"data":[]}"""))
+                // Second request: fallback search returns data
+                server.enqueue(
+                    MockResponse().setBody(
+                        """{"data":[{"id":"1","attributes":{"subtitle_id":"1","language":"pl","files":[{"file_id":99,"file_name":"fallback.srt"}]}}]}""",
+                    ),
+                )
+                val results = OpenSubtitlesClient(clientFor(server))
+                    .search(
+                        "Movie",
+                        "pl",
+                        tmdbId = 123,
+                        videoFileName = "Movie.mkv",
+                        movieHash = "0123456789abcdef",
+                    )
 
-            assertEquals(1, results.size)
-            assertEquals(99, results.first().fileId)
-            assertEquals(2, server.requestCount)
+                assertEquals(1, results.size)
+                assertEquals(99, results.first().fileId)
+                assertEquals(2, server.requestCount)
 
-            val firstReq = server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!
-            assertEquals("0123456789abcdef", firstReq.queryParameter("moviehash"))
+                val firstReq = server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!
+                assertEquals("0123456789abcdef", firstReq.queryParameter("moviehash"))
 
-            val secondReq = server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!
-            assertEquals("123", secondReq.queryParameter("tmdb_id"))
-            assertNull(secondReq.queryParameter("moviehash"))
+                val secondReq = server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!
+                assertEquals("123", secondReq.queryParameter("tmdb_id"))
+                assertNull(secondReq.queryParameter("moviehash"))
+            }
         }
-    }
 
     @Test
     fun `OpenSubtitles scores matching streaming service higher`() = runBlocking {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody(
-                """{"data":[
+            server.enqueue(
+                MockResponse().setBody(
+                    """{"data":[
                     {"id":"1","attributes":{"subtitle_id":"1","language":"pl","release":"Show.S01E01.1080p.NF.WEB-DL","download_count":100,"files":[{"file_id":10,"file_name":"Show.S01E01.1080p.NF.WEB-DL.srt"}]}},
                     {"id":"2","attributes":{"subtitle_id":"2","language":"pl","release":"Show.S01E01.1080p.AMZN.WEB-DL","download_count":50,"files":[{"file_id":20,"file_name":"Show.S01E01.1080p.AMZN.WEB-DL.srt"}]}}
                 ]}""",
-            ))
+                ),
+            )
             val results = OpenSubtitlesClient(clientFor(server))
-                .search("Show", "pl", tmdbId = 123, videoFileName = "Show.S01E01.1080p.AMZN.WEB-DL.DDP5.1.mkv")
+                .search(
+                    "Show",
+                    "pl",
+                    tmdbId = 123,
+                    videoFileName = "Show.S01E01.1080p.AMZN.WEB-DL.DDP5.1.mkv",
+                )
             assertEquals(20, results.first().fileId)
         }
     }
@@ -172,14 +211,21 @@ class SubtitleSearchTest {
     @Test
     fun `OpenSubtitles penalizes cut mismatch severely`() = runBlocking {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody(
-                """{"data":[
+            server.enqueue(
+                MockResponse().setBody(
+                    """{"data":[
                     {"id":"1","attributes":{"subtitle_id":"1","language":"pl","release":"Movie.2024.1080p.Extended","download_count":5000,"files":[{"file_id":10,"file_name":"Movie.2024.1080p.Extended.srt"}]}},
                     {"id":"2","attributes":{"subtitle_id":"2","language":"pl","release":"Movie.2024.1080p.Theatrical","download_count":100,"files":[{"file_id":20,"file_name":"Movie.2024.1080p.Theatrical.srt"}]}}
                 ]}""",
-            ))
+                ),
+            )
             val results = OpenSubtitlesClient(clientFor(server))
-                .search("Movie", "pl", tmdbId = 123, videoFileName = "Movie.2024.1080p.Theatrical.mkv")
+                .search(
+                    "Movie",
+                    "pl",
+                    tmdbId = 123,
+                    videoFileName = "Movie.2024.1080p.Theatrical.mkv",
+                )
             assertEquals(20, results.first().fileId)
         }
     }
@@ -190,7 +236,14 @@ class SubtitleSearchTest {
             server.enqueue(MockResponse().setResponseCode(401))
             server.enqueue(MockResponse().setResponseCode(429))
             val client = OpenSubtitlesClient(clientFor(server))
-            assertThrows(java.io.IOException::class.java) { runBlocking { client.search("Title", "en") } }
+            assertThrows(java.io.IOException::class.java) {
+                runBlocking {
+                    client.search(
+                        "Title",
+                        "en",
+                    )
+                }
+            }
             assertThrows(java.io.IOException::class.java) { runBlocking { client.download(1) } }
         }
     }
@@ -200,7 +253,15 @@ class SubtitleSearchTest {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("[]"))
             val tmdb = mockk<TmdbApiClient>()
-            WyzieSubsClient(clientFor(server), tmdb).searchSubtitles("Title", 2024, 2, 3, tmdbId = 123, imdbId = "tt1234567", language = "pl")
+            WyzieSubsClient(clientFor(server), tmdb).searchSubtitles(
+                "Title",
+                2024,
+                2,
+                3,
+                tmdbId = 123,
+                imdbId = "tt1234567",
+                language = "pl",
+            )
             val url = server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!
             assertEquals("tt1234567", url.queryParameter("id"))
             assertEquals("2", url.queryParameter("season"))
@@ -280,19 +341,27 @@ class SubtitleSearchTest {
     }
 
     @Test
-    fun `OpenSubtitles prefers non-HI over HI when release metadata is otherwise equal`() = runBlocking {
-        MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody(
-                """{"data":[
+    fun `OpenSubtitles prefers non-HI over HI when release metadata is otherwise equal`() =
+        runBlocking {
+            MockWebServer().use { server ->
+                server.enqueue(
+                    MockResponse().setBody(
+                        """{"data":[
                     {"id":"1","attributes":{"subtitle_id":"1","language":"pl","release":"Movie.2024.1080p.WEB-DL","download_count":500,"hearing_impaired":true,"files":[{"file_id":10,"file_name":"Movie.2024.1080p.WEB-DL.HI.srt"}]}},
                     {"id":"2","attributes":{"subtitle_id":"2","language":"pl","release":"Movie.2024.1080p.WEB-DL","download_count":10,"hearing_impaired":false,"files":[{"file_id":20,"file_name":"Movie.2024.1080p.WEB-DL.srt"}]}}
                 ]}""",
-            ))
-            val results = OpenSubtitlesClient(clientFor(server))
-                .search("Movie", "pl", tmdbId = 123, videoFileName = "Movie.2024.1080p.WEB-DL.mkv")
-            assertEquals(listOf(20, 10), results.map { it.fileId })
+                    ),
+                )
+                val results = OpenSubtitlesClient(clientFor(server))
+                    .search(
+                        "Movie",
+                        "pl",
+                        tmdbId = 123,
+                        videoFileName = "Movie.2024.1080p.WEB-DL.mkv",
+                    )
+                assertEquals(listOf(20, 10), results.map { it.fileId })
+            }
         }
-    }
 
     @Test
     fun `rankOpenSubtitleCandidates avoids targetGroupToAvoid and matches effective source`() {
@@ -327,8 +396,26 @@ class SubtitleSearchTest {
 
     @Test
     fun `detectEffectiveSourceType defaults streaming links to WEB and detects BluRay`() {
-        assertEquals(RipSourceType.WEB, detectEffectiveSourceType(name = "CastleTV [English] | 1080p", videoUrl = "https://cdn.example.com/hls/index.m3u8"))
-        assertEquals(RipSourceType.BLURAY, detectEffectiveSourceType(name = "Plus.One.2019.1080p.BluRay.REMUX.mkv", videoUrl = null))
-        assertEquals(RipSourceType.WEB, detectEffectiveSourceType(name = null, videoUrl = "https://cdn.example.com/stream.m3u8"))
+        assertEquals(
+            RipSourceType.WEB,
+            detectEffectiveSourceType(
+                name = "CastleTV [English] | 1080p",
+                videoUrl = "https://cdn.example.com/hls/index.m3u8",
+            ),
+        )
+        assertEquals(
+            RipSourceType.BLURAY,
+            detectEffectiveSourceType(
+                name = "Plus.One.2019.1080p.BluRay.REMUX.mkv",
+                videoUrl = null,
+            ),
+        )
+        assertEquals(
+            RipSourceType.WEB,
+            detectEffectiveSourceType(
+                name = null,
+                videoUrl = "https://cdn.example.com/stream.m3u8"
+            ),
+        )
     }
 }

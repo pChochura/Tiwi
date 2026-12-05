@@ -91,13 +91,14 @@ fun InterceptVoiceDictation(
                                     updateTextAndSubmit(characters)
                                     return true
                                 }
-                            } else if (event?.action == KeyEvent.ACTION_UP && 
-                                (event.keyCode == KeyEvent.KEYCODE_ENTER || event.keyCode == KeyEvent.KEYCODE_SEARCH || event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
-                                
+                            } else if (event?.action == KeyEvent.ACTION_UP &&
+                                (event.keyCode == KeyEvent.KEYCODE_ENTER || event.keyCode == KeyEvent.KEYCODE_SEARCH || event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)
+                            ) {
+
                                 val extracted = baseConnection.getExtractedText(
-                                    android.view.inputmethod.ExtractedTextRequest(), 0
+                                    android.view.inputmethod.ExtractedTextRequest(), 0,
                                 )?.text?.toString()
-                                
+
                                 if (extracted != null && extracted.isNotBlank() && extracted != textFieldState.text.toString()) {
                                     textFieldState.setTextAndPlaceCursorAtEnd(extracted)
                                 }
@@ -116,9 +117,9 @@ fun InterceptVoiceDictation(
 
                         override fun performEditorAction(editorAction: Int): Boolean {
                             val extracted = baseConnection.getExtractedText(
-                                android.view.inputmethod.ExtractedTextRequest(), 0
+                                android.view.inputmethod.ExtractedTextRequest(), 0,
                             )?.text?.toString()
-                            
+
                             if (extracted != null && extracted.isNotBlank() && extracted != textFieldState.text.toString()) {
                                 textFieldState.setTextAndPlaceCursorAtEnd(extracted)
                             }

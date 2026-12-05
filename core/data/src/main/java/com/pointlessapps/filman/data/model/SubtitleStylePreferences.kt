@@ -10,5 +10,5 @@ data class SubtitleStylePreferences(
     val backgroundColorArgb: Int = 0x00000000.toInt(),
     val edgeType: Int = 2,
     val edgeColorArgb: Int = 0xFF000000.toInt(),
-    val verticalPaddingFraction: Float = 0.05f
+    val verticalPaddingFraction: Float = 0.05f,
 )

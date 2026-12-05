@@ -15,7 +15,6 @@ import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
-import com.pointlessapps.filman.core.player.R
 import com.pointlessapps.filman.data.model.LektorEdgeVoiceOptions
 import com.pointlessapps.filman.data.model.LektorTiming
 import com.pointlessapps.filman.player.lektor.engine.EdgeSynthesisResult
@@ -31,7 +30,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 internal class EdgeLektorPlayback(
     context: Context,
@@ -63,7 +61,14 @@ internal class EdgeLektorPlayback(
         nativePosition = nativePosition,
         client = EdgeTtsClient(),
         scope = scope,
-        synthesize = { text, voice, _, _, _ -> EdgeSynthesisResult(audio = synthesize(text, voice)) },
+        synthesize = { text, voice, _, _, _ ->
+            EdgeSynthesisResult(
+                audio = synthesize(
+                    text,
+                    voice,
+                ),
+            )
+        },
         playerFactory = playerFactory,
         prepareAudio = { player, result -> prepareAudio(player, result.audio) },
     )
@@ -221,7 +226,10 @@ internal class EdgeLektorPlayback(
         return if (nextCueStart != null && nextCueStart > cue.startMs) {
             val runwayDeadline = (nextCueStart - MIN_LATE_CUE_RUNWAY_MS).coerceAtLeast(cue.startMs)
             maxOf(
-                minOf(nextCueStart + LektorSpeedCalculator.SOFT_SPILL_MS, cue.endMs + CUE_DEADLINE_GRACE_MS),
+                minOf(
+                    nextCueStart + LektorSpeedCalculator.SOFT_SPILL_MS,
+                    cue.endMs + CUE_DEADLINE_GRACE_MS,
+                ),
                 runwayDeadline,
             )
         } else {
@@ -272,7 +280,8 @@ internal class EdgeLektorPlayback(
             cue = cue,
             nextCue = nextCueAfter,
             baseRatePercent = baseRatePercent,
-            naturalMsPerChar = naturalMsPerChar ?: LektorSpeedCalculator.DEFAULT_NATURAL_MS_PER_CHAR,
+            naturalMsPerChar = naturalMsPerChar
+                ?: LektorSpeedCalculator.DEFAULT_NATURAL_MS_PER_CHAR,
         )
         val targetRate = LektorEdgeVoiceOptions.formatRatePercent(targetRatePercent)
         val generationVoice = voice
@@ -326,32 +335,34 @@ internal class EdgeLektorPlayback(
         )
 
         val player = speechPlayer ?: playerFactory().also { created ->
-            created.addListener(object : Player.Listener {
-                override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    if (activeCue != null && isPlaying && !isSpeechDucked) {
-                        isSpeechDucked = true
-                        onSpeechStart()
-                    }
-                }
-
-                override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                    speechEnhancer.attach(audioSessionId)
-                }
-
-                override fun onPlaybackStateChanged(playbackState: Int) {
-                    if (playbackState == Player.STATE_ENDED) {
-                        finishSpeech(keepDuckedIfImminent = true)
-                        if (enabled && playing) {
-                            tick()
+            created.addListener(
+                object : Player.Listener {
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        if (activeCue != null && isPlaying && !isSpeechDucked) {
+                            isSpeechDucked = true
+                            onSpeechStart()
                         }
                     }
-                }
 
-                override fun onPlayerError(error: PlaybackException) {
-                    finishSpeech(keepDuckedIfImminent = false)
-                    reportError("Edge voice playback failed", error)
-                }
-            })
+                    override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                        speechEnhancer.attach(audioSessionId)
+                    }
+
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        if (playbackState == Player.STATE_ENDED) {
+                            finishSpeech(keepDuckedIfImminent = true)
+                            if (enabled && playing) {
+                                tick()
+                            }
+                        }
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        finishSpeech(keepDuckedIfImminent = false)
+                        reportError("Edge voice playback failed", error)
+                    }
+                },
+            )
             runCatching { speechEnhancer.attach(created.audioSessionId) }
             speechPlayer = created
         }
@@ -451,7 +462,8 @@ internal class EdgeLektorPlayback(
             }
 
             player.setMediaSource(
-                ProgressiveMediaSource.Factory(dataSource).createMediaSource(mediaItemBuilder.build()),
+                ProgressiveMediaSource.Factory(dataSource)
+                    .createMediaSource(mediaItemBuilder.build()),
             )
             player.prepare()
         }

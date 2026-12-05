@@ -1,13 +1,12 @@
 package com.pointlessapps.filman.ui.player
 
-import com.pointlessapps.filman.data.model.LektorTiming
-import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem
-import com.pointlessapps.filman.ui.base.TiwiEvent
 import com.pointlessapps.filman.data.api.VideoUrlResolver
 import com.pointlessapps.filman.data.local.SettingsManager
+import com.pointlessapps.filman.data.model.LektorTiming
+import com.pointlessapps.filman.ui.base.TiwiEvent
+import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,7 +31,8 @@ class LektorTimingMenuTest {
             every { settingsManager } returns settings
         }
         val events = mutableListOf<TiwiEvent>()
-        val menu = PlayerMenuBuilder.buildOverlayMenuData(PlayerState(), resolver, null) { events.add(it) }
+        val menu =
+            PlayerMenuBuilder.buildOverlayMenuData(PlayerState(), resolver, null) { events.add(it) }
         val lektor = menu.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
             .single { it.id == "menu_lektor" }
         val advancedMenu = lektor.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()

@@ -219,7 +219,8 @@ private fun FeaturedSectionCarousel(
                         .padding(
                             top = paddingValues.calculateTopPadding(),
                             bottom = paddingValues.calculateBottomPadding(),
-                        ).padding(bottom = MaterialTheme.spacing.large)
+                        )
+                        .padding(bottom = MaterialTheme.spacing.large)
                         .padding(horizontal = MaterialTheme.spacing.extraLarge)
                         .fillMaxWidth(0.6f),
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
@@ -295,7 +296,8 @@ private fun FeaturedSectionItems(
                 .padding(horizontal = MaterialTheme.spacing.extraLarge)
                 .focusProperties {
                     onEnter = { focusRequesters.getOrNull(focusedIndexProvider())?.requestFocus() }
-                }.focusGroup(),
+                }
+                .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.large),
         verticalAlignment = Alignment.Bottom,
     ) {
@@ -323,7 +325,8 @@ private fun FeaturedSectionItems(
                             } else {
                                 it
                             }
-                        }.withFocusRestoration("${FEATURED.prefix}${item.url}")
+                        }
+                        .withFocusRestoration("${FEATURED.prefix}${item.url}")
                         .focusProperties {
                             if (index == 0) {
                                 left = focusRequesters.last()
@@ -362,7 +365,8 @@ private fun FeaturedSectionItem(
                     focusedScale = 1.1f,
                     pressedScale = 1f,
                     borderWidth = null,
-                ).handleMenuAsLongClick(onLongClicked)
+                )
+                .handleMenuAsLongClick(onLongClicked)
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -380,7 +384,8 @@ private fun FeaturedSectionItem(
                         shape = MaterialTheme.shapes.medium,
                         focusedScale = 1f,
                         pressedScale = 1f,
-                    ).clip(MaterialTheme.shapes.medium),
+                    )
+                    .clip(MaterialTheme.shapes.medium),
         ) {
             AsyncImage(
                 model =

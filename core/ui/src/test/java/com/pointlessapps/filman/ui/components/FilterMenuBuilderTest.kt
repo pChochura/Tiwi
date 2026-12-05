@@ -48,7 +48,12 @@ class FilterMenuBuilderTest {
 
         val submenuIds = menu.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>().map { it.id }
         assertEquals(
-            listOf("menu_filter_sort", "menu_filter_genres", "menu_filter_decade", "menu_filter_rating"),
+            listOf(
+                "menu_filter_sort",
+                "menu_filter_genres",
+                "menu_filter_decade",
+                "menu_filter_rating",
+            ),
             submenuIds,
         )
         assertFalse(menu.items.any { it.id == "btn_reset_filters" })
@@ -87,9 +92,11 @@ class FilterMenuBuilderTest {
         val resetBtn = menu.items
             .filterIsInstance<TiwiOverlayMenuItem.Button>()
             .single { it.id == "btn_reset_filters" }
-        resetBtn.onClick(object : TiwiOverlayClickScope {
-            override fun popBack() = Unit
-        })
+        resetBtn.onClick(
+            object : TiwiOverlayClickScope {
+                override fun popBack() = Unit
+            },
+        )
         assertEquals(1, resetCount)
     }
 }

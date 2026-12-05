@@ -24,7 +24,8 @@ object PlayerMenuBuilder {
 
         val preferredQuality = runCatching {
             (videoUrlResolver.settingsManager.preferredQualityFlow.value as Any?) as? String
-        }.getOrNull()?.ifBlank { null } ?: com.pointlessapps.filman.data.local.SettingsConstants.Quality.AUTO
+        }.getOrNull()?.ifBlank { null }
+            ?: com.pointlessapps.filman.data.local.SettingsConstants.Quality.AUTO
 
         overlayItems.add(buildSourcesMenu(state, alternatives, preferredQuality, onEvent))
 

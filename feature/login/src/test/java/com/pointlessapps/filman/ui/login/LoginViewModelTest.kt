@@ -83,39 +83,60 @@ class LoginViewModelTest {
     }
 
     @Test
-    fun `onLoginClicked with valid credentials logs in, saves auth token, triggers sync, and navigates back`() = runTest(testDispatcher) {
-        coEvery { syncApiClient.login(any()) } returns Result.success(
-            SyncAuthResponse(token = "test_token", user = SyncUser(id = "1", username = "tester"), success = true),
-        )
+    fun `onLoginClicked with valid credentials logs in, saves auth token, triggers sync, and navigates back`() =
+        runTest(testDispatcher) {
+            coEvery { syncApiClient.login(any()) } returns Result.success(
+                SyncAuthResponse(
+                    token = "test_token",
+                    user = SyncUser(id = "1", username = "tester"),
+                    success = true,
+                ),
+            )
 
-        val viewModel = LoginViewModel(repository, sessionManager, syncApiClient, syncManager)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        viewModel.effect.test {
-            viewModel.onEvent(LoginEvent.OnLoginClicked("tester", "password123", isRegister = false))
+            val viewModel = LoginViewModel(repository, sessionManager, syncApiClient, syncManager)
             testDispatcher.scheduler.advanceUntilIdle()
 
-            coVerify { sessionManager.saveAuthToken("test_token", "1", "tester") }
-            coVerify { syncManager.triggerSync() }
+            viewModel.effect.test {
+                viewModel.onEvent(
+                    LoginEvent.OnLoginClicked(
+                        "tester",
+                        "password123",
+                        isRegister = false,
+                    ),
+                )
+                testDispatcher.scheduler.advanceUntilIdle()
 
-            val effect = awaitItem()
-            assertEquals(LoginEffect.NavigateBack, effect)
-            assertFalse(viewModel.state.value.isLoginLoading)
-            assertNull(viewModel.state.value.authErrorMessage)
+                coVerify { sessionManager.saveAuthToken("test_token", "1", "tester") }
+                coVerify { syncManager.triggerSync() }
+
+                val effect = awaitItem()
+                assertEquals(LoginEffect.NavigateBack, effect)
+                assertFalse(viewModel.state.value.isLoginLoading)
+                assertNull(viewModel.state.value.authErrorMessage)
+            }
         }
-    }
 
     @Test
     fun `onLoginClicked with register mode calls register API`() = runTest(testDispatcher) {
         coEvery { syncApiClient.register(any()) } returns Result.success(
-            SyncAuthResponse(token = "reg_token", user = SyncUser(id = "2", username = "newuser"), success = true),
+            SyncAuthResponse(
+                token = "reg_token",
+                user = SyncUser(id = "2", username = "newuser"),
+                success = true,
+            ),
         )
 
         val viewModel = LoginViewModel(repository, sessionManager, syncApiClient, syncManager)
         testDispatcher.scheduler.advanceUntilIdle()
 
         viewModel.effect.test {
-            viewModel.onEvent(LoginEvent.OnLoginClicked("newuser", "password123", isRegister = true))
+            viewModel.onEvent(
+                LoginEvent.OnLoginClicked(
+                    "newuser",
+                    "password123",
+                    isRegister = true,
+                ),
+            )
             testDispatcher.scheduler.advanceUntilIdle()
 
             coVerify { syncApiClient.register(match { it.username == "newuser" }) }
@@ -158,7 +179,10 @@ class LoginViewModelTest {
 
         coVerify { syncApiClient.requestDevicePairCode() }
         assertEquals("A7B-9KQ", viewModel.state.value.pairingCode)
-        assertEquals("https://tiwi-player.duckdns.org/pair?code=A7B9KQ", viewModel.state.value.pairingUrl)
+        assertEquals(
+            "https://tiwi-player.duckdns.org/pair?code=A7B9KQ",
+            viewModel.state.value.pairingUrl,
+        )
         assertEquals("tiwi-player.duckdns.org", viewModel.state.value.pairingDomain)
         assertFalse(viewModel.state.value.isPairingLoading)
         assertFalse(viewModel.state.value.isPairingExpired)
@@ -180,22 +204,23 @@ class LoginViewModelTest {
     }
 
     @Test
-    fun `when device pair is authorized, saves auth token, triggers sync, and navigates back`() = runTest(testDispatcher) {
-        coEvery { syncApiClient.listenDevicePairEvents(any(), any()) } coAnswers {
-            val callback = secondArg<suspend (String, SyncUser?) -> Unit>()
-            callback("tv_token_123", SyncUser(id = "user_tv", username = "tvuser"))
+    fun `when device pair is authorized, saves auth token, triggers sync, and navigates back`() =
+        runTest(testDispatcher) {
+            coEvery { syncApiClient.listenDevicePairEvents(any(), any()) } coAnswers {
+                val callback = secondArg<suspend (String, SyncUser?) -> Unit>()
+                callback("tv_token_123", SyncUser(id = "user_tv", username = "tvuser"))
+            }
+
+            val viewModel = LoginViewModel(repository, sessionManager, syncApiClient, syncManager)
+
+            viewModel.effect.test {
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                coVerify { sessionManager.saveAuthToken("tv_token_123", "user_tv", "tvuser") }
+                coVerify { syncManager.triggerSync() }
+
+                val effect = awaitItem()
+                assertEquals(LoginEffect.NavigateBack, effect)
+            }
         }
-
-        val viewModel = LoginViewModel(repository, sessionManager, syncApiClient, syncManager)
-
-        viewModel.effect.test {
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            coVerify { sessionManager.saveAuthToken("tv_token_123", "user_tv", "tvuser") }
-            coVerify { syncManager.triggerSync() }
-
-            val effect = awaitItem()
-            assertEquals(LoginEffect.NavigateBack, effect)
-        }
-    }
 }

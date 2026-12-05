@@ -23,7 +23,7 @@ internal fun parseDeepLinkIntent(intent: Intent?): DeepLinkNavigation? {
     val url = data.getQueryParameter(TiwiConfig.DEEP_LINK_PARAM_URL) ?: return null
     val episodeUrl = data.getQueryParameter(TiwiConfig.DEEP_LINK_PARAM_EPISODE_URL)
     val autoPlay = data.getQueryParameter(DEEP_LINK_PARAM_AUTOPLAY) == DEEP_LINK_PARAM_VALUE_TRUE ||
-        data.getQueryParameter("autoPlay") == DEEP_LINK_PARAM_VALUE_TRUE
+            data.getQueryParameter("autoPlay") == DEEP_LINK_PARAM_VALUE_TRUE
     val fromRecommendation =
         data.getQueryParameter(DEEP_LINK_PARAM_FROM_RECOMMENDATION) == DEEP_LINK_PARAM_VALUE_TRUE
 

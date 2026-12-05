@@ -18,7 +18,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
-import java.util.Locale
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
@@ -49,8 +48,8 @@ internal class PlayerSubtitleDelegate(
         val lang = track.language?.lowercase().orEmpty()
         val lbl = track.label.lowercase()
         return lang == "pl" || lang == "pol" || lang.startsWith("pl-") ||
-            lbl.contains("polski") || lbl.contains("polish") ||
-            lbl.contains("dubbing") || lbl.contains("lektor")
+                lbl.contains("polski") || lbl.contains("polish") ||
+                lbl.contains("dubbing") || lbl.contains("lektor")
     }
 
     fun onAudioTracksChanged(tracks: List<PlayerAudioTrack>) {
@@ -60,16 +59,17 @@ internal class PlayerSubtitleDelegate(
             if (currentState.selectedAudioTrackId == null && preferredAudioLanguage != null) {
                 tracks.find {
                     it.language.equals(preferredAudioLanguage, ignoreCase = true) ||
-                        it.label.contains(preferredAudioLanguage!!, ignoreCase = true)
+                            it.label.contains(preferredAudioLanguage!!, ignoreCase = true)
                 }
             } else {
                 null
             }
-        val defaultPolishTrack = if (!isResuming && currentState.selectedAudioTrackId == null && preferredTrack == null) {
-            tracks.find { isPolishAudioTrack(it) }
-        } else {
-            null
-        }
+        val defaultPolishTrack =
+            if (!isResuming && currentState.selectedAudioTrackId == null && preferredTrack == null) {
+                tracks.find { isPolishAudioTrack(it) }
+            } else {
+                null
+            }
         val selectedId =
             currentState.selectedAudioTrackId?.takeIf { id -> tracks.any { it.id == id } }
                 ?: preferredTrack?.id
@@ -118,6 +118,7 @@ internal class PlayerSubtitleDelegate(
             refreshOverlayMenu(null)
         }
     }
+
     fun cancelAlignment() {
         alignJob?.cancel()
         alignJob = null
@@ -191,11 +192,14 @@ internal class PlayerSubtitleDelegate(
     ) {
         val currentState = stateProvider()
         val needsPolishSubtitles = currentState.isLektorEnabled ||
-            (savedSettings?.subtitlesEnabled == true &&
-                (savedSettings.subtitleLanguage?.lowercase() in setOf("pl", "pol") ||
-                    savedSettings.subtitleLabel?.contains("pol", ignoreCase = true) == true)) ||
-            (savedSettings == null && currentState.selectedSubtitleUrl != null &&
-                preferredSubtitleLanguage?.lowercase() in setOf("pl", "pol"))
+                (savedSettings?.subtitlesEnabled == true &&
+                        (savedSettings.subtitleLanguage?.lowercase() in setOf("pl", "pol") ||
+                                savedSettings.subtitleLabel?.contains(
+                                    "pol",
+                                    ignoreCase = true,
+                                ) == true)) ||
+                (savedSettings == null && currentState.selectedSubtitleUrl != null &&
+                        preferredSubtitleLanguage?.lowercase() in setOf("pl", "pol"))
 
         if (!needsPolishSubtitles) return
 
@@ -233,13 +237,15 @@ internal class PlayerSubtitleDelegate(
 
     fun downloadPolishSubtitles(savedSettings: TvShowSourceSettings? = null) {
         val detailedMedia = stateProvider().detailedMedia ?: return
-        val currentSource = stateProvider().alternativeSources.find { it.url == stateProvider().videoUrl }
+        val currentSource =
+            stateProvider().alternativeSources.find { it.url == stateProvider().videoUrl }
         launchWork(EmptyCoroutineContext, null) {
             val result = subtitleRepository.findBestPolishSubtitle(
                 detailedMedia = detailedMedia,
                 videoUrl = stateProvider().videoUrl,
                 videoHeaders = stateProvider().videoHeaders,
-                durationMs = stateProvider().duration.takeIf { it > 0 } ?: (detailedMedia.metaInfo?.duration?.inWholeMilliseconds ?: 0L),
+                durationMs = stateProvider().duration.takeIf { it > 0 }
+                    ?: (detailedMedia.metaInfo?.duration?.inWholeMilliseconds ?: 0L),
                 serverName = currentSource?.serverName,
                 quality = currentSource?.quality,
                 filename = currentSource?.filename,
@@ -283,7 +289,8 @@ internal class PlayerSubtitleDelegate(
                 sendEffect(PlayerEffect.ShowToast(TextValue.StringResource(R.string.player_subtitle_search_failed)))
             },
         ) {
-            val currentSource = stateProvider().alternativeSources.find { it.url == stateProvider().videoUrl }
+            val currentSource =
+                stateProvider().alternativeSources.find { it.url == stateProvider().videoUrl }
             val (allCandidates, openSubs) = subtitleRepository.searchCandidates(
                 detailedMedia = detailedMedia,
                 language = language,
@@ -366,7 +373,7 @@ internal class PlayerSubtitleDelegate(
                     val latest = stateProvider()
                     if (latest.selectedSubtitleUrl != url) return@launchWork
                     val checkableFormat = url.contains(".srt", ignoreCase = true) ||
-                        url.contains(".vtt", ignoreCase = true)
+                            url.contains(".vtt", ignoreCase = true)
                     if (latest.openSubtitles.any { it.url == url } && checkableFormat) {
                         val message = when (diagnoseSubtitle(body, latest.duration)) {
                             SubtitleWarning.UNREADABLE -> R.string.player_subtitle_unreadable
@@ -461,8 +468,8 @@ internal class PlayerSubtitleDelegate(
                 val streamAlternatives = currentState.subtitles.filter { it.url != currentSubUrl }
                 val preferredRef = streamAlternatives.find {
                     it.language.lowercase() in setOf("en", "eng") ||
-                        it.label.contains("ang", ignoreCase = true) ||
-                        it.label.contains("eng", ignoreCase = true)
+                            it.label.contains("ang", ignoreCase = true) ||
+                            it.label.contains("eng", ignoreCase = true)
                 } ?: streamAlternatives.firstOrNull()
 
                 var refBody: String? = null
@@ -477,8 +484,10 @@ internal class PlayerSubtitleDelegate(
 
                 // 2. If no stream reference track, fetch English reference from OpenSubtitles for the video release
                 if (refBody.isNullOrBlank() || !refBody.contains("-->")) {
-                    val currentSource = currentState.alternativeSources.find { it.url == currentState.videoUrl }
-                    val currentSub = (currentState.subtitles + currentState.openSubtitles).find { it.url == currentSubUrl }
+                    val currentSource =
+                        currentState.alternativeSources.find { it.url == currentState.videoUrl }
+                    val currentSub =
+                        (currentState.subtitles + currentState.openSubtitles).find { it.url == currentSubUrl }
                     refBody = subtitleRepository.findReferenceSubtitleForAlignment(
                         detailedMedia = detailedMedia,
                         videoUrl = currentState.videoUrl,
@@ -486,7 +495,8 @@ internal class PlayerSubtitleDelegate(
                         serverName = currentSource?.serverName,
                         quality = currentSource?.quality,
                         filename = currentSource?.filename,
-                        durationMs = currentState.duration.takeIf { it > 0 } ?: (detailedMedia.metaInfo?.duration?.inWholeMilliseconds ?: 0L),
+                        durationMs = currentState.duration.takeIf { it > 0 }
+                            ?: (detailedMedia.metaInfo?.duration?.inWholeMilliseconds ?: 0L),
                         currentTargetSubtitleLabel = currentSub?.label,
                     )
                 }

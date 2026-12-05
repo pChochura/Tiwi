@@ -6,17 +6,17 @@ object VideoSignatureExtractor {
     private val GENERIC_NAMES = setOf(
         "index", "master", "playlist", "video", "stream", "play", "hls", "output",
         "manifest", "chunk", "segment", "track", "default", "source", "download",
-        "embed", "player", "movie", "tv", "media", "file"
+        "embed", "player", "movie", "tv", "media", "file",
     )
 
     private val VIDEO_EXTENSIONS = setOf(
-        "mp4", "mkv", "avi", "webm", "m4v", "mov", "ts", "m3u8", "mpd"
+        "mp4", "mkv", "avi", "webm", "m4v", "mov", "ts", "m3u8", "mpd",
     )
 
     private val STOP_WORDS = setOf(
         "the", "a", "an", "and", "or", "in", "of", "to", "for", "with",
         "pl", "pol", "polish", "polski", "napisy", "srt", "sub", "vtt",
-        "lektor", "dubbing", "audio", "video", "multisubs", "multi", "264", "265"
+        "lektor", "dubbing", "audio", "video", "multisubs", "multi", "264", "265",
     )
 
     fun tokenize(name: String): Set<String> {
@@ -35,7 +35,7 @@ object VideoSignatureExtractor {
 
     private val RELEASE_TAG_REGEX = Regex(
         "(1080p|720p|2160p|4k|480p|web-?dl|web-?rip|bluray|bdrip|brrip|hdtv|dvdrip|x264|x265|hevc|h264|h265|ddp5\\.1|aac|yts|flux|cmrg|evo|sparks|rarbg)",
-        RegexOption.IGNORE_CASE
+        RegexOption.IGNORE_CASE,
     )
 
     fun extract(
@@ -127,7 +127,8 @@ object VideoSignatureExtractor {
         if (url.contains("/m3u8-proxy") || url.contains("/ts-proxy")) {
             val nestedUrl = extractQueryParam(url, "url")
             if (!nestedUrl.isNullOrBlank()) {
-                val decoded = runCatching { URLDecoder.decode(nestedUrl, "UTF-8") }.getOrDefault(nestedUrl)
+                val decoded =
+                    runCatching { URLDecoder.decode(nestedUrl, "UTF-8") }.getOrDefault(nestedUrl)
                 return decoded
             }
         }
@@ -147,8 +148,9 @@ object VideoSignatureExtractor {
     }
 
     private fun extractFilenameFromContentDisposition(header: String): String? {
-        val match = Regex("""filename\*?=['"]?(?:UTF-\d['"]*)?([^'";\n]+)['"]?""", RegexOption.IGNORE_CASE)
-            .find(header)
+        val match =
+            Regex("""filename\*?=['"]?(?:UTF-\d['"]*)?([^'";\n]+)['"]?""", RegexOption.IGNORE_CASE)
+                .find(header)
         return match?.groupValues?.get(1)?.trim('"', '\'', ' ')
     }
 
@@ -182,7 +184,7 @@ object VideoSignatureExtractor {
     }
 
     private val EPISODE_REGEX = Regex(
-        """[sS](\d{1,2})[eE](\d{1,2})|(\d{1,2})x(\d{1,2})"""
+        """[sS](\d{1,2})[eE](\d{1,2})|(\d{1,2})x(\d{1,2})""",
     )
 
     private val YEAR_REGEX = Regex("""\b(19\d\d|20\d\d)\b""")

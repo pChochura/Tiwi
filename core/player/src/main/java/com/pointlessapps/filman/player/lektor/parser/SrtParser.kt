@@ -7,7 +7,7 @@ import java.util.regex.Pattern
 object SrtParser {
 
     private val TIMESTAMP_LINE_REGEX = Pattern.compile(
-        "((?:\\d{1,2}:)?\\d{1,2}:\\d{2}[,.]\\d{3})\\s*-->\\s*((?:\\d{1,2}:)?\\d{1,2}:\\d{2}[,.]\\d{3})"
+        "((?:\\d{1,2}:)?\\d{1,2}:\\d{2}[,.]\\d{3})\\s*-->\\s*((?:\\d{1,2}:)?\\d{1,2}:\\d{2}[,.]\\d{3})",
     )
 
     fun parse(rawSrt: String, normalizePolish: Boolean = true): List<SubtitleCue> {
@@ -36,7 +36,7 @@ object SrtParser {
                             startMs = currentStartMs,
                             endMs = currentEndMs,
                             text = finalText,
-                        )
+                        ),
                     )
                     currentIndex++
                 }
@@ -48,7 +48,10 @@ object SrtParser {
 
         for (line in lines) {
             val trimmed = line.trim()
-            if (trimmed.startsWith("WEBVTT") || trimmed.startsWith("NOTE") || trimmed.startsWith("STYLE") || trimmed.startsWith("REGION")) {
+            if (trimmed.startsWith("WEBVTT") || trimmed.startsWith("NOTE") || trimmed.startsWith("STYLE") || trimmed.startsWith(
+                    "REGION",
+                )
+            ) {
                 continue
             }
 
@@ -83,16 +86,20 @@ object SrtParser {
                 val minutes = parts[1].toLongOrNull() ?: 0L
                 val secondsParts = parts[2].split(".")
                 val seconds = secondsParts.getOrNull(0)?.toLongOrNull() ?: 0L
-                val millis = secondsParts.getOrNull(1)?.padEnd(3, '0')?.take(3)?.toLongOrNull() ?: 0L
+                val millis =
+                    secondsParts.getOrNull(1)?.padEnd(3, '0')?.take(3)?.toLongOrNull() ?: 0L
                 (hours * 3600_000L) + (minutes * 60_000L) + (seconds * 1000L) + millis
             }
+
             2 -> {
                 val minutes = parts[0].toLongOrNull() ?: 0L
                 val secondsParts = parts[1].split(".")
                 val seconds = secondsParts.getOrNull(0)?.toLongOrNull() ?: 0L
-                val millis = secondsParts.getOrNull(1)?.padEnd(3, '0')?.take(3)?.toLongOrNull() ?: 0L
+                val millis =
+                    secondsParts.getOrNull(1)?.padEnd(3, '0')?.take(3)?.toLongOrNull() ?: 0L
                 (minutes * 60_000L) + (seconds * 1000L) + millis
             }
+
             else -> 0L
         }
     }

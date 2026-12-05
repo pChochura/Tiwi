@@ -28,8 +28,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
-import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.Route
+import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.ui.base.BaseEvent
 import com.pointlessapps.filman.ui.base.TiwiEvent
 import com.pointlessapps.filman.ui.components.TiwiFullscreenLoader
@@ -103,7 +103,7 @@ fun ActorScreen(
     val isActorInfoSectionVisible by remember {
         derivedStateOf {
             listState.firstVisibleItemIndex == 0 &&
-                listState.firstVisibleItemScrollOffset < 50
+                    listState.firstVisibleItemScrollOffset < 50
         }
     }
     BackHandler(!isActorInfoSectionVisible) {
@@ -196,7 +196,13 @@ private fun ActorContent(
                     title = resources.getString(section.title),
                     items = section.movies,
                     isLoadingNextPage = state.isLoadingNextPage,
-                    onItemClicked = { onItemClicked(RECOMMENDED.prefix, it.movieItem.url, it.movieItem.detailsRequest) },
+                    onItemClicked = {
+                        onItemClicked(
+                            RECOMMENDED.prefix,
+                            it.movieItem.url,
+                            it.movieItem.detailsRequest,
+                        )
+                    },
                     onItemLongClicked = { item ->
                         onEvent(BaseEvent.OpenContextMenu(movie = item.movieItem))
                     },

@@ -61,9 +61,22 @@ class TvShowsViewModelTest {
 
     @Test
     fun `LoadHomeData loads curated feeds and TV genres in parallel`() = runTest(testDispatcher) {
-        val sample = MovieItem(url = "show_1", titlePl = "Sample Show", posterUrl = "poster1", isTvShow = true)
-        coEvery { repository.getFeedPage(any(), any()) } returns PageResult(listOf(sample), listOf(sample))
-        coEvery { repository.getTvCategories() } returns listOf(FilterOption("10765", "Sci-Fi & Fantasy"))
+        val sample = MovieItem(
+            url = "show_1",
+            titlePl = "Sample Show",
+            posterUrl = "poster1",
+            isTvShow = true,
+        )
+        coEvery { repository.getFeedPage(any(), any()) } returns PageResult(
+            listOf(sample),
+            listOf(sample),
+        )
+        coEvery { repository.getTvCategories() } returns listOf(
+            FilterOption(
+                "10765",
+                "Sci-Fi & Fantasy",
+            ),
+        )
 
         val viewModel = createViewModel()
         viewModel.onEvent(TvShowsEvent.LoadHomeData)
@@ -78,14 +91,23 @@ class TvShowsViewModelTest {
     @Test
     fun `toggling genre loads filtered TV results, paginates, and resetting restores curated rails`() =
         runTest(testDispatcher) {
-            val curated = MovieItem(url = "show_1", titlePl = "Curated", posterUrl = "p1", isTvShow = true)
+            val curated =
+                MovieItem(url = "show_1", titlePl = "Curated", posterUrl = "p1", isTvShow = true)
             val filtered1 = MovieItem(url = "show_10", titlePl = "Filtered 1", posterUrl = "p10")
             val filtered2 = MovieItem(url = "show_11", titlePl = "Filtered 2", posterUrl = "p11")
             val expectedFilter = MediaFilterState(selectedGenreIds = listOf(10765))
             val expectedFeed = TmdbFeed.DiscoverFiltered(MediaType.TV, expectedFilter)
 
-            coEvery { repository.getFeedPage(any(), any()) } returns PageResult(listOf(curated), listOf(curated))
-            coEvery { repository.getTvCategories() } returns listOf(FilterOption("10765", "Sci-Fi & Fantasy"))
+            coEvery { repository.getFeedPage(any(), any()) } returns PageResult(
+                listOf(curated),
+                listOf(curated),
+            )
+            coEvery { repository.getTvCategories() } returns listOf(
+                FilterOption(
+                    "10765",
+                    "Sci-Fi & Fantasy",
+                ),
+            )
             coEvery { repository.getFeedPage(expectedFeed, 1) } returns PageResult(
                 featuredItems = emptyList(),
                 movies = listOf(filtered1),
@@ -129,8 +151,16 @@ class TvShowsViewModelTest {
 
     @Test
     fun `OpenFilterMenu live-updates overlayMenuData on filter change`() = runTest(testDispatcher) {
-        coEvery { repository.getFeedPage(any(), any()) } returns PageResult(emptyList(), emptyList())
-        coEvery { repository.getTvCategories() } returns listOf(FilterOption("10765", "Sci-Fi & Fantasy"))
+        coEvery { repository.getFeedPage(any(), any()) } returns PageResult(
+            emptyList(),
+            emptyList(),
+        )
+        coEvery { repository.getTvCategories() } returns listOf(
+            FilterOption(
+                "10765",
+                "Sci-Fi & Fantasy",
+            ),
+        )
 
         val viewModel = createViewModel()
         viewModel.onEvent(TvShowsEvent.LoadHomeData)

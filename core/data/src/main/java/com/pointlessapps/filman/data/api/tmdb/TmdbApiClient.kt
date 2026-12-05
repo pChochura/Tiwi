@@ -61,7 +61,10 @@ class TmdbApiClient(
 
         val url = TmdbUrlBuilder.feedUrl(feed, apiKey, page, lang, country, localeProvider)
             ?: return PaginatedResponse(page, emptyList(), 1, 0)
-        return executeGet(url).jsonObject.parsePagedSummaries(page, TmdbUrlBuilder.defaultMediaType(feed))
+        return executeGet(url).jsonObject.parsePagedSummaries(
+            page,
+            TmdbUrlBuilder.defaultMediaType(feed),
+        )
     }
 
     private suspend fun fetchKidsMoviesWithFallback(
@@ -74,13 +77,22 @@ class TmdbApiClient(
         val effectiveCountry = if (certCountry in sparseKidsCountries) "US" else certCountry
         val effectiveCert = if (effectiveCountry == "US") "PG" else certLte
 
-        val primaryUrl = TmdbUrlBuilder.kidsDiscoverUrl(apiKey, lang, page, extraParams, effectiveCountry, effectiveCert)
+        val primaryUrl = TmdbUrlBuilder.kidsDiscoverUrl(
+            apiKey,
+            lang,
+            page,
+            extraParams,
+            effectiveCountry,
+            effectiveCert,
+        )
         val primaryResponse = executeGet(primaryUrl).jsonObject.parsePagedSummaries(page, "MOVIE")
 
         if (effectiveCountry != "US" && page == 1 && primaryResponse.results.size < 5) {
             sparseKidsCountries.add(certCountry)
-            val fallbackUrl = TmdbUrlBuilder.kidsDiscoverUrl(apiKey, lang, page, extraParams, "US", "PG")
-            val fallbackResponse = executeGet(fallbackUrl).jsonObject.parsePagedSummaries(page, "MOVIE")
+            val fallbackUrl =
+                TmdbUrlBuilder.kidsDiscoverUrl(apiKey, lang, page, extraParams, "US", "PG")
+            val fallbackResponse =
+                executeGet(fallbackUrl).jsonObject.parsePagedSummaries(page, "MOVIE")
             if (fallbackResponse.results.size > primaryResponse.results.size) {
                 return fallbackResponse
             }
@@ -128,7 +140,10 @@ class TmdbApiClient(
 
     suspend fun getMovieGenres(language: String? = null): List<Genre> {
         val resolvedLanguage = language ?: localeProvider.languageTag()
-        return fetchGenresSafely(TmdbUrlBuilder.movieGenresUrl(getApiKey(), resolvedLanguage), "movie")
+        return fetchGenresSafely(
+            TmdbUrlBuilder.movieGenresUrl(getApiKey(), resolvedLanguage),
+            "movie",
+        )
     }
 
     suspend fun getTvGenres(language: String? = null): List<Genre> {
@@ -176,7 +191,8 @@ class TmdbApiClient(
     ): TvShow = coroutineScope {
         val resolvedLanguage = language ?: localeProvider.languageTag()
         val apiKey = getApiKey()
-        val url = TmdbUrlBuilder.tvShowDetailsUrl(apiKey, id, resolvedLanguage, preferredVideoLanguages())
+        val url =
+            TmdbUrlBuilder.tvShowDetailsUrl(apiKey, id, resolvedLanguage, preferredVideoLanguages())
         val root = executeGet(url).jsonObject
         val rawShow = root.toFullTvShow(localeProvider.languageCode())
         onMetadata(rawShow)
@@ -184,7 +200,8 @@ class TmdbApiClient(
         val populatedSeasons = root.parseSeasonNumbers().map { sNum ->
             async {
                 try {
-                    val seasonUrl = TmdbUrlBuilder.seasonDetailsUrl(apiKey, id, sNum, resolvedLanguage)
+                    val seasonUrl =
+                        TmdbUrlBuilder.seasonDetailsUrl(apiKey, id, sNum, resolvedLanguage)
                     executeGet(seasonUrl).jsonObject.parseSeason(sNum)
                 } catch (e: CancellationException) {
                     throw e

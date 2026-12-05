@@ -64,7 +64,8 @@ object PolishTextNormalizer {
         if (cleaned.isBlank()) return NormalizedSubtitleText("", isMultiSpeaker = false)
 
         val isNeural = options.mode == PolishNormalizationMode.NEURAL
-        val dialogue = PolishProsodyConditioner.formatDialogueLines(cleaned, preserveTurnBreak = isNeural)
+        val dialogue =
+            PolishProsodyConditioner.formatDialogueLines(cleaned, preserveTurnBreak = isNeural)
         var result = PolishProsodyConditioner.fixCurrencyAndSymbols(dialogue.text)
 
         result = when (options.mode) {

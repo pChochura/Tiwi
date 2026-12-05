@@ -72,13 +72,15 @@ class MediaFilterMatcherTest {
 
     @Test
     fun `applyLocalFilter filters by mediaType, cross-mapped genre, decade, and rating`() {
-        val byMovies = sampleItems.applyLocalFilter(MediaFilterState(mediaTypeFilter = MediaTypeFilter.MOVIES))
+        val byMovies =
+            sampleItems.applyLocalFilter(MediaFilterState(mediaTypeFilter = MediaTypeFilter.MOVIES))
         assertEquals(listOf("movie_1", "movie_3"), byMovies.map { it.url })
 
         val byAction = sampleItems.applyLocalFilter(MediaFilterState(selectedGenreIds = listOf(28)))
         assertEquals(listOf("movie_1", "show_2"), byAction.map { it.url })
 
-        val byDecade = sampleItems.applyLocalFilter(MediaFilterState(decade = DecadeOption.YEAR_2020_2023))
+        val byDecade =
+            sampleItems.applyLocalFilter(MediaFilterState(decade = DecadeOption.YEAR_2020_2023))
         assertEquals(listOf("show_2"), byDecade.map { it.url })
 
         val byRating = sampleItems.applyLocalFilter(MediaFilterState(minRating = 8.0f))
@@ -87,13 +89,16 @@ class MediaFilterMatcherTest {
 
     @Test
     fun `applyLocalFilter sorts by rating, release date, and vote count`() {
-        val byRating = sampleItems.applyLocalFilter(MediaFilterState(sortBy = SortOption.RATING_DESC))
+        val byRating =
+            sampleItems.applyLocalFilter(MediaFilterState(sortBy = SortOption.RATING_DESC))
         assertEquals(listOf("movie_1", "show_2", "movie_3"), byRating.map { it.url })
 
-        val byRelease = sampleItems.applyLocalFilter(MediaFilterState(sortBy = SortOption.RELEASE_DATE_DESC))
+        val byRelease =
+            sampleItems.applyLocalFilter(MediaFilterState(sortBy = SortOption.RELEASE_DATE_DESC))
         assertEquals(listOf("movie_3", "show_2", "movie_1"), byRelease.map { it.url })
 
-        val byVotes = sampleItems.applyLocalFilter(MediaFilterState(sortBy = SortOption.VOTE_COUNT_DESC))
+        val byVotes =
+            sampleItems.applyLocalFilter(MediaFilterState(sortBy = SortOption.VOTE_COUNT_DESC))
         assertEquals(listOf("show_2", "movie_1", "movie_3"), byVotes.map { it.url })
     }
 }

@@ -11,8 +11,8 @@ import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -25,15 +25,29 @@ class StreamApiResolverTest {
         }
         coEvery { repository.getLinks("movie_42", false, any()) } returns LinksResponse(
             status = "READY",
-            links = listOf(VideoLink(url = "https://example.test/api.mp4", sourceWebsite = "stream_api")),
+            links = listOf(
+                VideoLink(
+                    url = "https://example.test/api.mp4",
+                    sourceWebsite = "stream_api",
+                ),
+            ),
         )
         val resolver = VideoUrlResolver(repository, settings)
         val media = DetailedMedia(
             baseItem = MovieItem(url = "movie_42", titlePl = "Example", posterUrl = ""),
-            embeds = listOf(EmbedLink("https://example.test/legacy", "Legacy", sourceWebsite = "tmdb")),
+            embeds = listOf(
+                EmbedLink(
+                    "https://example.test/legacy",
+                    "Legacy",
+                    sourceWebsite = "tmdb",
+                ),
+            ),
         )
 
-        assertEquals(listOf("https://example.test/api.mp4"), resolver.resolveAll("movie_42", media).map { it.url })
+        assertEquals(
+            listOf("https://example.test/api.mp4"),
+            resolver.resolveAll("movie_42", media).map { it.url },
+        )
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -47,13 +61,27 @@ class StreamApiResolverTest {
             LinksResponse(status = "PENDING"),
             LinksResponse(
                 status = "PARTIAL",
-                links = listOf(VideoLink(url = "https://example.test/first.mp4", sourceWebsite = "stream_api")),
+                links = listOf(
+                    VideoLink(
+                        url = "https://example.test/first.mp4",
+                        sourceWebsite = "stream_api",
+                    ),
+                ),
             ),
         )
         val resolver = VideoUrlResolver(repository, settings)
-        val media = DetailedMedia(baseItem = MovieItem(url = "movie_42", titlePl = "Example", posterUrl = ""))
+        val media = DetailedMedia(
+            baseItem = MovieItem(
+                url = "movie_42",
+                titlePl = "Example",
+                posterUrl = "",
+            ),
+        )
 
-        assertEquals(listOf("https://example.test/first.mp4"), resolver.resolveAll("movie_42", media).map { it.url })
+        assertEquals(
+            listOf("https://example.test/first.mp4"),
+            resolver.resolveAll("movie_42", media).map { it.url },
+        )
         assertEquals(250L, currentTime)
     }
 
@@ -63,11 +91,23 @@ class StreamApiResolverTest {
         val settings = mockk<SettingsManager> {
             io.mockk.every { preferredQualityFlow } returns MutableStateFlow(SettingsConstants.Quality.AUTO)
         }
-        val media = DetailedMedia(baseItem = MovieItem(url = "show_123_1_2", titlePl = "Episode 2", posterUrl = "", isTvShow = true))
+        val media = DetailedMedia(
+            baseItem = MovieItem(
+                url = "show_123_1_2",
+                titlePl = "Episode 2",
+                posterUrl = "",
+                isTvShow = true,
+            ),
+        )
         coEvery { repository.getMediaDetails("show_123_1_2") } returns media
         coEvery { repository.getLinks("show_123_1_2", true, any()) } returns LinksResponse(
             status = "READY",
-            links = listOf(VideoLink(url = "https://example.test/ep2.mp4", sourceWebsite = "stream_api")),
+            links = listOf(
+                VideoLink(
+                    url = "https://example.test/ep2.mp4",
+                    sourceWebsite = "stream_api",
+                ),
+            ),
         )
         val resolver = VideoUrlResolver(repository, settings)
         val prefetched = resolver.prefetch("show_123_1_2")
@@ -86,7 +126,10 @@ class StreamApiResolverTest {
         val resolver = VideoUrlResolver(repository, settings)
         val prefetched = resolver.prefetch("show_123_1_2")
 
-        assertEquals(emptyList<com.pointlessapps.filman.data.api.extractors.ExtractedVideo>(), prefetched)
+        assertEquals(
+            emptyList<com.pointlessapps.filman.data.api.extractors.ExtractedVideo>(),
+            prefetched,
+        )
     }
 
     @Test
@@ -96,7 +139,14 @@ class StreamApiResolverTest {
             io.mockk.every { preferredQualityFlow } returns MutableStateFlow(SettingsConstants.Quality.AUTO)
         }
         val resolver = VideoUrlResolver(repository, settings)
-        val media = DetailedMedia(baseItem = MovieItem(url = "movie_1", titlePl = "Epoka lodowcowa", year = 2016, posterUrl = ""))
+        val media = DetailedMedia(
+            baseItem = MovieItem(
+                url = "movie_1",
+                titlePl = "Epoka lodowcowa",
+                year = 2016,
+                posterUrl = "",
+            ),
+        )
         val videos = listOf(
             com.pointlessapps.filman.data.api.extractors.ExtractedVideo(
                 url = "https://example.test/en.mp4",

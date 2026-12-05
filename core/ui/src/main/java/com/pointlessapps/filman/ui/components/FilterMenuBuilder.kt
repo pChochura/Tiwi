@@ -102,6 +102,7 @@ object FilterMenuBuilder {
                     TextValue.PluralResource(R.plurals.filter_selected_count, 1, 1)
                 }
             }
+
             else -> {
                 val count = filterState.selectedGenreIds.size
                 TextValue.PluralResource(R.plurals.filter_selected_count, count, count)

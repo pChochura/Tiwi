@@ -62,7 +62,7 @@ fun List<ProgressItem>.extractWatchedUrls(): Set<String> =
 fun List<MovieItem>.filterUnwatchedEpisodes(watchedUrls: Set<String>): List<MovieItem> =
     filterNot { item ->
         item.url.canonicalUrl() in watchedUrls ||
-            (item.seriesUrl?.canonicalUrl()?.let { it in watchedUrls } == true)
+                (item.seriesUrl?.canonicalUrl()?.let { it in watchedUrls } == true)
     }
 
 fun ProgressItem.isSampled(allProgressItems: List<ProgressItem> = emptyList()): Boolean {
@@ -81,7 +81,7 @@ fun ProgressItem.isSampled(allProgressItems: List<ProgressItem> = emptyList()): 
         }
         val hasPreviousOrEngaged = otherItems.any {
             it is ProgressItem.Watched ||
-                (it is ProgressItem.InProgress && (it.progressPercentage >= MIN_ENGAGEMENT_PROGRESS || it.progressMs >= MIN_ENGAGEMENT_MS))
+                    (it is ProgressItem.InProgress && (it.progressPercentage >= MIN_ENGAGEMENT_PROGRESS || it.progressMs >= MIN_ENGAGEMENT_MS))
         }
         return !hasPreviousOrEngaged
     }

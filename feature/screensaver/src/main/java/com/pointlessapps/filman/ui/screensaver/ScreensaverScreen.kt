@@ -94,7 +94,8 @@ fun ScreensaverScreen(
                     watchlist = watchlist,
                     slideDuration = slideDuration,
                     onToggleWatchlist = { movie ->
-                        toastMessage = if (viewModel.toggleWatchlist(movie)) successMsg else removedMsg
+                        toastMessage =
+                            if (viewModel.toggleWatchlist(movie)) successMsg else removedMsg
                     },
                     onDetails = onNavigateTo?.let { nav ->
                         { movie ->
@@ -160,6 +161,7 @@ internal fun ScreensaverBackground(
                         }
                         true
                     }
+
                     Key.DirectionRight -> {
                         if (event.type == KeyEventType.KeyDown) {
                             if (onDetails != null && focusedButtonIndex == 0) {
@@ -170,6 +172,7 @@ internal fun ScreensaverBackground(
                         }
                         true
                     }
+
                     Key.DirectionUp, Key.DirectionDown -> true
                     else -> false
                 }
@@ -180,7 +183,7 @@ internal fun ScreensaverBackground(
             targetState = movie,
             transitionSpec = {
                 fadeIn(animationSpec = tween(1000)) togetherWith
-                    fadeOut(animationSpec = tween(1000))
+                        fadeOut(animationSpec = tween(1000))
             },
             label = "Screensaver background",
         ) { slide ->
@@ -221,7 +224,7 @@ internal fun ScreensaverBackground(
                 targetState = movie,
                 transitionSpec = {
                     fadeIn(animationSpec = tween(1000)) togetherWith
-                        fadeOut(animationSpec = tween(1000))
+                            fadeOut(animationSpec = tween(1000))
                 },
                 label = "Screensaver details",
             ) { slide ->

@@ -146,7 +146,10 @@ internal fun MutableList<TiwiOverlayMenuItem>.buildForeignPreferenceSettings(
             isSelected = currentRule.resolvedAudioMode == mode,
             onClick = {
                 foreignCategories.forEach { cat ->
-                    onContentRuleChanged(cat, contentRules.getRule(cat).copy(audioMode = mode.value))
+                    onContentRuleChanged(
+                        cat,
+                        contentRules.getRule(cat).copy(audioMode = mode.value),
+                    )
                 }
             },
         )

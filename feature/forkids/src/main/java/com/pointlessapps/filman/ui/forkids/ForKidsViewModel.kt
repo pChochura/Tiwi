@@ -10,9 +10,9 @@ import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.TmdbFeed
 import com.pointlessapps.filman.ui.base.BaseViewModel
 import com.pointlessapps.filman.ui.base.FeedSectionSpec
-import com.pointlessapps.filman.ui.base.TiwiEvent
 import com.pointlessapps.filman.ui.base.SharedState
 import com.pointlessapps.filman.ui.base.StateWithShared
+import com.pointlessapps.filman.ui.base.TiwiEvent
 import com.pointlessapps.filman.ui.base.loadFeedCatalog
 import com.pointlessapps.filman.ui.base.loadMoreMoviesForSection
 import com.pointlessapps.filman.ui.core.TextValue
@@ -139,7 +139,11 @@ class ForKidsViewModel(
 
     private companion object {
         val FEED_SPECS = listOf(
-            FeedSectionSpec(R.string.kids_popular_movies, TmdbFeed.KidsPopularMovies, includeInFeatured = true),
+            FeedSectionSpec(
+                R.string.kids_popular_movies,
+                TmdbFeed.KidsPopularMovies,
+                includeInFeatured = true,
+            ),
             FeedSectionSpec(R.string.kids_tv_shows, TmdbFeed.KidsTvShows, includeInFeatured = true),
             FeedSectionSpec(R.string.kids_top_rated_family, TmdbFeed.KidsTopRatedFamily),
             FeedSectionSpec(R.string.kids_disney_pixar, TmdbFeed.KidsDisneyPixar),

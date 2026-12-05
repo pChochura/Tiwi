@@ -55,7 +55,10 @@ class ByseFrontendExtractorTest {
             "18zevmdbrhpy",
             ByseCrypto.extractVideoId("https://bysekoze.com/e/18zevmdbrhpy/Heads_of_State_2025_MULT"),
         )
-        assertEquals("test_video-123", ByseCrypto.extractVideoId("https://streamlyplayero.online/e/test_video-123"))
+        assertEquals(
+            "test_video-123",
+            ByseCrypto.extractVideoId("https://streamlyplayero.online/e/test_video-123"),
+        )
         assertNull(ByseCrypto.extractVideoId("https://example.com/other/path"))
     }
 
@@ -74,13 +77,16 @@ class ByseFrontendExtractorTest {
                         assertEquals("169", solution)
                         MockResponse().setBody("""{"status":"ok","token":"captcha-token"}""")
                     }
+
                     path.endsWith("/captcha") -> MockResponse().setBody(
                         """{"pow_nonce":"validation-fixture","pow_difficulty":8,"pow_token":"pow-token"}""",
                     )
+
                     path.endsWith("/playback") -> {
                         assertEquals("captcha-token", request.getHeader("X-Captcha-Token"))
                         MockResponse().setBody("""{"playback":$FIXTURE}""")
                     }
+
                     else -> MockResponse().setResponseCode(404)
                 }
             }

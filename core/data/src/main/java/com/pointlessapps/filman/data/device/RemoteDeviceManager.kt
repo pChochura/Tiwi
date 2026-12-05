@@ -18,7 +18,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -137,7 +136,11 @@ class RemoteDeviceManager(
             "Android"
         }
         val model = runCatching { Build.MODEL }.getOrNull()?.takeIf { it.isNotBlank() } ?: "TV"
-        return if (model.startsWith(manufacturer, ignoreCase = true)) model else "$manufacturer $model"
+        return if (model.startsWith(
+                manufacturer,
+                ignoreCase = true,
+            )
+        ) model else "$manufacturer $model"
     }
 
     private fun Request.Builder.withApiKey(): Request.Builder {

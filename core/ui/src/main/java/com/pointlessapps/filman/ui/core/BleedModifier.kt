@@ -14,7 +14,10 @@ fun Modifier.horizontalBleed(padding: Dp) =
                 ),
             )
         // Report the original constrained width so the parent doesn't clip/coerce us
-        layout(if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width, placeable.height) {
+        layout(
+            if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width,
+            placeable.height,
+        ) {
             placeable.place(-paddingPx, 0)
         }
     }

@@ -33,19 +33,20 @@ internal fun MutableList<TiwiOverlayMenuItem>.buildScreensaverSettings(
         ),
     )
 
-    val inactivityTimeItems = listOf(60_000L, 120_000L, 180_000L, 240_000L, 300_000L).map { timeMs ->
-        val minutes = timeMs / 60_000L
-        TiwiOverlayMenuItem.Option(
-            id = "inactivity_$timeMs",
-            label = TextValue.PluralResource(
-                R.plurals.common_time_format_minutes,
-                minutes.toInt(),
-                listOf(minutes),
-            ),
-            isSelected = screensaverInactivityTime == timeMs,
-            onClick = { onScreensaverInactivityTimeChanged(timeMs) },
-        )
-    }
+    val inactivityTimeItems =
+        listOf(60_000L, 120_000L, 180_000L, 240_000L, 300_000L).map { timeMs ->
+            val minutes = timeMs / 60_000L
+            TiwiOverlayMenuItem.Option(
+                id = "inactivity_$timeMs",
+                label = TextValue.PluralResource(
+                    R.plurals.common_time_format_minutes,
+                    minutes.toInt(),
+                    listOf(minutes),
+                ),
+                isSelected = screensaverInactivityTime == timeMs,
+                onClick = { onScreensaverInactivityTimeChanged(timeMs) },
+            )
+        }
 
     val slideDurationItems = listOf(5_000L, 10_000L, 15_000L, 20_000L).map { timeMs ->
         val seconds = timeMs / 1000L

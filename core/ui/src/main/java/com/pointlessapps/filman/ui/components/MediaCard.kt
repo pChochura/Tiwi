@@ -53,7 +53,8 @@ fun MediaCard(
     isFinished: Boolean = false,
     sourceLabelsContent: (@Composable () -> Unit)? = null,
 ) {
-    val showProgress = (progress ?: 0f) > 0f && !isFinished && (progress ?: 0f) < MARK_AS_WATCHED_PROGRESS_THRESHOLD
+    val showProgress = (progress ?: 0f) > 0f && !isFinished && (progress
+        ?: 0f) < MARK_AS_WATCHED_PROGRESS_THRESHOLD
     val showWatched = isFinished || (progress ?: 0f) >= MARK_AS_WATCHED_PROGRESS_THRESHOLD
 
     Surface(

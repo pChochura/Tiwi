@@ -79,17 +79,22 @@ class LektorControllerDelegate(
                 when (downloadState) {
                     is ModelDownloadState.Downloading -> {
                         _state.update {
-                            it.copy(modelDownloadProgress = downloadState.progress, isModelExtracting = false)
+                            it.copy(
+                                modelDownloadProgress = downloadState.progress,
+                                isModelExtracting = false,
+                            )
                         }
                     }
+
                     ModelDownloadState.Extracting -> {
                         _state.update {
                             it.copy(modelDownloadProgress = null, isModelExtracting = true)
                         }
                     }
+
                     ModelDownloadState.Ready,
                     ModelDownloadState.Idle,
-                    -> {
+                        -> {
                         _state.update {
                             it.copy(
                                 modelDownloadProgress = null,
@@ -98,6 +103,7 @@ class LektorControllerDelegate(
                             )
                         }
                     }
+
                     is ModelDownloadState.Error -> {
                         _state.update {
                             it.copy(modelDownloadProgress = null, isModelExtracting = false)
@@ -140,7 +146,12 @@ class LektorControllerDelegate(
                 EdgeOptionsSnapshot(rate, pitch, volume, calmMode)
             }.collect { (rate, pitch, volume, calmMode) ->
                 _state.update {
-                    it.copy(edgeRate = rate, edgePitch = pitch, edgeVolume = volume, edgeCalmMode = calmMode)
+                    it.copy(
+                        edgeRate = rate,
+                        edgePitch = pitch,
+                        edgeVolume = volume,
+                        edgeCalmMode = calmMode,
+                    )
                 }
             }
         }

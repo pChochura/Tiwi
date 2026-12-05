@@ -38,9 +38,7 @@ import com.pointlessapps.filman.ui.base.BaseEvent
 import com.pointlessapps.filman.ui.base.ContextMenuOption
 import com.pointlessapps.filman.ui.base.TiwiEvent
 import com.pointlessapps.filman.ui.components.CatalogSkeleton
-import com.pointlessapps.filman.ui.components.TiwiFullscreenLoader
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenu
-import com.pointlessapps.filman.ui.components.sections.MoviesGridItem
 import com.pointlessapps.filman.ui.components.sections.continueWatchingSection
 import com.pointlessapps.filman.ui.components.sections.errorSection
 import com.pointlessapps.filman.ui.components.sections.featuredSection
@@ -447,7 +445,13 @@ private fun HomeScreenContent(
                     items = section.movies,
                     isLoadingNextPage = false,
                     onItemClicked = { item ->
-                        onItemClicked(RECOMMENDED.prefix, item.movieItem.url, false, null, item.movieItem.detailsRequest)
+                        onItemClicked(
+                            RECOMMENDED.prefix,
+                            item.movieItem.url,
+                            false,
+                            null,
+                            item.movieItem.detailsRequest,
+                        )
                     },
                     onItemLongClicked = { item ->
                         onSetLastFocusedItemId("${RECOMMENDED.prefix}${item.movieItem.url}")

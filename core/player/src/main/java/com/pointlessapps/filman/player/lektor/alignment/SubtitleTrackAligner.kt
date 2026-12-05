@@ -1,8 +1,6 @@
 package com.pointlessapps.filman.player.lektor.alignment
 
 import com.pointlessapps.filman.player.lektor.model.SubtitleCue
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 data class AlignmentResult(
     val bestOffsetMs: Int,

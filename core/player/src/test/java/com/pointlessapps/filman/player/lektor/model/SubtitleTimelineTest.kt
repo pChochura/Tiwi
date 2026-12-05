@@ -12,9 +12,24 @@ class SubtitleTimelineTest {
     fun `detectDialogueEndMs filters trailing credit cues and returns accurate credit start`() {
         val cues = listOf(
             SubtitleCue(index = 1, startMs = 10_000, endMs = 15_000, text = "Cześć, jak się masz?"),
-            SubtitleCue(index = 2, startMs = 2_400_000, endMs = 2_500_000, text = "To koniec naszej przygody."),
-            SubtitleCue(index = 3, startMs = 2_510_000, endMs = 2_520_000, text = "Tłumaczenie: Jan Kowalski"),
-            SubtitleCue(index = 4, startMs = 2_525_000, endMs = 2_530_000, text = "Napisy pobrano z opensubtitles.org"),
+            SubtitleCue(
+                index = 2,
+                startMs = 2_400_000,
+                endMs = 2_500_000,
+                text = "To koniec naszej przygody.",
+            ),
+            SubtitleCue(
+                index = 3,
+                startMs = 2_510_000,
+                endMs = 2_520_000,
+                text = "Tłumaczenie: Jan Kowalski",
+            ),
+            SubtitleCue(
+                index = 4,
+                startMs = 2_525_000,
+                endMs = 2_530_000,
+                text = "Napisy pobrano z opensubtitles.org",
+            ),
         )
         val durationMs = 2_700_000L // 45 minutes
         val timeline = SubtitleTimeline(cues = cues)

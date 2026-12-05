@@ -61,24 +61,24 @@ data class MediaFilterState(
 ) {
     val isActive: Boolean
         get() = mediaTypeFilter != MediaTypeFilter.ALL ||
-            selectedGenreIds.isNotEmpty() ||
-            decade != DecadeOption.ALL ||
-            minRating != null ||
-            sortBy != SortOption.POPULARITY_DESC
+                selectedGenreIds.isNotEmpty() ||
+                decade != DecadeOption.ALL ||
+                minRating != null ||
+                sortBy != SortOption.POPULARITY_DESC
 
     val activeCount: Int
         get() = (if (mediaTypeFilter != MediaTypeFilter.ALL) 1 else 0) +
-            selectedGenreIds.size +
-            (if (decade != DecadeOption.ALL) 1 else 0) +
-            (if (minRating != null) 1 else 0) +
-            (if (sortBy != SortOption.POPULARITY_DESC) 1 else 0)
+                selectedGenreIds.size +
+                (if (decade != DecadeOption.ALL) 1 else 0) +
+                (if (minRating != null) 1 else 0) +
+                (if (sortBy != SortOption.POPULARITY_DESC) 1 else 0)
 
     val isSingleGenreOnly: Boolean
         get() = mediaTypeFilter == MediaTypeFilter.ALL &&
-            selectedGenreIds.size == 1 &&
-            decade == DecadeOption.ALL &&
-            minRating == null &&
-            sortBy == SortOption.POPULARITY_DESC
+                selectedGenreIds.size == 1 &&
+                decade == DecadeOption.ALL &&
+                minRating == null &&
+                sortBy == SortOption.POPULARITY_DESC
 
     fun toggleGenre(genreId: Int): MediaFilterState {
         val nextGenres = if (genreId in selectedGenreIds) {

@@ -115,11 +115,11 @@ internal fun SearchScreenContent(
                 historyFocusRequesters = historyFocusRequesters,
                 showCategories =
                     state.errorMessage == null &&
-                        !state.isSearching &&
-                        !state.isLoadingNextPage &&
-                        state.query.isBlank() &&
-                        !state.filterState.isActive &&
-                        state.moviesSections.isEmpty(),
+                            !state.isSearching &&
+                            !state.isLoadingNextPage &&
+                            state.query.isBlank() &&
+                            !state.filterState.isActive &&
+                            state.moviesSections.isEmpty(),
                 categories = state.categories,
                 searchHistory = state.searchHistory,
                 onCategoryClicked = { onEvent(SearchEvent.LoadSearchDataByCategory(it)) },

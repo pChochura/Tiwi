@@ -21,7 +21,7 @@ data class SystemVoiceList(
 
 internal fun Voice.isInstalledPolishVoice(): Boolean =
     locale.language == "pl" && !isNetworkConnectionRequired &&
-        !features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
+            !features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
 
 class SystemVoiceCatalog(context: Context) {
     private val context = context.applicationContext
@@ -53,15 +53,18 @@ class SystemVoiceCatalog(context: Context) {
                     return@TextToSpeech
                 }
                 defaultVoiceName = tts.voice?.takeIf { it.isInstalledPolishVoice() }?.name
-                tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String) = Unit
-                    override fun onDone(utteranceId: String) {
-                        Log.i("Lektor", "System voice preview completed")
-                    }
-                    override fun onError(utteranceId: String) {
-                        handler.post { reportPreviewError("System voice preview failed") }
-                    }
-                })
+                tts.setOnUtteranceProgressListener(
+                    object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String) = Unit
+                        override fun onDone(utteranceId: String) {
+                            Log.i("Lektor", "System voice preview completed")
+                        }
+
+                        override fun onError(utteranceId: String) {
+                            handler.post { reportPreviewError("System voice preview failed") }
+                        }
+                    },
+                )
                 publishVoices(tts)
             }
         }
@@ -75,7 +78,12 @@ class SystemVoiceCatalog(context: Context) {
                 it.isInstalledPolishVoice() && (requested == null || it.name == requested)
             }
             if (tts == null || voice == null || tts.setVoice(voice) != TextToSpeech.SUCCESS ||
-                tts.speak(context.getString(R.string.lektor_system_tts_preview), TextToSpeech.QUEUE_FLUSH, Bundle(), "preview") != TextToSpeech.SUCCESS
+                tts.speak(
+                    context.getString(R.string.lektor_system_tts_preview),
+                    TextToSpeech.QUEUE_FLUSH,
+                    Bundle(),
+                    "preview",
+                ) != TextToSpeech.SUCCESS
             ) {
                 reportPreviewError("Could not preview system voice: $name")
             } else {

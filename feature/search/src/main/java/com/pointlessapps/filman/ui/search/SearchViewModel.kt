@@ -85,21 +85,30 @@ class SearchViewModel(
             is SearchEvent.RetrySearch -> retrySearch()
             is SearchEvent.LoadHomeData -> loadData()
             is SearchEvent.LoadSearchData -> loadSearchData(event.query, force = event.force)
-            is SearchEvent.LoadSearchDataByCategory -> loadSearchDataByCategory(event.category, force = event.force)
+            is SearchEvent.LoadSearchDataByCategory -> loadSearchDataByCategory(
+                event.category,
+                force = event.force,
+            )
+
             is SearchEvent.ClearSearch -> clearSearch()
             is SearchEvent.ClearQuery -> clearQuery()
             is SearchEvent.OpenFilterMenu -> filterDelegate.openFilterMenu()
             is SearchEvent.UpdateFilter -> filterDelegate.updateFilter(event.filterState)
             is SearchEvent.ToggleGenre ->
                 filterDelegate.updateFilter(currentState.filterState.toggleGenre(event.genreId))
+
             is SearchEvent.SelectSort ->
                 filterDelegate.updateFilter(currentState.filterState.copy(sortBy = event.sortOption))
+
             is SearchEvent.SelectMediaType ->
                 filterDelegate.updateFilter(currentState.filterState.copy(mediaTypeFilter = event.mediaTypeFilter))
+
             is SearchEvent.ClearDecade ->
                 filterDelegate.updateFilter(currentState.filterState.copy(decade = DecadeOption.ALL))
+
             is SearchEvent.ClearRating ->
                 filterDelegate.updateFilter(currentState.filterState.copy(minRating = null))
+
             is SearchEvent.ResetFilters -> filterDelegate.resetFilters()
             is SearchEvent.LoadMoreForSection -> loadMoreForSection(event.sectionTitle)
             is SearchEvent.OpenSearchHistoryContextMenu -> {
@@ -109,17 +118,21 @@ class SearchViewModel(
                 }
                 updateSharedState { it.copy(overlayMenuData = menuData) }
             }
+
             is SearchEvent.RemoveSearchHistory -> {
-                val nextFocus = currentState.searchHistory.nextFocusedQueryAfterRemoving(event.query)
+                val nextFocus =
+                    currentState.searchHistory.nextFocusedQueryAfterRemoving(event.query)
                 searchHistoryManager.removeSearchQuery(event.query)
                 onEvent(BaseEvent.CloseContextMenu)
                 sendEffect(SearchEffect.FocusHistoryItem(nextFocus))
             }
+
             is SearchEvent.ClearAllSearchHistory -> {
                 searchHistoryManager.clearAll()
                 onEvent(BaseEvent.CloseContextMenu)
                 sendEffect(SearchEffect.FocusHistoryItem(null))
             }
+
             is SearchEvent.RequestAuth -> sendEffect(SearchEffect.NavigateToAuth)
         }
     }
@@ -139,7 +152,11 @@ class SearchViewModel(
             it.copy(
                 selectedCategory = null,
                 filterState = MediaFilterState(),
-                shared = it.shared.copy(moviesSections = emptyList(), errorMessage = null, isLoading = false),
+                shared = it.shared.copy(
+                    moviesSections = emptyList(),
+                    errorMessage = null,
+                    isLoading = false,
+                ),
             )
         }
         refreshCategories()

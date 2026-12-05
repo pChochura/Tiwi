@@ -175,7 +175,14 @@ sealed class TiwiOverlayMenuItem {
             trailingButtons: List<TrailingButton> = emptyList(),
             onMoveUp: (() -> Unit)? = null,
             onMoveDown: (() -> Unit)? = null,
-        ) : this(defaultItemId("reorder", label, value), label, value, trailingButtons, onMoveUp, onMoveDown)
+        ) : this(
+            defaultItemId("reorder", label, value),
+            label,
+            value,
+            trailingButtons,
+            onMoveUp,
+            onMoveDown,
+        )
 
         constructor(
             id: String,

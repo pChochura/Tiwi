@@ -17,8 +17,10 @@ internal class SystemLektorSpeech(
 ) {
     private val handler = Handler(Looper.getMainLooper())
     private val utterances = SpeechUtteranceGate()
-    @Volatile private var ready = false
-    @Volatile private var released = false
+    @Volatile
+    private var ready = false
+    @Volatile
+    private var released = false
     private var tts: TextToSpeech? = null
 
     fun initialize() {
@@ -49,31 +51,33 @@ internal class SystemLektorSpeech(
                 ) {
                     reportError("Offline Polish system TTS is unavailable (voice=$voiceName, status=$status, language=$language)")
                 } else {
-                    engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                        override fun onStart(utteranceId: String) {
-                            handler.post {
-                                val id = utteranceId.toLongOrNull() ?: return@post
-                                if (utterances.isCurrent(id) && !released) onStart()
-                            }
-                        }
-
-                        override fun onDone(utteranceId: String) {
-                            handler.post {
-                                val id = utteranceId.toLongOrNull() ?: return@post
-                                if (utterances.finish(id) && !released) onFinish()
-                            }
-                        }
-
-                        override fun onError(utteranceId: String) {
-                            handler.post {
-                                val id = utteranceId.toLongOrNull() ?: return@post
-                                if (utterances.finish(id) && !released) {
-                                    onFinish()
-                                    reportError("System TTS failed to speak a subtitle")
+                    engine.setOnUtteranceProgressListener(
+                        object : UtteranceProgressListener() {
+                            override fun onStart(utteranceId: String) {
+                                handler.post {
+                                    val id = utteranceId.toLongOrNull() ?: return@post
+                                    if (utterances.isCurrent(id) && !released) onStart()
                                 }
                             }
-                        }
-                    })
+
+                            override fun onDone(utteranceId: String) {
+                                handler.post {
+                                    val id = utteranceId.toLongOrNull() ?: return@post
+                                    if (utterances.finish(id) && !released) onFinish()
+                                }
+                            }
+
+                            override fun onError(utteranceId: String) {
+                                handler.post {
+                                    val id = utteranceId.toLongOrNull() ?: return@post
+                                    if (utterances.finish(id) && !released) {
+                                        onFinish()
+                                        reportError("System TTS failed to speak a subtitle")
+                                    }
+                                }
+                            }
+                        },
+                    )
                     ready = true
                     Log.i("Lektor", "Polish system TTS initialized")
                 }

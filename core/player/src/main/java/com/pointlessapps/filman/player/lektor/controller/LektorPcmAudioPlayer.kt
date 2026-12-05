@@ -97,7 +97,12 @@ internal class LektorPcmAudioPlayer {
                 delay(20)
                 continue
             }
-            val count = track.write(shortSamples, written, shortSamples.size - written, AudioTrack.WRITE_NON_BLOCKING)
+            val count = track.write(
+                shortSamples,
+                written,
+                shortSamples.size - written,
+                AudioTrack.WRITE_NON_BLOCKING,
+            )
             if (count < 0) {
                 android.util.Log.e("Lektor", "AudioTrack write failed: $count")
                 break

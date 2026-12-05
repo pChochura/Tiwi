@@ -9,7 +9,6 @@ import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem
 import com.pointlessapps.filman.ui.core.TextValue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -60,7 +59,10 @@ class LektorSettingsMenuTest {
         // Other voices is in a nested menu
         val otherVoicesMenu = menu.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
             .single { it.id == "menu_lektor_other_voices" }
-        assertEquals(TextValue.StringResource(R.string.player_lektor_other_voices), otherVoicesMenu.label)
+        assertEquals(
+            TextValue.StringResource(R.string.player_lektor_other_voices),
+            otherVoicesMenu.label,
+        )
 
         // Online models is inside other voices nested menu
         val onlineMenu = otherVoicesMenu.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
@@ -77,7 +79,10 @@ class LektorSettingsMenuTest {
         // Advanced settings is in a nested menu
         val advancedMenu = menu.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
             .single { it.id == "menu_lektor_advanced" }
-        assertEquals(TextValue.StringResource(R.string.player_lektor_advanced_settings), advancedMenu.label)
+        assertEquals(
+            TextValue.StringResource(R.string.player_lektor_advanced_settings),
+            advancedMenu.label,
+        )
 
         // Timing is in advanced nested menu
         val timingMenu = advancedMenu.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
@@ -162,9 +167,11 @@ class LektorSettingsMenuTest {
             .single { it.id == "menu_lektor_local_models" }
         val downloadBtn = localMenu.items.filterIsInstance<TiwiOverlayMenuItem.Button>()
             .single { it.id == "lektor_model_download" }
-        downloadBtn.onClick(object : com.pointlessapps.filman.ui.components.TiwiOverlayClickScope {
-            override fun popBack() = Unit
-        })
+        downloadBtn.onClick(
+            object : com.pointlessapps.filman.ui.components.TiwiOverlayClickScope {
+                override fun popBack() = Unit
+            },
+        )
         assertEquals(listOf("darkman"), downloads)
     }
 
@@ -204,7 +211,10 @@ class LektorSettingsMenuTest {
             .single { it.id == "menu_lektor_advanced" }
         val edgeOptionsMenu = advancedMenu.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
             .single { it.id == "menu_lektor_edge_options" }
-        assertEquals(TextValue.StringResource(R.string.player_lektor_edge_options), edgeOptionsMenu.label)
+        assertEquals(
+            TextValue.StringResource(R.string.player_lektor_edge_options),
+            edgeOptionsMenu.label,
+        )
         assertEquals(TextValue.DynamicString("+25%, -10Hz"), edgeOptionsMenu.value)
 
         val rateMenu = edgeOptionsMenu.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
@@ -327,12 +337,17 @@ class LektorSettingsMenuTest {
 
         val testVoiceBtn = menu.items.filterIsInstance<TiwiOverlayMenuItem.Button>()
             .single { it.id == "lektor_test_voice" }
-        assertEquals(TextValue.StringResource(R.string.player_lektor_test_voice), testVoiceBtn.label)
+        assertEquals(
+            TextValue.StringResource(R.string.player_lektor_test_voice),
+            testVoiceBtn.label,
+        )
         assertEquals(TextValue.DynamicString(LektorVoice.MESKI.displayName), testVoiceBtn.value)
 
-        testVoiceBtn.onClick(object : com.pointlessapps.filman.ui.components.TiwiOverlayClickScope {
-            override fun popBack() = Unit
-        })
+        testVoiceBtn.onClick(
+            object : com.pointlessapps.filman.ui.components.TiwiOverlayClickScope {
+                override fun popBack() = Unit
+            },
+        )
         assertEquals(1, testVoiceCount)
     }
 
@@ -367,9 +382,11 @@ class LektorSettingsMenuTest {
             .single { it.id == "menu_lektor_online_models" }
         val onlineTestBtn = onlineMenu.items.filterIsInstance<TiwiOverlayMenuItem.Button>()
             .single { it.id == "lektor_online_test_voice" }
-        onlineTestBtn.onClick(object : com.pointlessapps.filman.ui.components.TiwiOverlayClickScope {
-            override fun popBack() = Unit
-        })
+        onlineTestBtn.onClick(
+            object : com.pointlessapps.filman.ui.components.TiwiOverlayClickScope {
+                override fun popBack() = Unit
+            },
+        )
         assertEquals(1, testVoiceCount)
 
         val advancedMenu = menu.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
@@ -378,9 +395,11 @@ class LektorSettingsMenuTest {
             .single { it.id == "menu_lektor_edge_options" }
         val edgeTestBtn = edgeMenu.items.filterIsInstance<TiwiOverlayMenuItem.Button>()
             .single { it.id == "lektor_edge_test_voice" }
-        edgeTestBtn.onClick(object : com.pointlessapps.filman.ui.components.TiwiOverlayClickScope {
-            override fun popBack() = Unit
-        })
+        edgeTestBtn.onClick(
+            object : com.pointlessapps.filman.ui.components.TiwiOverlayClickScope {
+                override fun popBack() = Unit
+            },
+        )
         assertEquals(2, testVoiceCount)
     }
 
@@ -415,9 +434,11 @@ class LektorSettingsMenuTest {
             .single { it.id == "menu_lektor_local_models" }
         val localTestBtn = localMenu.items.filterIsInstance<TiwiOverlayMenuItem.Button>()
             .single { it.id == "lektor_local_test_voice" }
-        localTestBtn.onClick(object : com.pointlessapps.filman.ui.components.TiwiOverlayClickScope {
-            override fun popBack() = Unit
-        })
+        localTestBtn.onClick(
+            object : com.pointlessapps.filman.ui.components.TiwiOverlayClickScope {
+                override fun popBack() = Unit
+            },
+        )
         assertEquals(1, testVoiceCount)
     }
 }

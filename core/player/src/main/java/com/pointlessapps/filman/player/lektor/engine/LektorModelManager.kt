@@ -32,8 +32,17 @@ sealed interface ModelDownloadState {
         val formatArgs: List<Any> = emptyList(),
         val rawMessage: String? = null,
     ) : ModelDownloadState {
-        constructor(rawMessage: String) : this(messageRes = 0, formatArgs = emptyList(), rawMessage = rawMessage)
-        constructor(@StringRes messageRes: Int, vararg formatArgs: Any) : this(messageRes, formatArgs.toList(), null)
+        constructor(rawMessage: String) : this(
+            messageRes = 0,
+            formatArgs = emptyList(),
+            rawMessage = rawMessage,
+        )
+
+        constructor(@StringRes messageRes: Int, vararg formatArgs: Any) : this(
+            messageRes,
+            formatArgs.toList(),
+            null,
+        )
 
         fun getMessage(context: Context): String =
             if (messageRes != 0) {
@@ -78,7 +87,8 @@ class LektorModelManager(
     }
 
     fun getVoiceDir(voice: LektorVoice): File {
-        val baseDir = context?.filesDir ?: File(System.getProperty("java.io.tmpdir") ?: "/tmp", "tiwi_models")
+        val baseDir =
+            context?.filesDir ?: File(System.getProperty("java.io.tmpdir") ?: "/tmp", "tiwi_models")
         return File(baseDir, "lektor_models/${voice.id}").apply { mkdirs() }
     }
 
@@ -95,7 +105,8 @@ class LektorModelManager(
     }
 
     fun getDownloadedVoices(): Set<String> {
-        return LektorVoice.entries.filter { it.requiresModel && isModelReady(it) }.map { it.id }.toSet()
+        return LektorVoice.entries.filter { it.requiresModel && isModelReady(it) }.map { it.id }
+            .toSet()
     }
 
     fun startDownload(voice: LektorVoice) {

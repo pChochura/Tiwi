@@ -30,7 +30,8 @@ fun TiwiProgressBar(
                 .background(
                     color = trackColor,
                     shape = shape,
-                ).drawWithContent {
+                )
+                .drawWithContent {
                     drawContent()
                     drawRoundRect(
                         color = progressColor,

@@ -43,28 +43,32 @@ class TmdbApiClientFeedsTest {
     }
 
     @Test
-    fun `TrendingAll hits weekly trending endpoint with device language and include_adult=false`() = runBlocking {
-        MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody(pageJson(2)))
-            val localeProvider = TmdbLocaleProvider { Locale.Builder().setLanguage("pl").setRegion("PL").build() }
-            val api = TmdbApiClient(clientFor(server), localeProvider)
+    fun `TrendingAll hits weekly trending endpoint with device language and include_adult=false`() =
+        runBlocking {
+            MockWebServer().use { server ->
+                server.enqueue(MockResponse().setBody(pageJson(2)))
+                val localeProvider = TmdbLocaleProvider {
+                    Locale.Builder().setLanguage("pl").setRegion("PL").build()
+                }
+                val api = TmdbApiClient(clientFor(server), localeProvider)
 
-            val response = api.fetchFeed(TmdbFeed.TrendingAll(TrendingWindow.WEEK), page = 1)
+                val response = api.fetchFeed(TmdbFeed.TrendingAll(TrendingWindow.WEEK), page = 1)
 
-            val url = server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!
-            assertEquals("/3/trending/all/week", url.encodedPath)
-            assertEquals("pl-PL", url.queryParameter("language"))
-            assertEquals("false", url.queryParameter("include_adult"))
-            assertEquals("1", url.queryParameter("page"))
-            assertEquals(2, response.results.size)
+                val url = server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!
+                assertEquals("/3/trending/all/week", url.encodedPath)
+                assertEquals("pl-PL", url.queryParameter("language"))
+                assertEquals("false", url.queryParameter("include_adult"))
+                assertEquals("1", url.queryParameter("page"))
+                assertEquals(2, response.results.size)
+            }
         }
-    }
 
     @Test
     fun `MoviesNowPlaying passes device country as region`() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody(pageJson(3)))
-            val localeProvider = TmdbLocaleProvider { Locale.Builder().setLanguage("pl").setRegion("PL").build() }
+            val localeProvider =
+                TmdbLocaleProvider { Locale.Builder().setLanguage("pl").setRegion("PL").build() }
             val api = TmdbApiClient(clientFor(server), localeProvider)
 
             api.fetchFeed(TmdbFeed.MoviesNowPlaying, page = 2)
@@ -82,7 +86,8 @@ class TmdbApiClientFeedsTest {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody(pageJson(2))) // < 5 results on PL
             server.enqueue(MockResponse().setBody(pageJson(6))) // fallback US response
-            val localeProvider = TmdbLocaleProvider { Locale.Builder().setLanguage("pl").setRegion("PL").build() }
+            val localeProvider =
+                TmdbLocaleProvider { Locale.Builder().setLanguage("pl").setRegion("PL").build() }
             val api = TmdbApiClient(clientFor(server), localeProvider)
 
             val response = api.fetchFeed(TmdbFeed.KidsPopularMovies, page = 1)
@@ -119,9 +124,10 @@ class TmdbApiClientFeedsTest {
     }
 
     @Test
-    fun `DiscoverFiltered builds movie discover URL with genres, sort, decade, rating, and region`() = runBlocking {
-        MockWebServer().use { server ->
-            val json = """
+    fun `DiscoverFiltered builds movie discover URL with genres, sort, decade, rating, and region`() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val json = """
                 {
                   "page": 1,
                   "total_pages": 3,
@@ -138,33 +144,36 @@ class TmdbApiClientFeedsTest {
                   ]
                 }
             """.trimIndent()
-            server.enqueue(MockResponse().setBody(json))
-            val localeProvider = TmdbLocaleProvider { Locale.Builder().setLanguage("pl").setRegion("PL").build() }
-            val api = TmdbApiClient(clientFor(server), localeProvider)
+                server.enqueue(MockResponse().setBody(json))
+                val localeProvider = TmdbLocaleProvider {
+                    Locale.Builder().setLanguage("pl").setRegion("PL").build()
+                }
+                val api = TmdbApiClient(clientFor(server), localeProvider)
 
-            val filter = MediaFilterState(
-                selectedGenreIds = listOf(28, 878),
-                decade = DecadeOption.YEAR_2010S,
-                minRating = 7.0f,
-                sortBy = SortOption.RATING_DESC,
-            )
-            val response = api.fetchFeed(TmdbFeed.DiscoverFiltered(MediaType.MOVIE, filter), page = 2)
+                val filter = MediaFilterState(
+                    selectedGenreIds = listOf(28, 878),
+                    decade = DecadeOption.YEAR_2010S,
+                    minRating = 7.0f,
+                    sortBy = SortOption.RATING_DESC,
+                )
+                val response =
+                    api.fetchFeed(TmdbFeed.DiscoverFiltered(MediaType.MOVIE, filter), page = 2)
 
-            val url = server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!
-            assertEquals("/3/discover/movie", url.encodedPath)
-            assertEquals("28,878", url.queryParameter("with_genres"))
-            assertEquals("vote_average.desc", url.queryParameter("sort_by"))
-            assertEquals("7.0", url.queryParameter("vote_average.gte"))
-            assertEquals("50", url.queryParameter("vote_count.gte"))
-            assertEquals("2010-01-01", url.queryParameter("primary_release_date.gte"))
-            assertEquals("2019-12-31", url.queryParameter("primary_release_date.lte"))
-            assertEquals("PL", url.queryParameter("region"))
-            assertEquals("false", url.queryParameter("include_adult"))
-            assertEquals("2", url.queryParameter("page"))
-            assertEquals(listOf(28, 878), response.results.single().genreIds)
-            assertEquals(512, response.results.single().voteCount)
+                val url = server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!
+                assertEquals("/3/discover/movie", url.encodedPath)
+                assertEquals("28,878", url.queryParameter("with_genres"))
+                assertEquals("vote_average.desc", url.queryParameter("sort_by"))
+                assertEquals("7.0", url.queryParameter("vote_average.gte"))
+                assertEquals("50", url.queryParameter("vote_count.gte"))
+                assertEquals("2010-01-01", url.queryParameter("primary_release_date.gte"))
+                assertEquals("2019-12-31", url.queryParameter("primary_release_date.lte"))
+                assertEquals("PL", url.queryParameter("region"))
+                assertEquals("false", url.queryParameter("include_adult"))
+                assertEquals("2", url.queryParameter("page"))
+                assertEquals(listOf(28, 878), response.results.single().genreIds)
+                assertEquals(512, response.results.single().voteCount)
+            }
         }
-    }
 
     @Test
     fun `DiscoverFiltered builds TV discover URL with first_air_date sort, mapped genres, and no region`() =
@@ -186,7 +195,10 @@ class TmdbApiClientFeedsTest {
                 assertEquals("10759", url.queryParameter("with_genres"))
                 assertEquals("first_air_date.desc", url.queryParameter("sort_by"))
                 assertEquals("2024-01-01", url.queryParameter("first_air_date.gte"))
-                assertEquals(TmdbUrlBuilder.todayIsoDate(), url.queryParameter("first_air_date.lte"))
+                assertEquals(
+                    TmdbUrlBuilder.todayIsoDate(),
+                    url.queryParameter("first_air_date.lte"),
+                )
                 assertEquals("20", url.queryParameter("vote_count.gte"))
                 assertNull(url.queryParameter("region"))
             }

@@ -60,20 +60,24 @@ class MoviesViewModelTest {
     )
 
     @Test
-    fun `LoadHomeData loads curated feeds and movie genres in parallel`() = runTest(testDispatcher) {
-        val sample = MovieItem(url = "movie_1", titlePl = "Sample", posterUrl = "poster1")
-        coEvery { repository.getFeedPage(any(), any()) } returns PageResult(listOf(sample), listOf(sample))
-        coEvery { repository.getMovieCategories() } returns listOf(FilterOption("28", "Action"))
+    fun `LoadHomeData loads curated feeds and movie genres in parallel`() =
+        runTest(testDispatcher) {
+            val sample = MovieItem(url = "movie_1", titlePl = "Sample", posterUrl = "poster1")
+            coEvery { repository.getFeedPage(any(), any()) } returns PageResult(
+                listOf(sample),
+                listOf(sample),
+            )
+            coEvery { repository.getMovieCategories() } returns listOf(FilterOption("28", "Action"))
 
-        val viewModel = createViewModel()
-        viewModel.onEvent(MoviesEvent.LoadHomeData)
-        testDispatcher.scheduler.advanceUntilIdle()
+            val viewModel = createViewModel()
+            viewModel.onEvent(MoviesEvent.LoadHomeData)
+            testDispatcher.scheduler.advanceUntilIdle()
 
-        val state = viewModel.state.value
-        assertFalse(state.isLoading)
-        assertEquals(listOf(FilterOption("28", "Action")), state.availableGenres)
-        assertTrue(state.moviesSections.isNotEmpty())
-    }
+            val state = viewModel.state.value
+            assertFalse(state.isLoading)
+            assertEquals(listOf(FilterOption("28", "Action")), state.availableGenres)
+            assertTrue(state.moviesSections.isNotEmpty())
+        }
 
     @Test
     fun `toggling genre loads filtered results, paginates, and resetting restores curated rails`() =
@@ -84,7 +88,10 @@ class MoviesViewModelTest {
             val expectedFilter = MediaFilterState(selectedGenreIds = listOf(28))
             val expectedFeed = TmdbFeed.DiscoverFiltered(MediaType.MOVIE, expectedFilter)
 
-            coEvery { repository.getFeedPage(any(), any()) } returns PageResult(listOf(curated), listOf(curated))
+            coEvery { repository.getFeedPage(any(), any()) } returns PageResult(
+                listOf(curated),
+                listOf(curated),
+            )
             coEvery { repository.getMovieCategories() } returns listOf(FilterOption("28", "Action"))
             coEvery { repository.getFeedPage(expectedFeed, 1) } returns PageResult(
                 featuredItems = emptyList(),
@@ -130,7 +137,10 @@ class MoviesViewModelTest {
 
     @Test
     fun `OpenFilterMenu live-updates overlayMenuData on filter change`() = runTest(testDispatcher) {
-        coEvery { repository.getFeedPage(any(), any()) } returns PageResult(emptyList(), emptyList())
+        coEvery { repository.getFeedPage(any(), any()) } returns PageResult(
+            emptyList(),
+            emptyList(),
+        )
         coEvery { repository.getMovieCategories() } returns listOf(FilterOption("28", "Action"))
 
         val viewModel = createViewModel()

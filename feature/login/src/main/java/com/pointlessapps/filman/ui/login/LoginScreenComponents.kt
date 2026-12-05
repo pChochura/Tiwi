@@ -202,7 +202,7 @@ internal fun LoginScreenDivider(
             modifier = Modifier
                 .background(
                     MaterialTheme.colorScheme.surfaceVariant,
-                    shape = MaterialTheme.shapes.small
+                    shape = MaterialTheme.shapes.small,
                 )
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         ) {
@@ -376,7 +376,11 @@ internal fun LoginScreenInputContent(
 @Composable
 internal fun LoginScreenBackground(backgroundImages: List<String>) {
     if (backgroundImages.isEmpty()) return
-    var currentBackgroundImage by remember { mutableStateOf(backgroundImages.firstOrNull().orEmpty()) }
+    var currentBackgroundImage by remember {
+        mutableStateOf(
+            backgroundImages.firstOrNull().orEmpty(),
+        )
+    }
 
     LaunchedEffect(backgroundImages) {
         while (true) {
@@ -392,7 +396,7 @@ internal fun LoginScreenBackground(backgroundImages: List<String>) {
         targetState = currentBackgroundImage,
         transitionSpec = {
             fadeIn(animationSpec = tween(1000)) togetherWith
-                fadeOut(animationSpec = tween(1000))
+                    fadeOut(animationSpec = tween(1000))
         },
     ) { backgroundImage ->
         val currentScaleAnimatable = remember { Animatable(1f) }

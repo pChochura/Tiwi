@@ -75,7 +75,8 @@ class TvShowSettingsManager(
         return _settingsFlow.value[mediaKey]
     }
 
-    fun getSettingsForMediaSync(mediaKey: String): TvShowSourceSettings? = _settingsFlow.value[mediaKey]
+    fun getSettingsForMediaSync(mediaKey: String): TvShowSourceSettings? =
+        _settingsFlow.value[mediaKey]
 
     fun saveSettingsForMedia(
         mediaKey: String,
@@ -95,9 +96,11 @@ class TvShowSettingsManager(
         }
     }
 
-    suspend fun getSettingsForTvShow(showKey: String): TvShowSourceSettings? = getSettingsForMedia(showKey)
+    suspend fun getSettingsForTvShow(showKey: String): TvShowSourceSettings? =
+        getSettingsForMedia(showKey)
 
-    fun getSettingsForTvShowSync(showKey: String): TvShowSourceSettings? = getSettingsForMediaSync(showKey)
+    fun getSettingsForTvShowSync(showKey: String): TvShowSourceSettings? =
+        getSettingsForMediaSync(showKey)
 
     fun saveSettingsForTvShow(
         showKey: String,

@@ -2,9 +2,9 @@ package com.pointlessapps.filman.ui.favorites
 
 import androidx.compose.runtime.Immutable
 import com.pointlessapps.filman.data.model.DetailsRequest
-import com.pointlessapps.filman.ui.base.TiwiEvent
 import com.pointlessapps.filman.ui.base.SharedState
 import com.pointlessapps.filman.ui.base.StateWithShared
+import com.pointlessapps.filman.ui.base.TiwiEvent
 
 sealed interface FavoritesEvent : TiwiEvent
 

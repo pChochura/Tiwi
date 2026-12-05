@@ -13,10 +13,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -82,11 +80,12 @@ fun Modifier.selectablePulse(
             } else {
                 Modifier
             },
-        ).onPreviewKeyEvent { event ->
+        )
+        .onPreviewKeyEvent { event ->
             val isActionKey =
                 event.key == Key.DirectionCenter ||
-                    event.key == Key.Enter ||
-                    event.key == Key.NumPadEnter
+                        event.key == Key.Enter ||
+                        event.key == Key.NumPadEnter
 
             if (isActionKey) {
                 when (event.type) {
@@ -96,7 +95,8 @@ fun Modifier.selectablePulse(
             }
 
             return@onPreviewKeyEvent false
-        }.drawWithCache {
+        }
+        .drawWithCache {
             val outline = shape.createOutline(size, layoutDirection, this)
             onDrawWithContent {
                 scale(scale, scale) {

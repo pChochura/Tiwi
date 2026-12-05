@@ -19,7 +19,8 @@ internal fun buildSubtitlesMenu(
 ): TiwiOverlayMenuItem.NestedMenu? {
     val subtitleItems = mutableListOf<TiwiOverlayMenuItem>()
     val currentSource = alternatives.find { it.url == state.videoUrl }
-    val sourceSubtitles = (state.subtitles + (currentSource?.subtitles.orEmpty())).distinctBy { it.url }
+    val sourceSubtitles =
+        (state.subtitles + (currentSource?.subtitles.orEmpty())).distinctBy { it.url }
     val openSubtitles = state.openSubtitles.distinctBy { it.url }
 
     if (sourceSubtitles.isNotEmpty() || openSubtitles.isNotEmpty()) {
@@ -87,7 +88,9 @@ internal fun buildSubtitlesMenu(
                 it.isNotBlank() && it != candidate.name && !candidate.name.contains(it)
             }
             val nameWithProvider = "[${candidate.provider}] ${
-                listOfNotNull(candidate.language.uppercase(), candidate.name, release).joinToString(" · ")
+                listOfNotNull(candidate.language.uppercase(), candidate.name, release).joinToString(
+                    " · ",
+                )
             }"
             val downloadCount = candidate.downloadCount
             val labelRes = when {
@@ -105,7 +108,12 @@ internal fun buildSubtitlesMenu(
             TiwiOverlayMenuItem.Option(
                 id = "candidate_${candidate.id}_$index",
                 label = labelText,
-                value = candidate.rating?.let { TextValue.StringResource(R.string.player_subtitle_rating, it.toString()) },
+                value = candidate.rating?.let {
+                    TextValue.StringResource(
+                        R.string.player_subtitle_rating,
+                        it.toString(),
+                    )
+                },
                 isSelected = false,
                 onClick = {
                     onEvent(BaseEvent.CloseContextMenu)
@@ -275,7 +283,10 @@ internal fun buildSubtitleSyncMenu(
         items.add(
             TiwiOverlayMenuItem.Option(
                 id = "sub_offset_current",
-                label = TextValue.StringResource(R.string.player_subtitle_offset_value, formattedOffset),
+                label = TextValue.StringResource(
+                    R.string.player_subtitle_offset_value,
+                    formattedOffset,
+                ),
                 isSelected = true,
                 onClick = {},
             ),
@@ -291,7 +302,10 @@ internal fun buildSubtitleSyncMenu(
         items.add(
             TiwiOverlayMenuItem.Option(
                 id = "sub_offset_$offset",
-                label = if (offset != 0) TextValue.StringResource(labelRes, secStr) else TextValue.StringResource(labelRes),
+                label = if (offset != 0) TextValue.StringResource(
+                    labelRes,
+                    secStr,
+                ) else TextValue.StringResource(labelRes),
                 isSelected = state.subtitleOffsetMs == offset,
                 onClick = { onEvent(PlayerEvent.SetSubtitleOffset(offset)) },
             ),

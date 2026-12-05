@@ -1,12 +1,12 @@
 package com.pointlessapps.filman.ui.core
 
 import android.content.Context
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.annotation.PluralsRes
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 
 sealed interface TextValue {
     data class DynamicString(
@@ -49,6 +49,10 @@ sealed interface TextValue {
         when (this) {
             is DynamicString -> value
             is StringResource -> context.getString(resId, *args.toTypedArray())
-            is PluralResource -> context.resources.getQuantityString(resId, count, *args.toTypedArray())
+            is PluralResource -> context.resources.getQuantityString(
+                resId,
+                count,
+                *args.toTypedArray(),
+            )
         }
 }

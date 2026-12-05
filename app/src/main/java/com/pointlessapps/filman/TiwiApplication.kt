@@ -7,7 +7,6 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import coil.ImageLoader
 import coil.ImageLoaderFactory
-import io.sentry.android.core.SentryAndroid
 import com.pointlessapps.filman.data.api.extractors.OkHttpDownloader
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SessionManager
@@ -17,6 +16,7 @@ import com.pointlessapps.filman.data.sync.SyncManager
 import com.pointlessapps.filman.data.tv.TvRecommendationManager
 import com.pointlessapps.filman.data.worker.NewEpisodeWorker
 import com.pointlessapps.filman.data.worker.SyncWorker
+import io.sentry.android.core.SentryAndroid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,7 +47,8 @@ class TiwiApplication :
         super.onCreate()
 
         SentryAndroid.init(this) { options ->
-            options.dsn = "https://45df68d3b6da409a8383b152bc750de5@pipistrelus-glitchtip-a927ea-89-168-108-145.sslip.io/1"
+            options.dsn =
+                "https://45df68d3b6da409a8383b152bc750de5@pipistrelus-glitchtip-a927ea-89-168-108-145.sslip.io/1"
             options.setTag("device_type", "android_tv")
             options.isAnrEnabled = true
         }
@@ -86,7 +87,8 @@ class TiwiApplication :
 
         applicationScope.launch {
             progressManager.progressItemsFlow.collect { items ->
-                val mapped = items.distinctBySeries().toActiveContinueWatchingItems(allProgressItems = items)
+                val mapped =
+                    items.distinctBySeries().toActiveContinueWatchingItems(allProgressItems = items)
                 tvRecommendationManager.syncContinueWatchingChannel(mapped)
             }
         }

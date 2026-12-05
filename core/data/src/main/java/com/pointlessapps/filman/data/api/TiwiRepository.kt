@@ -153,7 +153,8 @@ class TiwiRepository(
 
     suspend fun getCategories(): List<FilterOption> {
         return try {
-            tmdbApiClient.getCategories().map { FilterOption(id = it.id.toString(), label = it.name) }
+            tmdbApiClient.getCategories()
+                .map { FilterOption(id = it.id.toString(), label = it.name) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -163,7 +164,8 @@ class TiwiRepository(
 
     suspend fun getMovieCategories(): List<FilterOption> {
         return try {
-            tmdbApiClient.getMovieGenres().map { FilterOption(id = it.id.toString(), label = it.name) }
+            tmdbApiClient.getMovieGenres()
+                .map { FilterOption(id = it.id.toString(), label = it.name) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -194,7 +196,13 @@ class TiwiRepository(
 
         return try {
             if (isTvShow && (ref.season == null || ref.episode == null)) return null
-            streamApiLinkSource.startExtraction(ref.tmdbId, isTvShow, ref.season, ref.episode, force)
+            streamApiLinkSource.startExtraction(
+                ref.tmdbId,
+                isTvShow,
+                ref.season,
+                ref.episode,
+                force,
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

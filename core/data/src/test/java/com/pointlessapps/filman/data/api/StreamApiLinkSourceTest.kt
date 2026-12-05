@@ -1,20 +1,20 @@
 package com.pointlessapps.filman.data.api
 
+import com.pointlessapps.filman.data.api.extractors.ByseExtractedStream
+import com.pointlessapps.filman.data.api.extractors.ByseStreamExtractor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import com.pointlessapps.filman.data.api.extractors.ByseExtractedStream
-import com.pointlessapps.filman.data.api.extractors.ByseStreamExtractor
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
-import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
-import org.junit.Test
+import org.junit.Assert.assertTrue
 import org.junit.Rule
+import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -37,7 +37,11 @@ class StreamApiLinkSourceTest {
         }
         server.start()
         try {
-            val source = StreamApiLinkSource(OkHttpClient(), server.url("/prefix/").toString(), temporaryFolder.newFolder())
+            val source = StreamApiLinkSource(
+                OkHttpClient(),
+                server.url("/prefix/").toString(),
+                temporaryFolder.newFolder(),
+            )
             val job = source.wakeUp()
             assertTrue(entered.await(5, TimeUnit.SECONDS))
             assertTrue(job.isActive)
@@ -57,7 +61,11 @@ class StreamApiLinkSourceTest {
         try {
             server.enqueue(MockResponse().setResponseCode(503))
             server.enqueue(streamResponse("""{"success":true,"streams":[{"url":"https://example.test/a"}]}"""))
-            val source = StreamApiLinkSource(OkHttpClient(), server.url("/").toString(), temporaryFolder.newFolder())
+            val source = StreamApiLinkSource(
+                OkHttpClient(),
+                server.url("/").toString(),
+                temporaryFolder.newFolder(),
+            )
             withTimeout(5_000) { source.wakeUp().join() }
             val key = source.linkKey(1)
             source.startExtraction(1)
@@ -91,10 +99,16 @@ class StreamApiLinkSourceTest {
         val server = MockWebServer()
         server.start()
         try {
-            server.enqueue(streamResponse(
-                """{"success":true,"streams":[{"url":"https://example.test/a.m3u8","name":"Server","quality":"1080p","headers":{"Referer":"https://example.test/","Origin":"https://example.test"},"subtitles":[{"url":"https://example.test/en.vtt","lang":"en","label":"English"}]}]}""",
-            ))
-            val source = StreamApiLinkSource(OkHttpClient(), server.url("/prefix/").toString(), temporaryFolder.newFolder())
+            server.enqueue(
+                streamResponse(
+                    """{"success":true,"streams":[{"url":"https://example.test/a.m3u8","name":"Server","quality":"1080p","headers":{"Referer":"https://example.test/","Origin":"https://example.test"},"subtitles":[{"url":"https://example.test/en.vtt","lang":"en","label":"English"}]}]}""",
+                ),
+            )
+            val source = StreamApiLinkSource(
+                OkHttpClient(),
+                server.url("/prefix/").toString(),
+                temporaryFolder.newFolder(),
+            )
             source.startExtraction(123, isTvShow = true, season = 1, episode = 2)
             val key = source.linkKey(123, 1, 2)
             withTimeout(5_000) {
@@ -121,7 +135,11 @@ class StreamApiLinkSourceTest {
         val source = StreamApiLinkSource(OkHttpClient(), "", temporaryFolder.newFolder())
         source.startExtraction(123)
         withTimeout(5_000) {
-            while (source.getLinks(source.linkKey(123))?.status in listOf("PENDING", "PARTIAL")) delay(10)
+            while (source.getLinks(source.linkKey(123))?.status in listOf(
+                    "PENDING",
+                    "PARTIAL",
+                )
+            ) delay(10)
         }
         val response = source.getLinks(source.linkKey(123))!!
         assertEquals("ERROR", response.status)
@@ -134,10 +152,16 @@ class StreamApiLinkSourceTest {
         server.start()
         try {
             server.enqueue(MockResponse().setResponseCode(503))
-            server.enqueue(streamResponse(
-                """{"success":true,"streams":[{"url":"https://example.test/movie.mp4","provider":"test"}]}""",
-            ))
-            val source = StreamApiLinkSource(OkHttpClient(), server.url("/").toString(), temporaryFolder.newFolder())
+            server.enqueue(
+                streamResponse(
+                    """{"success":true,"streams":[{"url":"https://example.test/movie.mp4","provider":"test"}]}""",
+                ),
+            )
+            val source = StreamApiLinkSource(
+                OkHttpClient(),
+                server.url("/").toString(),
+                temporaryFolder.newFolder(),
+            )
             val key = source.linkKey(42)
             source.startExtraction(42)
             withTimeout(5_000) {
@@ -164,7 +188,11 @@ class StreamApiLinkSourceTest {
         try {
             server.enqueue(streamResponse("""{"success":true}"""))
             server.enqueue(streamResponse("""{"success":true,"streams":[]}"""))
-            val source = StreamApiLinkSource(OkHttpClient(), server.url("/").toString(), temporaryFolder.newFolder())
+            val source = StreamApiLinkSource(
+                OkHttpClient(),
+                server.url("/").toString(),
+                temporaryFolder.newFolder(),
+            )
             val key = source.linkKey(12)
             source.startExtraction(12)
             withTimeout(5_000) {
@@ -183,44 +211,65 @@ class StreamApiLinkSourceTest {
     }
 
     @Test
-    fun `successful responses survive recreation and expire without extending their lifetime`() = runBlocking {
-        val server = MockWebServer()
-        server.start()
-        try {
-            val directory = temporaryFolder.newFolder()
-            val base = server.url("/").toString()
-            var time = 1_000_000L
-            fun source() = StreamApiLinkSource(OkHttpClient(), base, directory) { time }
-            val first = source()
-            server.enqueue(streamResponse(
-                """{"success":true,"streams":[{"url":"https://example.test/a","name":"A","headers":{"Referer":"https://example.test"},"subtitles":[{"url":"https://example.test/sub.vtt","lang":"en"}]},{"url":"https://example.test/a","name":"B"}]}""",
-            ))
-            first.startExtraction(1)
-            val key = first.linkKey(1)
-            withTimeout(5_000) { while (first.getLinks(key)?.status in listOf("PENDING", "PARTIAL")) delay(10) }
-            assertEquals(2, first.getLinks(key)?.links?.size)
+    fun `successful responses survive recreation and expire without extending their lifetime`() =
+        runBlocking {
+            val server = MockWebServer()
+            server.start()
+            try {
+                val directory = temporaryFolder.newFolder()
+                val base = server.url("/").toString()
+                var time = 1_000_000L
+                fun source() = StreamApiLinkSource(OkHttpClient(), base, directory) { time }
+                val first = source()
+                server.enqueue(
+                    streamResponse(
+                        """{"success":true,"streams":[{"url":"https://example.test/a","name":"A","headers":{"Referer":"https://example.test"},"subtitles":[{"url":"https://example.test/sub.vtt","lang":"en"}]},{"url":"https://example.test/a","name":"B"}]}""",
+                    ),
+                )
+                first.startExtraction(1)
+                val key = first.linkKey(1)
+                withTimeout(5_000) {
+                    while (first.getLinks(key)?.status in listOf(
+                            "PENDING",
+                            "PARTIAL",
+                        )
+                    ) delay(10)
+                }
+                assertEquals(2, first.getLinks(key)?.links?.size)
 
-            time += 299_000
-            val second = source()
-            second.startExtraction(1)
-            withTimeout(5_000) { while (second.getLinks(key)?.status in listOf("PENDING", "PARTIAL")) delay(10) }
-            val links = second.getLinks(key)!!.links
-            assertEquals(2, links.size)
-            assertEquals(listOf("A", "B"), links.map { it.serverName })
-            assertEquals("https://example.test", links.first().headers["Referer"])
-            assertEquals("en", links.first().subtitles.single().language)
-            assertEquals(1, server.requestCount)
+                time += 299_000
+                val second = source()
+                second.startExtraction(1)
+                withTimeout(5_000) {
+                    while (second.getLinks(key)?.status in listOf(
+                            "PENDING",
+                            "PARTIAL",
+                        )
+                    ) delay(10)
+                }
+                val links = second.getLinks(key)!!.links
+                assertEquals(2, links.size)
+                assertEquals(listOf("A", "B"), links.map { it.serverName })
+                assertEquals("https://example.test", links.first().headers["Referer"])
+                assertEquals("en", links.first().subtitles.single().language)
+                assertEquals(1, server.requestCount)
 
-            time += 2_000
-            server.enqueue(streamResponse("""{"success":true,"streams":[{"url":"https://example.test/new"}]}"""))
-            second.startExtraction(1)
-            withTimeout(5_000) { while (second.getLinks(key)?.status in listOf("PENDING", "PARTIAL")) delay(10) }
-            assertEquals("https://example.test/new", second.getLinks(key)?.links?.single()?.url)
-            assertEquals(2, server.requestCount)
-        } finally {
-            server.shutdown()
+                time += 2_000
+                server.enqueue(streamResponse("""{"success":true,"streams":[{"url":"https://example.test/new"}]}"""))
+                second.startExtraction(1)
+                withTimeout(5_000) {
+                    while (second.getLinks(key)?.status in listOf(
+                            "PENDING",
+                            "PARTIAL",
+                        )
+                    ) delay(10)
+                }
+                assertEquals("https://example.test/new", second.getLinks(key)?.links?.single()?.url)
+                assertEquals(2, server.requestCount)
+            } finally {
+                server.shutdown()
+            }
         }
-    }
 
     @Test
     fun `cache is isolated by server and clear removes persisted results`() = runBlocking {
@@ -230,14 +279,27 @@ class StreamApiLinkSourceTest {
             val directory = temporaryFolder.newFolder()
             val base = server.url("/").toString()
             val first = StreamApiLinkSource(OkHttpClient(), base, directory)
-            val other = StreamApiLinkSource(OkHttpClient(), server.url("/other/").toString(), directory)
+            val other =
+                StreamApiLinkSource(OkHttpClient(), server.url("/other/").toString(), directory)
             server.enqueue(streamResponse("""{"success":true,"streams":[{"url":"https://example.test/a"}]}"""))
             server.enqueue(streamResponse("""{"success":true,"streams":[{"url":"https://example.test/b"}]}"""))
             val key = first.linkKey(1)
             first.startExtraction(1)
-            withTimeout(5_000) { while (first.getLinks(key)?.status in listOf("PENDING", "PARTIAL")) delay(10) }
+            withTimeout(5_000) {
+                while (first.getLinks(key)?.status in listOf(
+                        "PENDING",
+                        "PARTIAL",
+                    )
+                ) delay(10)
+            }
             other.startExtraction(1)
-            withTimeout(5_000) { while (other.getLinks(key)?.status in listOf("PENDING", "PARTIAL")) delay(10) }
+            withTimeout(5_000) {
+                while (other.getLinks(key)?.status in listOf(
+                        "PENDING",
+                        "PARTIAL",
+                    )
+                ) delay(10)
+            }
             assertEquals("https://example.test/b", other.getLinks(key)?.links?.single()?.url)
             assertEquals(2, server.requestCount)
 
@@ -245,7 +307,13 @@ class StreamApiLinkSourceTest {
             val recreated = StreamApiLinkSource(OkHttpClient(), base, directory)
             server.enqueue(streamResponse("""{"success":true,"streams":[{"url":"https://example.test/c"}]}"""))
             recreated.startExtraction(1)
-            withTimeout(5_000) { while (recreated.getLinks(key)?.status in listOf("PENDING", "PARTIAL")) delay(10) }
+            withTimeout(5_000) {
+                while (recreated.getLinks(key)?.status in listOf(
+                        "PENDING",
+                        "PARTIAL",
+                    )
+                ) delay(10)
+            }
             assertEquals("https://example.test/c", recreated.getLinks(key)?.links?.single()?.url)
             assertEquals(3, server.requestCount)
         } finally {
@@ -286,80 +354,100 @@ class StreamApiLinkSourceTest {
     }
 
     @Test
-    fun `provider batches become available before completion and are cached only after completion`() = runBlocking {
-        val server = MockWebServer()
-        server.start()
-        try {
-            val first = ": keepalive\r\nevent: start\r\ndata: {}\r\n\r\nevent: provider\r\ndata: " +
-                """{"success":true,"streams":[{"url":"invalid"},{"url":"https://example.test/first","subtitles":[{"url":"invalid"}]}]}""" +
-                "\r\n\r\n"
-            val rest = "event: provider\ndata: " +
-                """{"success":true,"streams":[{"url":"https://example.test/second"}]}""" +
-                "\n\nevent: complete\ndata: {\"success\":true}\n\n"
-            server.enqueue(
-                MockResponse().setHeader("Content-Type", "text/event-stream")
-                    .setBody(first + rest)
-                    .throttleBody(first.toByteArray().size.toLong(), 2, TimeUnit.SECONDS),
-            )
-            val directory = temporaryFolder.newFolder()
-            val source = StreamApiLinkSource(OkHttpClient(), server.url("/").toString(), directory)
-            val key = source.linkKey(1)
-            source.startExtraction(1)
-            withTimeout(1_500) {
-                while (source.getLinks(key)?.links.isNullOrEmpty()) delay(10)
+    fun `provider batches become available before completion and are cached only after completion`() =
+        runBlocking {
+            val server = MockWebServer()
+            server.start()
+            try {
+                val first =
+                    ": keepalive\r\nevent: start\r\ndata: {}\r\n\r\nevent: provider\r\ndata: " +
+                            """{"success":true,"streams":[{"url":"invalid"},{"url":"https://example.test/first","subtitles":[{"url":"invalid"}]}]}""" +
+                            "\r\n\r\n"
+                val rest = "event: provider\ndata: " +
+                        """{"success":true,"streams":[{"url":"https://example.test/second"}]}""" +
+                        "\n\nevent: complete\ndata: {\"success\":true}\n\n"
+                server.enqueue(
+                    MockResponse().setHeader("Content-Type", "text/event-stream")
+                        .setBody(first + rest)
+                        .throttleBody(first.toByteArray().size.toLong(), 2, TimeUnit.SECONDS),
+                )
+                val directory = temporaryFolder.newFolder()
+                val source =
+                    StreamApiLinkSource(OkHttpClient(), server.url("/").toString(), directory)
+                val key = source.linkKey(1)
+                source.startExtraction(1)
+                withTimeout(1_500) {
+                    while (source.getLinks(key)?.links.isNullOrEmpty()) delay(10)
+                }
+                assertEquals("PARTIAL", source.getLinks(key)?.status)
+                assertEquals(
+                    "https://example.test/first",
+                    source.getLinks(key)?.links?.single()?.url,
+                )
+                assertTrue(source.getLinks(key)!!.links.single().subtitles.isEmpty())
+                assertTrue(directory.listFiles().orEmpty().isEmpty())
+                withTimeout(8_000) {
+                    while (source.getLinks(key)?.status == "PARTIAL") delay(10)
+                }
+                assertEquals("READY", source.getLinks(key)?.status)
+                assertEquals(
+                    listOf("https://example.test/first", "https://example.test/second"),
+                    source.getLinks(key)?.links?.map { it.url },
+                )
+            } finally {
+                server.shutdown()
             }
-            assertEquals("PARTIAL", source.getLinks(key)?.status)
-            assertEquals("https://example.test/first", source.getLinks(key)?.links?.single()?.url)
-            assertTrue(source.getLinks(key)!!.links.single().subtitles.isEmpty())
-            assertTrue(directory.listFiles().orEmpty().isEmpty())
-            withTimeout(8_000) {
-                while (source.getLinks(key)?.status == "PARTIAL") delay(10)
-            }
-            assertEquals("READY", source.getLinks(key)?.status)
-            assertEquals(listOf("https://example.test/first", "https://example.test/second"), source.getLinks(key)?.links?.map { it.url })
-        } finally {
-            server.shutdown()
         }
-    }
 
     @Test
-    fun `interrupted and fatal streams retain playable partial results without caching them`() = runBlocking {
-        val server = MockWebServer()
-        server.start()
-        try {
-            val provider = "event: provider\ndata: " +
-                """{"success":true,"streams":[{"url":"https://example.test/first"}]}""" + "\n\n"
-            server.enqueue(sseResponse(provider))
-            server.enqueue(sseResponse(provider + "event: error\ndata: {\"error\":\"INTERNAL_ERROR\"}\n\n"))
-            val directory = temporaryFolder.newFolder()
-            val source = StreamApiLinkSource(OkHttpClient(), server.url("/").toString(), directory)
-            val key = source.linkKey(1)
-            repeat(2) { attempt ->
-                source.startExtraction(1, force = attempt > 0)
-                withTimeout(5_000) {
-                    while (source.getLinks(key)?.status != "ERROR") delay(10)
+    fun `interrupted and fatal streams retain playable partial results without caching them`() =
+        runBlocking {
+            val server = MockWebServer()
+            server.start()
+            try {
+                val provider = "event: provider\ndata: " +
+                        """{"success":true,"streams":[{"url":"https://example.test/first"}]}""" + "\n\n"
+                server.enqueue(sseResponse(provider))
+                server.enqueue(sseResponse(provider + "event: error\ndata: {\"error\":\"INTERNAL_ERROR\"}\n\n"))
+                val directory = temporaryFolder.newFolder()
+                val source =
+                    StreamApiLinkSource(OkHttpClient(), server.url("/").toString(), directory)
+                val key = source.linkKey(1)
+                repeat(2) { attempt ->
+                    source.startExtraction(1, force = attempt > 0)
+                    withTimeout(5_000) {
+                        while (source.getLinks(key)?.status != "ERROR") delay(10)
+                    }
+                    assertEquals(
+                        "https://example.test/first",
+                        source.getLinks(key)?.links?.single()?.url,
+                    )
+                    assertTrue(source.getLinks(key)!!.message!!.contains(if (attempt == 0) "before completion" else "INTERNAL_ERROR"))
+                    assertTrue(directory.listFiles().orEmpty().isEmpty())
                 }
-                assertEquals("https://example.test/first", source.getLinks(key)?.links?.single()?.url)
-                assertTrue(source.getLinks(key)!!.message!!.contains(if (attempt == 0) "before completion" else "INTERNAL_ERROR"))
-                assertTrue(directory.listFiles().orEmpty().isEmpty())
+            } finally {
+                server.shutdown()
             }
-        } finally {
-            server.shutdown()
         }
-    }
 
     @Test
     fun `failed provider and multiline data do not prevent later sources`() = runBlocking {
         val server = MockWebServer()
         server.start()
         try {
-            server.enqueue(sseResponse(
-                "event: provider\ndata: {\"success\":false,\"streams\":[]}\n\n" +
-                    "event: provider\ndata: {\"success\":true,\ndata: \"streams\":[{\"url\":\"https://example.test/a\"}]}\n\n" +
-                    "event: complete\ndata: {\"success\":true}\n\n" +
-                    "event: error\ndata: {\"error\":\"SHOULD_NOT_BE_READ\"}\n\n",
-            ))
-            val source = StreamApiLinkSource(OkHttpClient(), server.url("/").toString(), temporaryFolder.newFolder())
+            server.enqueue(
+                sseResponse(
+                    "event: provider\ndata: {\"success\":false,\"streams\":[]}\n\n" +
+                            "event: provider\ndata: {\"success\":true,\ndata: \"streams\":[{\"url\":\"https://example.test/a\"}]}\n\n" +
+                            "event: complete\ndata: {\"success\":true}\n\n" +
+                            "event: error\ndata: {\"error\":\"SHOULD_NOT_BE_READ\"}\n\n",
+                ),
+            )
+            val source = StreamApiLinkSource(
+                OkHttpClient(),
+                server.url("/").toString(),
+                temporaryFolder.newFolder(),
+            )
             val key = source.linkKey(1)
             source.startExtraction(1)
             withTimeout(5_000) {
@@ -397,38 +485,41 @@ class StreamApiLinkSourceTest {
     }
 
     @Test
-    fun `stream extraction extracts filename and version from single-line polish title`() = runBlocking {
-        val server = MockWebServer()
-        server.start()
-        try {
-            server.enqueue(streamResponse("""{"success":true,"streams":[{"url":"https://example.test/stream","name":"Polish [CDA]","title":"[PL Dubbing] Epoka lodowcowa - 1080p","quality":"1080p","provider":"polish"}]}"""))
-            val source = StreamApiLinkSource(
-                OkHttpClient(),
-                server.url("/").toString(),
-                temporaryFolder.newFolder(),
-            )
-            val key = source.linkKey(101)
-            source.startExtraction(101)
-            withTimeout(5_000) {
-                while (source.getLinks(key)?.status in listOf("PENDING", "PARTIAL")) delay(10)
+    fun `stream extraction extracts filename and version from single-line polish title`() =
+        runBlocking {
+            val server = MockWebServer()
+            server.start()
+            try {
+                server.enqueue(streamResponse("""{"success":true,"streams":[{"url":"https://example.test/stream","name":"Polish [CDA]","title":"[PL Dubbing] Epoka lodowcowa - 1080p","quality":"1080p","provider":"polish"}]}"""))
+                val source = StreamApiLinkSource(
+                    OkHttpClient(),
+                    server.url("/").toString(),
+                    temporaryFolder.newFolder(),
+                )
+                val key = source.linkKey(101)
+                source.startExtraction(101)
+                withTimeout(5_000) {
+                    while (source.getLinks(key)?.status in listOf("PENDING", "PARTIAL")) delay(10)
+                }
+                val link = source.getLinks(key)?.links?.single()
+                assertEquals("[PL Dubbing] Epoka lodowcowa - 1080p", link?.filename)
+                assertEquals("Dubbing", link?.language)
+                assertEquals("Polish [CDA]", link?.serverName)
+            } finally {
+                server.shutdown()
             }
-            val link = source.getLinks(key)?.links?.single()
-            assertEquals("[PL Dubbing] Epoka lodowcowa - 1080p", link?.filename)
-            assertEquals("Dubbing", link?.language)
-            assertEquals("Polish [CDA]", link?.serverName)
-        } finally {
-            server.shutdown()
         }
-    }
 
     @Test
     fun `byse sources are only included after successful local extraction`() = runBlocking {
         val server = MockWebServer()
         server.start()
         try {
-            server.enqueue(streamResponse(
-                """{"success":true,"streams":[{"url":"https://api.test/m3u8-proxy?url=signed","headers":{"Referer":"https://proxy.test/"},"byseEmbed":{"url":"https://byse.test/e/video123","description":"client-side"}},{"url":"https://api.test/m3u8-proxy?url=other","byseEmbed":{"url":"https://byse.test/e/missing"}},{"url":"https://api.test/m3u8-proxy?url=invalid","byseEmbed":{"url":"invalid"}},{"url":"https://example.test/direct.mp4"}]}""",
-            ))
+            server.enqueue(
+                streamResponse(
+                    """{"success":true,"streams":[{"url":"https://api.test/m3u8-proxy?url=signed","headers":{"Referer":"https://proxy.test/"},"byseEmbed":{"url":"https://byse.test/e/video123","description":"client-side"}},{"url":"https://api.test/m3u8-proxy?url=other","byseEmbed":{"url":"https://byse.test/e/missing"}},{"url":"https://api.test/m3u8-proxy?url=invalid","byseEmbed":{"url":"invalid"}},{"url":"https://example.test/direct.mp4"}]}""",
+                ),
+            )
             val extractor = object : ByseStreamExtractor {
                 val calls = mutableListOf<String>()
                 override fun extract(embedUrl: String): ByseExtractedStream? {
@@ -436,7 +527,10 @@ class StreamApiLinkSourceTest {
                     if (embedUrl.endsWith("/missing")) return null
                     return ByseExtractedStream(
                         url = "https://cdn.test/master.m3u8",
-                        headers = mapOf("Referer" to "https://byse.test/", "Origin" to "https://byse.test"),
+                        headers = mapOf(
+                            "Referer" to "https://byse.test/",
+                            "Origin" to "https://byse.test",
+                        ),
                     )
                 }
             }
@@ -455,8 +549,14 @@ class StreamApiLinkSourceTest {
             assertEquals("https://cdn.test/master.m3u8", links[0].url)
             assertEquals("https://byse.test/", links[0].headers["Referer"])
             assertEquals("https://byse.test", links[0].headers["Origin"])
-            assertEquals(listOf("https://cdn.test/master.m3u8", "https://example.test/direct.mp4"), links.map { it.url })
-            assertEquals(listOf("https://byse.test/e/video123", "https://byse.test/e/missing"), extractor.calls)
+            assertEquals(
+                listOf("https://cdn.test/master.m3u8", "https://example.test/direct.mp4"),
+                links.map { it.url },
+            )
+            assertEquals(
+                listOf("https://byse.test/e/video123", "https://byse.test/e/missing"),
+                extractor.calls,
+            )
         } finally {
             server.shutdown()
         }

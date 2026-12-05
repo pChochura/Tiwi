@@ -111,7 +111,10 @@ fun FavoritesScreen(
                         val url = item.movieItem.url
                         lastFocusedItemIds = lastFocusedItemIds + "${RECOMMENDED.prefix}$url"
                         viewModel.onEvent(
-                            BaseEvent.OpenMovieDetails(url = url, request = item.movieItem.detailsRequest),
+                            BaseEvent.OpenMovieDetails(
+                                url = url,
+                                request = item.movieItem.detailsRequest,
+                            ),
                         )
                     },
                     onItemLongClicked = { item ->

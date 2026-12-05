@@ -65,7 +65,8 @@ internal class SearchFilterDelegate(
                 )
             }
             if (rawSearchMovies.isNotEmpty() || rawSearchTvShows.isNotEmpty()) {
-                val sections = buildFilteredSearchSections(rawSearchMovies, rawSearchTvShows, newFilter)
+                val sections =
+                    buildFilteredSearchSections(rawSearchMovies, rawSearchTvShows, newFilter)
                 updateState {
                     it.copy(shared = it.shared.copy(moviesSections = sections, errorMessage = null))
                 }

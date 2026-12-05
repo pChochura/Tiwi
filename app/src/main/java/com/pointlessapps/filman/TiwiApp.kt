@@ -96,7 +96,12 @@ internal fun TiwiApp(
         showScreensaver = false
     }
 
-    LaunchedEffect(lastInteraction, isScreensaverEnabled, screensaverInactivityTime, showSettingsOverlay) {
+    LaunchedEffect(
+        lastInteraction,
+        isScreensaverEnabled,
+        screensaverInactivityTime,
+        showSettingsOverlay,
+    ) {
         if (!showScreensaver && isScreensaverEnabled) {
             delay(screensaverInactivityTime.milliseconds)
             if (!isPlayingLocal.value && !showSettingsOverlay) {

@@ -1,6 +1,5 @@
 package com.pointlessapps.filman.ui.watchhistory
 
-import app.cash.turbine.test
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.WatchlistManager

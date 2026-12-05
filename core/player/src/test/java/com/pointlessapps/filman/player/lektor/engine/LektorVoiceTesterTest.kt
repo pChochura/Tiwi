@@ -5,7 +5,6 @@ import android.media.AudioTrack
 import androidx.media3.exoplayer.ExoPlayer
 import com.k2fsa.sherpa.onnx.GeneratedAudio
 import com.pointlessapps.filman.core.player.R
-import com.pointlessapps.filman.data.model.LektorEdgeVoiceOptions
 import com.pointlessapps.filman.player.lektor.model.LektorVoice
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -15,7 +14,6 @@ import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

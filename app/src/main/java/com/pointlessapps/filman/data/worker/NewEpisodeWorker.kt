@@ -57,11 +57,15 @@ class NewEpisodeWorker(
 
         // Actively watched or recently finished TV shows from watch history
         val candidateShowsFromProgress = distinctSeries.mapNotNull { item ->
-            val isTv = item.season != null || (item.parentUrl != null && item.parentUrl != item.url) || item.parentUrl?.startsWith("show_") == true || item.url.startsWith("show_")
+            val isTv =
+                item.season != null || (item.parentUrl != null && item.parentUrl != item.url) || item.parentUrl?.startsWith(
+                    "show_",
+                ) == true || item.url.startsWith("show_")
             if (!isTv) return@mapNotNull null
 
             val isActivelyWatched = !item.isSampled(allProgress) && item.isActive(now)
-            val isRecentlyFinished = item is ProgressItem.Watched && !item.hasNextEpisode && (now - item.timestamp <= RECENTLY_FINISHED_WINDOW_MS)
+            val isRecentlyFinished =
+                item is ProgressItem.Watched && !item.hasNextEpisode && (now - item.timestamp <= RECENTLY_FINISHED_WINDOW_MS)
 
             if (isActivelyWatched || isRecentlyFinished) {
                 val showUrl = item.parentUrl ?: item.url
@@ -155,7 +159,12 @@ class NewEpisodeWorker(
 
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_movie)
-            .setContentTitle(context.getString(R.string.common_notification_new_episode_title, showTitle))
+            .setContentTitle(
+                context.getString(
+                    R.string.common_notification_new_episode_title,
+                    showTitle,
+                ),
+            )
             .setContentText(episodeTitle)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)

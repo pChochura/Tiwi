@@ -1,32 +1,18 @@
 package com.pointlessapps.filman.ui.components
 
-import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -43,27 +29,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.tv.material3.Icon
-import androidx.tv.material3.ListItem
-import androidx.tv.material3.ListItemDefaults
-import androidx.tv.material3.ListItemScale
-import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.RadioButton
-import androidx.tv.material3.Text
-import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem.Button
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem.Footer
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem.Header
@@ -72,13 +43,10 @@ import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem.Option
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem.ReorderableOption
 import com.pointlessapps.filman.ui.core.LocalInteractionReset
 import com.pointlessapps.filman.ui.core.TextValue
-import com.pointlessapps.filman.ui.core.gradientBackground
-import com.pointlessapps.filman.ui.core.selectablePulse
 import com.pointlessapps.filman.ui.core.suppressInitialKeyUp
 import com.pointlessapps.filman.ui.theme.spacing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 
 private data class MenuPathEntry(
@@ -94,9 +62,21 @@ private fun findMenuPath(
     for (item in currentItems) {
         when (item) {
             is NestedMenu -> {
-                if (item.id == targetId) return listOf(MenuPathEntry(item.id, item.label, item.items))
+                if (item.id == targetId) return listOf(
+                    MenuPathEntry(
+                        item.id,
+                        item.label,
+                        item.items,
+                    ),
+                )
                 val path = findMenuPath(item.items, targetId)
-                if (path != null) return listOf(MenuPathEntry(item.id, item.label, item.items)) + path
+                if (path != null) return listOf(
+                    MenuPathEntry(
+                        item.id,
+                        item.label,
+                        item.items,
+                    ),
+                ) + path
             }
 
             is ReorderableOption -> {
@@ -104,9 +84,21 @@ private fun findMenuPath(
                     item.trailingButtons.filterIsInstance<ReorderableOption.TrailingButton.NestedMenu>()
                         .firstOrNull()
                 if (nested != null) {
-                    if (item.id == targetId) return listOf(MenuPathEntry(item.id, item.label, nested.items))
+                    if (item.id == targetId) return listOf(
+                        MenuPathEntry(
+                            item.id,
+                            item.label,
+                            nested.items,
+                        ),
+                    )
                     val path = findMenuPath(nested.items, targetId)
-                    if (path != null) return listOf(MenuPathEntry(item.id, item.label, nested.items)) + path
+                    if (path != null) return listOf(
+                        MenuPathEntry(
+                            item.id,
+                            item.label,
+                            nested.items,
+                        ),
+                    ) + path
                 }
             }
 

@@ -150,7 +150,10 @@ class LektorSentenceGrouperTest {
             ),
             neural,
         )
-        assertEquals(listOf("Kiedy tam dotarliśmy, nikogo już nie było."), clauseComma.map { it.text })
+        assertEquals(
+            listOf("Kiedy tam dotarliśmy, nikogo już nie było."),
+            clauseComma.map { it.text },
+        )
 
         val conjComma = LektorSentenceGrouper.group(
             listOf(
@@ -239,7 +242,12 @@ class LektorSentenceGrouperTest {
         val overflowBurst = LektorSentenceGrouper.group(
             listOf(
                 cue(1, 0, 1_000, "To bardzo długie zdanie, które zajmuje dużo czasu."),
-                cue(2, 1_100, 2_000, "A to kolejne bardzo długie zdanie, które nie zmieści się razem."),
+                cue(
+                    2,
+                    1_100,
+                    2_000,
+                    "A to kolejne bardzo długie zdanie, które nie zmieści się razem.",
+                ),
             ),
             neural,
         )

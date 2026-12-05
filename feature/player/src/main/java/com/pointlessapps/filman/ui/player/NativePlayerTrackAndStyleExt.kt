@@ -1,7 +1,6 @@
 package com.pointlessapps.filman.ui.player
 
 import android.content.Context
-import com.pointlessapps.filman.core.ui.R
 import android.graphics.Color
 import android.graphics.Typeface
 import androidx.annotation.OptIn
@@ -15,6 +14,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
+import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.extractors.Subtitle
 import com.pointlessapps.filman.data.model.SubtitleStylePreferences
 
@@ -70,7 +70,8 @@ internal fun ExoPlayer.applySelectedTracks(
         trackParamsBuilder.clearOverridesOfType(C.TRACK_TYPE_TEXT)
     } else {
         val selectedSubtitleLanguage = subtitles.find { it.url == selectedSubtitleUrl }?.language
-        val selectedOverride = subtitleTrackOverride(tracks, selectedSubtitleUrl, selectedSubtitleLanguage)
+        val selectedOverride =
+            subtitleTrackOverride(tracks, selectedSubtitleUrl, selectedSubtitleLanguage)
 
         trackParamsBuilder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
         trackParamsBuilder.clearOverridesOfType(C.TRACK_TYPE_TEXT)

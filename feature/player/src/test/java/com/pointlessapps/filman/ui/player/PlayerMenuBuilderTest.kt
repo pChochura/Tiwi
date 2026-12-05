@@ -44,7 +44,8 @@ class PlayerMenuBuilderTest {
             every { settingsManager } returns settings
         }
         val events = mutableListOf<TiwiEvent>()
-        val menu = PlayerMenuBuilder.buildOverlayMenuData(PlayerState(), resolver, null) { events.add(it) }
+        val menu =
+            PlayerMenuBuilder.buildOverlayMenuData(PlayerState(), resolver, null) { events.add(it) }
         val lektor = menu.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
             .first { it.id == "menu_lektor" }
         val lektorAdvanced = lektor.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
@@ -85,7 +86,11 @@ class PlayerMenuBuilderTest {
         assertEquals(listOf(id), selected)
         items.filterIsInstance<TiwiOverlayMenuItem.Button>()
             .first { it.id == "lektor_system_preview" }
-            .onClick(object : TiwiOverlayClickScope { override fun popBack() = Unit })
+            .onClick(
+                object : TiwiOverlayClickScope {
+                    override fun popBack() = Unit
+                },
+            )
         assertEquals(listOf("pl-PL-x-local"), previews)
     }
 
@@ -117,7 +122,8 @@ class PlayerMenuBuilderTest {
         assertEquals(null, option.value)
         assertTrue(otherVoices.items.none { it.id.startsWith("lektor_model_") || it.id == "header_lektor_model" })
         val systemIndex = otherVoices.items.indexOfFirst { it.id == "lektor_voice_system" }
-        val namedIndex = otherVoices.items.indexOfFirst { it.id == "lektor_voice_system:pl-PL-local" }
+        val namedIndex =
+            otherVoices.items.indexOfFirst { it.id == "lektor_voice_system:pl-PL-local" }
         val localMenu = otherVoices.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
             .first { it.id == "menu_lektor_local_models" }
         val localIndex = otherVoices.items.indexOfFirst { it.id == "menu_lektor_local_models" }
@@ -158,8 +164,16 @@ class PlayerMenuBuilderTest {
         }
         val state = PlayerState(
             alternativeSources = listOf(
-                ExtractedVideo(url = "https://example.com/1", serverName = "S1", sourceWebsite = "stream_api"),
-                ExtractedVideo(url = "https://example.com/2", serverName = "S2", sourceWebsite = "other.cc"),
+                ExtractedVideo(
+                    url = "https://example.com/1",
+                    serverName = "S1",
+                    sourceWebsite = "stream_api",
+                ),
+                ExtractedVideo(
+                    url = "https://example.com/2",
+                    serverName = "S2",
+                    sourceWebsite = "other.cc",
+                ),
             ),
         )
         val menu = PlayerMenuBuilder.buildOverlayMenuData(state, resolver, null) {}
@@ -176,8 +190,16 @@ class PlayerMenuBuilderTest {
         val resolver = mockk<VideoUrlResolver> {
             every { settingsManager } returns settings
         }
-        val first = ExtractedVideo(url = "https://example.test/first", serverName = "First", sourceWebsite = "stream_api")
-        val second = ExtractedVideo(url = "https://example.test/second", serverName = "Second", sourceWebsite = "stream_api")
+        val first = ExtractedVideo(
+            url = "https://example.test/first",
+            serverName = "First",
+            sourceWebsite = "stream_api",
+        )
+        val second = ExtractedVideo(
+            url = "https://example.test/second",
+            serverName = "Second",
+            sourceWebsite = "stream_api",
+        )
         val state = PlayerState(
             videoUrl = second.url,
             alternativeSources = listOf(first, second),
@@ -201,14 +223,17 @@ class PlayerMenuBuilderTest {
             every { settingsManager } returns settings
         }
         val events = mutableListOf<TiwiEvent>()
-        val menu = PlayerMenuBuilder.buildOverlayMenuData(PlayerState(), resolver, null) { events.add(it) }
+        val menu =
+            PlayerMenuBuilder.buildOverlayMenuData(PlayerState(), resolver, null) { events.add(it) }
         val lektor = menu.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
             .first { it.id == "menu_lektor" }
         val testVoiceBtn = lektor.items.filterIsInstance<TiwiOverlayMenuItem.Button>()
             .single { it.id == "lektor_test_voice" }
-        testVoiceBtn.onClick(object : TiwiOverlayClickScope {
-            override fun popBack() = Unit
-        })
+        testVoiceBtn.onClick(
+            object : TiwiOverlayClickScope {
+                override fun popBack() = Unit
+            },
+        )
         assertEquals(PlayerEvent.TestVoice, events.last())
     }
 
@@ -221,7 +246,11 @@ class PlayerMenuBuilderTest {
         val state = PlayerState(
             isFetchingMoreSources = true,
             alternativeSources = listOf(
-                ExtractedVideo(url = "https://example.com/1", serverName = "S1", sourceWebsite = "stream_api"),
+                ExtractedVideo(
+                    url = "https://example.com/1",
+                    serverName = "S1",
+                    sourceWebsite = "stream_api",
+                ),
             ),
         )
         val menu = PlayerMenuBuilder.buildOverlayMenuData(state, resolver, null) {}
@@ -276,7 +305,8 @@ class PlayerMenuBuilderTest {
         val events = mutableListOf<TiwiEvent>()
         val menu = PlayerMenuBuilder.buildOverlayMenuData(state, resolver, null) { events.add(it) }
 
-        val sources = menu.items.first { it.id == PlayerConstants.MENU_SOURCES_ID } as TiwiOverlayMenuItem.NestedMenu
+        val sources =
+            menu.items.first { it.id == PlayerConstants.MENU_SOURCES_ID } as TiwiOverlayMenuItem.NestedMenu
         val options = sources.items.filterIsInstance<TiwiOverlayMenuItem.Option>()
 
         // 4 video entries grouped into 2 source options (Vidoza Lektor, Upstream Dubbing)
@@ -285,7 +315,8 @@ class PlayerMenuBuilderTest {
         assertTrue(vidozaOption.isSelected)
 
         // Clicking Upstream Dubbing with preferred quality 720p: should pick otherSource (closest/only)
-        val upstreamOption = options.first { it.label == TextValue.DynamicString("Upstream • Dubbing") }
+        val upstreamOption =
+            options.first { it.label == TextValue.DynamicString("Upstream • Dubbing") }
         upstreamOption.onClick()
         assertEquals(otherSource, (events.last() as PlayerEvent.ChangeVideoSource).source)
 
@@ -296,7 +327,10 @@ class PlayerMenuBuilderTest {
         assertEquals(TextValue.DynamicString("720p"), qualityMenu!!.value)
 
         val qualityOptions = qualityMenu.items.filterIsInstance<TiwiOverlayMenuItem.Option>()
-        assertEquals(listOf("1080p", "720p", "480p"), qualityOptions.map { (it.label as TextValue.DynamicString).value })
+        assertEquals(
+            listOf("1080p", "720p", "480p"),
+            qualityOptions.map { (it.label as TextValue.DynamicString).value },
+        )
         assertTrue(qualityOptions.first { it.label == TextValue.DynamicString("720p") }.isSelected)
 
         // Selecting 1080p from quality menu switches source to 1080p

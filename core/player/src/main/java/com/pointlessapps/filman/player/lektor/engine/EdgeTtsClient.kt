@@ -45,8 +45,8 @@ data class EdgeSynthesisResult(
         if (this === other) return true
         if (other !is EdgeSynthesisResult) return false
         return audio.contentEquals(other.audio) &&
-            speechStartMs == other.speechStartMs &&
-            speechEndMs == other.speechEndMs
+                speechStartMs == other.speechStartMs &&
+                speechEndMs == other.speechEndMs
     }
 
     override fun hashCode(): Int {
@@ -102,7 +102,11 @@ class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
         volume: String = LektorEdgeVoiceOptions.DEFAULT_VOLUME,
     ): EdgeSynthesisResult {
         if (text.isBlank()) {
-            return EdgeSynthesisResult(audio = ByteArray(0), speechStartMs = null, speechEndMs = null)
+            return EdgeSynthesisResult(
+                audio = ByteArray(0),
+                speechStartMs = null,
+                speechEndMs = null,
+            )
         }
         require(voice.isOnline) { "Voice must be an Edge neural voice" }
 
@@ -174,7 +178,18 @@ class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
         activeSession.activeTurn = turn
 
         val timestamp = timestamp(System.currentTimeMillis() + (clockSkewSeconds.get() * 1000L))
-        if (!activeSession.webSocket.send(ssmlMessage(requestId, timestamp, text, voice, rate, pitch, volume))) {
+        if (!activeSession.webSocket.send(
+                ssmlMessage(
+                    requestId,
+                    timestamp,
+                    text,
+                    voice,
+                    rate,
+                    pitch,
+                    volume,
+                ),
+            )
+        ) {
             closeSession(activeSession)
             throw IOException("Could not send speech request")
         }
@@ -203,94 +218,105 @@ class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
         val newSession = WebSocketSession()
         session = newSession
         val request = buildWebSocketRequest()
-        newSession.webSocket = client.newWebSocket(request, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                val timestamp = timestamp(System.currentTimeMillis() + (clockSkewSeconds.get() * 1000L))
-                if (!webSocket.send(configMessage(timestamp))) {
-                    newSession.openDeferred.completeExceptionally(IOException("Could not send speech config"))
-                    closeSession(newSession)
-                } else {
-                    newSession.openDeferred.complete(Unit)
+        newSession.webSocket = client.newWebSocket(
+            request,
+            object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    val timestamp =
+                        timestamp(System.currentTimeMillis() + (clockSkewSeconds.get() * 1000L))
+                    if (!webSocket.send(configMessage(timestamp))) {
+                        newSession.openDeferred.completeExceptionally(IOException("Could not send speech config"))
+                        closeSession(newSession)
+                    } else {
+                        newSession.openDeferred.complete(Unit)
+                    }
                 }
-            }
 
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                val path = headers(text.substringBefore("\r\n\r\n"))["path"]
-                val turn = newSession.activeTurn ?: return
-                when (path) {
-                    "audio.metadata" -> {
-                        val body = text.substringAfter("\r\n\r\n", "")
-                        parseWordBoundaryRangeMs(body)?.let { (startMs, endMs) ->
-                            turn.minSpeechStartMs = turn.minSpeechStartMs?.let { minOf(it, startMs) } ?: startMs
-                            turn.maxSpeechEndMs = turn.maxSpeechEndMs?.let { maxOf(it, endMs) } ?: endMs
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    val path = headers(text.substringBefore("\r\n\r\n"))["path"]
+                    val turn = newSession.activeTurn ?: return
+                    when (path) {
+                        "audio.metadata" -> {
+                            val body = text.substringAfter("\r\n\r\n", "")
+                            parseWordBoundaryRangeMs(body)?.let { (startMs, endMs) ->
+                                turn.minSpeechStartMs =
+                                    turn.minSpeechStartMs?.let { minOf(it, startMs) } ?: startMs
+                                turn.maxSpeechEndMs =
+                                    turn.maxSpeechEndMs?.let { maxOf(it, endMs) } ?: endMs
+                            }
+                        }
+
+                        "turn.end" -> {
+                            newSession.activeTurn = null
+                            if (turn.audio.size() == 0) {
+                                turn.result.completeExceptionally(IOException("Speech response contained no audio"))
+                            } else {
+                                turn.result.complete(
+                                    EdgeSynthesisResult(
+                                        audio = turn.audio.toByteArray(),
+                                        speechStartMs = turn.minSpeechStartMs,
+                                        speechEndMs = turn.maxSpeechEndMs,
+                                    ),
+                                )
+                            }
+                        }
+
+                        "turn.start", "response" -> Unit
+                        else -> {
+                            turn.result.completeExceptionally(IOException("Unexpected speech response path: $path"))
+                            closeSession(newSession)
                         }
                     }
-                    "turn.end" -> {
-                        newSession.activeTurn = null
-                        if (turn.audio.size() == 0) {
-                            turn.result.completeExceptionally(IOException("Speech response contained no audio"))
-                        } else {
-                            turn.result.complete(
-                                EdgeSynthesisResult(
-                                    audio = turn.audio.toByteArray(),
-                                    speechStartMs = turn.minSpeechStartMs,
-                                    speechEndMs = turn.maxSpeechEndMs,
-                                ),
-                            )
+                }
+
+                override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                    val turn = newSession.activeTurn ?: return
+                    try {
+                        val payload = parseAudioFrame(bytes.toByteArray())
+                        if (turn.audio.size() + payload.size > MAX_AUDIO_BYTES) {
+                            throw IOException("Speech audio exceeds size limit")
                         }
-                    }
-                    "turn.start", "response" -> Unit
-                    else -> {
-                        turn.result.completeExceptionally(IOException("Unexpected speech response path: $path"))
+                        turn.audio.write(payload)
+                    } catch (e: IOException) {
+                        turn.result.completeExceptionally(e)
                         closeSession(newSession)
                     }
                 }
-            }
 
-            override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
-                val turn = newSession.activeTurn ?: return
-                try {
-                    val payload = parseAudioFrame(bytes.toByteArray())
-                    if (turn.audio.size() + payload.size > MAX_AUDIO_BYTES) {
-                        throw IOException("Speech audio exceeds size limit")
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                    val httpCode = response?.code
+                    val serverDate = parseDateHeader(response)
+                    val err = if (httpCode == 403) {
+                        if (serverDate != null) {
+                            val serverSeconds = serverDate.time / 1000L
+                            val localSeconds = System.currentTimeMillis() / 1000L
+                            clockSkewSeconds.set(serverSeconds - localSeconds)
+                        }
+                        SpeechConnectionException(httpCode, serverDate, t)
+                    } else {
+                        IOException(
+                            "Speech connection failed (HTTP ${httpCode ?: "unavailable"})",
+                            t,
+                        )
                     }
-                    turn.audio.write(payload)
-                } catch (e: IOException) {
-                    turn.result.completeExceptionally(e)
-                    closeSession(newSession)
+                    newSession.failAndClose(err)
+                    if (session === newSession) session = null
                 }
-            }
 
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                val httpCode = response?.code
-                val serverDate = parseDateHeader(response)
-                val err = if (httpCode == 403) {
-                    if (serverDate != null) {
-                        val serverSeconds = serverDate.time / 1000L
-                        val localSeconds = System.currentTimeMillis() / 1000L
-                        clockSkewSeconds.set(serverSeconds - localSeconds)
-                    }
-                    SpeechConnectionException(httpCode, serverDate, t)
-                } else {
-                    IOException("Speech connection failed (HTTP ${httpCode ?: "unavailable"})", t)
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                    val err = IOException("Speech connection closed before completion ($code)")
+                    newSession.failAndClose(err)
+                    if (session === newSession) session = null
                 }
-                newSession.failAndClose(err)
-                if (session === newSession) session = null
-            }
 
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                val err = IOException("Speech connection closed before completion ($code)")
-                newSession.failAndClose(err)
-                if (session === newSession) session = null
-            }
-
-            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                val err = IOException("Speech connection closed before completion ($code)")
-                newSession.failAndClose(err)
-                if (session === newSession) session = null
-                webSocket.close(code, null)
-            }
-        })
+                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                    val err = IOException("Speech connection closed before completion ($code)")
+                    newSession.failAndClose(err)
+                    if (session === newSession) session = null
+                    webSocket.close(code, null)
+                }
+            },
+        )
 
         val opened = withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
             newSession.openDeferred.await()
@@ -318,8 +344,10 @@ class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
     private class WebSocketSession {
         lateinit var webSocket: WebSocket
         val openDeferred = CompletableDeferred<Unit>()
-        @Volatile var activeTurn: ActiveTurn? = null
-        @Volatile var closed = false
+        @Volatile
+        var activeTurn: ActiveTurn? = null
+        @Volatile
+        var closed = false
 
         fun failAndClose(error: Throwable) {
             closed = true
@@ -375,10 +403,10 @@ class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
         private const val GEC_VERSION = "2-143.0.3650.75"
         private const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
-                "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0"
+                    "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0"
         private const val VOICE_LIST_URL =
             "https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/voices/list" +
-                "?trustedclienttoken=$TRUSTED_CLIENT_TOKEN"
+                    "?trustedclienttoken=$TRUSTED_CLIENT_TOKEN"
         private const val REQUEST_TIMEOUT_MS = 30_000L
         private const val MAX_AUDIO_BYTES = 2 * 1024 * 1024
         private const val TICKS_PER_MS = 10_000L
@@ -390,26 +418,28 @@ class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
         internal fun gecToken(unixSeconds: Long): String =
             EdgeGecToken.generate(unixSeconds, TRUSTED_CLIENT_TOKEN)
 
-        internal fun parseWordBoundaryRangeMs(metadataJson: String): Pair<Long, Long>? = runCatching {
-            val envelope = metadataJsonParser.decodeFromString<EdgeMetadataEnvelope>(metadataJson)
-            var minStartMs: Long? = null
-            var maxEndMs: Long? = null
-            for (item in envelope.metadata) {
-                if (item.type != "WordBoundary" && item.type != "SentenceBoundary") continue
-                val offsetTicks = item.data?.offset ?: continue
-                val durationTicks = item.data.duration ?: continue
-                if (offsetTicks < 0L || durationTicks <= 0L) continue
-                val startMs = offsetTicks / TICKS_PER_MS
-                val endMs = (offsetTicks + durationTicks) / TICKS_PER_MS
-                minStartMs = minStartMs?.let { minOf(it, startMs) } ?: startMs
-                maxEndMs = maxEndMs?.let { maxOf(it, endMs) } ?: endMs
-            }
-            if (minStartMs != null && maxEndMs != null && maxEndMs > minStartMs) {
-                minStartMs to maxEndMs
-            } else {
-                null
-            }
-        }.getOrNull()
+        internal fun parseWordBoundaryRangeMs(metadataJson: String): Pair<Long, Long>? =
+            runCatching {
+                val envelope =
+                    metadataJsonParser.decodeFromString<EdgeMetadataEnvelope>(metadataJson)
+                var minStartMs: Long? = null
+                var maxEndMs: Long? = null
+                for (item in envelope.metadata) {
+                    if (item.type != "WordBoundary" && item.type != "SentenceBoundary") continue
+                    val offsetTicks = item.data?.offset ?: continue
+                    val durationTicks = item.data.duration ?: continue
+                    if (offsetTicks < 0L || durationTicks <= 0L) continue
+                    val startMs = offsetTicks / TICKS_PER_MS
+                    val endMs = (offsetTicks + durationTicks) / TICKS_PER_MS
+                    minStartMs = minStartMs?.let { minOf(it, startMs) } ?: startMs
+                    maxEndMs = maxEndMs?.let { maxOf(it, endMs) } ?: endMs
+                }
+                if (minStartMs != null && maxEndMs != null && maxEndMs > minStartMs) {
+                    minStartMs to maxEndMs
+                } else {
+                    null
+                }
+            }.getOrNull()
 
         internal fun parseDateHeader(response: Response?): Date? {
             if (response == null) return null
@@ -435,10 +465,10 @@ class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
 
         internal fun configMessage(timestamp: String): String =
             "X-Timestamp:$timestamp\r\nContent-Type:application/json; charset=utf-8\r\n" +
-                "Path:speech.config\r\n\r\n" +
-                """{"context":{"synthesis":{"audio":{"metadataoptions":""" +
-                """{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"true"},""" +
-                """"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}"""
+                    "Path:speech.config\r\n\r\n" +
+                    """{"context":{"synthesis":{"audio":{"metadataoptions":""" +
+                    """{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"true"},""" +
+                    """"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}"""
 
         internal fun ssmlMessage(
             requestId: String,
@@ -449,13 +479,14 @@ class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
             pitch: String = LektorEdgeVoiceOptions.DEFAULT_PITCH,
             volume: String = LektorEdgeVoiceOptions.DEFAULT_VOLUME,
         ): String {
-            val voiceName = requireNotNull(voice.edgeVoiceName) { "Voice must be an Edge neural voice" }
+            val voiceName =
+                requireNotNull(voice.edgeVoiceName) { "Voice must be an Edge neural voice" }
             val lang = voiceLanguageTag(voiceName)
             val prosodyBody = buildProsodyBody(text, rate, pitch, volume)
             return "X-RequestId:$requestId\r\nContent-Type:application/ssml+xml\r\n" +
-                "X-Timestamp:$timestamp\r\nPath:ssml\r\n\r\n" +
-                "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"$lang\">" +
-                "<voice name=\"$voiceName\">$prosodyBody</voice></speak>"
+                    "X-Timestamp:$timestamp\r\nPath:ssml\r\n\r\n" +
+                    "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"$lang\">" +
+                    "<voice name=\"$voiceName\">$prosodyBody</voice></speak>"
         }
 
         private fun voiceLanguageTag(voiceName: String): String {
@@ -515,16 +546,19 @@ class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
                     shiftHz(basePitch, -3),
                     shiftPercent(baseVolume, -6, -50, 30),
                 )
+
                 core.endsWith("!") -> Triple(
                     shiftPercent(baseRate, 4, -30, 45),
                     shiftHz(basePitch, 5),
                     shiftPercent(baseVolume, 6, -50, 30),
                 )
+
                 core.endsWith("?") -> Triple(
                     baseRate,
                     shiftHz(basePitch, 3),
                     baseVolume,
                 )
+
                 else -> Triple(baseRate, basePitch, baseVolume)
             }
         }
@@ -553,7 +587,9 @@ class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
                 if (separator <= 0) {
                     null
                 } else {
-                    line.substring(0, separator).trim().lowercase(Locale.US) to line.substring(separator + 1).trim()
+                    line.substring(0, separator).trim().lowercase(Locale.US) to line.substring(
+                        separator + 1,
+                    ).trim()
                 }
             }.toMap()
     }

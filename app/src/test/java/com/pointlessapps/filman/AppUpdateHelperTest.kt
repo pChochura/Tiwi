@@ -40,7 +40,10 @@ class AppUpdateHelperTest {
         val context = mockk<Context>(relaxed = true)
         val helper = AppUpdateHelper(
             context = context,
-            okHttpClient = clientReturning(200, """{"ok":true,"versionCode":130,"versionName":"2.61"}"""),
+            okHttpClient = clientReturning(
+                200,
+                """{"ok":true,"versionCode":130,"versionName":"2.61"}""",
+            ),
             baseUrl = "http://localhost:8787",
             currentVersionCode = 129,
             currentVersionName = "2.60",
@@ -61,7 +64,10 @@ class AppUpdateHelperTest {
         val context = mockk<Context>(relaxed = true)
         val helper = AppUpdateHelper(
             context = context,
-            okHttpClient = clientReturning(200, """{"ok":true,"versionCode":130,"versionName":"2.61"}"""),
+            okHttpClient = clientReturning(
+                200,
+                """{"ok":true,"versionCode":130,"versionName":"2.61"}""",
+            ),
             baseUrl = "http://localhost:8787",
             currentVersionCode = 130,
             currentVersionName = "2.61",
@@ -80,7 +86,10 @@ class AppUpdateHelperTest {
         }
         val helper = AppUpdateHelper(
             context = context,
-            okHttpClient = clientReturning(200, """{"ok":true,"versionCode":130,"versionName":"2.61"}"""),
+            okHttpClient = clientReturning(
+                200,
+                """{"ok":true,"versionCode":130,"versionName":"2.61"}""",
+            ),
             baseUrl = "http://localhost:8787",
             currentVersionCode = 129,
             currentVersionName = "2.60",

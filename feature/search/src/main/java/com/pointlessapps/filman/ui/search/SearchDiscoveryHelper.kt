@@ -15,7 +15,7 @@ internal fun buildFilteredSearchSections(
     filterState: MediaFilterState,
 ): List<MoviesSection> {
     val allItems = movies.map { it.copy(isTvShow = false) } +
-        tvShows.map { it.copy(isTvShow = true) }
+            tvShows.map { it.copy(isTvShow = true) }
     val filteredItems = if (filterState.isActive) {
         allItems.applyLocalFilter(filterState)
     } else {
@@ -38,7 +38,7 @@ internal fun discoverFeedsFor(filterState: MediaFilterState): Pair<TmdbFeed?, Tm
     val singleGenreId = filterState.selectedGenreIds.firstOrNull()
     return if (filterState.isSingleGenreOnly && singleGenreId != null) {
         TmdbFeed.DiscoverByGenre(MediaType.MOVIE, singleGenreId) to
-            TmdbFeed.DiscoverByGenre(MediaType.TV, singleGenreId)
+                TmdbFeed.DiscoverByGenre(MediaType.TV, singleGenreId)
     } else {
         val moviesFeed = if (filterState.mediaTypeFilter != MediaTypeFilter.TV_SHOWS) {
             TmdbFeed.DiscoverFiltered(MediaType.MOVIE, filterState)

@@ -27,7 +27,10 @@ fun lektorDuckingMenuItems(volume: Float, onSelect: (Float) -> Unit): List<TiwiO
     }
 }
 
-fun lektorDuckingNestedMenu(volume: Float, onSelect: (Float) -> Unit): TiwiOverlayMenuItem.NestedMenu {
+fun lektorDuckingNestedMenu(
+    volume: Float,
+    onSelect: (Float) -> Unit,
+): TiwiOverlayMenuItem.NestedMenu {
     val labels = listOf(
         R.string.player_lektor_ducking_none,
         R.string.player_lektor_ducking_low,

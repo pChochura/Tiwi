@@ -94,6 +94,7 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
                 progressManager?.markAsWatched(event.movie)
                 watchlistManager?.removeFromWatchlist(event.movie.url)
             }
+
             is BaseEvent.MarkAsNotWatched -> progressManager?.markAsNotWatched(event.url)
             is BaseEvent.MarkPreviousAsWatched -> Unit
             is BaseEvent.WatchOnYoutube -> Unit

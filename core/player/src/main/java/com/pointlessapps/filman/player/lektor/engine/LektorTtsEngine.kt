@@ -34,7 +34,7 @@ class LektorTtsEngine private constructor(
                             Log.d(
                                 "Lektor",
                                 "TTS generated ${text.length} chars in ${inferenceMs}ms " +
-                                    "(audio=${audioMs}ms, RTF=${"%.2f".format(realTimeFactor)})",
+                                        "(audio=${audioMs}ms, RTF=${"%.2f".format(realTimeFactor)})",
                             )
                         }
                 } catch (e: Exception) {

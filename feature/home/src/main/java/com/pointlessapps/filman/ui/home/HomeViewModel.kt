@@ -21,7 +21,6 @@ import com.pointlessapps.filman.data.model.TrendingWindow
 import com.pointlessapps.filman.data.recommendation.RecommendationManager
 import com.pointlessapps.filman.ui.base.BaseEvent
 import com.pointlessapps.filman.ui.base.BaseEvent.RemoveFromContinueWatching
-import com.pointlessapps.filman.ui.base.BaseEvent.RemoveFromFavorites
 import com.pointlessapps.filman.ui.base.BaseViewModel
 import com.pointlessapps.filman.ui.base.loadMoreMoviesForSection
 import com.pointlessapps.filman.ui.components.sections.MoviesGridItem
@@ -63,9 +62,16 @@ class HomeViewModel(
                 val watchedUrls = progressItems.extractWatchedUrls()
                 val filteredWatchlist = watchlist.filterUnwatched(fullyWatchedUrls)
                 val filteredNewEpisodes = newEpisodes.filterUnwatchedEpisodes(watchedUrls)
-                val activeContinueWatching = distinctSeries.toActiveContinueWatchingItems(allProgressItems = progressItems)
-                val jumpBackInItems = distinctSeries.toJumpBackInItems(allProgressItems = progressItems)
-                LibrarySnapshot(filteredWatchlist, activeContinueWatching, jumpBackInItems, filteredNewEpisodes)
+                val activeContinueWatching =
+                    distinctSeries.toActiveContinueWatchingItems(allProgressItems = progressItems)
+                val jumpBackInItems =
+                    distinctSeries.toJumpBackInItems(allProgressItems = progressItems)
+                LibrarySnapshot(
+                    filteredWatchlist,
+                    activeContinueWatching,
+                    jumpBackInItems,
+                    filteredNewEpisodes,
+                )
             }.collect { combined ->
                 updateState {
                     it.copy(
@@ -100,7 +106,8 @@ class HomeViewModel(
             val (personalized, hasMorePersonalized) = recommendationManager.getPersonalizedRecommendations()
             updateSharedState { state ->
                 val currentSections = state.moviesSections
-                val existingIndex = currentSections.indexOfFirst { it.title == R.string.home_for_you }
+                val existingIndex =
+                    currentSections.indexOfFirst { it.title == R.string.home_for_you }
 
                 val updatedSections = when {
                     existingIndex >= 0 && personalized.isNotEmpty() -> {
@@ -116,9 +123,11 @@ class HomeViewModel(
                             }
                         }
                     }
+
                     existingIndex >= 0 && personalized.isEmpty() -> {
                         currentSections.filterIndexed { index, _ -> index != existingIndex }
                     }
+
                     existingIndex < 0 && personalized.isNotEmpty() -> {
                         listOf(
                             MoviesSection(
@@ -130,6 +139,7 @@ class HomeViewModel(
                             ),
                         ) + currentSections
                     }
+
                     else -> currentSections
                 }
 
@@ -205,10 +215,13 @@ class HomeViewModel(
                 handleError(t)
             },
         ) {
-            val trendingTodayDeferred = async { repository.getFeedPage(TmdbFeed.TrendingAll(TrendingWindow.DAY)) }
+            val trendingTodayDeferred =
+                async { repository.getFeedPage(TmdbFeed.TrendingAll(TrendingWindow.DAY)) }
             val popularMoviesDeferred = async { repository.getFeedPage(TmdbFeed.MoviesPopular) }
-            val trendingSeriesDeferred = async { repository.getFeedPage(TmdbFeed.TrendingTv(TrendingWindow.WEEK)) }
-            val personalizedDeferred = async { recommendationManager.getPersonalizedRecommendations() }
+            val trendingSeriesDeferred =
+                async { repository.getFeedPage(TmdbFeed.TrendingTv(TrendingWindow.WEEK)) }
+            val personalizedDeferred =
+                async { recommendationManager.getPersonalizedRecommendations() }
 
             val trendingToday = trendingTodayDeferred.await()
             val popularMovies = popularMoviesDeferred.await()
@@ -287,7 +300,9 @@ class HomeViewModel(
             val nextPage = section.page + 1
 
             if (sectionTitle == R.string.home_for_you) {
-                val (personalized, hasMorePersonalized) = recommendationManager.getPersonalizedRecommendations(nextPage)
+                val (personalized, hasMorePersonalized) = recommendationManager.getPersonalizedRecommendations(
+                    nextPage,
+                )
                 updateSharedState { state ->
                     state.copy(
                         moviesSections = state.moviesSections.map {

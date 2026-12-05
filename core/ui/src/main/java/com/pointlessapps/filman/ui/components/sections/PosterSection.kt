@@ -11,10 +11,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -100,7 +100,8 @@ private fun PosterSectionContent(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
-    val resolvedWatchButtonFocusRequester = watchButtonFocusRequester ?: remember { FocusRequester() }
+    val resolvedWatchButtonFocusRequester =
+        watchButtonFocusRequester ?: remember { FocusRequester() }
     var hadFocus by remember { mutableStateOf(false) }
     var isDescriptionExpanded by rememberSaveable(detailedMedia.baseItem.url) { mutableStateOf(false) }
 

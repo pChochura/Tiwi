@@ -27,7 +27,7 @@ internal object TmdbUrlBuilder {
         TmdbFeed.KidsTopRatedFamily,
         TmdbFeed.KidsDisneyPixar,
         TmdbFeed.KidsDreamWorksGhibli,
-        -> "MOVIE"
+            -> "MOVIE"
 
         is TmdbFeed.TrendingTv,
         TmdbFeed.TvOnTheAir,
@@ -36,7 +36,7 @@ internal object TmdbUrlBuilder {
         TmdbFeed.TvTopRated,
         TmdbFeed.TvNewReleases,
         TmdbFeed.KidsTvShows,
-        -> "TV_SHOW"
+            -> "TV_SHOW"
 
         is TmdbFeed.DiscoverByGenre ->
             if (feed.mediaType == MediaType.TV) "TV_SHOW" else "MOVIE"
@@ -147,7 +147,7 @@ internal object TmdbUrlBuilder {
         TmdbFeed.KidsDisneyPixar,
         TmdbFeed.KidsDreamWorksGhibli,
         TmdbFeed.PersonalizedForYou,
-        -> null
+            -> null
     }
 
     fun searchUrl(apiKey: String, query: String, page: Int, language: String): String {
@@ -183,7 +183,12 @@ internal object TmdbUrlBuilder {
     fun collectionDetailsUrl(apiKey: String, id: Int, language: String): String =
         "$BASE_URL/collection/$id?api_key=$apiKey&language=$language"
 
-    fun tvShowDetailsUrl(apiKey: String, id: Int, language: String, videoLanguages: String): String =
+    fun tvShowDetailsUrl(
+        apiKey: String,
+        id: Int,
+        language: String,
+        videoLanguages: String,
+    ): String =
         "$BASE_URL/tv/$id?api_key=$apiKey&language=$language&append_to_response=credits,recommendations,similar,videos,external_ids&include_video_language=$videoLanguages"
 
     fun seasonDetailsUrl(apiKey: String, tvId: Int, seasonNumber: Int, language: String): String =

@@ -124,16 +124,24 @@ internal fun TvShow.toDetailedMedia(ref: MediaRef): DetailedMedia {
                 url = it.id.toString(),
             )
         },
-        categories = genres.map { CategoryInfo(name = it.name, url = it.id.toString(), id = it.id) },
+        categories = genres.map {
+            CategoryInfo(
+                name = it.name,
+                url = it.id.toString(),
+                id = it.id,
+            )
+        },
         metaInfo = MediaMetadata(
             year = firstAirDate?.take(4)?.toIntOrNull(),
             views = null,
-            duration = (currentEpisodeRuntime ?: duration)?.let { Duration.parseIsoString("PT${it}M") },
+            duration = (currentEpisodeRuntime
+                ?: duration)?.let { Duration.parseIsoString("PT${it}M") },
             countries = countries,
             isEstimatedDuration = ref.isEpisode && currentEpisodeRuntime == null,
         ),
         similarMovies = similar.filter { !it.posterPath.isNullOrBlank() }.map { it.toMovieItem() },
-        recommendations = recommendations.filter { !it.posterPath.isNullOrBlank() }.map { it.toMovieItem() },
+        recommendations = recommendations.filter { !it.posterPath.isNullOrBlank() }
+            .map { it.toMovieItem() },
         recommendationsTotalPages = recommendationsTotalPages,
         trailerUrl = trailerUrl,
     )
@@ -178,7 +186,8 @@ internal fun Movie.toDetailedMedia(): DetailedMedia = DetailedMedia(
         .map { it.toMovieItem() }
         .takeIf { it.size > 1 }
         .orEmpty(),
-    recommendations = recommendations.filter { !it.posterPath.isNullOrBlank() }.map { it.toMovieItem() },
+    recommendations = recommendations.filter { !it.posterPath.isNullOrBlank() }
+        .map { it.toMovieItem() },
     recommendationsTotalPages = recommendationsTotalPages,
     trailerUrl = trailerUrl,
 )
@@ -191,7 +200,8 @@ internal fun ActorDetail.toActorDetails(): ActorDetails = ActorDetails(
     height = null,
     description = biography,
     filmwebRating = null,
-    moviesDirector = directorCredits.filter { !it.posterPath.isNullOrBlank() }.map { it.toMovieItem() },
+    moviesDirector = directorCredits.filter { !it.posterPath.isNullOrBlank() }
+        .map { it.toMovieItem() },
     moviesWriter = writerCredits.filter { !it.posterPath.isNullOrBlank() }.map { it.toMovieItem() },
     moviesCast = castCredits.filter { !it.posterPath.isNullOrBlank() }.map { it.toMovieItem() },
 )

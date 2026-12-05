@@ -166,7 +166,7 @@ class PlayerViewModelTest {
 
             assertEquals(
                 com.pointlessapps.filman.core.ui.R.string.error_media_not_found,
-                (state.shared.errorMessage as TextValue.StringResource).resId
+                (state.shared.errorMessage as TextValue.StringResource).resId,
             )
 
             cancelAndIgnoreRemainingEvents()
@@ -175,56 +175,66 @@ class PlayerViewModelTest {
     }
 
     @Test
-    fun `resume waits for stored progress and retains position when switching providers`() = runTest {
-        val url = "movie_123"
-        val movie = MovieItem(url = url, titlePl = "Movie", posterUrl = "")
-        val details = DetailedMedia(baseItem = movie)
-        val first = ExtractedVideo(url = "https://first.example/video", sourceWebsite = "stream_api")
-        val second = ExtractedVideo(url = "https://second.example/video", sourceWebsite = "stream_api")
-        val storedProgress = CompletableDeferred<ProgressItem?>()
-        coEvery { progressManager.getProgressForUrlWhenLoaded(url) } coAnswers { storedProgress.await() }
-        coEvery { repository.getMediaDetails(url) } returns details
-        coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(first, second)
-        every { videoUrlResolver.findBest(any(), any()) } returns first
-        coEvery { repository.getLinks(url, false, any()) } returns null
+    fun `resume waits for stored progress and retains position when switching providers`() =
+        runTest {
+            val url = "movie_123"
+            val movie = MovieItem(url = url, titlePl = "Movie", posterUrl = "")
+            val details = DetailedMedia(baseItem = movie)
+            val first =
+                ExtractedVideo(url = "https://first.example/video", sourceWebsite = "stream_api")
+            val second =
+                ExtractedVideo(url = "https://second.example/video", sourceWebsite = "stream_api")
+            val storedProgress = CompletableDeferred<ProgressItem?>()
+            coEvery { progressManager.getProgressForUrlWhenLoaded(url) } coAnswers { storedProgress.await() }
+            coEvery { repository.getMediaDetails(url) } returns details
+            coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(first, second)
+            every { videoUrlResolver.findBest(any(), any()) } returns first
+            coEvery { repository.getLinks(url, false, any()) } returns null
 
-        val viewModel = createViewModel()
-        viewModel.onEvent(PlayerEvent.LoadDetails(url))
-        testScheduler.runCurrent()
-        assertTrue(viewModel.state.value.shared.isLoading)
-        storedProgress.complete(
-            ProgressItem.InProgress(
-                url = url, parentUrl = url, progressMs = 120_000, progressPercentage = 0.3f,
-            ),
-        )
-        testScheduler.runCurrent()
+            val viewModel = createViewModel()
+            viewModel.onEvent(PlayerEvent.LoadDetails(url))
+            testScheduler.runCurrent()
+            assertTrue(viewModel.state.value.shared.isLoading)
+            storedProgress.complete(
+                ProgressItem.InProgress(
+                    url = url, parentUrl = url, progressMs = 120_000, progressPercentage = 0.3f,
+                ),
+            )
+            testScheduler.runCurrent()
 
-        assertEquals(120_000L, viewModel.state.value.startPositionMs)
-        assertEquals(120_000L, viewModel.state.value.currentPositionMs)
-        verify { progressManager.saveProgress(movie, 120_000L, 0L) }
+            assertEquals(120_000L, viewModel.state.value.startPositionMs)
+            assertEquals(120_000L, viewModel.state.value.currentPositionMs)
+            verify { progressManager.saveProgress(movie, 120_000L, 0L) }
 
-        viewModel.onEvent(PlayerEvent.CurrentPositionChanged(135_000))
-        viewModel.onEvent(PlayerEvent.DurationProvided(400_000))
-        viewModel.onEvent(PlayerEvent.ChangeVideoSource(second))
-        assertEquals(second.url, viewModel.state.value.videoUrl)
-        assertEquals(135_000L, viewModel.state.value.startPositionMs)
-        assertEquals(135_000L, viewModel.state.value.currentPositionMs)
-        assertEquals(0L, viewModel.state.value.duration)
+            viewModel.onEvent(PlayerEvent.CurrentPositionChanged(135_000))
+            viewModel.onEvent(PlayerEvent.DurationProvided(400_000))
+            viewModel.onEvent(PlayerEvent.ChangeVideoSource(second))
+            assertEquals(second.url, viewModel.state.value.videoUrl)
+            assertEquals(135_000L, viewModel.state.value.startPositionMs)
+            assertEquals(135_000L, viewModel.state.value.currentPositionMs)
+            assertEquals(0L, viewModel.state.value.duration)
 
-        viewModel.onEvent(PlayerEvent.ChangeVideoSource(first))
-        assertEquals(first.url, viewModel.state.value.videoUrl)
-        assertEquals(135_000L, viewModel.state.value.startPositionMs)
-    }
+            viewModel.onEvent(PlayerEvent.ChangeVideoSource(first))
+            assertEquals(first.url, viewModel.state.value.videoUrl)
+            assertEquals(135_000L, viewModel.state.value.startPositionMs)
+        }
 
     @Test
     fun `source failure retains saved position`() = runTest {
         val url = "movie_123"
         val movie = MovieItem(url = url, titlePl = "Movie", posterUrl = "")
         val details = DetailedMedia(baseItem = movie)
-        val primary = ExtractedVideo(url = "https://primary.example/video", sourceWebsite = "stream_api")
-        val fallback = ExtractedVideo(url = "https://fallback.example/video", sourceWebsite = "stream_api")
+        val primary =
+            ExtractedVideo(url = "https://primary.example/video", sourceWebsite = "stream_api")
+        val fallback =
+            ExtractedVideo(url = "https://fallback.example/video", sourceWebsite = "stream_api")
         coEvery { progressManager.getProgressForUrlWhenLoaded(url) } returns
-            ProgressItem.InProgress(url = url, parentUrl = url, progressMs = 120_000, progressPercentage = 0.3f)
+                ProgressItem.InProgress(
+                    url = url,
+                    parentUrl = url,
+                    progressMs = 120_000,
+                    progressPercentage = 0.3f,
+                )
         coEvery { repository.getMediaDetails(url) } returns details
         coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(primary, fallback)
         every { videoUrlResolver.findBest(any(), any()) } returns primary
@@ -250,10 +260,17 @@ class PlayerViewModelTest {
         val url = "movie_123"
         val movie = MovieItem(url = url, titlePl = "Movie", posterUrl = "")
         val details = DetailedMedia(baseItem = movie)
-        val first = ExtractedVideo(url = "https://first.example/video", sourceWebsite = "stream_api")
-        val second = ExtractedVideo(url = "https://second.example/video", sourceWebsite = "stream_api")
+        val first =
+            ExtractedVideo(url = "https://first.example/video", sourceWebsite = "stream_api")
+        val second =
+            ExtractedVideo(url = "https://second.example/video", sourceWebsite = "stream_api")
         coEvery { progressManager.getProgressForUrlWhenLoaded(url) } returns
-            ProgressItem.InProgress(url = url, parentUrl = url, progressMs = 120_000, progressPercentage = 0.3f)
+                ProgressItem.InProgress(
+                    url = url,
+                    parentUrl = url,
+                    progressMs = 120_000,
+                    progressPercentage = 0.3f,
+                )
         coEvery { repository.getMediaDetails(url) } returns details
         coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(first, second)
         every { videoUrlResolver.findBest(any(), any()) } returns first
@@ -297,7 +314,12 @@ class PlayerViewModelTest {
         // Resumed playback: should not force Polish
         val resumedVm = createViewModel()
         coEvery { progressManager.getProgressForUrlWhenLoaded("movie_resumed") } returns
-            ProgressItem.InProgress(url = "movie_resumed", parentUrl = "movie_resumed", progressMs = 90_000, progressPercentage = 0.2f)
+                ProgressItem.InProgress(
+                    url = "movie_resumed",
+                    parentUrl = "movie_resumed",
+                    progressMs = 90_000,
+                    progressPercentage = 0.2f,
+                )
         coEvery { repository.getMediaDetails("movie_resumed") } returns details
         coEvery { videoUrlResolver.resolveAll("movie_resumed", details) } returns listOf(video)
         every { videoUrlResolver.findBest(any(), any()) } returns video
@@ -313,9 +335,11 @@ class PlayerViewModelTest {
     @Test
     fun `failed sources can be selected again after all automatic fallbacks fail`() = runTest {
         val url = "movie_123"
-        val details = DetailedMedia(baseItem = MovieItem(url = url, titlePl = "Movie", posterUrl = ""))
+        val details =
+            DetailedMedia(baseItem = MovieItem(url = url, titlePl = "Movie", posterUrl = ""))
         val first = ExtractedVideo(url = "https://example.test/first", sourceWebsite = "stream_api")
-        val second = ExtractedVideo(url = "https://example.test/second", sourceWebsite = "stream_api")
+        val second =
+            ExtractedVideo(url = "https://example.test/second", sourceWebsite = "stream_api")
         coEvery { repository.getMediaDetails(url) } returns details
         coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(first, second)
         every { videoUrlResolver.findBest(any(), any()) } returns first
@@ -350,84 +374,120 @@ class PlayerViewModelTest {
     }
 
     @Test
-    fun `when video has embedded Polish subtitles and lektor is enabled, embedded subtitle is selected`() = runTest {
-        val url = "movie_123"
-        val details = DetailedMedia(baseItem = MovieItem(url = url, titlePl = "Gladiator II", posterUrl = ""))
-        val embeddedSub = com.pointlessapps.filman.data.api.extractors.Subtitle(url = "https://example.test/pl.srt", label = "Polski", language = "pl")
-        val video = ExtractedVideo(url = "https://example.test/video.mp4", sourceWebsite = "stream_api", subtitles = listOf(embeddedSub))
+    fun `when video has embedded Polish subtitles and lektor is enabled, embedded subtitle is selected`() =
+        runTest {
+            val url = "movie_123"
+            val details = DetailedMedia(
+                baseItem = MovieItem(
+                    url = url,
+                    titlePl = "Gladiator II",
+                    posterUrl = "",
+                ),
+            )
+            val embeddedSub = com.pointlessapps.filman.data.api.extractors.Subtitle(
+                url = "https://example.test/pl.srt",
+                label = "Polski",
+                language = "pl",
+            )
+            val video = ExtractedVideo(
+                url = "https://example.test/video.mp4",
+                sourceWebsite = "stream_api",
+                subtitles = listOf(embeddedSub),
+            )
 
-        coEvery { repository.getMediaDetails(url) } returns details
-        coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(video)
-        every { videoUrlResolver.findBest(any(), any()) } returns video
-        every { videoUrlResolver.getAlternativeUrls(details) } returns emptyList()
+            coEvery { repository.getMediaDetails(url) } returns details
+            coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(video)
+            every { videoUrlResolver.findBest(any(), any()) } returns video
+            every { videoUrlResolver.getAlternativeUrls(details) } returns emptyList()
 
-        val viewModel = createViewModel(isLektorEnabled = true)
-        viewModel.onEvent(PlayerEvent.LoadDetails(url))
-        testScheduler.runCurrent()
+            val viewModel = createViewModel(isLektorEnabled = true)
+            viewModel.onEvent(PlayerEvent.LoadDetails(url))
+            testScheduler.runCurrent()
 
-        assertEquals("https://example.test/pl.srt", viewModel.state.value.selectedSubtitleUrl)
-        coVerify(exactly = 0) { openSubtitlesClient.search(any(), any(), any(), any(), any(), any(), any()) }
-    }
+            assertEquals("https://example.test/pl.srt", viewModel.state.value.selectedSubtitleUrl)
+            coVerify(exactly = 0) {
+                openSubtitlesClient.search(
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                )
+            }
+        }
 
     @Test
-    fun `when video has no embedded Polish subtitles and lektor is enabled, it automatically searches OpenSubtitles with video signature`() = runTest {
-        val url = "movie_123"
-        val details = DetailedMedia(baseItem = MovieItem(url = url, titlePl = "Gladiator II", posterUrl = ""))
-        val videoUrl = "https://cdn.test/Gladiator.II.2024.1080p.AMZN.WEB-DL.DDP5.1.Atmos.H.264-FLUX.mkv"
-        val video = ExtractedVideo(url = videoUrl, sourceWebsite = "stream_api")
-
-        val candidate = OpenSubtitleCandidate(
-            fileId = 42,
-            fileName = "Gladiator.II.2024.1080p.AMZN.WEB-DL.DDP5.1.Atmos.H.264-FLUX.srt",
-            language = "pl",
-            release = "FLUX",
-            downloadCount = 100,
-            rating = 9.0,
-            foreignPartsOnly = false,
-            hearingImpaired = false,
-        )
-
-        coEvery { repository.getMediaDetails(url) } returns details
-        coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(video)
-        every { videoUrlResolver.findBest(any(), any()) } returns video
-        every { videoUrlResolver.getAlternativeUrls(details) } returns emptyList()
-
-        coEvery {
-            openSubtitlesClient.search(
-                query = any(),
-                language = "pl",
-                season = any(),
-                episode = any(),
-                tmdbId = any(),
-                imdbId = any(),
-                videoFileName = "Gladiator.II.2024.1080p.AMZN.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
-                movieHash = any(),
+    fun `when video has no embedded Polish subtitles and lektor is enabled, it automatically searches OpenSubtitles with video signature`() =
+        runTest {
+            val url = "movie_123"
+            val details = DetailedMedia(
+                baseItem = MovieItem(
+                    url = url,
+                    titlePl = "Gladiator II",
+                    posterUrl = "",
+                ),
             )
-        } returns listOf(candidate)
+            val videoUrl =
+                "https://cdn.test/Gladiator.II.2024.1080p.AMZN.WEB-DL.DDP5.1.Atmos.H.264-FLUX.mkv"
+            val video = ExtractedVideo(url = videoUrl, sourceWebsite = "stream_api")
 
-        coEvery { openSubtitlesClient.download(42) } returns OpenSubtitlesDownloadResponse(
-            link = "https://download.opensubtitles.com/sub/42.srt",
-            fileName = "Gladiator.II.2024.1080p.AMZN.WEB-DL.DDP5.1.Atmos.H.264-FLUX.srt",
-        )
-
-        val viewModel = createViewModel(isLektorEnabled = true)
-        viewModel.onEvent(PlayerEvent.LoadDetails(url))
-        testScheduler.runCurrent()
-
-        coVerify {
-            openSubtitlesClient.search(
-                query = any(),
+            val candidate = OpenSubtitleCandidate(
+                fileId = 42,
+                fileName = "Gladiator.II.2024.1080p.AMZN.WEB-DL.DDP5.1.Atmos.H.264-FLUX.srt",
                 language = "pl",
-                season = any(),
-                episode = any(),
-                tmdbId = any(),
-                imdbId = any(),
-                videoFileName = "Gladiator.II.2024.1080p.AMZN.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
-                movieHash = any(),
+                release = "FLUX",
+                downloadCount = 100,
+                rating = 9.0,
+                foreignPartsOnly = false,
+                hearingImpaired = false,
+            )
+
+            coEvery { repository.getMediaDetails(url) } returns details
+            coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(video)
+            every { videoUrlResolver.findBest(any(), any()) } returns video
+            every { videoUrlResolver.getAlternativeUrls(details) } returns emptyList()
+
+            coEvery {
+                openSubtitlesClient.search(
+                    query = any(),
+                    language = "pl",
+                    season = any(),
+                    episode = any(),
+                    tmdbId = any(),
+                    imdbId = any(),
+                    videoFileName = "Gladiator.II.2024.1080p.AMZN.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+                    movieHash = any(),
+                )
+            } returns listOf(candidate)
+
+            coEvery { openSubtitlesClient.download(42) } returns OpenSubtitlesDownloadResponse(
+                link = "https://download.opensubtitles.com/sub/42.srt",
+                fileName = "Gladiator.II.2024.1080p.AMZN.WEB-DL.DDP5.1.Atmos.H.264-FLUX.srt",
+            )
+
+            val viewModel = createViewModel(isLektorEnabled = true)
+            viewModel.onEvent(PlayerEvent.LoadDetails(url))
+            testScheduler.runCurrent()
+
+            coVerify {
+                openSubtitlesClient.search(
+                    query = any(),
+                    language = "pl",
+                    season = any(),
+                    episode = any(),
+                    tmdbId = any(),
+                    imdbId = any(),
+                    videoFileName = "Gladiator.II.2024.1080p.AMZN.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+                    movieHash = any(),
+                )
+            }
+            assertEquals(
+                "https://download.opensubtitles.com/sub/42.srt?ext=.srt",
+                viewModel.state.value.selectedSubtitleUrl,
             )
         }
-        assertEquals("https://download.opensubtitles.com/sub/42.srt?ext=.srt", viewModel.state.value.selectedSubtitleUrl)
-    }
 
     @Test
     fun `switching off subtitles clears selected subtitle and raw content`() = runTest {
@@ -443,37 +503,48 @@ class PlayerViewModelTest {
     }
 
     @Test
-    fun `polish original video does not enable lektor nor subtitles even when lektor is enabled globally`() = runTest {
-        val url = "movie_pl"
-        val movie = MovieItem(
-            url = url,
-            titlePl = "Chłopi",
-            originalLanguage = "pl",
-            posterUrl = "",
-        )
-        val details = DetailedMedia(
-            baseItem = movie,
-            metaInfo = com.pointlessapps.filman.data.model.MediaMetadata(countries = listOf("Poland")),
-        )
-        val video = ExtractedVideo(
-            url = "https://example.test/chlopi.mp4",
-            sourceWebsite = "stream_api",
-            version = "PL",
-        )
+    fun `polish original video does not enable lektor nor subtitles even when lektor is enabled globally`() =
+        runTest {
+            val url = "movie_pl"
+            val movie = MovieItem(
+                url = url,
+                titlePl = "Chłopi",
+                originalLanguage = "pl",
+                posterUrl = "",
+            )
+            val details = DetailedMedia(
+                baseItem = movie,
+                metaInfo = com.pointlessapps.filman.data.model.MediaMetadata(countries = listOf("Poland")),
+            )
+            val video = ExtractedVideo(
+                url = "https://example.test/chlopi.mp4",
+                sourceWebsite = "stream_api",
+                version = "PL",
+            )
 
-        coEvery { repository.getMediaDetails(url) } returns details
-        coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(video)
-        every { videoUrlResolver.findBest(any(), any()) } returns video
-        every { videoUrlResolver.getAlternativeUrls(details) } returns emptyList()
+            coEvery { repository.getMediaDetails(url) } returns details
+            coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(video)
+            every { videoUrlResolver.findBest(any(), any()) } returns video
+            every { videoUrlResolver.getAlternativeUrls(details) } returns emptyList()
 
-        val viewModel = createViewModel(isLektorEnabled = true)
-        viewModel.onEvent(PlayerEvent.LoadDetails(url))
-        testScheduler.runCurrent()
+            val viewModel = createViewModel(isLektorEnabled = true)
+            viewModel.onEvent(PlayerEvent.LoadDetails(url))
+            testScheduler.runCurrent()
 
-        assertEquals(false, viewModel.state.value.isLektorEnabled)
-        assertNull(viewModel.state.value.selectedSubtitleUrl)
-        coVerify(exactly = 0) { openSubtitlesClient.search(any(), any(), any(), any(), any(), any(), any()) }
-    }
+            assertEquals(false, viewModel.state.value.isLektorEnabled)
+            assertNull(viewModel.state.value.selectedSubtitleUrl)
+            coVerify(exactly = 0) {
+                openSubtitlesClient.search(
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                )
+            }
+        }
 
     @Test
     fun `changing video source adjusts lektor and subtitle preferences`() = runTest {
@@ -507,9 +578,15 @@ class PlayerViewModelTest {
         )
 
         coEvery { repository.getMediaDetails(url) } returns details
-        coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(subSource, lektorSource)
+        coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(
+            subSource,
+            lektorSource,
+        )
         every { videoUrlResolver.findBest(any(), any()) } returns subSource
-        every { videoUrlResolver.getAlternativeUrls(details) } returns listOf(subSource, lektorSource)
+        every { videoUrlResolver.getAlternativeUrls(details) } returns listOf(
+            subSource,
+            lektorSource,
+        )
 
         val viewModel = createViewModel(isLektorEnabled = true)
         viewModel.onEvent(PlayerEvent.LoadDetails(url))
@@ -571,101 +648,117 @@ class PlayerViewModelTest {
     }
 
     @Test
-    fun `when playing tv episode and position passes prefetch threshold before next episode button appears, next episode is prefetched`() = runTest {
-        val currentUrl = "show_123_1_1"
-        val nextUrl = "show_123_1_2"
-        val movie = MovieItem(
-            url = currentUrl,
-            titlePl = "TV Show S01E01",
-            posterUrl = "",
-            isTvShow = true,
-            nextEpisodeUrl = nextUrl,
-        )
-        val details = DetailedMedia(baseItem = movie)
-        val video = ExtractedVideo(url = "https://native.example/video", sourceWebsite = "filman")
-        coEvery { progressManager.getProgressForUrlWhenLoaded(currentUrl) } returns null
-        coEvery { repository.getMediaDetails(currentUrl) } returns details
-        coEvery { videoUrlResolver.resolveAll(currentUrl, details) } returns listOf(video)
-        every { videoUrlResolver.findBest(any(), any()) } returns video
-        coEvery { videoUrlResolver.prefetch(nextUrl) } returns emptyList()
+    fun `when playing tv episode and position passes prefetch threshold before next episode button appears, next episode is prefetched`() =
+        runTest {
+            val currentUrl = "show_123_1_1"
+            val nextUrl = "show_123_1_2"
+            val movie = MovieItem(
+                url = currentUrl,
+                titlePl = "TV Show S01E01",
+                posterUrl = "",
+                isTvShow = true,
+                nextEpisodeUrl = nextUrl,
+            )
+            val details = DetailedMedia(baseItem = movie)
+            val video =
+                ExtractedVideo(url = "https://native.example/video", sourceWebsite = "filman")
+            coEvery { progressManager.getProgressForUrlWhenLoaded(currentUrl) } returns null
+            coEvery { repository.getMediaDetails(currentUrl) } returns details
+            coEvery { videoUrlResolver.resolveAll(currentUrl, details) } returns listOf(video)
+            every { videoUrlResolver.findBest(any(), any()) } returns video
+            coEvery { videoUrlResolver.prefetch(nextUrl) } returns emptyList()
 
-        val viewModel = createViewModel()
-        viewModel.onEvent(PlayerEvent.LoadDetails(currentUrl))
-        testScheduler.runCurrent()
+            val viewModel = createViewModel()
+            viewModel.onEvent(PlayerEvent.LoadDetails(currentUrl))
+            testScheduler.runCurrent()
 
-        // 20 minute episode (1,200,000 ms).
-        // Initial offset = 85s (85,000 ms). Next episode button appears at: 1,200,000 - 85,000 = 1,115,000 ms.
-        // Prefetch lead time = 3 minutes (180,000 ms). Prefetch threshold is: 1,200,000 - 180,000 = 1,020,000 ms.
-        viewModel.onEvent(PlayerEvent.DurationProvided(1_200_000L))
-        testScheduler.runCurrent()
+            // 20 minute episode (1,200,000 ms).
+            // Initial offset = 85s (85,000 ms). Next episode button appears at: 1,200,000 - 85,000 = 1,115,000 ms.
+            // Prefetch lead time = 3 minutes (180,000 ms). Prefetch threshold is: 1,200,000 - 180,000 = 1,020,000 ms.
+            viewModel.onEvent(PlayerEvent.DurationProvided(1_200_000L))
+            testScheduler.runCurrent()
 
-        // Before prefetch threshold (e.g. 1,000,000 ms = 16:40):
-        viewModel.onEvent(PlayerEvent.CurrentPositionChanged(1_000_000L))
-        testScheduler.runCurrent()
+            // Before prefetch threshold (e.g. 1,000,000 ms = 16:40):
+            viewModel.onEvent(PlayerEvent.CurrentPositionChanged(1_000_000L))
+            testScheduler.runCurrent()
 
-        coVerify(exactly = 0) { videoUrlResolver.prefetch(any()) }
-        assertEquals(false, viewModel.state.value.nextEpisodeButtonUIState.isVisible)
+            coVerify(exactly = 0) { videoUrlResolver.prefetch(any()) }
+            assertEquals(false, viewModel.state.value.nextEpisodeButtonUIState.isVisible)
 
-        // At prefetch threshold (1,020,000 ms = 17:00, which is 95 seconds BEFORE button appears at 18:35):
-        viewModel.onEvent(PlayerEvent.CurrentPositionChanged(1_020_000L))
-        testScheduler.runCurrent()
+            // At prefetch threshold (1,020,000 ms = 17:00, which is 95 seconds BEFORE button appears at 18:35):
+            viewModel.onEvent(PlayerEvent.CurrentPositionChanged(1_020_000L))
+            testScheduler.runCurrent()
 
-        coVerify(exactly = 1) { videoUrlResolver.prefetch(nextUrl) }
-        // Next episode button is STILL NOT visible:
-        assertEquals(false, viewModel.state.value.nextEpisodeButtonUIState.isVisible)
+            coVerify(exactly = 1) { videoUrlResolver.prefetch(nextUrl) }
+            // Next episode button is STILL NOT visible:
+            assertEquals(false, viewModel.state.value.nextEpisodeButtonUIState.isVisible)
 
-        // As playback continues past the button threshold (1,115,000 ms = 18:35):
-        viewModel.onEvent(PlayerEvent.CurrentPositionChanged(1_115_000L))
-        testScheduler.runCurrent()
+            // As playback continues past the button threshold (1,115,000 ms = 18:35):
+            viewModel.onEvent(PlayerEvent.CurrentPositionChanged(1_115_000L))
+            testScheduler.runCurrent()
 
-        // Button is now visible, but prefetch was NOT called again (still exactly 1):
-        assertEquals(true, viewModel.state.value.nextEpisodeButtonUIState.isVisible)
-        coVerify(exactly = 1) { videoUrlResolver.prefetch(nextUrl) }
-    }
+            // Button is now visible, but prefetch was NOT called again (still exactly 1):
+            assertEquals(true, viewModel.state.value.nextEpisodeButtonUIState.isVisible)
+            coVerify(exactly = 1) { videoUrlResolver.prefetch(nextUrl) }
+        }
 
     @Test
-    fun `prefetching resets when loading next episode and prefetches subsequent episode`() = runTest {
-        val ep1Url = "show_123_1_1"
-        val ep2Url = "show_123_1_2"
-        val ep3Url = "show_123_1_3"
+    fun `prefetching resets when loading next episode and prefetches subsequent episode`() =
+        runTest {
+            val ep1Url = "show_123_1_1"
+            val ep2Url = "show_123_1_2"
+            val ep3Url = "show_123_1_3"
 
-        val ep1 = MovieItem(url = ep1Url, titlePl = "S01E01", posterUrl = "", isTvShow = true, nextEpisodeUrl = ep2Url)
-        val ep1Details = DetailedMedia(baseItem = ep1)
+            val ep1 = MovieItem(
+                url = ep1Url,
+                titlePl = "S01E01",
+                posterUrl = "",
+                isTvShow = true,
+                nextEpisodeUrl = ep2Url,
+            )
+            val ep1Details = DetailedMedia(baseItem = ep1)
 
-        val ep2 = MovieItem(url = ep2Url, titlePl = "S01E02", posterUrl = "", isTvShow = true, nextEpisodeUrl = ep3Url)
-        val ep2Details = DetailedMedia(baseItem = ep2)
+            val ep2 = MovieItem(
+                url = ep2Url,
+                titlePl = "S01E02",
+                posterUrl = "",
+                isTvShow = true,
+                nextEpisodeUrl = ep3Url,
+            )
+            val ep2Details = DetailedMedia(baseItem = ep2)
 
-        val video = ExtractedVideo(url = "https://native.example/video", sourceWebsite = "filman")
-        coEvery { progressManager.getProgressForUrlWhenLoaded(any()) } returns null
-        coEvery { repository.getMediaDetails(ep1Url) } returns ep1Details
-        coEvery { repository.getMediaDetails(ep2Url) } returns ep2Details
-        coEvery { videoUrlResolver.resolveAll(any(), any()) } returns listOf(video)
-        every { videoUrlResolver.findBest(any(), any()) } returns video
-        coEvery { videoUrlResolver.prefetch(any()) } returns emptyList()
+            val video =
+                ExtractedVideo(url = "https://native.example/video", sourceWebsite = "filman")
+            coEvery { progressManager.getProgressForUrlWhenLoaded(any()) } returns null
+            coEvery { repository.getMediaDetails(ep1Url) } returns ep1Details
+            coEvery { repository.getMediaDetails(ep2Url) } returns ep2Details
+            coEvery { videoUrlResolver.resolveAll(any(), any()) } returns listOf(video)
+            every { videoUrlResolver.findBest(any(), any()) } returns video
+            coEvery { videoUrlResolver.prefetch(any()) } returns emptyList()
 
-        val viewModel = createViewModel()
-        viewModel.onEvent(PlayerEvent.LoadDetails(ep1Url))
-        testScheduler.runCurrent()
+            val viewModel = createViewModel()
+            viewModel.onEvent(PlayerEvent.LoadDetails(ep1Url))
+            testScheduler.runCurrent()
 
-        viewModel.onEvent(PlayerEvent.DurationProvided(1_200_000L))
-        viewModel.onEvent(PlayerEvent.CurrentPositionChanged(1_020_000L))
-        testScheduler.runCurrent()
+            viewModel.onEvent(PlayerEvent.DurationProvided(1_200_000L))
+            viewModel.onEvent(PlayerEvent.CurrentPositionChanged(1_020_000L))
+            testScheduler.runCurrent()
 
-        coVerify(exactly = 1) { videoUrlResolver.prefetch(ep2Url) }
+            coVerify(exactly = 1) { videoUrlResolver.prefetch(ep2Url) }
 
-        // Transition to next episode:
-        viewModel.onEvent(PlayerEvent.NextEpisodeRequested)
-        testScheduler.runCurrent()
+            // Transition to next episode:
+            viewModel.onEvent(PlayerEvent.NextEpisodeRequested)
+            testScheduler.runCurrent()
 
-        assertEquals(ep2Url, viewModel.state.value.detailedMedia?.baseItem?.url)
+            assertEquals(ep2Url, viewModel.state.value.detailedMedia?.baseItem?.url)
 
-        // Episode 2 plays and reaches threshold:
-        viewModel.onEvent(PlayerEvent.DurationProvided(1_200_000L))
-        viewModel.onEvent(PlayerEvent.CurrentPositionChanged(1_020_000L))
-        testScheduler.runCurrent()
+            // Episode 2 plays and reaches threshold:
+            viewModel.onEvent(PlayerEvent.DurationProvided(1_200_000L))
+            viewModel.onEvent(PlayerEvent.CurrentPositionChanged(1_020_000L))
+            testScheduler.runCurrent()
 
-        coVerify(exactly = 1) { videoUrlResolver.prefetch(ep3Url) }
-    }
+            coVerify(exactly = 1) { videoUrlResolver.prefetch(ep3Url) }
+        }
 
     @Test
     fun `movie or series finale with null nextEpisodeUrl does not trigger prefetch`() = runTest {
@@ -703,7 +796,10 @@ class PlayerViewModelTest {
         viewModel.onEvent(PlayerEvent.SetSubtitleOffset(1000))
         testScheduler.runCurrent()
         assertEquals(1000, viewModel.state.value.subtitleOffsetMs)
-        assertNull("Overlay menu must remain closed when updating offset while closed", viewModel.state.value.shared.overlayMenuData)
+        assertNull(
+            "Overlay menu must remain closed when updating offset while closed",
+            viewModel.state.value.shared.overlayMenuData,
+        )
 
         viewModel.onEvent(PlayerEvent.AdjustSubtitleOffset(500))
         testScheduler.runCurrent()
@@ -724,7 +820,10 @@ class PlayerViewModelTest {
         viewModel.onEvent(PlayerEvent.SetSubtitleFpsScale(25.0 / 23.976))
         testScheduler.runCurrent()
         assertEquals(25.0 / 23.976, viewModel.state.value.subtitleFpsScale, 0.001)
-        assertNull("Overlay menu must remain closed when updating fps scale while closed", viewModel.state.value.shared.overlayMenuData)
+        assertNull(
+            "Overlay menu must remain closed when updating fps scale while closed",
+            viewModel.state.value.shared.overlayMenuData,
+        )
     }
 
     @Test
@@ -757,8 +856,10 @@ class PlayerViewModelTest {
                 isEstimatedDuration = true,
             ),
         )
-        val valid = ExtractedVideo(url = "https://febbox.example/ep1.mp4", sourceWebsite = "stream_api")
-        val fallback = ExtractedVideo(url = "https://fallback.example/ep1.mp4", sourceWebsite = "stream_api")
+        val valid =
+            ExtractedVideo(url = "https://febbox.example/ep1.mp4", sourceWebsite = "stream_api")
+        val fallback =
+            ExtractedVideo(url = "https://fallback.example/ep1.mp4", sourceWebsite = "stream_api")
         coEvery { progressManager.getProgressForUrlWhenLoaded(url) } returns null
         coEvery { repository.getMediaDetails(url) } returns details
         coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(valid, fallback)
@@ -782,46 +883,56 @@ class PlayerViewModelTest {
     }
 
     @Test
-    fun `player error during background fetching stays loading and switches when new source arrives`() = runTest {
-        val url = "show_76331_1_1"
-        val episode = MovieItem(url = url, titlePl = "Succession", posterUrl = "", isTvShow = true)
-        val details = DetailedMedia(baseItem = episode)
-        val first = ExtractedVideo(url = "https://vidlink.example/1.mp4", sourceWebsite = "stream_api")
-        val second = ExtractedVideo(url = "https://febbox.example/2.mp4", sourceWebsite = "stream_api")
-        val pollGate = CompletableDeferred<Unit>()
-        coEvery { progressManager.getProgressForUrlWhenLoaded(url) } returns null
-        coEvery { repository.getMediaDetails(url) } returns details
-        coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(first)
-        every { videoUrlResolver.findBest(any(), any()) } answers {
-            firstArg<List<ExtractedVideo>>().firstOrNull()
+    fun `player error during background fetching stays loading and switches when new source arrives`() =
+        runTest {
+            val url = "show_76331_1_1"
+            val episode =
+                MovieItem(url = url, titlePl = "Succession", posterUrl = "", isTvShow = true)
+            val details = DetailedMedia(baseItem = episode)
+            val first =
+                ExtractedVideo(url = "https://vidlink.example/1.mp4", sourceWebsite = "stream_api")
+            val second =
+                ExtractedVideo(url = "https://febbox.example/2.mp4", sourceWebsite = "stream_api")
+            val pollGate = CompletableDeferred<Unit>()
+            coEvery { progressManager.getProgressForUrlWhenLoaded(url) } returns null
+            coEvery { repository.getMediaDetails(url) } returns details
+            coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(first)
+            every { videoUrlResolver.findBest(any(), any()) } answers {
+                firstArg<List<ExtractedVideo>>().firstOrNull()
+            }
+            every { videoUrlResolver.sortVideos(any(), any()) } answers { firstArg() }
+            coEvery { repository.getLinks(url, true, any()) } coAnswers {
+                pollGate.await()
+                com.pointlessapps.filman.data.api.dto.LinksResponse(
+                    status = "READY",
+                    links = listOf(
+                        com.pointlessapps.filman.data.api.dto.VideoLink(
+                            url = first.url,
+                            sourceWebsite = "stream_api",
+                        ),
+                        com.pointlessapps.filman.data.api.dto.VideoLink(
+                            url = second.url,
+                            sourceWebsite = "stream_api",
+                        ),
+                    ),
+                )
+            }
+
+            val viewModel = createViewModel()
+            viewModel.onEvent(PlayerEvent.LoadDetails(url))
+            testScheduler.runCurrent()
+            assertEquals(first.url, viewModel.state.value.videoUrl)
+            assertTrue(viewModel.state.value.isFetchingMoreSources)
+
+            viewModel.onEvent(PlayerEvent.PlayerError)
+            testScheduler.runCurrent()
+            assertNull(viewModel.state.value.shared.errorMessage)
+            assertTrue(viewModel.state.value.shared.isLoading)
+
+            pollGate.complete(Unit)
+            testScheduler.runCurrent()
+            assertEquals(second.url, viewModel.state.value.videoUrl)
+            assertEquals(false, viewModel.state.value.shared.isLoading)
+            assertNull(viewModel.state.value.shared.errorMessage)
         }
-        every { videoUrlResolver.sortVideos(any(), any()) } answers { firstArg() }
-        coEvery { repository.getLinks(url, true, any()) } coAnswers {
-            pollGate.await()
-            com.pointlessapps.filman.data.api.dto.LinksResponse(
-                status = "READY",
-                links = listOf(
-                    com.pointlessapps.filman.data.api.dto.VideoLink(url = first.url, sourceWebsite = "stream_api"),
-                    com.pointlessapps.filman.data.api.dto.VideoLink(url = second.url, sourceWebsite = "stream_api"),
-                ),
-            )
-        }
-
-        val viewModel = createViewModel()
-        viewModel.onEvent(PlayerEvent.LoadDetails(url))
-        testScheduler.runCurrent()
-        assertEquals(first.url, viewModel.state.value.videoUrl)
-        assertTrue(viewModel.state.value.isFetchingMoreSources)
-
-        viewModel.onEvent(PlayerEvent.PlayerError)
-        testScheduler.runCurrent()
-        assertNull(viewModel.state.value.shared.errorMessage)
-        assertTrue(viewModel.state.value.shared.isLoading)
-
-        pollGate.complete(Unit)
-        testScheduler.runCurrent()
-        assertEquals(second.url, viewModel.state.value.videoUrl)
-        assertEquals(false, viewModel.state.value.shared.isLoading)
-        assertNull(viewModel.state.value.shared.errorMessage)
-    }
 }

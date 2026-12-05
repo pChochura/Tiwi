@@ -44,7 +44,12 @@ data class MovieItem(
         val canonicalUrl = ref.canonicalKey
         return copy(
             url = canonicalUrl,
-            seriesUrl = if (ref.isEpisode) parentRef.canonicalKey else seriesUrl?.let { MediaRef.parse(it, true)?.parentRef?.canonicalKey },
+            seriesUrl = if (ref.isEpisode) parentRef.canonicalKey else seriesUrl?.let {
+                MediaRef.parse(
+                    it,
+                    true,
+                )?.parentRef?.canonicalKey
+            },
             seasonNumber = seasonNumber ?: ref.season,
             episodeNumber = episodeNumber ?: ref.episode,
             isTvShow = ref.isTvShow,

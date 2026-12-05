@@ -1,7 +1,6 @@
 package com.pointlessapps.filman
 
 import com.pointlessapps.filman.data.model.TvShowSourceSettings
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -45,18 +44,18 @@ class TvShowSourceSettingsSerializationTest {
         val map =
             mapOf(
                 "/serial-online/36/breaking-bad" to
-                    TvShowSourceSettings(
-                        serverName = "vidoza",
-                        version = "Dubbing",
-                        subtitlesEnabled = false,
-                    ),
+                        TvShowSourceSettings(
+                            serverName = "vidoza",
+                            version = "Dubbing",
+                            subtitlesEnabled = false,
+                        ),
                 "/serial-online/500/better-call-saul" to
-                    TvShowSourceSettings(
-                        serverName = "upstream",
-                        version = "Lektor",
-                        subtitlesEnabled = true,
-                        subtitleLanguage = "pl",
-                    ),
+                        TvShowSourceSettings(
+                            serverName = "upstream",
+                            version = "Lektor",
+                            subtitlesEnabled = true,
+                            subtitleLanguage = "pl",
+                        ),
             )
 
         val encoded = json.encodeToString(map)

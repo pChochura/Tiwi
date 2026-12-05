@@ -211,7 +211,8 @@ class ProgressManager(
         }
     }
 
-    fun getProgressForUrl(url: String): ProgressItem? = _progressItemsFlow.value.find { it.url.normalizeUrl() == url.normalizeUrl() }
+    fun getProgressForUrl(url: String): ProgressItem? =
+        _progressItemsFlow.value.find { it.url.normalizeUrl() == url.normalizeUrl() }
 
     suspend fun getProgressForUrlWhenLoaded(url: String): ProgressItem? {
         initialLoad.await()

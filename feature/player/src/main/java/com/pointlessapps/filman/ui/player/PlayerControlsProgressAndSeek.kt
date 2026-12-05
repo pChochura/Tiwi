@@ -52,10 +52,10 @@ internal fun PlayerControlsQuickSeekOverlay(
         transitionSpec = {
             if (quickSeekDirection >= 0) {
                 slideInHorizontally { it / 4 } + fadeIn() togetherWith
-                    slideOutHorizontally { -it / 4 } + fadeOut()
+                        slideOutHorizontally { -it / 4 } + fadeOut()
             } else {
                 slideInHorizontally { -it / 4 } + fadeIn() togetherWith
-                    slideOutHorizontally { it / 4 } + fadeOut()
+                        slideOutHorizontally { it / 4 } + fadeOut()
             }
         },
         contentAlignment = Alignment.Center,

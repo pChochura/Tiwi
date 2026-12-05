@@ -47,7 +47,12 @@ class LektorPlaybackController(
     private val engineCleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val volumeDucker = LektorVolumeDucker(scope, onDuckingVolumeChange)
     private val pcmAudioPlayer = LektorPcmAudioPlayer()
-    private val edgePlayback = EdgeLektorPlayback(context, { volumeDucker.duck() }, { volumeDucker.restore() }, nativePosition)
+    private val edgePlayback = EdgeLektorPlayback(
+        context,
+        { volumeDucker.duck() },
+        { volumeDucker.restore() },
+        nativePosition,
+    )
 
     private val _isEnabled = MutableStateFlow(false)
     val isEnabled: StateFlow<Boolean> = _isEnabled.asStateFlow()
@@ -96,10 +101,17 @@ class LektorPlaybackController(
     private val engineInitializationMutex = Mutex()
     private val engineStateLock = Any()
 
-    @Volatile private var currentlyPlayingCueIndex: Int? = null
-    @Volatile private var lastSpokenCueIndex: Int = -1
-    @Volatile private var naturalMsPerCharacter: Double? = null
-    @Volatile private var synthesisMsPerCharacter: Double? = null
+    @Volatile
+    private var currentlyPlayingCueIndex: Int? = null
+
+    @Volatile
+    private var lastSpokenCueIndex: Int = -1
+
+    @Volatile
+    private var naturalMsPerCharacter: Double? = null
+
+    @Volatile
+    private var synthesisMsPerCharacter: Double? = null
 
     init {
         startPlaybackLoop()
@@ -278,7 +290,10 @@ class LektorPlaybackController(
         val adjustedPosition = LektorCueTiming.position(newPositionMs, timingOffsetMs)
         val priorCue = cues.lastOrNull { it.endMs < adjustedPosition }
         lastSpokenCueIndex = priorCue?.index ?: -1
-        android.util.Log.i("Lektor", "onSeek($newPositionMs), lastSpokenCueIndex=$lastSpokenCueIndex")
+        android.util.Log.i(
+            "Lektor",
+            "onSeek($newPositionMs), lastSpokenCueIndex=$lastSpokenCueIndex",
+        )
         stopAudio()
         volumeDucker.restore()
         if (_isEnabled.value) {
@@ -347,7 +362,10 @@ class LektorPlaybackController(
                     return@withLock
                 }
 
-                android.util.Log.i("Lektor", "LektorTtsEngine initialized successfully, sampleRate=${engine.sampleRate}")
+                android.util.Log.i(
+                    "Lektor",
+                    "LektorTtsEngine initialized successfully, sampleRate=${engine.sampleRate}",
+                )
                 pcmAudioPlayer.setup(engine.sampleRate)
                 triggerLookahead()
             }
@@ -399,13 +417,15 @@ class LektorPlaybackController(
                 val inferenceMs = SystemClock.elapsedRealtime() - startedAt
                 if (!isActive || engine !== ttsEngine) break
                 if (generated != null && generated.samples.isNotEmpty()) {
-                    val observedSynthesisMsPerChar = inferenceMs.toDouble() / cue.text.length.coerceAtLeast(1)
+                    val observedSynthesisMsPerChar =
+                        inferenceMs.toDouble() / cue.text.length.coerceAtLeast(1)
                     synthesisMsPerCharacter = synthesisMsPerCharacter
                         ?.let { it * 0.7 + observedSynthesisMsPerChar * 0.3 }
                         ?: observedSynthesisMsPerChar
                     val finalDurationMs = (generated.samples.size * 1000L) / generated.sampleRate
                     val observedNaturalMsPerChar =
-                        finalDurationMs.toDouble() * speedFactor / cue.text.length.coerceAtLeast(1).toDouble()
+                        finalDurationMs.toDouble() * speedFactor / cue.text.length.coerceAtLeast(1)
+                            .toDouble()
                     naturalMsPerCharacter = naturalMsPerCharacter
                         ?.let { it * 0.7 + observedNaturalMsPerChar * 0.3 }
                         ?: observedNaturalMsPerChar
@@ -418,7 +438,10 @@ class LektorPlaybackController(
                             durationMs = finalDurationMs,
                         ),
                     )
-                    android.util.Log.d("Lektor", "Pre-synthesized cue #${cue.index} (${finalDurationMs}ms)")
+                    android.util.Log.d(
+                        "Lektor",
+                        "Pre-synthesized cue #${cue.index} (${finalDurationMs}ms)",
+                    )
                 } else {
                     android.util.Log.w("Lektor", "Could not synthesize cue #${cue.index}")
                     break
@@ -442,10 +465,15 @@ class LektorPlaybackController(
     private suspend fun checkAndPlayCurrentCue() {
         val now = LektorCueTiming.position(currentPositionMs, timingOffsetMs)
         val interruptedIndex = interruptedSystemSpeech.interruptedIndex()
-        val matchingCue = cues.firstOrNull { it.index == interruptedIndex && _selectedVoice.value.isSystem }
-            ?: cues.firstOrNull { cue ->
-                LektorCueTiming.isDue(cue, currentPositionMs, timingOffsetMs) && cue.index > lastSpokenCueIndex
-            } ?: return
+        val matchingCue =
+            cues.firstOrNull { it.index == interruptedIndex && _selectedVoice.value.isSystem }
+                ?: cues.firstOrNull { cue ->
+                    LektorCueTiming.isDue(
+                        cue,
+                        currentPositionMs,
+                        timingOffsetMs,
+                    ) && cue.index > lastSpokenCueIndex
+                } ?: return
 
         playLock.withLock {
             if (!isPlaying || !_isEnabled.value) return
@@ -463,11 +491,17 @@ class LektorPlaybackController(
                     timingOffsetMs = timingOffsetMs,
                 )
                 if (interruptedSystemSpeech.start(matchingCue.index) {
-                        isPlaying && systemSpeech?.speak(matchingCue.text, speed = speedFactor) == true
+                        isPlaying && systemSpeech?.speak(
+                            matchingCue.text,
+                            speed = speedFactor,
+                        ) == true
                     }
                 ) {
                     lastSpokenCueIndex = matchingCue.index
-                    android.util.Log.i("Lektor", "System voice playing cue #${matchingCue.index} (speed=$speedFactor)")
+                    android.util.Log.i(
+                        "Lektor",
+                        "System voice playing cue #${matchingCue.index} (speed=$speedFactor)",
+                    )
                 }
                 currentlyPlayingCueIndex = null
                 return
@@ -495,7 +529,11 @@ class LektorPlaybackController(
         if (!completed) return
 
         val nextStart = cues.find { it.index == audioData.cue.index + 1 }?.startMs
-        if (nextStart == null || nextStart - LektorCueTiming.position(currentPositionMs, timingOffsetMs) > 400L) {
+        if (nextStart == null || nextStart - LektorCueTiming.position(
+                currentPositionMs,
+                timingOffsetMs,
+            ) > 400L
+        ) {
             volumeDucker.restore()
         }
     }

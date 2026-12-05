@@ -82,9 +82,10 @@ internal class AppUpdateHelper(
 
     fun openPlayStore(context: Context = this.context) {
         val packageName = context.packageName
-        val marketIntent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+        val marketIntent =
+            Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
         try {
             context.startActivity(marketIntent)
         } catch (_: ActivityNotFoundException) {

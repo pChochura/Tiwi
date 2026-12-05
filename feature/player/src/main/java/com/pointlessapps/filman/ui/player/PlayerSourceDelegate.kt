@@ -9,7 +9,6 @@ import com.pointlessapps.filman.data.api.extractors.YoutubeExtractor
 import com.pointlessapps.filman.data.api.pollStreamLinks
 import com.pointlessapps.filman.data.api.toExtractedVideos
 import com.pointlessapps.filman.data.local.ProgressManager
-import com.pointlessapps.filman.data.local.SettingsConstants
 import com.pointlessapps.filman.data.local.SettingsManager
 import com.pointlessapps.filman.data.local.TvShowSettingsManager
 import com.pointlessapps.filman.data.model.AudioPreferenceMode
@@ -20,12 +19,12 @@ import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
 import com.pointlessapps.filman.data.model.TvShowSourceSettings
 import com.pointlessapps.filman.data.model.classifyContent
+import com.pointlessapps.filman.data.model.getMediaKey
+import com.pointlessapps.filman.data.model.getTvShowKey
 import com.pointlessapps.filman.data.model.hasPolishSpokenAudio
 import com.pointlessapps.filman.data.model.isOriginallyPolish
 import com.pointlessapps.filman.data.model.resolveShouldEnableLektor
 import com.pointlessapps.filman.data.model.resolveSubtitlesEnabled
-import com.pointlessapps.filman.data.model.getMediaKey
-import com.pointlessapps.filman.data.model.getTvShowKey
 import com.pointlessapps.filman.player.lektor.engine.LektorModelManager
 import com.pointlessapps.filman.ui.core.TextValue
 import kotlinx.coroutines.CoroutineScope
@@ -101,7 +100,7 @@ internal class PlayerSourceDelegate(
             updateState { it.copy(startPositionMs = startPos, currentPositionMs = startPos) }
 
             val isDirectYoutube = url.contains("youtube.com", ignoreCase = true) ||
-                url.contains("youtu.be", ignoreCase = true)
+                    url.contains("youtu.be", ignoreCase = true)
 
             if (isDirectYoutube) {
                 currentMediaUrl = url
@@ -146,7 +145,8 @@ internal class PlayerSourceDelegate(
                 originalLanguage = details.originalLanguage,
                 countries = detailedMedia.metaInfo?.countries.orEmpty(),
             )
-            val effectiveCategory = if (isPolishProduction) ContentCategory.NATIVE_DOMESTIC else category
+            val effectiveCategory =
+                if (isPolishProduction) ContentCategory.NATIVE_DOMESTIC else category
             val contentRule = settingsManager.contentRulesFlow.value.getRule(effectiveCategory)
 
             val targetSettingsWithRule = if (savedSettings?.version == null) {
@@ -156,15 +156,17 @@ internal class PlayerSourceDelegate(
                     AudioPreferenceMode.ORIGINAL_SUBTITLES -> "napisy"
                     AudioPreferenceMode.ORIGINAL_ONLY -> if (isPolishProduction) "pl" else "napisy"
                 }
-                savedSettings?.copy(version = preferredVersion) ?: TvShowSourceSettings(version = preferredVersion)
+                savedSettings?.copy(version = preferredVersion)
+                    ?: TvShowSourceSettings(version = preferredVersion)
             } else {
                 savedSettings
             }
 
             val allSources = videoUrlResolver.resolveAll(url, detailedMedia = detailedMedia)
-            val extracted = videoUrlResolver.findBest(allSources, targetSettings = targetSettingsWithRule)
-                ?: videoUrlResolver.findBest(allSources, targetSettings = savedSettings)
-                ?: allSources.firstOrNull()
+            val extracted =
+                videoUrlResolver.findBest(allSources, targetSettings = targetSettingsWithRule)
+                    ?: videoUrlResolver.findBest(allSources, targetSettings = savedSettings)
+                    ?: allSources.firstOrNull()
 
             if (extracted == null) {
                 updateState {
@@ -185,7 +187,8 @@ internal class PlayerSourceDelegate(
                 sourceFilename = extracted.filename,
                 allSources = allSources,
             )
-            val finalCategory = if (isFinalPolishProduction) ContentCategory.NATIVE_DOMESTIC else category
+            val finalCategory =
+                if (isFinalPolishProduction) ContentCategory.NATIVE_DOMESTIC else category
             val finalContentRule = settingsManager.contentRulesFlow.value.getRule(finalCategory)
 
             val hasPolishSpoken = hasPolishSpokenAudio(
@@ -211,9 +214,14 @@ internal class PlayerSourceDelegate(
                 subtitleDelegate.resolveInitialSubtitleUrl(
                     extracted.subtitles,
                     savedSettings,
-                ) ?: if (shouldEnableLektor || finalContentRule.resolvedAudioMode == AudioPreferenceMode.ORIGINAL_SUBTITLES) {
-                    extracted.subtitles.find { subtitleDelegate.subtitleRepository.isPolishSubtitle(it) }?.url
-                } else null
+                )
+                    ?: if (shouldEnableLektor || finalContentRule.resolvedAudioMode == AudioPreferenceMode.ORIGINAL_SUBTITLES) {
+                        extracted.subtitles.find {
+                            subtitleDelegate.subtitleRepository.isPolishSubtitle(
+                                it,
+                            )
+                        }?.url
+                    } else null
             } else {
                 null
             }
@@ -242,7 +250,11 @@ internal class PlayerSourceDelegate(
             if (selectedSubtitleUrl != null) {
                 subtitleDelegate.loadRawSubtitleContent(selectedSubtitleUrl)
             }
-            if (shouldEnableLektor || (subtitlesDefault && (savedSettings?.subtitleLanguage?.lowercase() in setOf("pl", "pol")))) {
+            if (shouldEnableLektor || (subtitlesDefault && (savedSettings?.subtitleLanguage?.lowercase() in setOf(
+                    "pl",
+                    "pol",
+                )))
+            ) {
                 subtitleDelegate.ensurePolishSubtitlesForLektorOrPreference(
                     sourceSubtitles = extracted.subtitles,
                     selectedSubtitleUrl = selectedSubtitleUrl,
@@ -277,19 +289,34 @@ internal class PlayerSourceDelegate(
                         delayMs = 2000L,
                         shouldContinue = { currentMediaUrl == url },
                     ) { linksResponse ->
-                        val newSources = videoUrlResolver.sortVideos(linksResponse.links.toExtractedVideos(), detailedMedia = detailedMedia)
-                        val isStillFetching = linksResponse.status != "READY" && linksResponse.status != "ERROR"
+                        val newSources = videoUrlResolver.sortVideos(
+                            linksResponse.links.toExtractedVideos(),
+                            detailedMedia = detailedMedia,
+                        )
+                        val isStillFetching =
+                            linksResponse.status != "READY" && linksResponse.status != "ERROR"
                         val currentState = stateProvider()
                         val currentVideoUrl = currentState.videoUrl
                         val currentVideo = newSources.find { it.url == currentVideoUrl }
-                        val bestSource = videoUrlResolver.findBest(newSources, targetSettings = targetSettingsWithRule)
+                        val bestSource = videoUrlResolver.findBest(
+                            newSources,
+                            targetSettings = targetSettingsWithRule,
+                        )
                             ?: newSources.firstOrNull()
-                        val nextUntried = newSources.firstOrNull { it.url !in currentState.failedUrls }
-                        updateState { it.copy(alternativeSources = newSources, isFetchingMoreSources = isStillFetching) }
+                        val nextUntried =
+                            newSources.firstOrNull { it.url !in currentState.failedUrls }
+                        updateState {
+                            it.copy(
+                                alternativeSources = newSources,
+                                isFetchingMoreSources = isStillFetching,
+                            )
+                        }
                         if ((currentVideoUrl == null || currentVideoUrl in currentState.failedUrls) && nextUntried != null) {
                             changeVideoSource(nextUntried)
                             updateState { it.copy(shared = it.shared.copy(isLoading = false)) }
-                        } else if (currentVideo != null && !VideoUrlResolver.isPolishSource(currentVideo) &&
+                        } else if (currentVideo != null && !VideoUrlResolver.isPolishSource(
+                                currentVideo,
+                            ) &&
                             bestSource != null && VideoUrlResolver.isPolishSource(bestSource) &&
                             currentState.currentPositionMs < 10_000L
                         ) {
@@ -303,7 +330,7 @@ internal class PlayerSourceDelegate(
                     val endState = stateProvider()
                     val activeUrl = endState.videoUrl
                     val exhausted = (activeUrl == null || activeUrl in endState.failedUrls) &&
-                        endState.alternativeSources.none { it.url !in endState.failedUrls }
+                            endState.alternativeSources.none { it.url !in endState.failedUrls }
                     updateState {
                         it.copy(
                             isFetchingMoreSources = false,
@@ -369,8 +396,9 @@ internal class PlayerSourceDelegate(
 
         if (extractedList.isNotEmpty()) {
             val preferredQuality = settingsManager.preferredQualityFlow.first()
-            val bestExtracted = VideoQualityUtils.selectVideoMatchingQuality(extractedList, preferredQuality)
-                ?: extractedList.first()
+            val bestExtracted =
+                VideoQualityUtils.selectVideoMatchingQuality(extractedList, preferredQuality)
+                    ?: extractedList.first()
 
             val finalTitle = initialTitle?.ifBlank { null }
                 ?: extractionResult?.title?.ifBlank { null }
@@ -444,7 +472,8 @@ internal class PlayerSourceDelegate(
         } else {
             ContentCategory.FOREIGN_MAINSTREAM
         }
-        val effectiveCategory = if (isPolishProduction) ContentCategory.NATIVE_DOMESTIC else category
+        val effectiveCategory =
+            if (isPolishProduction) ContentCategory.NATIVE_DOMESTIC else category
         val contentRule = settingsManager.contentRulesFlow.value.getRule(effectiveCategory)
 
         val hasPolishSpoken = hasPolishSpokenAudio(
@@ -523,7 +552,7 @@ internal class PlayerSourceDelegate(
         val currentIndex = alternatives.indexOfFirst { it.url == currentUrl }
         val orderedAlternatives = if (currentIndex != -1) {
             alternatives.subList(currentIndex + 1, alternatives.size) +
-                alternatives.subList(0, currentIndex + 1)
+                    alternatives.subList(0, currentIndex + 1)
         } else {
             alternatives
         }
@@ -594,7 +623,8 @@ internal class PlayerSourceDelegate(
     fun updateTvShowSettings(transform: (TvShowSourceSettings) -> TvShowSourceSettings) {
         val movie = stateProvider().detailedMedia?.baseItem ?: return
         val mediaKey = movie.getMediaKey() ?: movie.getTvShowKey() ?: return
-        val current = tvShowSettingsManager.getSettingsForMediaSync(mediaKey) ?: TvShowSourceSettings()
+        val current =
+            tvShowSettingsManager.getSettingsForMediaSync(mediaKey) ?: TvShowSourceSettings()
         tvShowSettingsManager.saveSettingsForMedia(mediaKey, transform(current))
     }
 }

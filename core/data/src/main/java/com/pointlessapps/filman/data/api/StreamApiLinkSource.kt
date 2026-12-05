@@ -6,6 +6,7 @@ import com.pointlessapps.filman.data.api.dto.SubtitleTrack
 import com.pointlessapps.filman.data.api.dto.VideoLink
 import com.pointlessapps.filman.data.api.extractors.ByseFrontendExtractor
 import com.pointlessapps.filman.data.api.extractors.ByseStreamExtractor
+import com.pointlessapps.filman.data.local.SettingsConstants
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +69,8 @@ class StreamApiLinkSource(
     private val apiKey: String = "",
     private val languageSupplier: () -> String = { "" },
     private val byseExtractor: ByseStreamExtractor = ByseFrontendExtractor(client),
+    private val preferredQualitySupplier: () -> String = { SettingsConstants.Quality.AUTO },
+    private val lowEndProfileSupplier: () -> Boolean = { false },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val client = client.newBuilder()
@@ -124,7 +127,11 @@ class StreamApiLinkSource(
         val base =
             if (season != null && episode != null) "show:$tmdbId:$season:$episode" else "movie:$tmdbId"
         val lang = languageSupplier().trim()
-        return if (lang.isNotBlank()) "$base:$lang" else base
+        val quality = preferredQualitySupplier().trim().lowercase()
+        val profile = if (lowEndProfileSupplier()) ":low-end" else ""
+        val qualityPart = if (quality.isNotBlank() && quality != SettingsConstants.Quality.AUTO) ":$quality" else ""
+        val langPart = if (lang.isNotBlank()) ":$lang" else ""
+        return "$base$qualityPart$profile$langPart"
     }
 
     @Synchronized
@@ -203,6 +210,13 @@ class StreamApiLinkSource(
                     builder.addQueryParameter("episode", episode.toString())
                 }
                 builder.addQueryParameter("stream", "1")
+                val preferredQuality = preferredQualitySupplier().trim()
+                if (preferredQuality.isNotBlank() && preferredQuality != SettingsConstants.Quality.AUTO) {
+                    builder.addQueryParameter("quality", preferredQuality)
+                }
+                if (lowEndProfileSupplier()) {
+                    builder.addQueryParameter("device", "tv")
+                }
                 val lang = languageSupplier().trim()
                 if (lang.isNotBlank()) {
                     builder.addQueryParameter("lang", lang)

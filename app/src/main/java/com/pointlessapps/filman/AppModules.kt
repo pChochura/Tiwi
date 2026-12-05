@@ -1,5 +1,7 @@
 package com.pointlessapps.filman
 
+import android.content.res.Configuration
+
 import com.pointlessapps.filman.core.data.BuildConfig
 import com.pointlessapps.filman.data.api.StreamApiLinkSource
 import com.pointlessapps.filman.data.api.SubtitleRepository
@@ -48,12 +50,18 @@ private val networkModule = module {
     single { TmdbLocaleProvider { get<SettingsManager>().getEffectiveLocale() } }
     singleOf(::TmdbApiClient)
     single {
+        val context = androidContext()
         StreamApiLinkSource(
             get(),
             BuildConfig.STREAM_API_BASE_URL,
             File(androidContext().cacheDir, "stream_responses"),
             apiKey = BuildConfig.STREAM_API_KEY,
             languageSupplier = { get<SettingsManager>().getEffectiveLanguage() },
+            preferredQualitySupplier = { get<SettingsManager>().preferredQualityFlow.value },
+            lowEndProfileSupplier = {
+                val uiMode = context.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK
+                uiMode == Configuration.UI_MODE_TYPE_TELEVISION
+            },
         )
     }
     single {

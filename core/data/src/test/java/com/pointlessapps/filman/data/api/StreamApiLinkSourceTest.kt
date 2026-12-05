@@ -485,6 +485,31 @@ class StreamApiLinkSourceTest {
     }
 
     @Test
+    fun `stream extraction appends quality and TV profile parameters`() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(streamResponse("""{"success":true,"streams":[{"url":"https://example.test/tv"}]}"""))
+            val source = StreamApiLinkSource(
+                OkHttpClient(),
+                server.url("/").toString(),
+                temporaryFolder.newFolder(),
+                preferredQualitySupplier = { "720p" },
+                lowEndProfileSupplier = { true },
+            )
+            val key = source.linkKey(100)
+            source.startExtraction(100)
+            withTimeout(5_000) {
+                while (source.getLinks(key)?.status in listOf("PENDING", "PARTIAL")) delay(10)
+            }
+            assertEquals("/api/streams/movie/100?stream=1&quality=720p&device=tv", server.takeRequest().path)
+            assertEquals("movie:100:720p:low-end", key)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun `stream extraction extracts filename and version from single-line polish title`() =
         runBlocking {
             val server = MockWebServer()

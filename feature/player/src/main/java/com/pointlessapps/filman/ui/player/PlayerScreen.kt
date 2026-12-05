@@ -479,6 +479,7 @@ private fun PlayerContent(
                         audioUrl = state.alternativeSources.find { it.url == url }?.audioUrl,
                         headers = state.videoHeaders,
                         subtitles = state.subtitles + state.openSubtitles,
+                        alternativeSources = state.alternativeSources,
                         selectedSubtitleUrl = state.selectedSubtitleUrl,
                         selectedAudioTrackId = state.selectedAudioTrackId,
                         startPositionMs = state.startPositionMs,

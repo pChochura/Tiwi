@@ -14,6 +14,39 @@ class BaselineProfileGenerator {
     val baselineProfileRule = BaselineProfileRule()
 
     @Test
+    fun generatePlayerProfile() =
+        baselineProfileRule.collect(
+            packageName = "com.pointlessapps.filman",
+            maxIterations = 2,
+            includeInStartupProfile = false,
+        ) {
+            pressHome()
+            startActivityAndWait()
+
+            val detailsUrl =
+                "https://www.themoviedb.org/movie/550-fight-club"
+            val deepLink =
+                "filman://details?url=${java.net.URLEncoder.encode(detailsUrl, "UTF-8")}" +
+                    "&autoPlay=true"
+
+            device.executeShellCommand(
+                "am start -a android.intent.action.VIEW -d \"$deepLink\" com.pointlessapps.filman/.MainActivity",
+            )
+
+            device.wait(Until.hasObject(By.focusable(true)), 20_000)
+            Thread.sleep(5_000)
+
+            for (i in 1..3) {
+                device.pressDPadCenter()
+                Thread.sleep(500)
+            }
+
+            device.pressBack()
+            Thread.sleep(1_000)
+            device.pressBack()
+        }
+
+    @Test
     fun generate() =
         baselineProfileRule.collect(
             packageName = "com.pointlessapps.filman",

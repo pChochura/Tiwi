@@ -14,7 +14,21 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.extractors.Subtitle
+import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import java.util.Locale
+
+internal fun selectPrefetchCandidates(
+    alternatives: List<ExtractedVideo>,
+    currentUrl: String,
+    alreadyWarmed: Set<String>,
+    limit: Int = 3,
+): List<ExtractedVideo> = alternatives
+    .asSequence()
+    .filter { it.url.isNotBlank() && it.url != currentUrl }
+    .filter { it.url !in alreadyWarmed }
+    .distinctBy { it.url }
+    .take(limit)
+    .toList()
 
 internal fun resolvePlaybackHeaders(
     headers: Map<String, String>,

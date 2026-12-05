@@ -7,6 +7,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.TrackGroup
 import androidx.media3.common.Tracks
 import com.pointlessapps.filman.data.api.VideoUrlResolver
+import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.local.SettingsManager
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem
 import io.mockk.every
@@ -117,5 +118,23 @@ class AudioTrackReferencesTest {
         assertTrue(looksLikeHlsUrl("https://edge2-waw-sprintcdn.r66nv9ed.com/hls2/abc123/index"))
         assertTrue(looksLikeHlsUrl("https://cdn.example.test/hls/master.m3u8"))
         assertFalse(looksLikeHlsUrl("https://cdn.example.test/video.mp4"))
+    }
+
+    @Test
+    fun `prefetch candidates exclude active duplicate and warmed sources`() {
+        val alternatives = listOf(
+            ExtractedVideo(url = "https://cdn.example/current.mp4"),
+            ExtractedVideo(url = "https://cdn.example/next.m3u8"),
+            ExtractedVideo(url = "https://cdn.example/next.m3u8"),
+            ExtractedVideo(url = "https://cdn.example/warmed.mp4"),
+        )
+
+        val candidates = selectPrefetchCandidates(
+            alternatives = alternatives,
+            currentUrl = "https://cdn.example/current.mp4",
+            alreadyWarmed = setOf("https://cdn.example/warmed.mp4"),
+        )
+
+        assertEquals(listOf("https://cdn.example/next.m3u8"), candidates.map { it.url })
     }
 }

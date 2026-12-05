@@ -49,9 +49,14 @@ import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import com.pointlessapps.filman.data.api.createPlaybackOkHttpClient
 import com.pointlessapps.filman.data.api.extractors.Subtitle
+import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.model.SubtitleStylePreferences
 import com.pointlessapps.filman.ui.core.PlayerConstants
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.Request
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicReference
 
@@ -62,6 +67,7 @@ fun Player(
     audioUrl: String?,
     headers: Map<String, String>,
     subtitles: List<Subtitle>,
+    alternativeSources: List<ExtractedVideo> = emptyList(),
     selectedSubtitleUrl: String?,
     selectedAudioTrackId: String? = null,
     startPositionMs: Long,
@@ -207,6 +213,41 @@ fun Player(
         OkHttpDataSource.Factory(createPlaybackOkHttpClient { playbackHeaderRef.get() })
             .setUserAgent(null)
     }
+    val prewarmedUrls = remember { java.util.concurrent.ConcurrentHashMap.newKeySet<String>() }
+
+    LaunchedEffect(videoUrl, alternativeSources) {
+        val candidates = selectPrefetchCandidates(
+            alternatives = alternativeSources,
+            currentUrl = videoUrl,
+            alreadyWarmed = prewarmedUrls,
+        ).onEach { prewarmedUrls.add(it.url) }
+        if (candidates.isEmpty()) return@LaunchedEffect
+
+        launch(Dispatchers.IO) {
+            candidates.forEach { source ->
+                val success = runCatching {
+                    val warmHeaders = source.headers.ifEmpty { playbackHeaders }
+                    val warmClient = createPlaybackOkHttpClient { warmHeaders }
+                    val request = Request.Builder()
+                        .url(source.url)
+                        .header("Range", "bytes=0-65535")
+                        .build()
+                    warmClient.newCall(request).execute().use { response ->
+                        if (response.isSuccessful || response.code == 206) {
+                            response.body.source().use { sourceBody ->
+                                val buffer = ByteArray(16_384)
+                                sourceBody.read(buffer, 0, buffer.size)
+                            }
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                }.getOrDefault(false)
+                if (!success) prewarmedUrls.remove(source.url)
+            }
+        }
+    }
 
     val subtitleTextColor = MaterialTheme.colorScheme.background.toArgb()
     val subtitleShadowColor = MaterialTheme.colorScheme.onBackground.toArgb()
@@ -282,10 +323,10 @@ fun Player(
 
                 val loadControl = DefaultLoadControl.Builder()
                     .setBufferDurationsMs(
-                        30_000,
-                        60_000,
-                        2_500,
-                        5_000,
+                        8_000,
+                        20_000,
+                        500,
+                        1_000,
                     )
                     .setPrioritizeTimeOverSizeThresholds(true)
                     .build()
@@ -413,8 +454,6 @@ fun Player(
                 appliedPlaybackHeaders = playbackHeaders
                 val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
 
-                currentPlayer.stop()
-                currentPlayer.clearMediaItems()
                 currentPlayer.setMediaSource(
                     buildMediaSource(
                         videoUrl = videoUrl,
@@ -422,6 +461,7 @@ fun Player(
                         subtitles = subtitles,
                         mediaSourceFactory = mediaSourceFactory,
                     ),
+                    currentPosition,
                 )
                 currentPlayer.prepare()
                 if (currentPosition > 0) currentPlayer.seekTo(currentPosition)

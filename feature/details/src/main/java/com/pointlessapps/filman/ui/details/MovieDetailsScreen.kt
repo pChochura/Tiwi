@@ -169,7 +169,13 @@ fun MovieDetailsScreen(
                     onThemeClicked = { theme ->
                         val genreId = theme.id.toIntOrNull()
                         if (genreId != null) {
-                            onNavigateTo(Route.Theme(genreId, theme.label))
+                            onNavigateTo(
+                                Route.Theme(
+                                    keywordId = genreId,
+                                    label = theme.label,
+                                    excludeUrl = state.mediaDetails?.baseItem?.url.orEmpty(),
+                                ),
+                            )
                         }
                     },
                     onOpenContextMenu = { movie, options ->

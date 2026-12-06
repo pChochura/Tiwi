@@ -128,8 +128,9 @@ internal fun AppContent(
                     }
                     entry<Route.Theme> { route ->
                         SearchScreen(
-                            initialThemeGenreId = route.genreId,
+                            initialThemeKeywordId = route.keywordId,
                             initialThemeLabel = route.label,
+                            initialThemeExcludeUrl = route.excludeUrl,
                             onNavigateTo = onNavigateTo,
                             contentFocusRequester = contentFocusRequester,
                             paddingValues = paddingValues,

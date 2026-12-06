@@ -30,8 +30,9 @@ sealed interface Route : Parcelable {
     @Serializable
     @Parcelize
     data class Theme(
-        val genreId: Int,
+        val keywordId: Int,
         val label: String,
+        val excludeUrl: String,
     ) : Route {
         override val showBackButton: Boolean
             get() = true

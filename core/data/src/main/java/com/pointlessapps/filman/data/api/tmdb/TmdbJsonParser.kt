@@ -9,6 +9,7 @@ import com.pointlessapps.filman.data.api.dto.Movie
 import com.pointlessapps.filman.data.api.dto.PaginatedResponse
 import com.pointlessapps.filman.data.api.dto.Season
 import com.pointlessapps.filman.data.api.dto.TvShow
+import com.pointlessapps.filman.data.api.dto.TmdbKeyword
 import com.pointlessapps.filman.data.model.ActorRole
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -80,6 +81,19 @@ internal fun JsonObject.parseSeason(seasonNumber: Int): Season {
     return Season(name = seasonName, seasonNumber = seasonNumber, episodes = episodes)
 }
 
+private fun JsonObject.parseTmdbKeywords(): List<TmdbKeyword> {
+    val keywordsObj = this["keywords"]?.jsonObject
+    val entries =
+        keywordsObj?.get("keywords")?.jsonArray
+            ?: keywordsObj?.get("results")?.jsonArray
+            ?: emptyList()
+    return entries.mapNotNull { element ->
+        val id = element.jsonObject["id"]?.jsonPrimitive?.content?.toIntOrNull()
+        val name = element.jsonObject["name"]?.jsonPrimitive?.contentOrNull?.trim()
+        if (id != null && !name.isNullOrBlank()) TmdbKeyword(id = id, name = name) else null
+    }.distinctBy { it.id }
+}
+
 internal fun JsonObject.toFullMovie(preferredLanguageCode: String): Movie {
     val id = this["id"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
     val title = this["title"]?.jsonPrimitive?.contentOrNull
@@ -114,6 +128,7 @@ internal fun JsonObject.toFullMovie(preferredLanguageCode: String): Movie {
     val similar = this["similar"]?.jsonObject?.get("results")?.jsonArray
         ?.mapNotNull { it.toMediaSummary(defaultMediaType = "MOVIE") }
         ?: emptyList()
+    val keywords = parseTmdbKeywords()
 
     return Movie(
         id = id,
@@ -134,6 +149,7 @@ internal fun JsonObject.toFullMovie(preferredLanguageCode: String): Movie {
         similar = similar,
         trailerUrl = extractTrailerUrl(preferredLanguageCode),
         originalLanguage = this["original_language"]?.jsonPrimitive?.contentOrNull,
+        keywords = keywords,
     )
 }
 
@@ -188,6 +204,7 @@ internal fun JsonObject.toFullTvShow(preferredLanguageCode: String): TvShow {
     val similar = this["similar"]?.jsonObject?.get("results")?.jsonArray
         ?.mapNotNull { it.toMediaSummary(defaultMediaType = "TV_SHOW") }
         ?: emptyList()
+    val keywords = parseTmdbKeywords()
 
     return TvShow(
         id = id,
@@ -209,6 +226,7 @@ internal fun JsonObject.toFullTvShow(preferredLanguageCode: String): TvShow {
         similar = similar,
         trailerUrl = extractTrailerUrl(preferredLanguageCode),
         originalLanguage = this["original_language"]?.jsonPrimitive?.contentOrNull,
+        keywords = keywords,
     )
 }
 

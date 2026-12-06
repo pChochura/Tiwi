@@ -48,6 +48,7 @@ export const TmdbFeed = {
   KIDS_DISNEY_PIXAR: 'KIDS_DISNEY_PIXAR',
   KIDS_DREAMWORKS_GHIBLI: 'KIDS_DREAMWORKS_GHIBLI',
   DISCOVER_BY_GENRE: 'DISCOVER_BY_GENRE',
+  DISCOVER_BY_KEYWORD: 'DISCOVER_BY_KEYWORD',
   DISCOVER_FILTERED: 'DISCOVER_FILTERED',
   RECOMMENDATIONS: 'RECOMMENDATIONS',
   PERSONALIZED_FOR_YOU: 'PERSONALIZED_FOR_YOU',
@@ -221,6 +222,13 @@ function buildFeedUrl(feedSpec, page, lang, country) {
       const genres = mapGenreIdsForDiscover([feedSpec.genreId], isTv);
       return {
         url: `${BASE_URL}/discover/${isTv ? 'tv' : 'movie'}?api_key=${TMDB_API_KEY}&with_genres=${genres}&page=${page}&language=${lang}&include_adult=false&sort_by=popularity.desc`,
+        defaultType: isTv ? 'TV_SHOW' : 'MOVIE',
+      };
+    }
+    case TmdbFeed.DISCOVER_BY_KEYWORD: {
+      const isTv = feedSpec.mediaType === 'TV';
+      return {
+        url: `${BASE_URL}/discover/${isTv ? 'tv' : 'movie'}?api_key=${TMDB_API_KEY}&with_keywords=${encodeURIComponent(feedSpec.keywordId)}&page=${page}&language=${lang}&include_adult=false&sort_by=popularity.desc`,
         defaultType: isTv ? 'TV_SHOW' : 'MOVIE',
       };
     }
@@ -509,7 +517,7 @@ async function fetchMediaDetailsDirect(ref) {
   const lang = languageTag();
   const langCode = languageCode();
   const videoLangs = [...new Set([langCode, 'en', 'null'])].join(',');
-  const append = 'credits,recommendations,similar,videos,external_ids';
+  const append = 'credits,recommendations,similar,videos,external_ids,keywords';
 
   if (!ref.isTvShow) {
     const data = await fetchJson(
@@ -556,6 +564,11 @@ async function fetchMediaDetailsDirect(ref) {
       },
       actors: mapCreditsToActors(data, false),
       categories: (data.genres || []).map((g) => ({ id: g.id, name: g.name, url: String(g.id) })),
+      tags: (data.keywords?.keywords || []).map((keyword) => ({
+        name: keyword.name,
+        url: String(keyword.id),
+        id: keyword.id,
+      })),
       metaInfo: {
         year: Number.isFinite(year) ? year : null,
         duration: formatDuration(data.runtime),
@@ -659,6 +672,11 @@ async function fetchMediaDetailsDirect(ref) {
     },
     actors: mapCreditsToActors(tvData, true),
     categories: (tvData.genres || []).map((g) => ({ id: g.id, name: g.name, url: String(g.id) })),
+    tags: (tvData.keywords?.results || []).map((keyword) => ({
+      name: keyword.name,
+      url: String(keyword.id),
+      id: keyword.id,
+    })),
     metaInfo: {
       year: Number.isFinite(year) ? year : null,
       duration: formatDuration(runtimeMin),

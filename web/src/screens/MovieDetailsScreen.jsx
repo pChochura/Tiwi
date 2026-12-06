@@ -380,14 +380,15 @@ export default function MovieDetailsScreen({
         />
       )}
 
-      {(detailedMedia.categories || []).length > 0 && (
+      {(detailedMedia.tags || []).length > 0 && (
         <ThemeCardsSection
           title={t('details_themes')}
-          themes={detailedMedia.categories}
+          themes={detailedMedia.tags}
           onThemeClick={(theme) =>
             onNavigate?.({
               name: 'theme',
               category: theme,
+              excludeUrl: detailedMedia.baseItem.url,
             })
           }
         />

@@ -53,6 +53,8 @@ export default function SearchScreen({
   onCloseOverlay,
   onToast,
   initialCategory = null,
+  initialTheme = null,
+  excludedUrl = null,
 }) {
   const [query, setQuery] = useState('');
   const [filterState, setFilterState] = useState(DEFAULT_FILTER_STATE);
@@ -79,6 +81,11 @@ export default function SearchScreen({
     getMergedCategories().then(setCategories);
     return () => clearTimeout(historyTimerRef.current);
   }, []);
+
+  useEffect(() => {
+    if (!initialTheme) return;
+    executeThemeSearch(initialTheme);
+  }, [initialTheme, executeThemeSearch]);
 
   useEffect(() => {
     if (!initialCategory) return;
@@ -179,6 +186,47 @@ export default function SearchScreen({
     setDiscoverSections(built);
     setIsSearching(false);
   }, []);
+
+  const executeThemeSearch = useCallback(async (theme) => {
+    const token = ++searchTokenRef.current;
+    setIsSearching(true);
+    setErrorMessage(null);
+    setRawSearchResults([]);
+    setQuery('');
+
+    const tasks = [
+      {
+        titleKey: 'search_results_movies',
+        feed: { type: TmdbFeed.DISCOVER_BY_KEYWORD, mediaType: 'MOVIE', keywordId: theme.id },
+      },
+      {
+        titleKey: 'common_results_tv_shows',
+        feed: { type: TmdbFeed.DISCOVER_BY_KEYWORD, mediaType: 'TV', keywordId: theme.id },
+      },
+    ];
+    const results = await Promise.all(
+      tasks.map(async (task) => ({
+        ...task,
+        res: await fetchFeedPage(task.feed, 1),
+      })),
+    );
+    if (token !== searchTokenRef.current) return;
+
+    const built = results
+      .filter((r) => r.res.movies.length > 0)
+      .map((r) => ({
+        titleKey: r.titleKey,
+        feed: r.feed,
+        movies: r.res.movies.filter((item) => item.url !== excludedUrl),
+        page: r.res.page,
+        hasMore: r.res.hasMore,
+      }))
+      .filter((section) => section.movies.length > 0);
+    const firstErr = results.find((r) => r.res.errorMessage)?.res?.errorMessage;
+    if (built.length === 0 && firstErr) setErrorMessage(firstErr);
+    setDiscoverSections(built);
+    setIsSearching(false);
+  }, [excludedUrl]);
 
   // 1000ms debounce on text typing
   useEffect(() => {

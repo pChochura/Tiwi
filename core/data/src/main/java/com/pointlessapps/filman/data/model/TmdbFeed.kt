@@ -64,6 +64,12 @@ sealed interface TmdbFeed {
         val genreId: Int,
     ) : TmdbFeed
 
+    @Serializable
+    data class DiscoverByKeyword(
+        val mediaType: MediaType,
+        val keywordId: Int,
+    ) : TmdbFeed
+
     // Discover with granular filters
     @Serializable
     data class DiscoverFiltered(

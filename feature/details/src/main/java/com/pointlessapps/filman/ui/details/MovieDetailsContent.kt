@@ -254,8 +254,12 @@ internal fun MovieDetailsContent(
             }
 
             val themes =
-                state.mediaDetails?.categories.orEmpty()
-                    .map { FilterOption(id = it.id.toString(), label = it.name) }
+                state.mediaDetails?.tags.orEmpty()
+                    .mapNotNull { tag ->
+                        tag.url.toIntOrNull()?.let { keywordId ->
+                            FilterOption(id = keywordId.toString(), label = tag.name)
+                        }
+                    }
             if (themes.isNotEmpty()) {
                 themeCardsSection(
                     title = resources.getString(R.string.details_themes),

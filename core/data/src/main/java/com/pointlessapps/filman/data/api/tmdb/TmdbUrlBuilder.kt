@@ -41,6 +41,9 @@ internal object TmdbUrlBuilder {
         is TmdbFeed.DiscoverByGenre ->
             if (feed.mediaType == MediaType.TV) "TV_SHOW" else "MOVIE"
 
+        is TmdbFeed.DiscoverByKeyword ->
+            if (feed.mediaType == MediaType.TV) "TV_SHOW" else "MOVIE"
+
         is TmdbFeed.DiscoverFiltered ->
             if (feed.mediaType == MediaType.TV) "TV_SHOW" else "MOVIE"
 
@@ -134,6 +137,11 @@ internal object TmdbUrlBuilder {
             }
         }
 
+        is TmdbFeed.DiscoverByKeyword -> {
+            val endpoint = if (feed.mediaType == MediaType.TV) "tv" else "movie"
+            "$BASE_URL/discover/$endpoint?api_key=$apiKey&with_keywords=${feed.keywordId}&page=$page&language=$lang&include_adult=false&sort_by=popularity.desc"
+        }
+
         is TmdbFeed.DiscoverFiltered ->
             discoverFilteredUrl(feed, apiKey, page, lang, country, localeProvider)
 
@@ -178,7 +186,7 @@ internal object TmdbUrlBuilder {
         "$BASE_URL/genre/tv/list?api_key=$apiKey&language=$language"
 
     fun movieDetailsUrl(apiKey: String, id: Int, language: String, videoLanguages: String): String =
-        "$BASE_URL/movie/$id?api_key=$apiKey&language=$language&append_to_response=credits,recommendations,similar,videos,external_ids&include_video_language=$videoLanguages"
+        "$BASE_URL/movie/$id?api_key=$apiKey&language=$language&append_to_response=credits,recommendations,similar,videos,external_ids,keywords&include_video_language=$videoLanguages"
 
     fun collectionDetailsUrl(apiKey: String, id: Int, language: String): String =
         "$BASE_URL/collection/$id?api_key=$apiKey&language=$language"
@@ -189,7 +197,7 @@ internal object TmdbUrlBuilder {
         language: String,
         videoLanguages: String,
     ): String =
-        "$BASE_URL/tv/$id?api_key=$apiKey&language=$language&append_to_response=credits,recommendations,similar,videos,external_ids&include_video_language=$videoLanguages"
+        "$BASE_URL/tv/$id?api_key=$apiKey&language=$language&append_to_response=credits,recommendations,similar,videos,external_ids,keywords&include_video_language=$videoLanguages"
 
     fun seasonDetailsUrl(apiKey: String, tvId: Int, seasonNumber: Int, language: String): String =
         "$BASE_URL/tv/$tvId/season/$seasonNumber?api_key=$apiKey&language=$language"

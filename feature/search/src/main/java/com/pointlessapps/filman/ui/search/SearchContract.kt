@@ -26,8 +26,9 @@ sealed interface SearchEvent : TiwiEvent {
     ) : SearchEvent
 
     data class LoadTheme(
-        val genreId: Int,
+        val keywordId: Int,
         val label: String,
+        val excludeUrl: String?,
     ) : SearchEvent
 
     data object ClearSearch : SearchEvent

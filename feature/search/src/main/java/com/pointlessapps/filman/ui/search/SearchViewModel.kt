@@ -10,11 +10,14 @@ import com.pointlessapps.filman.data.model.DecadeOption
 import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.FilterOption
 import com.pointlessapps.filman.data.model.MediaFilterState
+import com.pointlessapps.filman.data.model.MediaType
+import com.pointlessapps.filman.data.model.TmdbFeed
 import com.pointlessapps.filman.ui.base.BaseEvent
 import com.pointlessapps.filman.ui.base.BaseViewModel
 import com.pointlessapps.filman.ui.base.loadMoreMoviesForSection
 import com.pointlessapps.filman.ui.core.TextValue
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.onCompletion
 import kotlin.time.Duration.Companion.seconds
@@ -89,9 +92,10 @@ class SearchViewModel(
                 event.category,
                 force = event.force,
             )
-            is SearchEvent.LoadTheme -> loadSearchDataByCategory(
-                FilterOption(id = event.genreId.toString(), label = event.label),
-                force = true,
+            is SearchEvent.LoadTheme -> loadTheme(
+                keywordId = event.keywordId,
+                label = event.label,
+                excludeUrl = event.excludeUrl,
             )
 
             is SearchEvent.ClearSearch -> clearSearch()
@@ -281,6 +285,83 @@ class SearchViewModel(
 
         filterDelegate.clearRawCache()
         filterDelegate.loadDiscoverByFilter(nextFilter, explicitCategory = category)
+    }
+
+    private fun loadTheme(keywordId: Int, label: String, excludeUrl: String?) {
+        currentLoadJob?.cancel()
+        updateState {
+            it.copy(
+                query = "",
+                selectedCategory = null,
+                filterState = MediaFilterState(),
+                isSearching = true,
+                shared = it.shared.copy(
+                    moviesSections = emptyList(),
+                    isLoadingNextPage = true,
+                    errorMessage = null,
+                ),
+            )
+        }
+
+        currentLoadJob = launchHandled(
+            onError = { t ->
+                updateState { it.copy(isSearching = false) }
+                updateSharedState {
+                    it.copy(
+                        isLoadingNextPage = false,
+                        errorMessage = t.message?.let(TextValue::DynamicString)
+                            ?: TextValue.StringResource(R.string.error_unknown),
+                    )
+                }
+            },
+        ) {
+            val movieFeed = TmdbFeed.DiscoverByKeyword(MediaType.MOVIE, keywordId)
+            val tvFeed = TmdbFeed.DiscoverByKeyword(MediaType.TV, keywordId)
+            val movieDeferred = async { repository.getFeedPage(movieFeed) }
+            val tvDeferred = async { repository.getFeedPage(tvFeed) }
+            val movieResult = movieDeferred.await()
+            val tvResult = tvDeferred.await()
+
+            val sections = buildList {
+                val movieItems = movieResult.movies.filter { it.url != excludeUrl }
+                if (movieItems.isNotEmpty()) {
+                    add(
+                        com.pointlessapps.filman.ui.components.sections.MoviesSection(
+                            title = R.string.search_results_movies,
+                            movies = movieItems.toSearchGridItems(),
+                            feed = movieFeed,
+                            page = movieResult.page,
+                            hasMore = movieResult.hasMore,
+                        ),
+                    )
+                }
+                val tvItems = tvResult.movies
+                    .filter { it.url != excludeUrl }
+                    .map { it.copy(isTvShow = true) }
+                if (tvItems.isNotEmpty()) {
+                    add(
+                        com.pointlessapps.filman.ui.components.sections.MoviesSection(
+                            title = R.string.common_results_tv_shows,
+                            movies = tvItems.toSearchGridItems(),
+                            feed = tvFeed,
+                            page = tvResult.page,
+                            hasMore = tvResult.hasMore,
+                        ),
+                    )
+                }
+            }
+
+            updateState {
+                it.copy(
+                    isSearching = false,
+                    shared = it.shared.copy(
+                        moviesSections = sections,
+                        isLoadingNextPage = false,
+                    ),
+                )
+            }
+            if (sections.isNotEmpty()) sendEffect(SearchEffect.FocusSearchResults)
+        }
     }
 
     private fun clearQuery() {

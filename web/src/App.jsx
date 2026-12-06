@@ -44,7 +44,7 @@ function routeToHash(route) {
     return `actor/${encodeURIComponent(route.url)}`;
   }
   if (route.name === 'theme' && route.category?.id) {
-    return `theme/${encodeURIComponent(route.category.id)}/${encodeURIComponent(route.category.name || '')}`;
+    return `theme/${encodeURIComponent(route.category.id)}/${encodeURIComponent(route.category.name || '')}/${encodeURIComponent(route.excludeUrl || '')}`;
   }
   if (route.name === 'player' && route.url) {
     return `player/${encodeURIComponent(route.url)}`;
@@ -101,7 +101,8 @@ function parseInitialStack() {
     const id = decodeURIComponent(parts[0] || '');
     const name = decodeURIComponent(parts[1] || '');
     if (id) {
-      return [{ name: 'home' }, { name: 'theme', category: { id, name } }];
+      const excludeUrl = decodeURIComponent(parts[2] || '');
+      return [{ name: 'home' }, { name: 'theme', category: { id, name }, excludeUrl }];
     }
   }
   if (raw.startsWith('player/')) {
@@ -514,7 +515,8 @@ export default function App() {
         )}
         {current.name === 'theme' && (
           <SearchScreen
-            initialCategory={current.category}
+            initialTheme={current.category}
+            excludedUrl={current.excludeUrl}
             onNavigate={navigate}
             onOpenOverlay={openCustomOverlay}
             onCloseOverlay={closeOverlay}

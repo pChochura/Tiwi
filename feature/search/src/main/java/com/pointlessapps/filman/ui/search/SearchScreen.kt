@@ -34,8 +34,9 @@ fun SearchScreen(
     onNavigateTo: (Route) -> Unit,
     contentFocusRequester: FocusRequester,
     paddingValues: PaddingValues,
-    initialThemeGenreId: Int? = null,
+    initialThemeKeywordId: Int? = null,
     initialThemeLabel: String? = null,
+    initialThemeExcludeUrl: String? = null,
     viewModel: SearchViewModel = koinViewModel(),
 ) {
     var initiallyLoaded by rememberSaveable { mutableStateOf(false) }
@@ -55,8 +56,14 @@ fun SearchScreen(
     LaunchedEffect(Unit) {
         if (!initiallyLoaded) {
             initiallyLoaded = true
-            if (initialThemeGenreId != null && initialThemeLabel != null) {
-                viewModel.onEvent(SearchEvent.LoadTheme(initialThemeGenreId, initialThemeLabel))
+            if (initialThemeKeywordId != null && initialThemeLabel != null) {
+                viewModel.onEvent(
+                    SearchEvent.LoadTheme(
+                        keywordId = initialThemeKeywordId,
+                        label = initialThemeLabel,
+                        excludeUrl = initialThemeExcludeUrl,
+                    ),
+                )
             } else {
                 viewModel.onEvent(SearchEvent.LoadHomeData)
             }

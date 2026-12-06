@@ -13,6 +13,7 @@ import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.EpisodeLink
 import com.pointlessapps.filman.data.model.MediaMetadata
 import com.pointlessapps.filman.data.model.MediaRef
+import com.pointlessapps.filman.data.model.TagInfo
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.Rating
 import com.pointlessapps.filman.data.model.Season
@@ -131,6 +132,7 @@ internal fun TvShow.toDetailedMedia(ref: MediaRef): DetailedMedia {
                 id = it.id,
             )
         },
+        tags = keywords.map { TagInfo(name = it.name, url = it.id.toString()) },
         metaInfo = MediaMetadata(
             year = firstAirDate?.take(4)?.toIntOrNull(),
             views = null,
@@ -174,6 +176,7 @@ internal fun Movie.toDetailedMedia(): DetailedMedia = DetailedMedia(
         )
     },
     categories = genres.map { CategoryInfo(name = it.name, url = it.id.toString(), id = it.id) },
+    tags = keywords.map { TagInfo(name = it.name, url = it.id.toString()) },
     metaInfo = MediaMetadata(
         year = releaseDate?.take(4)?.toIntOrNull(),
         views = null,

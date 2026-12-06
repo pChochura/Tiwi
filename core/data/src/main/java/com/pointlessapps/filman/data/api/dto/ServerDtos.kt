@@ -28,6 +28,18 @@ data class MediaSummary(
 )
 
 @Serializable
+data class TmdbKeyword(
+    val id: Int,
+    val name: String,
+)
+
+@Serializable
+data class TmdbKeywords(
+    val keywords: List<TmdbKeyword> = emptyList(),
+    val results: List<TmdbKeyword> = emptyList(),
+)
+
+@Serializable
 data class Movie(
     val id: Int,
     val title: String,
@@ -48,6 +60,7 @@ data class Movie(
     val collectionParts: List<MediaSummary> = emptyList(),
     val trailerUrl: String? = null,
     val originalLanguage: String? = null,
+    val keywords: List<TmdbKeyword> = emptyList(),
 )
 
 @Serializable
@@ -72,6 +85,7 @@ data class TvShow(
     val collectionParts: List<MediaSummary> = emptyList(),
     val trailerUrl: String? = null,
     val originalLanguage: String? = null,
+    val keywords: List<TmdbKeyword> = emptyList(),
 )
 
 @Serializable

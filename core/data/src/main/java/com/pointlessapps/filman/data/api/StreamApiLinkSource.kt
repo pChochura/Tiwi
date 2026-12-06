@@ -70,8 +70,6 @@ class StreamApiLinkSource(
     private val languageSupplier: () -> String = { "" },
     private val byseExtractor: ByseStreamExtractor = ByseFrontendExtractor(client),
     private val preferredQualitySupplier: () -> String = { SettingsConstants.Quality.AUTO },
-    private val lowEndProfileSupplier: () -> Boolean = { false },
-    private val hardwareInfo: Pair<Long, Int> = 4096L to 8,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val client = client.newBuilder()
@@ -129,10 +127,9 @@ class StreamApiLinkSource(
             if (season != null && episode != null) "show:$tmdbId:$season:$episode" else "movie:$tmdbId"
         val lang = languageSupplier().trim()
         val quality = preferredQualitySupplier().trim().lowercase()
-        val profile = if (lowEndProfileSupplier()) ":low-end" else ""
         val qualityPart = if (quality.isNotBlank() && quality != SettingsConstants.Quality.AUTO) ":$quality" else ""
         val langPart = if (lang.isNotBlank()) ":$lang" else ""
-        return "$base$qualityPart$profile$langPart"
+        return "$base$qualityPart$langPart"
     }
 
     @Synchronized
@@ -215,14 +212,6 @@ class StreamApiLinkSource(
                 if (preferredQuality.isNotBlank() && preferredQuality != SettingsConstants.Quality.AUTO) {
                     builder.addQueryParameter("quality", preferredQuality)
                 }
-                if (lowEndProfileSupplier()) {
-                    builder.addQueryParameter("device", "low-end")
-                } else {
-                    builder.addQueryParameter("device", "full")
-                }
-                val (ramMb, cpuCores) = hardwareInfo
-                builder.addQueryParameter("ramMb", ramMb.toString())
-                builder.addQueryParameter("cpuCores", cpuCores.toString())
                 val lang = languageSupplier().trim()
                 if (lang.isNotBlank()) {
                     builder.addQueryParameter("lang", lang)

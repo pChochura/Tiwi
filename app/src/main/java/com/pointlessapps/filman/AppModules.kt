@@ -1,6 +1,5 @@
 package com.pointlessapps.filman
 
-import android.app.ActivityManager
 
 import com.pointlessapps.filman.core.data.BuildConfig
 import com.pointlessapps.filman.data.api.StreamApiLinkSource
@@ -50,7 +49,6 @@ private val networkModule = module {
     single { TmdbLocaleProvider { get<SettingsManager>().getEffectiveLocale() } }
     singleOf(::TmdbApiClient)
     single {
-        val context = androidContext()
         StreamApiLinkSource(
             get(),
             BuildConfig.STREAM_API_BASE_URL,
@@ -58,26 +56,6 @@ private val networkModule = module {
             apiKey = BuildConfig.STREAM_API_KEY,
             languageSupplier = { get<SettingsManager>().getEffectiveLanguage() },
             preferredQualitySupplier = { get<SettingsManager>().preferredQualityFlow.value },
-            hardwareInfo = runCatching {
-                val activityManager =
-                    context.getSystemService(ActivityManager::class.java)
-                val memoryInfo = ActivityManager.MemoryInfo()
-                activityManager?.getMemoryInfo(memoryInfo)
-                val ramMb = memoryInfo.totalMem / (1024L * 1024L)
-                val cpuCores = Runtime.getRuntime().availableProcessors()
-                ramMb to cpuCores
-            }.getOrDefault(4096L to 8),
-            lowEndProfileSupplier = {
-                val (ramMb, cpuCores) = runCatching {
-                    val activityManager =
-                        context.getSystemService(ActivityManager::class.java)
-                    val memoryInfo = ActivityManager.MemoryInfo()
-                    activityManager?.getMemoryInfo(memoryInfo)
-                    (memoryInfo.totalMem / (1024L * 1024L)) to
-                        Runtime.getRuntime().availableProcessors()
-                }.getOrDefault(4096L to 8)
-                ramMb < 3072L || cpuCores <= 4
-            },
         )
     }
     single {

@@ -681,7 +681,7 @@ export function buildAppSettingsMenu({
   items.push({
     id: 'footer_version',
     type: 'footer',
-    label: t('overlay_menu_app_version', '2.74 (web)'),
+    label: t('overlay_menu_app_version', '2.75 (web)'),
   });
 
   return {

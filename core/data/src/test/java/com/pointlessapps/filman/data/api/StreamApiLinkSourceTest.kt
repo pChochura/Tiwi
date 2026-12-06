@@ -74,7 +74,7 @@ class StreamApiLinkSourceTest {
             }
             assertEquals("READY", source.getLinks(key)?.status)
             assertEquals("/api/health", server.takeRequest().path)
-            assertEquals("/api/streams/movie/1?stream=1&device=full&ramMb=4096&cpuCores=8", server.takeRequest().path)
+            assertEquals("/api/streams/movie/1?stream=1", server.takeRequest().path)
         } finally {
             server.shutdown()
         }
@@ -123,7 +123,7 @@ class StreamApiLinkSourceTest {
             assertEquals("en", response.links.single().subtitles.single().language)
             assertEquals("English", response.links.single().subtitles.single().label)
             val request = server.takeRequest()
-            assertEquals("/prefix/api/streams/series/123?season=1&episode=2&stream=1&device=full&ramMb=4096&cpuCores=8", request.path)
+            assertEquals("/prefix/api/streams/series/123?season=1&episode=2&stream=1", request.path)
             assertEquals("text/event-stream", request.getHeader("Accept"))
         } finally {
             server.shutdown()
@@ -168,14 +168,14 @@ class StreamApiLinkSourceTest {
                 while (source.getLinks(key)?.status in listOf("PENDING", "PARTIAL")) delay(10)
             }
             assertEquals("ERROR", source.getLinks(key)?.status)
-            assertEquals("/api/streams/movie/42?stream=1&device=full&ramMb=4096&cpuCores=8", server.takeRequest().path)
+            assertEquals("/api/streams/movie/42?stream=1", server.takeRequest().path)
             source.startExtraction(42, force = true)
             withTimeout(5_000) {
                 while (source.getLinks(key)?.status in listOf("PENDING", "PARTIAL")) delay(10)
             }
             assertEquals("READY", source.getLinks(key)?.status)
             assertEquals("test", source.getLinks(key)?.links?.single()?.serverName)
-            assertEquals("/api/streams/movie/42?stream=1&device=full&ramMb=4096&cpuCores=8", server.takeRequest().path)
+            assertEquals("/api/streams/movie/42?stream=1", server.takeRequest().path)
         } finally {
             server.shutdown()
         }
@@ -477,7 +477,7 @@ class StreamApiLinkSourceTest {
             withTimeout(5_000) {
                 while (source.getLinks(key)?.status in listOf("PENDING", "PARTIAL")) delay(10)
             }
-            assertEquals("/api/streams/movie/99?stream=1&device=full&ramMb=4096&cpuCores=8&lang=pl", server.takeRequest().path)
+            assertEquals("/api/streams/movie/99?stream=1&lang=pl", server.takeRequest().path)
             assertEquals("movie:99:pl", key)
         } finally {
             server.shutdown()
@@ -495,16 +495,14 @@ class StreamApiLinkSourceTest {
                 server.url("/").toString(),
                 temporaryFolder.newFolder(),
                 preferredQualitySupplier = { "720p" },
-                lowEndProfileSupplier = { true },
-                hardwareInfo = 2048L to 4,
             )
             val key = source.linkKey(100)
             source.startExtraction(100)
             withTimeout(5_000) {
                 while (source.getLinks(key)?.status in listOf("PENDING", "PARTIAL")) delay(10)
             }
-            assertEquals("/api/streams/movie/100?stream=1&quality=720p&device=low-end&ramMb=2048&cpuCores=4", server.takeRequest().path)
-            assertEquals("movie:100:720p:low-end", key)
+            assertEquals("/api/streams/movie/100?stream=1&quality=720p", server.takeRequest().path)
+            assertEquals("movie:100:720p", key)
         } finally {
             server.shutdown()
         }

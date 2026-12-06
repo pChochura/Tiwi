@@ -18,7 +18,7 @@ class PiperTtsClient(
         val baseUrl = BuildConfig.PIPER_TTS_BASE_URL
             .ifBlank { "https://pipistrelus.duckdns.org/tts" }
             .trimEnd('/')
-        val body = """{"text":${text.toJsonString()},"voice":"bass","length_scale":1.0}"""
+        val body = """{"text":${text.toJsonString()},"voice":"bass","length_scale":1.05,"noise_scale":0.35,"noise_w_scale":0.6,"volume":1.0,"normalize_audio":true}"""
             .toRequestBody("application/json".toMediaType())
         val request = Request.Builder()
             .url("$baseUrl/v1/synthesize")

@@ -51,7 +51,15 @@ export async function handleTtsRequest(req, res) {
       const upstream = await fetch(`${baseUrl.replace(/\/+$/, '')}/v1/synthesize`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, voice: 'bass', length_scale: 1.0 }),
+        body: JSON.stringify({
+          text,
+          voice: 'bass',
+          length_scale: 1.05,
+          noise_scale: 0.35,
+          noise_w_scale: 0.6,
+          volume: 1.0,
+          normalize_audio: true,
+        }),
       });
       if (!upstream.ok) {
         sendJson(res, 502, { error: `Piper TTS synthesis failed (${upstream.status})` });

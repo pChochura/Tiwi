@@ -186,6 +186,10 @@
     <string name="player_mode_more">More</string>
     <string name="player_speed_format" translatable="false">%1$sx</string>
     <string name="player_still_waiting">Still waiting? Check other sources</string>
+    <string name="player_still_watching_title">Still watching?</string>
+    <string name="player_still_watching_description">Playback is paused. Watching will stop in %1$d seconds.</string>
+    <string name="player_still_watching_continue">Continue watching</string>
+    <string name="player_still_watching_stop">Stop watching</string>
     <string name="player_subtitles">Subtitles</string>
     <string name="player_subtitles_off">Off</string>
     <string name="player_lektor_title">Polish AI Lektor</string>

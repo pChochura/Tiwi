@@ -80,6 +80,8 @@ import PlayerControls from './PlayerControls.jsx';
 const HUD_HIDE_DELAY_MS = 5000;
 const BUFFERING_PROMPT_DELAY_MS = 5000;
 const QUICK_SEEK_COMMIT_DELAY_MS = 1000;
+const STILL_WATCHING_INACTIVITY_MS = 2 * 60 * 60 * 1000;
+const STILL_WATCHING_COUNTDOWN_SECONDS = 30;
 const PROGRESS_SAVE_INTERVAL_MS = 30_000;
 const PREFETCH_THRESHOLD_MS = 180_000;
 
@@ -328,6 +330,8 @@ function VideoPlayerCore({
   const [nextEpisodeTimerProgress, setNextEpisodeTimerProgress] = useState(null);
   const [nextEpisodeCancelled, setNextEpisodeCancelled] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [stillWatchingOpen, setStillWatchingOpen] = useState(false);
+  const [stillWatchingSeconds, setStillWatchingSeconds] = useState(STILL_WATCHING_COUNTDOWN_SECONDS);
 
   const playerRootRef = useRef(null);
   const videoRef = useRef(null);
@@ -372,6 +376,8 @@ function VideoPlayerCore({
   const quickSeekCountRef = useRef(0);
   const quickSeekDeltaRef = useRef(0);
   const quickSeekBaseRef = useRef(0);
+  const stillWatchingTimerRef = useRef(null);
+  const stillWatchingContinueRef = useRef(null);
 
   const isMenuOpen = Boolean(menuOpenTarget);
   const isEmbed = Boolean(activeSource && isEmbedUrl(activeSource.url));
@@ -489,6 +495,16 @@ function VideoPlayerCore({
     resumeMsRef.current = 0;
     initialResumeMsRef.current = 0;
     hasResumedPlaybackRef.current = false;
+    positionRef.current = 0;
+    durationRef.current = 0;
+    setDetailedMedia(null);
+    setPositionMs(0);
+    setDurationMs(0);
+    setNextEpisodeTimerProgress(null);
+    setNextEpisodeCancelled(false);
+    setMovieCreditsDismissed(false);
+    setStillWatchingOpen(false);
+    setStillWatchingSeconds(STILL_WATCHING_COUNTDOWN_SECONDS);
 
     const existing = getProgressForUrl(url);
     if (existing && existing.kind === 'InProgress' && existing.progressMs > 0) {
@@ -1597,6 +1613,63 @@ function VideoPlayerCore({
     [exitBrowserFullscreen, persistCurrentProgress, onBack],
   );
 
+  const resetStillWatchingTimer = useCallback(() => {
+    clearTimeout(stillWatchingTimerRef.current);
+    if (!isPlayingRef.current || stillWatchingOpen) return;
+    stillWatchingTimerRef.current = setTimeout(() => {
+      videoRef.current?.pause();
+      setStillWatchingSeconds(STILL_WATCHING_COUNTDOWN_SECONDS);
+      setStillWatchingOpen(true);
+    }, STILL_WATCHING_INACTIVITY_MS);
+  }, [stillWatchingOpen]);
+
+  useEffect(() => {
+    if (!isPlaying || stillWatchingOpen) {
+      clearTimeout(stillWatchingTimerRef.current);
+      return undefined;
+    }
+
+    resetStillWatchingTimer();
+    const onActivity = () => resetStillWatchingTimer();
+    const events = ['keydown', 'pointerdown', 'pointermove', 'wheel'];
+    for (const eventName of events) {
+      window.addEventListener(eventName, onActivity, { passive: true });
+    }
+    return () => {
+      clearTimeout(stillWatchingTimerRef.current);
+      for (const eventName of events) {
+        window.removeEventListener(eventName, onActivity);
+      }
+    };
+  }, [isPlaying, resetStillWatchingTimer, stillWatchingOpen]);
+
+  useEffect(() => {
+    if (!stillWatchingOpen) return undefined;
+    stillWatchingContinueRef.current?.focus();
+    const countdown = setInterval(() => {
+      setStillWatchingSeconds((current) => {
+        if (current <= 1) {
+          clearInterval(countdown);
+          handleExitPlayer();
+          return 0;
+        }
+        return current - 1;
+      });
+    }, 1000);
+    return () => clearInterval(countdown);
+  }, [stillWatchingOpen, handleExitPlayer]);
+
+  const continueWatching = useCallback(() => {
+    setStillWatchingOpen(false);
+    setStillWatchingSeconds(STILL_WATCHING_COUNTDOWN_SECONDS);
+    videoRef.current?.play().catch(() => {});
+  }, []);
+
+  const stopWatching = useCallback((e) => {
+    setStillWatchingOpen(false);
+    handleExitPlayer(e);
+  }, [handleExitPlayer]);
+
   // Keyboard / D-pad / Remote controls + Back precedence + Quick-Seek
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -2471,6 +2544,42 @@ function VideoPlayerCore({
         </button>
       </div>
 
+      {stillWatchingOpen && (
+        <div
+          className="still-watching-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="still-watching-title"
+          aria-describedby="still-watching-description"
+          onPointerDown={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
+          <div className="still-watching-dialog">
+            <h2 id="still-watching-title" className="still-watching-title type-title-large">
+              {t('player_still_watching_title')}
+            </h2>
+            <p id="still-watching-description" className="still-watching-description type-body-medium">
+              {t('player_still_watching_description', stillWatchingSeconds)}
+            </p>
+            <div className="still-watching-actions">
+              <TiwiButton
+                text={t('player_still_watching_stop')}
+                variant="secondary"
+                focusZone="player"
+                onClick={stopWatching}
+              />
+              <TiwiButton
+                buttonRef={stillWatchingContinueRef}
+                text={t('player_still_watching_continue')}
+                variant="primaryFocus"
+                focusZone="player"
+                onClick={continueWatching}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       <TiwiOverlayMenu
         menuData={playerMenuData}
         onClose={() => setMenuOpenTarget(null)}
@@ -2493,5 +2602,5 @@ export default function PlayerScreen(props) {
       />
     );
   }
-  return <VideoPlayerCore key={props.url} {...props} />;
+  return <VideoPlayerCore {...props} />;
 }

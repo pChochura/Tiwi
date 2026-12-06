@@ -12,11 +12,18 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -26,8 +33,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.tv.material3.MaterialTheme
@@ -53,6 +69,9 @@ import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 import java.lang.ref.WeakReference
 import kotlin.time.Duration.Companion.seconds
+
+private const val STILL_WATCHING_INACTIVITY_MS = 2 * 60 * 60 * 1000L
+private const val STILL_WATCHING_COUNTDOWN_SECONDS = 30
 
 @Composable
 fun PlayerScreen(
@@ -221,6 +240,31 @@ private fun PlayerContent(
     val currentPositionMs by rememberUpdatedState(state.currentPositionMs)
     val currentSubtitleOffsetMs by rememberUpdatedState(state.subtitleOffsetMs)
     val currentSubtitleFpsScale by rememberUpdatedState(state.subtitleFpsScale)
+    var stillWatchingOpen by remember { mutableStateOf(false) }
+    var stillWatchingSeconds by remember { mutableIntStateOf(STILL_WATCHING_COUNTDOWN_SECONDS) }
+    var inactivityActivityTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(currentUrl) {
+        stillWatchingOpen = false
+        stillWatchingSeconds = STILL_WATCHING_COUNTDOWN_SECONDS
+    }
+
+    LaunchedEffect(state.isPlaying, stillWatchingOpen, inactivityActivityTick) {
+        if (!state.isPlaying || stillWatchingOpen) return@LaunchedEffect
+        delay(STILL_WATCHING_INACTIVITY_MS)
+        onEvent(PlayerEvent.IsPlayingChanged(false))
+        stillWatchingSeconds = STILL_WATCHING_COUNTDOWN_SECONDS
+        stillWatchingOpen = true
+    }
+
+    LaunchedEffect(stillWatchingOpen) {
+        if (!stillWatchingOpen) return@LaunchedEffect
+        while (stillWatchingSeconds > 0) {
+            delay(1.seconds)
+            stillWatchingSeconds -= 1
+        }
+        onBackClicked()
+    }
 
     fun toCuePosition(videoPositionMs: Long?): Long? {
         if (videoPositionMs == null) return null
@@ -459,8 +503,27 @@ private fun PlayerContent(
         label = "bottomSectionAlpha",
     )
 
+    if (stillWatchingOpen) {
+        StillWatchingDialog(
+            secondsRemaining = stillWatchingSeconds,
+            onContinue = {
+                stillWatchingOpen = false
+                stillWatchingSeconds = STILL_WATCHING_COUNTDOWN_SECONDS
+                onEvent(PlayerEvent.IsPlayingChanged(true))
+            },
+            onStop = onBackClicked,
+        )
+    }
+
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent {
+                if (it.type == KeyEventType.KeyDown) {
+                    inactivityActivityTick += 1
+                }
+                false
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -553,6 +616,94 @@ private fun PlayerContent(
                     .fillMaxSize()
                     .graphicsLayer { alpha = bottomSectionAlpha },
             )
+        }
+    }
+}
+
+@Composable
+private fun StillWatchingDialog(
+    secondsRemaining: Int,
+    onContinue: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val continueFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        runCatching { continueFocusRequester.requestFocus() }
+    }
+
+    Dialog(
+        onDismissRequest = onContinue,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.72f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 480.dp)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                        shape = MaterialTheme.shapes.extraLarge,
+                    )
+                    .background(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = MaterialTheme.shapes.extraLarge,
+                    )
+                    .padding(
+                        horizontal = MaterialTheme.spacing.extraLarge,
+                        vertical = MaterialTheme.spacing.extraLarge,
+                    )
+                    .focusGroup(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
+            ) {
+                Text(
+                    text = stringResource(R.string.player_still_watching_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+
+                Text(
+                    text = stringResource(
+                        R.string.player_still_watching_description,
+                        secondsRemaining,
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
+                ) {
+                    TiwiButton(
+                        text = stringResource(R.string.player_still_watching_stop),
+                        iconRes = null,
+                        onClick = onStop,
+                        fullWidth = true,
+                        modifier = Modifier.weight(1f),
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TiwiButton(
+                        text = stringResource(R.string.player_still_watching_continue),
+                        iconRes = null,
+                        onClick = onContinue,
+                        fullWidth = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .focusRequester(continueFocusRequester),
+                    )
+                }
+            }
         }
     }
 }

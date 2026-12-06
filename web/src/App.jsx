@@ -584,7 +584,6 @@ export default function App() {
         )}
         {current.name === 'player' && (
           <PlayerScreen
-            key={current.url}
             url={current.url}
             title={current.title}
             description={current.description}

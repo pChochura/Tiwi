@@ -872,6 +872,63 @@
   z-index: 1;
 }
 
+.still-watching-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: var(--spacing-xl);
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.still-watching-dialog {
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+  padding: var(--spacing-xl);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--shape-large);
+  background: var(--color-surface);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
+}
+
+.still-watching-title {
+  color: var(--color-on-surface);
+  font-weight: 700;
+}
+
+.still-watching-description {
+  color: var(--color-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.still-watching-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-sm);
+}
+
+@media (max-width: 560px) {
+  .still-watching-backdrop {
+    align-items: end;
+    padding: var(--spacing-md);
+  }
+
+  .still-watching-dialog {
+    padding: var(--spacing-lg);
+  }
+
+  .still-watching-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 /* TiwiSeekBar */
 .seekbar-container {
   flex: 1;

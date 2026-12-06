@@ -1,7 +1,6 @@
 package com.pointlessapps.filman
 
 import android.app.ActivityManager
-import android.os.Process
 
 import com.pointlessapps.filman.core.data.BuildConfig
 import com.pointlessapps.filman.data.api.StreamApiLinkSource
@@ -65,7 +64,7 @@ private val networkModule = module {
                 val memoryInfo = ActivityManager.MemoryInfo()
                 activityManager?.getMemoryInfo(memoryInfo)
                 val ramMb = memoryInfo.totalMem / (1024L * 1024L)
-                val cpuCores = runCatching { Process.availableProcessorCount }.getOrDefault(1)
+                val cpuCores = Runtime.getRuntime().availableProcessors()
                 ramMb to cpuCores
             }.getOrDefault(4096L to 8),
             lowEndProfileSupplier = {
@@ -75,7 +74,7 @@ private val networkModule = module {
                     val memoryInfo = ActivityManager.MemoryInfo()
                     activityManager?.getMemoryInfo(memoryInfo)
                     (memoryInfo.totalMem / (1024L * 1024L)) to
-                        runCatching { Process.availableProcessorCount }.getOrDefault(1)
+                        Runtime.getRuntime().availableProcessors()
                 }.getOrDefault(4096L to 8)
                 ramMb < 3072L || cpuCores <= 4
             },

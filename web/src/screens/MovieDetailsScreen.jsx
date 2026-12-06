@@ -26,6 +26,7 @@ import PosterSection from '../components/sections/PosterSection.jsx';
 import EpisodesRowSection from '../components/sections/EpisodesRowSection.jsx';
 import MoviesRowSection from '../components/sections/MoviesRowSection.jsx';
 import MovieDetailsSection from '../components/sections/MovieDetailsSection.jsx';
+import ThemeCardsSection from '../components/sections/ThemeCardsSection.jsx';
 import ErrorSection from '../components/sections/ErrorSection.jsx';
 
 function computeWatchButtonState({
@@ -376,6 +377,19 @@ export default function MovieDetailsScreen({
             pushFocusKey(`${SectionFocusPrefix.CREW}${actorId}`);
             onNavigate?.({ name: 'actor', url: actorId });
           }}
+        />
+      )}
+
+      {(detailedMedia.categories || []).length > 0 && (
+        <ThemeCardsSection
+          title={t('details_themes')}
+          themes={detailedMedia.categories}
+          onThemeClick={(theme) =>
+            onNavigate?.({
+              name: 'theme',
+              category: theme,
+            })
+          }
         />
       )}
 

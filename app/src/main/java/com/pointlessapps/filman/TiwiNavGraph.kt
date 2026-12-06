@@ -126,6 +126,15 @@ internal fun AppContent(
                             paddingValues = paddingValues,
                         )
                     }
+                    entry<Route.Theme> { route ->
+                        SearchScreen(
+                            initialThemeGenreId = route.genreId,
+                            initialThemeLabel = route.label,
+                            onNavigateTo = onNavigateTo,
+                            contentFocusRequester = contentFocusRequester,
+                            paddingValues = paddingValues,
+                        )
+                    }
                     entry<Route.Movies> {
                         MoviesScreen(
                             onNavigateTo = onNavigateTo,

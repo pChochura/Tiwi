@@ -139,6 +139,7 @@
     </plurals>
     <string name="details_collection">Collection</string>
     <string name="details_recommended">Recommended</string>
+    <string name="details_themes">Explore themes</string>
     <string name="player_roll_credits">Roll credits</string>
     <string name="player_season">%1$d Season</string>
     <string name="details_season_number">Season %1$d</string>

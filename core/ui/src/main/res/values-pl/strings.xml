@@ -141,6 +141,7 @@
     </plurals>
     <string name="details_collection">Kolekcja</string>
     <string name="details_recommended">Polecane</string>
+    <string name="details_themes">Zobacz tematy</string>
     <string name="player_roll_credits">Oglądaj napisy</string>
     <string name="player_season">%1$d Sezon</string>
     <string name="details_season_number">Sezon %1$d</string>

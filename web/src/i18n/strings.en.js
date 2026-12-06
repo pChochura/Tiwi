@@ -128,6 +128,7 @@ export const STRINGS_EN = {
   },
   details_collection: 'Collection',
   details_recommended: 'Recommended',
+  details_themes: 'Explore themes',
   player_roll_credits: 'Roll credits',
   details_season_number: 'Season %1$d',
   details_similar: 'More like this',

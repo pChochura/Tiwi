@@ -166,6 +166,12 @@ fun MovieDetailsScreen(
                         lastFocusedItemIds = lastFocusedItemIds + "$sectionPrefix$url"
                         viewModel.onEvent(MovieDetailsEvent.OpenActorDetails(url))
                     },
+                    onThemeClicked = { theme ->
+                        val genreId = theme.id.toIntOrNull()
+                        if (genreId != null) {
+                            onNavigateTo(Route.Theme(genreId, theme.label))
+                        }
+                    },
                     onOpenContextMenu = { movie, options ->
                         viewModel.onEvent(BaseEvent.OpenContextMenu(movie, options))
                     },

@@ -130,6 +130,7 @@ export const STRINGS_PL = {
   },
   details_collection: 'Kolekcja',
   details_recommended: 'Polecane',
+  details_themes: 'Zobacz tematy',
   player_roll_credits: 'Oglądaj napisy',
   details_season_number: 'Sezon %1$d',
   details_similar: 'Więcej podobnych',

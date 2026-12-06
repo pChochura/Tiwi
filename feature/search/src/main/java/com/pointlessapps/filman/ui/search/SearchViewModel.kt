@@ -89,6 +89,10 @@ class SearchViewModel(
                 event.category,
                 force = event.force,
             )
+            is SearchEvent.LoadTheme -> loadSearchDataByCategory(
+                FilterOption(id = event.genreId.toString(), label = event.label),
+                force = true,
+            )
 
             is SearchEvent.ClearSearch -> clearSearch()
             is SearchEvent.ClearQuery -> clearQuery()

@@ -47,7 +47,13 @@ function appendUniqueMovies(existing, incoming) {
   return out;
 }
 
-export default function SearchScreen({ onNavigate, onOpenOverlay, onCloseOverlay, onToast }) {
+export default function SearchScreen({
+  onNavigate,
+  onOpenOverlay,
+  onCloseOverlay,
+  onToast,
+  initialCategory = null,
+}) {
   const [query, setQuery] = useState('');
   const [filterState, setFilterState] = useState(DEFAULT_FILTER_STATE);
   const [categories, setCategories] = useState([]);
@@ -73,6 +79,15 @@ export default function SearchScreen({ onNavigate, onOpenOverlay, onCloseOverlay
     getMergedCategories().then(setCategories);
     return () => clearTimeout(historyTimerRef.current);
   }, []);
+
+  useEffect(() => {
+    if (!initialCategory) return;
+    setQuery('');
+    setFilterState({
+      ...DEFAULT_FILTER_STATE,
+      selectedGenreIds: [Number(initialCategory.id)],
+    });
+  }, [initialCategory]);
 
   const scheduleHistorySave = useCallback((q) => {
     clearTimeout(historyTimerRef.current);

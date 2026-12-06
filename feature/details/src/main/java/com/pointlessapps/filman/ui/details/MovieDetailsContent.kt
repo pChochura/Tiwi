@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.tv.material3.MaterialTheme
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.local.ProgressManager.Companion.MARK_AS_WATCHED_PROGRESS_THRESHOLD
+import com.pointlessapps.filman.data.model.FilterOption
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.ui.base.ContextMenuOption
 import com.pointlessapps.filman.ui.components.sections.episodesRowSection
@@ -24,6 +25,7 @@ import com.pointlessapps.filman.ui.components.sections.errorSection
 import com.pointlessapps.filman.ui.components.sections.movieDetailsSection
 import com.pointlessapps.filman.ui.components.sections.moviesRowSection
 import com.pointlessapps.filman.ui.components.sections.posterSection
+import com.pointlessapps.filman.ui.components.sections.themeCardsSection
 import com.pointlessapps.filman.ui.core.FocusRestorationState
 import com.pointlessapps.filman.ui.core.LocalFocusRestorationState
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.CREW
@@ -43,6 +45,7 @@ internal fun MovieDetailsContent(
     onWatchTrailerClicked: (String) -> Unit,
     onPlayItem: (sectionPrefix: String, url: String) -> Unit,
     onActorClicked: (sectionPrefix: String, url: String) -> Unit,
+    onThemeClicked: (FilterOption) -> Unit,
     onOpenContextMenu: (MovieItem, Set<ContextMenuOption>) -> Unit,
     focusRestorationState: FocusRestorationState,
     onRefresh: () -> Unit,
@@ -247,6 +250,17 @@ internal fun MovieDetailsContent(
                         val prefix = "${CREW.prefix}$title"
                         onActorClicked(prefix, actor.url)
                     },
+                )
+            }
+
+            val themes =
+                state.mediaDetails?.categories.orEmpty()
+                    .map { FilterOption(id = it.id.toString(), label = it.name) }
+            if (themes.isNotEmpty()) {
+                themeCardsSection(
+                    title = resources.getString(R.string.details_themes),
+                    themes = themes,
+                    onThemeClicked = onThemeClicked,
                 )
             }
 

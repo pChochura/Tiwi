@@ -31,7 +31,7 @@ import PlayerScreen from './screens/PlayerScreen.jsx';
 import ScreensaverOverlay from './screens/ScreensaverOverlay.jsx';
 
 const TOP_LEVEL_TABS = new Set(['search', 'home', 'movies', 'tvshows', 'forkids']);
-const BACK_BAR_ROUTES = new Set(['details', 'actor', 'favorites', 'watchhistory', 'login', 'pair']);
+const BACK_BAR_ROUTES = new Set(['details', 'theme', 'actor', 'favorites', 'watchhistory', 'login', 'pair']);
 const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 function routeToHash(route) {
@@ -42,6 +42,9 @@ function routeToHash(route) {
   }
   if (route.name === 'actor' && route.url) {
     return `actor/${encodeURIComponent(route.url)}`;
+  }
+  if (route.name === 'theme' && route.category?.id) {
+    return `theme/${encodeURIComponent(route.category.id)}/${encodeURIComponent(route.category.name || '')}`;
   }
   if (route.name === 'player' && route.url) {
     return `player/${encodeURIComponent(route.url)}`;
@@ -92,6 +95,14 @@ function parseInitialStack() {
   if (raw.startsWith('actor/')) {
     const id = decodeURIComponent(raw.slice('actor/'.length));
     if (id) return [{ name: 'home' }, { name: 'actor', url: id }];
+  }
+  if (raw.startsWith('theme/')) {
+    const parts = raw.slice('theme/'.length).split('/');
+    const id = decodeURIComponent(parts[0] || '');
+    const name = decodeURIComponent(parts[1] || '');
+    if (id) {
+      return [{ name: 'home' }, { name: 'theme', category: { id, name } }];
+    }
   }
   if (raw.startsWith('player/')) {
     const id = decodeURIComponent(raw.slice('player/'.length));
@@ -495,6 +506,15 @@ export default function App() {
         )}
         {current.name === 'search' && (
           <SearchScreen
+            onNavigate={navigate}
+            onOpenOverlay={openCustomOverlay}
+            onCloseOverlay={closeOverlay}
+            onToast={showToast}
+          />
+        )}
+        {current.name === 'theme' && (
+          <SearchScreen
+            initialCategory={current.category}
             onNavigate={navigate}
             onOpenOverlay={openCustomOverlay}
             onCloseOverlay={closeOverlay}

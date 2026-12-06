@@ -83,11 +83,6 @@ export default function SearchScreen({
   }, []);
 
   useEffect(() => {
-    if (!initialTheme) return;
-    executeThemeSearch(initialTheme);
-  }, [initialTheme, executeThemeSearch]);
-
-  useEffect(() => {
     if (!initialCategory) return;
     setQuery('');
     setFilterState({
@@ -227,6 +222,11 @@ export default function SearchScreen({
     setDiscoverSections(built);
     setIsSearching(false);
   }, [excludedUrl]);
+
+  useEffect(() => {
+    if (!initialTheme) return;
+    executeThemeSearch(initialTheme);
+  }, [initialTheme, executeThemeSearch]);
 
   // 1000ms debounce on text typing
   useEffect(() => {

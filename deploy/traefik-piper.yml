@@ -1,0 +1,22 @@
+http:
+  routers:
+    piper-tts:
+      rule: "Host(`pipistrelus.duckdns.org`) && PathPrefix(`/tts`)"
+      entryPoints:
+        - websecure
+      service: piper-tts
+      tls:
+        certResolver: letsencrypt
+      middlewares:
+        - piper-strip-prefix
+      priority: 1000
+  middlewares:
+    piper-strip-prefix:
+      stripPrefix:
+        prefixes:
+          - /tts
+  services:
+    piper-tts:
+      loadBalancer:
+        servers:
+          - url: "http://piper-tts:8000"

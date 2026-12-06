@@ -14,6 +14,7 @@ enum class LektorVoice(
     val lengthScale: Float = 1.0f,
     val isSystem: Boolean = false,
     val edgeVoiceName: String? = null,
+    val piperVoiceName: String? = null,
 ) {
     EDGE(
         id = "edge_marek",
@@ -70,6 +71,14 @@ enum class LektorVoice(
         archiveDirName = "",
         modelFileName = "",
         edgeVoiceName = "fr-FR-RemyMultilingualNeural",
+    ),
+    PIPER_BASS(
+        id = "piper_bass",
+        displayName = "Piper Bass - Polski (online)",
+        downloadUrl = "",
+        archiveDirName = "",
+        modelFileName = "",
+        piperVoiceName = "bass",
     ),
     EDGE_VIVIENNE(
         id = "edge_vivienne",
@@ -128,6 +137,7 @@ enum class LektorVoice(
                 ?.takeIf { it.isNotBlank() }
     }
 
-    val isOnline: Boolean get() = edgeVoiceName != null
+    val isOnline: Boolean get() = edgeVoiceName != null || piperVoiceName != null
+    val isPiper: Boolean get() = piperVoiceName != null
     val requiresModel: Boolean get() = !isSystem && !isOnline
 }

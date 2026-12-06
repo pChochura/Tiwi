@@ -238,7 +238,7 @@ export function buildLektorSettingsMenu({
       onClick: () => updateSetting('lektorHideSubtitles', true),
     },
   ];
-  if (selectedVoice.isOnline) {
+  if (selectedVoice.isOnline && !selectedVoice.piperVoiceName) {
     advancedItems.push({
       id: 'menu_lektor_edge_options',
       type: 'nested',

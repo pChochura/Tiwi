@@ -19,6 +19,7 @@ import com.pointlessapps.filman.data.model.LektorEdgeVoiceOptions
 import com.pointlessapps.filman.data.model.LektorTiming
 import com.pointlessapps.filman.player.lektor.engine.EdgeSynthesisResult
 import com.pointlessapps.filman.player.lektor.engine.EdgeTtsClient
+import com.pointlessapps.filman.player.lektor.engine.PiperTtsClient
 import com.pointlessapps.filman.player.lektor.model.LektorVoice
 import com.pointlessapps.filman.player.lektor.model.SubtitleCue
 import kotlinx.coroutines.CancellationException
@@ -37,10 +38,18 @@ internal class EdgeLektorPlayback(
     private val onSpeechEnd: () -> Unit,
     private val nativePosition: () -> Long?,
     private val client: EdgeTtsClient = EdgeTtsClient(),
+    private val piperClient: PiperTtsClient = PiperTtsClient(),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val synthesize: suspend (String, LektorVoice, String, String, String) -> EdgeSynthesisResult =
         { text, voice, rate, pitch, volume ->
-            client.synthesizeWithMetadata(text, voice, rate, pitch, volume)
+            if (voice.isPiper) {
+                EdgeSynthesisResult(
+                    audio = piperClient.synthesize(text),
+                    mimeType = "audio/wav",
+                )
+            } else {
+                client.synthesizeWithMetadata(text, voice, rate, pitch, volume)
+            }
         },
     private val playerFactory: () -> ExoPlayer = { createSpeechPlayer(context.applicationContext) },
     private val prepareAudio: (ExoPlayer, EdgeSynthesisResult) -> Unit = ::prepareEdgeAudio,
@@ -310,7 +319,12 @@ internal class EdgeLektorPlayback(
         synthesizedRatePercent: Int,
     ) {
         if (textLength < MIN_CHARS_FOR_EMA) return
-        val durationMs = result.speechDurationMs ?: Mp3DurationEstimator.getDurationMs(result.audio)
+        val durationMs = result.speechDurationMs
+            ?: if (result.mimeType == "audio/wav") {
+                WavDurationEstimator.getDurationMs(result.audio)
+            } else {
+                Mp3DurationEstimator.getDurationMs(result.audio)
+            }
         if (durationMs <= 0L) return
 
         val multiplier = (1.0 + synthesizedRatePercent / 100.0).coerceAtLeast(0.5)
@@ -325,7 +339,11 @@ internal class EdgeLektorPlayback(
         val nextCue = cues.find { it.index == cue.index + 1 }
         val effectiveDurationMs = result.speechDurationMs
             ?.let { it + LEADING_TRIM_MARGIN_MS + TRAILING_TRIM_MARGIN_MS }
-            ?: Mp3DurationEstimator.getDurationMs(result.audio)
+            ?: if (result.mimeType == "audio/wav") {
+                WavDurationEstimator.getDurationMs(result.audio)
+            } else {
+                Mp3DurationEstimator.getDurationMs(result.audio)
+            }
         val speed = LektorSpeedCalculator.calculateResidualEdgeSpeed(
             audioDurationMs = effectiveDurationMs,
             cue = cue,
@@ -446,8 +464,14 @@ internal class EdgeLektorPlayback(
         private fun prepareEdgeAudio(player: ExoPlayer, result: EdgeSynthesisResult) {
             val dataSource = DataSource.Factory { ByteArrayDataSource(result.audio) }
             val mediaItemBuilder = MediaItem.Builder()
-                .setUri("memory:///lektor.mp3")
-                .setMimeType(MimeTypes.AUDIO_MPEG)
+                .setUri(
+                    if (result.mimeType == "audio/wav") "memory:///lektor.wav"
+                    else "memory:///lektor.mp3",
+                )
+                .setMimeType(
+                    if (result.mimeType == "audio/wav") MimeTypes.AUDIO_WAV
+                    else MimeTypes.AUDIO_MPEG,
+                )
 
             val startMs = result.speechStartMs
             val endMs = result.speechEndMs

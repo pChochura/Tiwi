@@ -1,0 +1,47 @@
+package com.pointlessapps.filman.player.lektor.engine
+
+import com.pointlessapps.filman.core.data.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+
+class PiperTtsClient(
+    private val client: OkHttpClient = OkHttpClient(),
+) {
+    suspend fun synthesize(text: String): ByteArray {
+        if (text.isBlank()) return ByteArray(0)
+
+        val baseUrl = BuildConfig.PIPER_TTS_BASE_URL
+            .ifBlank { "https://pipistrelus.duckdns.org/tts" }
+            .trimEnd('/')
+        val body = """{"text":${text.toJsonString()},"voice":"bass","length_scale":1.0}"""
+            .toRequestBody("application/json".toMediaType())
+        val request = Request.Builder()
+            .url("$baseUrl/v1/synthesize")
+            .post(body)
+            .build()
+
+        return withContext(Dispatchers.IO) {
+            client.newCall(request).execute().use { response ->
+                val responseBody = response.body
+                if (!response.isSuccessful) {
+                    throw IOException("Piper TTS HTTP ${response.code}: ${responseBody.string()}")
+                }
+                responseBody.bytes()
+            }
+        }
+    }
+
+    private fun String.toJsonString(): String =
+        "\"" + replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\b", "\\b")
+            .replace("\u000c", "\\f")
+            .replace("\n", "\\n")
+            .replace("\r", "\\r")
+            .replace("\t", "\\t") + "\""
+}

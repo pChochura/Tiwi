@@ -48,13 +48,16 @@ class EdgeTtsClientTest {
         assertTrue(LektorVoice.EDGE_ZOFIA.isOnline)
         assertTrue(!LektorVoice.EDGE_ZOFIA.requiresModel)
 
-        val onlineVoices = LektorVoice.entries.filter { it.isOnline }
-        assertEquals(8, onlineVoices.size)
-        onlineVoices.forEach { voice ->
+        val edgeVoices = LektorVoice.entries.filter { it.edgeVoiceName != null }
+        assertEquals(8, edgeVoices.size)
+        edgeVoices.forEach { voice ->
             assertTrue(voice.edgeVoiceName!!.isNotBlank())
             val ssml = EdgeTtsClient.ssmlMessage("id", "timestamp", "Dzień dobry", voice)
             assertTrue(ssml.contains("<voice name=\"${voice.edgeVoiceName}\">"))
         }
+        assertEquals("bass", LektorVoice.PIPER_BASS.piperVoiceName)
+        assertTrue(LektorVoice.PIPER_BASS.isPiper)
+        assertTrue(LektorVoice.PIPER_BASS.isOnline)
 
         val englishSsml =
             EdgeTtsClient.ssmlMessage("id", "timestamp", "Hello!", LektorVoice.EDGE_ANDREW)

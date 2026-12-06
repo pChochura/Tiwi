@@ -33,6 +33,7 @@ data class EdgeSynthesisResult(
     val audio: ByteArray,
     val speechStartMs: Long? = null,
     val speechEndMs: Long? = null,
+    val mimeType: String = "audio/mpeg",
 ) {
     val speechDurationMs: Long?
         get() = if (speechStartMs != null && speechEndMs != null && speechEndMs > speechStartMs) {

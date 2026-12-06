@@ -67,7 +67,7 @@ class LektorSettingsMenuTest {
         // Online models is inside other voices nested menu
         val onlineMenu = otherVoicesMenu.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
             .single { it.id == "menu_lektor_online_models" }
-        assertEquals(8, onlineMenu.items.filterIsInstance<TiwiOverlayMenuItem.Option>().size)
+        assertEquals(9, onlineMenu.items.filterIsInstance<TiwiOverlayMenuItem.Option>().size)
 
         // Local models is inside other voices nested menu
         val localMenu = otherVoicesMenu.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()

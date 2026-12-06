@@ -29,6 +29,8 @@ export async function handleTtsRequest(req, res) {
 
     const text = typeof payload.text === 'string' ? payload.text : '';
     const voiceName = typeof payload.voiceName === 'string' ? payload.voiceName : 'pl-PL-MarekNeural';
+    const provider = typeof payload.provider === 'string' ? payload.provider : 'edge';
+    const piperVoice = typeof payload.piperVoice === 'string' ? payload.piperVoice : 'bass';
     const rate = typeof payload.rate === 'string' ? payload.rate : '+10%';
     const pitch = typeof payload.pitch === 'string' ? payload.pitch : '+0Hz';
     const volume = typeof payload.volume === 'string' ? payload.volume : '+0%';
@@ -38,6 +40,29 @@ export async function handleTtsRequest(req, res) {
       res.setHeader('Content-Type', 'audio/mpeg');
       res.setHeader('Content-Length', '0');
       res.end(Buffer.alloc(0));
+      return;
+    }
+    if (provider === 'piper') {
+      if (piperVoice !== 'bass') {
+        sendJson(res, 400, { error: 'Unsupported Piper TTS voice' });
+        return;
+      }
+      const baseUrl = process.env.PIPER_TTS_BASE_URL || 'http://piper-tts:8000';
+      const upstream = await fetch(`${baseUrl.replace(/\/+$/, '')}/v1/synthesize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, voice: 'bass', length_scale: 1.0 }),
+      });
+      if (!upstream.ok) {
+        sendJson(res, 502, { error: `Piper TTS synthesis failed (${upstream.status})` });
+        return;
+      }
+      const audio = Buffer.from(await upstream.arrayBuffer());
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'audio/wav');
+      res.setHeader('Content-Length', audio.length);
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      res.end(audio);
       return;
     }
     if (!ALLOWED_EDGE_VOICES.has(voiceName)) {

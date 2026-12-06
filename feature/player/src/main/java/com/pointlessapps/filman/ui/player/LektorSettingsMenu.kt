@@ -187,7 +187,7 @@ fun buildLektorMenuItems(
     // Advanced settings nested menu
     val advancedItems = buildList {
         addAll(lektorSubtitleMenuItems(lektorHideSubtitles, onSetLektorHideSubtitles))
-        if (selectedVoice.isOnline) {
+        if (selectedVoice.isOnline && !selectedVoice.isPiper) {
             add(
                 lektorEdgeOptionsNestedMenu(
                     currentRate = lektorEdgeRate,

@@ -25,9 +25,29 @@ const TRAILING_TRIM_MARGIN_MS = 50;
 const MIN_LEADING_CLIP_MS = 25;
 const MIN_CLIP_DURATION_MS = 50;
 
+function estimateWavDurationMs(audioBytes) {
+  if (!(audioBytes instanceof Uint8Array) || audioBytes.length < 44) return 0;
+  const view = new DataView(audioBytes.buffer, audioBytes.byteOffset, audioBytes.byteLength);
+  if (String.fromCharCode(...audioBytes.slice(0, 4)) !== 'RIFF') return 0;
+  const byteRate = view.getUint32(28, true);
+  if (byteRate <= 0) return 0;
+  const dataSize = view.getUint32(40, true);
+  return dataSize > 0
+    ? (dataSize * 1000) / byteRate
+    : 0;
+}
+
+function estimateTtsDurationMs(result) {
+  return result?.mimeType === 'audio/wav'
+    ? estimateWavDurationMs(result.audioBytes)
+    : estimateTtsDurationMs(result);
+}
+
 export async function synthesizeEdgeTtsOverHttp({
   text,
   voiceName,
+  provider = 'edge',
+  piperVoice = 'bass',
   rate = LektorEdgeVoiceOptions.DEFAULT_RATE,
   pitch = LektorEdgeVoiceOptions.DEFAULT_PITCH,
   volume = LektorEdgeVoiceOptions.DEFAULT_VOLUME,
@@ -36,7 +56,7 @@ export async function synthesizeEdgeTtsOverHttp({
   const res = await fetch('/api/tts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, voiceName, rate, pitch, volume }),
+    body: JSON.stringify({ text, voiceName, provider, piperVoice, rate, pitch, volume }),
     signal,
   });
   if (!res.ok) {
@@ -48,8 +68,10 @@ export async function synthesizeEdgeTtsOverHttp({
   const speechEndMs = endHeader !== null ? Number.parseInt(endHeader, 10) : null;
   const audioBuffer = await res.arrayBuffer();
   const audioBytes = new Uint8Array(audioBuffer);
+  const mimeType = res.headers.get('Content-Type')?.split(';')[0] || (provider === 'piper' ? 'audio/wav' : 'audio/mpeg');
   return {
     audioBytes,
+    mimeType,
     speechStartMs: Number.isFinite(speechStartMs) ? speechStartMs : null,
     speechEndMs: Number.isFinite(speechEndMs) ? speechEndMs : null,
   };
@@ -214,7 +236,7 @@ export function createEdgeLektorPlayback({
       result.speechEndMs !== null &&
       result.speechEndMs > result.speechStartMs
         ? result.speechEndMs - result.speechStartMs
-        : estimateMp3DurationMs(result.audioBytes);
+        : estimateTtsDurationMs(result);
     if (speechDuration <= 0) return;
 
     const multiplier = Math.max(0.5, 1.0 + synthesizedRatePercent / 100.0);
@@ -247,6 +269,8 @@ export function createEdgeLektorPlayback({
     synthesizeEdgeTtsOverHttp({
       text: cue.text,
       voiceName: generationVoice.edgeVoiceName,
+      provider: generationVoice.piperVoiceName ? 'piper' : 'edge',
+      piperVoice: generationVoice.piperVoiceName,
       rate: targetRate,
       pitch,
       volume,
@@ -293,7 +317,7 @@ export function createEdgeLektorPlayback({
     stopAudioElement();
     activeCue = cue.index;
 
-    const blob = new Blob([result.audioBytes], { type: 'audio/mpeg' });
+    const blob = new Blob([result.audioBytes], { type: result.mimeType || 'audio/mpeg' });
     currentObjectUrl = URL.createObjectURL(blob);
     audio.src = currentObjectUrl;
     audio.preservesPitch = true;

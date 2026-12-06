@@ -35,6 +35,8 @@ android {
             .replace("\\", "\\\\").replace("\"", "\\\"")
         val webBaseUrl = properties.getProperty("WEB_BASE_URL", "https://tiwi-player.duckdns.org")
             .replace("\\", "\\\\").replace("\"", "\\\"")
+        val piperTtsBaseUrl = properties.getProperty("PIPER_TTS_BASE_URL", "https://pipistrelus.duckdns.org/tts")
+            .replace("\\", "\\\\").replace("\"", "\\\"")
 
         debug {
             buildConfigField("String", "TMDB_API_KEY", "\"${tmdbApiKey}\"")
@@ -43,6 +45,7 @@ android {
             buildConfigField("String", "STREAM_API_BASE_URL", "\"${streamApiBaseUrl}\"")
             buildConfigField("String", "STREAM_API_KEY", "\"${streamApiKey}\"")
             buildConfigField("String", "WEB_BASE_URL", "\"${webBaseUrl}\"")
+            buildConfigField("String", "PIPER_TTS_BASE_URL", "\"${piperTtsBaseUrl}\"")
         }
         release {
             buildConfigField("String", "TMDB_API_KEY", "\"${tmdbApiKey}\"")
@@ -51,6 +54,7 @@ android {
             buildConfigField("String", "STREAM_API_BASE_URL", "\"${streamApiBaseUrl}\"")
             buildConfigField("String", "STREAM_API_KEY", "\"${streamApiKey}\"")
             buildConfigField("String", "WEB_BASE_URL", "\"${webBaseUrl}\"")
+            buildConfigField("String", "PIPER_TTS_BASE_URL", "\"${piperTtsBaseUrl}\"")
         }
     }
 

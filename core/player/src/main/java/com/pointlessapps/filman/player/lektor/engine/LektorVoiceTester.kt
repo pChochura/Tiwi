@@ -38,10 +38,15 @@ class LektorVoiceTester(
     private val modelManager: LektorModelManager = LektorModelManager(context),
     private val systemVoiceCatalog: SystemVoiceCatalog? = null,
     private val edgeTtsClient: EdgeTtsClient = EdgeTtsClient(),
+    private val piperTtsClient: PiperTtsClient = PiperTtsClient(),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val synthesizeOnline: suspend (String, LektorVoice, String, String, String) -> ByteArray = { text, voice, rate, pitch, volume ->
-        edgeTtsClient.synthesize(text, voice, rate, pitch, volume)
+        if (voice.isPiper) {
+            piperTtsClient.synthesize(text)
+        } else {
+            edgeTtsClient.synthesize(text, voice, rate, pitch, volume)
+        }
     },
     private val playerFactory: () -> ExoPlayer = { createPreviewPlayer(context.applicationContext) },
     private val prepareAudio: (ExoPlayer, ByteArray) -> Unit = ::preparePreviewAudio,

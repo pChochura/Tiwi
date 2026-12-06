@@ -56,6 +56,14 @@ export const LEKTOR_VOICES = [
     isSystem: false,
   },
   {
+    id: 'piper_bass',
+    displayName: 'Piper Bass - Polski (online)',
+    edgeVoiceName: null,
+    piperVoiceName: 'bass',
+    isOnline: true,
+    isSystem: false,
+  },
+  {
     id: 'system',
     displayName: 'Głos systemowy (szybszy)',
     edgeVoiceName: null,

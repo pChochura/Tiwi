@@ -45,13 +45,18 @@ export async function testLektorVoice(voiceId = settingsStore.get().lektorVoice,
       const result = await synthesizeEdgeTtsOverHttp({
         text: sampleText,
         voiceName: voice.edgeVoiceName,
+        provider: voice.piperVoiceName ? 'piper' : 'edge',
+        piperVoice: voice.piperVoiceName,
         rate: settings.lektorEdgeRate,
         pitch: settings.lektorEdgePitch,
         volume: settings.lektorEdgeVolume,
         signal: controller.signal,
       });
       if (activePreviewController !== controller) return;
-      const blob = new Blob([result.audioBytes], { type: 'audio/mpeg' });
+      const blob = new Blob(
+        [result.audioBytes],
+        { type: voice.piperVoiceName ? 'audio/wav' : 'audio/mpeg' },
+      );
       activePreviewUrl = URL.createObjectURL(blob);
       activePreviewAudio = new Audio(activePreviewUrl);
       activePreviewAudio.addEventListener(

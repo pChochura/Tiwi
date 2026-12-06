@@ -44,7 +44,7 @@ function routeToHash(route) {
     return `actor/${encodeURIComponent(route.url)}`;
   }
   if (route.name === 'theme' && route.category?.id) {
-    return `theme/${encodeURIComponent(route.category.id)}/${encodeURIComponent(route.category.name || '')}/${encodeURIComponent(route.excludeUrl || '')}`;
+    return `theme/${encodeURIComponent(route.category.id)}/${encodeURIComponent(route.category.name || '')}/${encodeURIComponent(route.excludeUrl || '')}/${route.isTvShow ? 'tv' : 'movie'}`;
   }
   if (route.name === 'player' && route.url) {
     return `player/${encodeURIComponent(route.url)}`;
@@ -102,7 +102,8 @@ function parseInitialStack() {
     const name = decodeURIComponent(parts[1] || '');
     if (id) {
       const excludeUrl = decodeURIComponent(parts[2] || '');
-      return [{ name: 'home' }, { name: 'theme', category: { id, name }, excludeUrl }];
+      const isTvShow = parts[3] === 'tv';
+      return [{ name: 'home' }, { name: 'theme', category: { id, name }, excludeUrl, isTvShow }];
     }
   }
   if (raw.startsWith('player/')) {
@@ -517,6 +518,7 @@ export default function App() {
           <SearchScreen
             initialTheme={current.category}
             excludedUrl={current.excludeUrl}
+            isTvShow={Boolean(current.isTvShow)}
             onNavigate={navigate}
             onOpenOverlay={openCustomOverlay}
             onCloseOverlay={closeOverlay}

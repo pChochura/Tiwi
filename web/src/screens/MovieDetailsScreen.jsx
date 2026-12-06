@@ -28,6 +28,8 @@ import MoviesRowSection from '../components/sections/MoviesRowSection.jsx';
 import MovieDetailsSection from '../components/sections/MovieDetailsSection.jsx';
 import ThemeCardsSection from '../components/sections/ThemeCardsSection.jsx';
 import ErrorSection from '../components/sections/ErrorSection.jsx';
+import { localizeKeywordName } from '../data/models/keywordLabels.js';
+import { isPolish } from '../i18n/locale.js';
 
 function computeWatchButtonState({
   detailedMedia,
@@ -380,20 +382,6 @@ export default function MovieDetailsScreen({
         />
       )}
 
-      {(detailedMedia.tags || []).length > 0 && (
-        <ThemeCardsSection
-          title={t('details_themes')}
-          themes={detailedMedia.tags}
-          onThemeClick={(theme) =>
-            onNavigate?.({
-              name: 'theme',
-              category: theme,
-              excludeUrl: detailedMedia.baseItem.url,
-            })
-          }
-        />
-      )}
-
       {(detailedMedia.recommendations || []).length > 0 && (
         <MoviesRowSection
           title={t('details_recommended')}
@@ -411,6 +399,24 @@ export default function MovieDetailsScreen({
           progressMap={progressMap}
           onItemClick={(m) => openDetails(m, `${SectionFocusPrefix.moviesRowPrefix(t('details_similar'))}${m.url}`)}
           onItemLongClick={(m) => openStandardContextMenu(m, `${SectionFocusPrefix.moviesRowPrefix(t('details_similar'))}${m.url}`)}
+        />
+      )}
+
+      {(detailedMedia.tags || []).length > 0 && (
+        <ThemeCardsSection
+          title={t('details_themes')}
+          themes={(detailedMedia.tags || []).map((theme) => ({
+            ...theme,
+            name: localizeKeywordName(theme.id, theme.name, isPolish()),
+          }))}
+          onThemeClick={(theme) =>
+            onNavigate?.({
+              name: 'theme',
+              category: theme,
+              excludeUrl: detailedMedia.baseItem.url,
+              isTvShow: Boolean(detailedMedia.baseItem.isTvShow),
+            })
+          }
         />
       )}
     </div>

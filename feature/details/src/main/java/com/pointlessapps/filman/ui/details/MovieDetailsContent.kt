@@ -33,6 +33,49 @@ import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.Companion.movi
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.EPISODES
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.FEATURED
 import com.pointlessapps.filman.ui.theme.spacing
+import java.util.Locale
+
+private val POLISH_KEYWORD_LABELS =
+    mapOf(
+        387 to "Kalifornia",
+        818 to "Na podstawie powieści",
+        1585 to "Wąż",
+        3986 to "Pająk",
+        6149 to "Policja",
+        9663 to "Kontynuacja",
+        9882 to "Kosmos",
+        1721 to "Walka",
+        3289 to "Łotr",
+        10051 to "Napad",
+        11477 to "Antropomorfizacja",
+        12670 to "Los Angeles, Kalifornia",
+        13027 to "Ślub",
+        156039 to "Stacja kosmiczna",
+        157210 to "Wrobiony w przestępstwo",
+        236159 to "Wrestling",
+        278823 to "Animacja 3D",
+        288816 to "Lekki ton",
+        325832 to "Radosny",
+        381930 to "Styl anime",
+        9362 to "Sensei",
+    )
+
+private fun sentenceCaseKeywordName(name: String): String {
+    val locale = Locale.getDefault()
+    val trimmed = name.trim()
+    if (trimmed.isEmpty()) return ""
+    val lower = trimmed.lowercase(locale)
+    val result = lower.replaceFirstChar { char ->
+        if (char.isLowerCase()) char.titlecase(locale) else char.toString()
+    }
+    return Regex("\\b3d\\b", RegexOption.IGNORE_CASE).replace(result, "3D")
+}
+
+private fun localizeKeywordName(id: Int, name: String): String {
+    val isPolish = Locale.getDefault().language.startsWith("pl")
+    val label = if (isPolish) POLISH_KEYWORD_LABELS[id] ?: name else name
+    return sentenceCaseKeywordName(label)
+}
 
 @Composable
 internal fun MovieDetailsContent(
@@ -253,21 +296,6 @@ internal fun MovieDetailsContent(
                 )
             }
 
-            val themes =
-                state.mediaDetails?.tags.orEmpty()
-                    .mapNotNull { tag ->
-                        tag.url.toIntOrNull()?.let { keywordId ->
-                            FilterOption(id = keywordId.toString(), label = tag.name)
-                        }
-                    }
-            if (themes.isNotEmpty()) {
-                themeCardsSection(
-                    title = resources.getString(R.string.details_themes),
-                    themes = themes,
-                    onThemeClicked = onThemeClicked,
-                )
-            }
-
             if (state.tmdbRecommendations.isNotEmpty()) {
                 val recommendedTitle = resources.getString(R.string.details_recommended)
                 moviesRowSection(
@@ -288,6 +316,27 @@ internal fun MovieDetailsContent(
                     onItemClicked = { onMovieClicked(moviesRowPrefix(similarTitle), it) },
                     onItemLongClicked = openStandardContextMenu,
                     progressProvider = { progressMapState.value },
+                )
+            }
+
+            val themes =
+                state.mediaDetails?.tags.orEmpty()
+                    .mapNotNull { tag ->
+                        val keywordId = tag.url.toIntOrNull()
+                        if (keywordId != null) {
+                            FilterOption(
+                                id = keywordId.toString(),
+                                label = localizeKeywordName(keywordId, tag.name),
+                            )
+                        } else {
+                            null
+                        }
+                    }
+            if (themes.isNotEmpty()) {
+                themeCardsSection(
+                    title = resources.getString(R.string.details_themes),
+                    themes = themes,
+                    onThemeClicked = onThemeClicked,
                 )
             }
         }

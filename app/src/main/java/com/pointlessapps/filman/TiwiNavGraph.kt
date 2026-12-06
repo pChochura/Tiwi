@@ -131,6 +131,7 @@ internal fun AppContent(
                             initialThemeKeywordId = route.keywordId,
                             initialThemeLabel = route.label,
                             initialThemeExcludeUrl = route.excludeUrl,
+                            initialThemeIsTvShow = route.isTvShow,
                             onNavigateTo = onNavigateTo,
                             contentFocusRequester = contentFocusRequester,
                             paddingValues = paddingValues,

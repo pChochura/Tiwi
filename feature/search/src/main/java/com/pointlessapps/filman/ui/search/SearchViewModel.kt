@@ -17,7 +17,6 @@ import com.pointlessapps.filman.ui.base.BaseViewModel
 import com.pointlessapps.filman.ui.base.loadMoreMoviesForSection
 import com.pointlessapps.filman.ui.core.TextValue
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.onCompletion
 import kotlin.time.Duration.Companion.seconds
@@ -96,6 +95,7 @@ class SearchViewModel(
                 keywordId = event.keywordId,
                 label = event.label,
                 excludeUrl = event.excludeUrl,
+                isTvShow = event.isTvShow,
             )
 
             is SearchEvent.ClearSearch -> clearSearch()
@@ -287,7 +287,7 @@ class SearchViewModel(
         filterDelegate.loadDiscoverByFilter(nextFilter, explicitCategory = category)
     }
 
-    private fun loadTheme(keywordId: Int, label: String, excludeUrl: String?) {
+    private fun loadTheme(keywordId: Int, label: String, excludeUrl: String?, isTvShow: Boolean) {
         currentLoadJob?.cancel()
         updateState {
             it.copy(
@@ -315,41 +315,33 @@ class SearchViewModel(
                 }
             },
         ) {
-            val movieFeed = TmdbFeed.DiscoverByKeyword(MediaType.MOVIE, keywordId)
-            val tvFeed = TmdbFeed.DiscoverByKeyword(MediaType.TV, keywordId)
-            val movieDeferred = async { repository.getFeedPage(movieFeed) }
-            val tvDeferred = async { repository.getFeedPage(tvFeed) }
-            val movieResult = movieDeferred.await()
-            val tvResult = tvDeferred.await()
-
-            val sections = buildList {
-                val movieItems = movieResult.movies.filter { it.url != excludeUrl }
-                if (movieItems.isNotEmpty()) {
-                    add(
-                        com.pointlessapps.filman.ui.components.sections.MoviesSection(
-                            title = R.string.search_results_movies,
-                            movies = movieItems.toSearchGridItems(),
-                            feed = movieFeed,
-                            page = movieResult.page,
-                            hasMore = movieResult.hasMore,
-                        ),
-                    )
+            val feed =
+                if (isTvShow) {
+                    TmdbFeed.DiscoverByKeyword(MediaType.TV, keywordId)
+                } else {
+                    TmdbFeed.DiscoverByKeyword(MediaType.MOVIE, keywordId)
                 }
-                val tvItems = tvResult.movies
+            val result = repository.getFeedPage(feed)
+            val items =
+                result.movies
                     .filter { it.url != excludeUrl }
-                    .map { it.copy(isTvShow = true) }
-                if (tvItems.isNotEmpty()) {
-                    add(
+                    .map { if (isTvShow) it.copy(isTvShow = true) else it }
+            val sections =
+                if (items.isEmpty()) {
+                    emptyList()
+                } else {
+                    listOf(
                         com.pointlessapps.filman.ui.components.sections.MoviesSection(
-                            title = R.string.common_results_tv_shows,
-                            movies = tvItems.toSearchGridItems(),
-                            feed = tvFeed,
-                            page = tvResult.page,
-                            hasMore = tvResult.hasMore,
+                            title =
+                                if (isTvShow) R.string.common_results_tv_shows
+                                else R.string.search_results_movies,
+                            movies = items.toSearchGridItems(),
+                            feed = feed,
+                            page = result.page,
+                            hasMore = result.hasMore,
                         ),
                     )
                 }
-            }
 
             updateState {
                 it.copy(

@@ -88,6 +88,10 @@ const {
 
 const { t } = await import('../src/i18n/index.js');
 const { buildAppSettingsMenu } = await import('../src/menus/appSettingsMenu.js');
+const {
+  localizeKeywordName,
+  sentenceCaseKeywordName,
+} = await import('../src/data/models/keywordLabels.js');
 
 test('mediaRef canonical key helpers parse and normalize movies, shows, and episodes', () => {
   assert.equal(makeMovieKey(603), 'movie_603');
@@ -732,6 +736,13 @@ test('settingsStore round-trips cloud snapshot maps accurately', () => {
   assert.equal(restored.lektorEdgePitch, '-6Hz');
   assert.equal(restored.lektorEdgeVolume, '-15%');
   assert.equal(restored.lektorEdgeCalmMode, false);
+});
+
+test('keyword labels use sentence case and Polish translations', () => {
+  assert.equal(sentenceCaseKeywordName('BASED ON NOVEL OR BOOK'), 'Based on novel or book');
+  assert.equal(localizeKeywordName(818, 'based on novel or book', true), 'Na podstawie powieści');
+  assert.equal(localizeKeywordName(278823, '3d animation', true), 'Animacja 3D');
+  assert.equal(localizeKeywordName(387, 'california', false), 'California');
 });
 
 test('runtime locale switching toggles languageCode, isPolish, t() and overlay menu between English and Polish', () => {

@@ -29,6 +29,7 @@ sealed interface SearchEvent : TiwiEvent {
         val keywordId: Int,
         val label: String,
         val excludeUrl: String?,
+        val isTvShow: Boolean,
     ) : SearchEvent
 
     data object ClearSearch : SearchEvent

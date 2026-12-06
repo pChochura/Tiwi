@@ -37,6 +37,7 @@ fun SearchScreen(
     initialThemeKeywordId: Int? = null,
     initialThemeLabel: String? = null,
     initialThemeExcludeUrl: String? = null,
+    initialThemeIsTvShow: Boolean = false,
     viewModel: SearchViewModel = koinViewModel(),
 ) {
     var initiallyLoaded by rememberSaveable { mutableStateOf(false) }
@@ -62,6 +63,7 @@ fun SearchScreen(
                         keywordId = initialThemeKeywordId,
                         label = initialThemeLabel,
                         excludeUrl = initialThemeExcludeUrl,
+                        isTvShow = initialThemeIsTvShow,
                     ),
                 )
             } else {

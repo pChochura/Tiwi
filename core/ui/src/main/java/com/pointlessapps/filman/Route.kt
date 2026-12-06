@@ -33,6 +33,7 @@ sealed interface Route : Parcelable {
         val keywordId: Int,
         val label: String,
         val excludeUrl: String,
+        val isTvShow: Boolean,
     ) : Route {
         override val showBackButton: Boolean
             get() = true

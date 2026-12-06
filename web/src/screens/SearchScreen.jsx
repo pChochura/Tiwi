@@ -55,6 +55,7 @@ export default function SearchScreen({
   initialCategory = null,
   initialTheme = null,
   excludedUrl = null,
+  isTvShow = false,
 }) {
   const [query, setQuery] = useState('');
   const [filterState, setFilterState] = useState(DEFAULT_FILTER_STATE);
@@ -189,16 +190,15 @@ export default function SearchScreen({
     setRawSearchResults([]);
     setQuery('');
 
-    const tasks = [
-      {
-        titleKey: 'search_results_movies',
-        feed: { type: TmdbFeed.DISCOVER_BY_KEYWORD, mediaType: 'MOVIE', keywordId: theme.id },
-      },
-      {
-        titleKey: 'common_results_tv_shows',
-        feed: { type: TmdbFeed.DISCOVER_BY_KEYWORD, mediaType: 'TV', keywordId: theme.id },
-      },
-    ];
+    const tasks = isTvShow
+      ? [{
+          titleKey: 'common_results_tv_shows',
+          feed: { type: TmdbFeed.DISCOVER_BY_KEYWORD, mediaType: 'TV', keywordId: theme.id },
+        }]
+      : [{
+          titleKey: 'search_results_movies',
+          feed: { type: TmdbFeed.DISCOVER_BY_KEYWORD, mediaType: 'MOVIE', keywordId: theme.id },
+        }];
     const results = await Promise.all(
       tasks.map(async (task) => ({
         ...task,
@@ -221,7 +221,7 @@ export default function SearchScreen({
     if (built.length === 0 && firstErr) setErrorMessage(firstErr);
     setDiscoverSections(built);
     setIsSearching(false);
-  }, [excludedUrl]);
+  }, [excludedUrl, isTvShow]);
 
   useEffect(() => {
     if (!initialTheme) return;

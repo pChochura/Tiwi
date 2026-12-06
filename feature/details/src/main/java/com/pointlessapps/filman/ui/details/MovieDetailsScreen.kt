@@ -174,6 +174,7 @@ fun MovieDetailsScreen(
                                     keywordId = genreId,
                                     label = theme.label,
                                     excludeUrl = state.mediaDetails?.baseItem?.url.orEmpty(),
+                                    isTvShow = state.mediaDetails?.baseItem?.isTvShow == true,
                                 ),
                             )
                         }

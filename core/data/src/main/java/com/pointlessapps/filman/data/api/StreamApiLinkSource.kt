@@ -71,6 +71,7 @@ class StreamApiLinkSource(
     private val byseExtractor: ByseStreamExtractor = ByseFrontendExtractor(client),
     private val preferredQualitySupplier: () -> String = { SettingsConstants.Quality.AUTO },
     private val lowEndProfileSupplier: () -> Boolean = { false },
+    private val hardwareInfo: Pair<Long, Int> = 4096L to 8,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val client = client.newBuilder()
@@ -215,8 +216,13 @@ class StreamApiLinkSource(
                     builder.addQueryParameter("quality", preferredQuality)
                 }
                 if (lowEndProfileSupplier()) {
-                    builder.addQueryParameter("device", "tv")
+                    builder.addQueryParameter("device", "low-end")
+                } else {
+                    builder.addQueryParameter("device", "full")
                 }
+                val (ramMb, cpuCores) = hardwareInfo
+                builder.addQueryParameter("ramMb", ramMb.toString())
+                builder.addQueryParameter("cpuCores", cpuCores.toString())
                 val lang = languageSupplier().trim()
                 if (lang.isNotBlank()) {
                     builder.addQueryParameter("lang", lang)

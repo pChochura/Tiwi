@@ -1,6 +1,7 @@
 package com.pointlessapps.filman
 
-import android.content.res.Configuration
+import android.app.ActivityManager
+import android.os.Process
 
 import com.pointlessapps.filman.core.data.BuildConfig
 import com.pointlessapps.filman.data.api.StreamApiLinkSource
@@ -58,9 +59,25 @@ private val networkModule = module {
             apiKey = BuildConfig.STREAM_API_KEY,
             languageSupplier = { get<SettingsManager>().getEffectiveLanguage() },
             preferredQualitySupplier = { get<SettingsManager>().preferredQualityFlow.value },
+            hardwareInfo = runCatching {
+                val activityManager =
+                    context.getSystemService(ActivityManager::class.java)
+                val memoryInfo = ActivityManager.MemoryInfo()
+                activityManager?.getMemoryInfo(memoryInfo)
+                val ramMb = memoryInfo.totalMem / (1024L * 1024L)
+                val cpuCores = runCatching { Process.availableProcessorCount }.getOrDefault(1)
+                ramMb to cpuCores
+            }.getOrDefault(4096L to 8),
             lowEndProfileSupplier = {
-                val uiMode = context.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK
-                uiMode == Configuration.UI_MODE_TYPE_TELEVISION
+                val (ramMb, cpuCores) = runCatching {
+                    val activityManager =
+                        context.getSystemService(ActivityManager::class.java)
+                    val memoryInfo = ActivityManager.MemoryInfo()
+                    activityManager?.getMemoryInfo(memoryInfo)
+                    (memoryInfo.totalMem / (1024L * 1024L)) to
+                        runCatching { Process.availableProcessorCount }.getOrDefault(1)
+                }.getOrDefault(4096L to 8)
+                ramMb < 3072L || cpuCores <= 4
             },
         )
     }

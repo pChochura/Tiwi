@@ -73,7 +73,7 @@ export default function TiwiNavigationBar({
   return (
     <>
       <header className={`tiwi-navbar ${showBackButton ? 'tiwi-navbar--back-only' : ''}`}>
-        <div className="tiwi-nav-pill" role="navigation" aria-label="Main navigation">
+        <div className="tiwi-nav-pill" role="navigation" aria-label={t('common_nav_main')}>
           {showBackButton ? (
             <button
               type="button"
@@ -135,7 +135,7 @@ export default function TiwiNavigationBar({
       </header>
 
       {showNavigationBar && (
-        <nav className="tiwi-bottom-nav" role="navigation" aria-label="Mobile navigation">
+        <nav className="tiwi-bottom-nav" role="navigation" aria-label={t('common_nav_mobile')}>
           {MOBILE_NAV_ITEMS.map((item) => {
             const isSelected = item.id === currentRouteName;
             const Icon = item.icon;

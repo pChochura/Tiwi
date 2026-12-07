@@ -54,18 +54,6 @@ export function pickNextSource(sources, current, failedUrls) {
   return untried[0] || null;
 }
 
-export function needsProxyByDefault(src, pageProtocol) {
-  if (!src?.url || src.directOnly) return false;
-  return Boolean(
-    (src.headers && Object.keys(src.headers).length > 0) ||
-    (pageProtocol === 'https:' && String(src.url).startsWith('http:'))
-  );
-}
-
-export function shouldRetryWithProxy(src, usingProxy) {
-  return Boolean(src && !src.directOnly && !usingProxy);
-}
-
 export function qualityRank(quality, version, preferred) {
   const pref = String(preferred || 'auto').toLowerCase().trim();
   const qLower = String(quality || '').toLowerCase().trim();

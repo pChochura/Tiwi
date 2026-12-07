@@ -59,6 +59,8 @@ export const STRINGS_PL = {
 
   common_highest_rating: 'Najwyżej oceniane',
   common_back: 'Wróć',
+  common_nav_main: 'Nawigacja główna',
+  common_nav_mobile: 'Nawigacja mobilna',
   common_continue_watching: 'Oglądaj dalej',
   common_jump_back_in: 'Wróć do oglądania',
   home_for_you: 'Dla Ciebie',

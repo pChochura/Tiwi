@@ -188,10 +188,10 @@ The entire backend and web client can be deployed with Docker Compose:
 Run test suites across both platforms:
 
 ```bash
-# Android Unit Tests (300+ tests)
+# Android Unit Tests
 ./gradlew testDebugUnitTest
 
-# Web Client Tests (32 tests)
+# Web Client Tests
 cd web && npm test
 ```
 

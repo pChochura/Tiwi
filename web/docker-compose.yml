@@ -3,7 +3,6 @@ services:
     build:
       context: .
       args:
-        - TMDB_API_KEY=${TMDB_API_KEY:-}
         - STREAM_API_BASE_URL=${STREAM_API_BASE_URL:-}
     container_name: tiwi-web
     restart: unless-stopped

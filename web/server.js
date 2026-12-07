@@ -5,7 +5,6 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { loadServerConfig, sendJson } from './server/env.js';
 import { handleStreamRequest } from './server/streamHandler.js';
-import { handleProxyRequest } from './server/proxyHandler.js';
 import { handleSyncRequest } from './server/syncHandler.js';
 import { handleSubtitlesRequest } from './server/subtitlesHandler.js';
 import { handleTtsRequest } from './server/ttsHandler.js';
@@ -39,8 +38,22 @@ const NEG_AUTH_CACHE_TTL_MS = 3 * 1000;
 const COOKIE_NAME = 'tiwi_session_auth';
 const COOKIE_MAX_AGE_SEC = 30 * 24 * 60 * 60; // 30 days
 
+// Dedicated signing secret. Without SESSION_SECRET a random per-process secret is used,
+// so sessions simply end on restart instead of being signed with a guessable key.
+const FALLBACK_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+
 function getCookieSecret(config) {
-  return config.streamApiKey || config.routerAuthPass || process.env.ROUTER_AUTH_PASS || 'tiwi_persistent_auth_secret_key';
+  return config.sessionSecret || FALLBACK_SESSION_SECRET;
+}
+
+function safeEqual(a, b) {
+  const ab = crypto.createHash('sha256').update(String(a)).digest();
+  const bb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ab, bb);
+}
+
+function isSecureRequest(req) {
+  return Boolean(req.socket?.encrypted) || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
 }
 
 function createSessionCookie(payload, secret) {
@@ -88,17 +101,23 @@ function parseCookies(req) {
     const parts = cookie.split('=');
     const name = parts.shift().trim();
     if (name) {
-      list[name] = decodeURIComponent(parts.join('='));
+      const raw = parts.join('=');
+      try {
+        list[name] = decodeURIComponent(raw);
+      } catch {
+        list[name] = raw;
+      }
     }
   });
   return list;
 }
 
-function attachAuthCookie(res, payload, secret) {
+function attachAuthCookie(req, res, payload, secret) {
   const cookieVal = createSessionCookie(payload, secret);
+  const secure = isSecureRequest(req) ? '; Secure' : '';
   res.setHeader(
     'Set-Cookie',
-    `${COOKIE_NAME}=${cookieVal}; Path=/; Max-Age=${COOKIE_MAX_AGE_SEC}; SameSite=Lax; HttpOnly`
+    `${COOKIE_NAME}=${cookieVal}; Path=/; Max-Age=${COOKIE_MAX_AGE_SEC}; SameSite=Lax; HttpOnly${secure}`
   );
 }
 
@@ -107,11 +126,6 @@ async function authenticateRequest(req, res, config) {
   const authPass = config.routerAuthPass || process.env.ROUTER_AUTH_PASS;
   const authToken = config.routerAuthToken || process.env.ROUTER_AUTH_TOKEN;
   const secret = getCookieSecret(config);
-
-  // If no auth is configured and no stream API is configured, allow all traffic
-  if (!authUser && !authPass && !authToken && !config.streamApiBaseUrl) {
-    return true;
-  }
 
   // 1. Check persistent session cookie (keeps users logged in across reloads & tab restarts)
   const cookies = parseCookies(req);
@@ -132,11 +146,7 @@ async function authenticateRequest(req, res, config) {
   if (authToken) {
     if (authHeader.startsWith('Bearer ')) {
       const token = authHeader.slice(7).trim();
-      if (token === authToken) return true;
-    }
-    const url = new URL(req.url || '/', 'http://localhost');
-    if (url.searchParams.get('token') === authToken) {
-      return true;
+      if (safeEqual(token, authToken)) return true;
     }
   }
 
@@ -155,15 +165,6 @@ async function authenticateRequest(req, res, config) {
       }
     } catch {
       return false;
-    }
-  } else {
-    // Check ?auth=username:password query param (useful for one-click bookmark login)
-    const url = new URL(req.url || '/', 'http://localhost');
-    const queryAuth = url.searchParams.get('auth');
-    if (queryAuth && queryAuth.includes(':')) {
-      const colonIdx = queryAuth.indexOf(':');
-      user = queryAuth.slice(0, colonIdx);
-      pass = queryAuth.slice(colonIdx + 1);
     }
   }
 
@@ -186,13 +187,13 @@ async function authenticateRequest(req, res, config) {
     if (now < cached.expiresAt) {
       if (!cached.ok) return false;
       req.userSession = cached.session || null;
-      attachAuthCookie(res, { user, session: req.userSession }, secret);
+      attachAuthCookie(req, res, { user, session: req.userSession }, secret);
       return true;
     }
     authCache.delete(cacheKey);
   }
 
-  const isAdmin = authUser && authPass && user === authUser && pass === authPass;
+  const isAdmin = authUser && authPass && safeEqual(user, authUser) && safeEqual(pass, authPass);
 
   // Verify against app user accounts via Auth API
   if (config.streamApiBaseUrl) {
@@ -226,7 +227,7 @@ async function authenticateRequest(req, res, config) {
             session,
             expiresAt: now + AUTH_CACHE_TTL_MS,
           });
-          attachAuthCookie(res, { user, session }, secret);
+          attachAuthCookie(req, res, { user, session }, secret);
           return true;
         }
       }
@@ -243,7 +244,7 @@ async function authenticateRequest(req, res, config) {
       session: null,
       expiresAt: now + AUTH_CACHE_TTL_MS,
     });
-    attachAuthCookie(res, { user: 'admin', session: null }, secret);
+    attachAuthCookie(req, res, { user: 'admin', session: null }, secret);
     return true;
   }
 
@@ -324,7 +325,7 @@ function handleStatic(req, res, pathname) {
   stream.pipe(res);
 }
 
-const server = http.createServer(async (req, res) => {
+async function handleRequest(req, res) {
   // Allow OPTIONS preflights immediately
   if (req.method === 'OPTIONS') {
     res.statusCode = 204;
@@ -392,9 +393,6 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/stream' || pathname.startsWith('/api/stream/')) {
     return handleStreamRequest(req, res);
   }
-  if (pathname === '/api/proxy' || pathname.startsWith('/api/proxy/')) {
-    return handleProxyRequest(req, res);
-  }
   if (pathname === '/api/sync' || pathname.startsWith('/api/sync/')) {
     return handleSyncRequest(req, res);
   }
@@ -410,10 +408,45 @@ const server = http.createServer(async (req, res) => {
 
   // Static files & SPA routing
   handleStatic(req, res, pathname);
+}
+
+const server = http.createServer((req, res) => {
+  handleRequest(req, res).catch((err) => {
+    console.error('[Tiwi Web] Unhandled request error:', err);
+    if (!res.headersSent) {
+      res.statusCode = 500;
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    }
+    res.end('500 Internal Server Error');
+  });
+});
+
+process.on('unhandledRejection', (err) => {
+  console.error('[Tiwi Web] Unhandled rejection:', err);
 });
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const HOST = process.env.HOST || '0.0.0.0';
+
+{
+  const startupConfig = loadServerConfig(process.cwd());
+  const hasAuth =
+    Boolean(startupConfig.routerAuthToken || process.env.ROUTER_AUTH_TOKEN) ||
+    Boolean(
+      (startupConfig.routerAuthUser || process.env.ROUTER_AUTH_USER) &&
+        (startupConfig.routerAuthPass || process.env.ROUTER_AUTH_PASS)
+    ) ||
+    Boolean(startupConfig.streamApiBaseUrl);
+  if (!hasAuth) {
+    console.error(
+      '[Tiwi Web] Refusing to start without authentication. Set ROUTER_AUTH_USER and ROUTER_AUTH_PASS, ROUTER_AUTH_TOKEN, or STREAM_API_BASE_URL.'
+    );
+    process.exit(1);
+  }
+  if (!startupConfig.sessionSecret) {
+    console.warn('[Tiwi Web] SESSION_SECRET is not set: sessions will reset on every restart.');
+  }
+}
 
 server.listen(PORT, HOST, () => {
   const config = loadServerConfig(process.cwd());

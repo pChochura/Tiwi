@@ -45,7 +45,6 @@ A modern React web client designed to match the dark cinematic aesthetic and fea
   - Plays **HLS streams (`.m3u8`)** with `hls.js`, **direct MP4/WebM**, and **embed sources (`cda.pl` iframes)**.
   - Source selector dropdown to switch between servers (VideoGetter, Vidlink, Febbox FID, StreamFlix, etc.) and quality levels (4K, 1080p, 720p, Auto).
   - TV Shows support: season selector, episode list with thumbnails, and a "Next Episode" button in the player.
-  - Built-in Vite streaming proxy (`/api/proxy`) for cross-origin or header-restricted media.
 
 ## 🚀 Getting Started
 

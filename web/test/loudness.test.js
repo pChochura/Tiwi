@@ -40,14 +40,11 @@ test('worklet gradually matches loudness without boosting silence or clipping pe
   assert.ok(second(quiet, 0.4).rms > 0.28);
 });
 
-test('only HLS through hls.js or the app proxy is processed', () => {
-  const origin = 'https://app.test';
-  assert.equal(canNormalizeSource({ url: 'https://cdn.test/a.m3u8' }, false, true, origin), true);
-  assert.equal(canNormalizeSource({ url: 'https://cdn.test/a.m3u8' }, false, false, origin), false);
-  assert.equal(canNormalizeSource({ url: 'https://cdn.test/a.mp4' }, false, true, origin), false);
-  assert.equal(canNormalizeSource({ url: 'https://cdn.test/a.mp4' }, true, true, origin), true);
-  assert.equal(canNormalizeSource({ url: '/video.mp4' }, false, true, origin), false);
-  assert.equal(canNormalizeSource({ url: '/api/proxy?url=x' }, false, true, origin), true);
+test('only HLS through hls.js is processed', () => {
+  assert.equal(canNormalizeSource({ url: 'https://cdn.test/a.m3u8' }, true), true);
+  assert.equal(canNormalizeSource({ url: 'https://cdn.test/a.m3u8' }, false), false);
+  assert.equal(canNormalizeSource({ url: 'https://cdn.test/a.mp4' }, true), false);
+  assert.equal(canNormalizeSource({ url: '/video.mp4' }, true), false);
 });
 
 test('controller leaves unsupported audio untouched and reports why', async () => {

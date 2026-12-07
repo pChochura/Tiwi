@@ -74,6 +74,7 @@ graph TD
         player[player]
         login[login]
         watchhistory[watchhistory]
+        favorites[favorites]
         screensaver[screensaver]
     end
     ui[":core:ui"]

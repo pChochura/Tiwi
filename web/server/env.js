@@ -67,6 +67,7 @@ export function loadServerConfig(cwd = WEB_ROOT, overrides = {}) {
   const routerAuthUser = pick('ROUTER_AUTH_USER');
   const routerAuthPass = pick('ROUTER_AUTH_PASS');
   const routerAuthToken = pick('ROUTER_AUTH_TOKEN');
+  const sessionSecret = pick('SESSION_SECRET');
 
   return {
     streamApiBaseUrl,
@@ -77,6 +78,7 @@ export function loadServerConfig(cwd = WEB_ROOT, overrides = {}) {
     routerAuthUser,
     routerAuthPass,
     routerAuthToken,
+    sessionSecret,
   };
 }
 

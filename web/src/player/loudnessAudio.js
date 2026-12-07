@@ -1,16 +1,7 @@
-export function canNormalizeSource(source, useProxy, hlsSupported, origin) {
-  if (!source?.url || !origin) return false;
+export function canNormalizeSource(source, hlsSupported) {
+  if (!source?.url || !hlsSupported) return false;
   const url = String(source.url).toLowerCase();
-  if (hlsSupported && (url.includes('.m3u8') || url.includes('m3u8-proxy') || url.includes('/hls/'))) {
-    return true;
-  }
-  if (useProxy) return true;
-  try {
-    const parsed = new URL(source.url, origin);
-    return parsed.origin === origin && parsed.pathname === '/api/proxy';
-  } catch {
-    return false;
-  }
+  return url.includes('.m3u8') || url.includes('m3u8-proxy') || url.includes('/hls/');
 }
 
 class LoudnessBindingError extends Error {

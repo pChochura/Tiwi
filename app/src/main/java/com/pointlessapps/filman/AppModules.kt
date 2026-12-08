@@ -18,6 +18,7 @@ import com.pointlessapps.filman.data.local.SearchHistoryManager
 import com.pointlessapps.filman.data.local.SessionManager
 import com.pointlessapps.filman.data.local.SettingsManager
 import com.pointlessapps.filman.data.local.TvShowSettingsManager
+import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.WatchlistManager
 import com.pointlessapps.filman.data.recommendation.RecommendationManager
 import com.pointlessapps.filman.data.sync.SyncManager
@@ -74,6 +75,7 @@ private val dataModule = module {
     singleOf(::TvShowSettingsManager)
     singleOf(::FavoritesManager)
     singleOf(::WatchlistManager)
+    singleOf(::DislikedManager)
     singleOf(::NewEpisodesManager)
     singleOf(::SearchHistoryManager)
     singleOf(::ProgressManager)

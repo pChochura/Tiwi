@@ -78,7 +78,7 @@ import { IconBack, IconClose, IconStar } from '../components/Icons.jsx';
 import ErrorSection from '../components/sections/ErrorSection.jsx';
 import PlayerControls from './PlayerControls.jsx';
 
-const HUD_HIDE_DELAY_MS = 5000;
+const HUD_HIDE_DELAY_MS = 2000;
 const BUFFERING_PROMPT_DELAY_MS = 5000;
 const QUICK_SEEK_COMMIT_DELAY_MS = 1000;
 const STILL_WATCHING_INACTIVITY_MS = 2 * 60 * 60 * 1000;

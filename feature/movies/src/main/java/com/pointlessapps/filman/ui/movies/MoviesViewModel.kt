@@ -2,6 +2,7 @@ package com.pointlessapps.filman.ui.movies
 
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.TiwiRepository
+import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.WatchlistManager
@@ -32,11 +33,13 @@ class MoviesViewModel(
     private val repository: TiwiRepository,
     favoritesManager: FavoritesManager,
     watchlistManager: WatchlistManager,
+    dislikedManager: DislikedManager,
     progressManager: ProgressManager,
 ) : BaseViewModel<MoviesState, MoviesEvent, MoviesEffect>(
     initialState = MoviesState(),
     favoritesManager = favoritesManager,
     watchlistManager = watchlistManager,
+    dislikedManager = dislikedManager,
     progressManager = progressManager,
 ) {
     private var currentLoadJob: Job? = null

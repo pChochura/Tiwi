@@ -1,5 +1,7 @@
 package com.pointlessapps.filman.data.sync
 
+import com.pointlessapps.filman.data.local.DislikedManager
+import com.pointlessapps.filman.data.local.DislikedState
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SessionManager
@@ -29,6 +31,7 @@ class SyncManagerTest {
     private val watchlistManager: WatchlistManager = mockk(relaxed = true)
     private val favoritesManager: FavoritesManager = mockk(relaxed = true)
     private val settingsManager: SettingsManager = mockk(relaxed = true)
+    private val dislikedManager: DislikedManager = mockk(relaxed = true)
 
     private lateinit var syncManager: SyncManager
 
@@ -42,6 +45,8 @@ class SyncManagerTest {
         every { favoritesManager.deletedUrlsFlow } returns MutableStateFlow(emptySet())
         every { favoritesManager.getDeletedUrls() } returns emptySet()
         coEvery { settingsManager.getPreferencesSnapshot() } returns emptyMap()
+        every { dislikedManager.state } returns MutableStateFlow(DislikedState())
+        every { dislikedManager.snapshotForSync() } returns null
 
         syncManager = SyncManager(
             syncApiClient = apiClient,
@@ -50,6 +55,7 @@ class SyncManagerTest {
             watchlistManager = watchlistManager,
             favoritesManager = favoritesManager,
             settingsManager = settingsManager,
+            dislikedManager = dislikedManager,
         )
     }
 

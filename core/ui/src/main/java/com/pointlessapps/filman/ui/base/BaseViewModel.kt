@@ -3,6 +3,7 @@ package com.pointlessapps.filman.ui.base
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pointlessapps.filman.data.api.TiwiRepository
+import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.WatchlistManager
@@ -11,6 +12,9 @@ import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
 import com.pointlessapps.filman.data.rows.RowScope
 import com.pointlessapps.filman.data.rows.buildSeenSet
+import com.pointlessapps.filman.core.ui.R
+import com.pointlessapps.filman.ui.components.sections.MoviesSection
+import com.pointlessapps.filman.ui.core.AppToaster
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +31,8 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
     protected val favoritesManager: FavoritesManager? = null,
     protected val watchlistManager: WatchlistManager? = null,
     protected val progressManager: ProgressManager? = null,
+    /** When set, titles the user chose "Don't recommend" are hidden from the rows of this screen. */
+    protected val dislikedManager: DislikedManager? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(initialState)
     val state: StateFlow<State> = _state.asStateFlow()
@@ -75,6 +81,11 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
     ).also { infiniteRows = it }
 
     init {
+        dislikedManager?.let { manager ->
+            viewModelScope.launch {
+                manager.state.collect { updateState { it } }
+            }
+        }
         viewModelScope.launch {
             progressManager?.progressItemsFlow?.collect { list ->
                 val map = buildMap {
@@ -96,7 +107,32 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
     }
 
     protected fun updateState(updater: (State) -> State) {
-        _state.update(updater)
+        _state.update { withoutDislikedTitles(updater(it)) }
+    }
+
+    /** Single write path of the state, so every row source is filtered the same way. */
+    private fun withoutDislikedTitles(state: State): State {
+        val keys = dislikedManager?.state?.value?.keys?.takeIf { it.isNotEmpty() } ?: return state
+        fun MovieItem.isBlocked() = DislikedManager.keyOf(url, isTvShow) in keys
+
+        val shared = state.shared
+        val featured = shared.featuredItems
+        val sections = shared.moviesSections
+        val generated = shared.generatedRows
+        val hasBlockedTitles = featured.any { it.isBlocked() } ||
+            sections.any { section -> section.movies.any { it.movieItem.isBlocked() } } ||
+            generated.any { section -> section.movies.any { it.movieItem.isBlocked() } }
+        if (!hasBlockedTitles) return state
+
+        fun MoviesSection.withoutBlocked() = copy(movies = movies.filterNot { it.movieItem.isBlocked() })
+        return state.copyWithShared(
+            shared.copy(
+                featuredItems = featured.filterNot { it.isBlocked() },
+                moviesSections = sections.map { it.withoutBlocked() },
+                generatedRows = generated.map { it.withoutBlocked() }
+                    .filter { it.movies.isNotEmpty() || it.hasMore },
+            ),
+        )
     }
 
     protected fun updateSharedState(updater: (SharedState) -> SharedState) {
@@ -127,17 +163,52 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
                 )?.let(::sendEffect)
             }
 
-            is BaseEvent.RemoveFromFavorites -> favoritesManager?.removeFavorite(event.url)
-            is BaseEvent.AddToFavorites -> favoritesManager?.addFavorite(event.movie)
-            is BaseEvent.RemoveFromWatchlist -> watchlistManager?.removeFromWatchlist(event.url)
-            is BaseEvent.AddToWatchlist -> watchlistManager?.addToWatchlist(event.movie)
-            is BaseEvent.RemoveFromContinueWatching -> progressManager?.removeProgress(event.url)
+            is BaseEvent.RemoveFromFavorites -> {
+                favoritesManager?.removeFavorite(event.url)
+                AppToaster.show(R.string.toast_removed_from_favorites)
+            }
+
+            is BaseEvent.AddToFavorites -> {
+                favoritesManager?.addFavorite(event.movie)
+                AppToaster.show(R.string.toast_added_to_favorites)
+            }
+
+            is BaseEvent.RemoveFromWatchlist -> {
+                watchlistManager?.removeFromWatchlist(event.url)
+                AppToaster.show(R.string.toast_removed_from_watchlist)
+            }
+
+            is BaseEvent.AddToWatchlist -> {
+                watchlistManager?.addToWatchlist(event.movie)
+                AppToaster.show(R.string.toast_added_to_watchlist)
+            }
+
+            is BaseEvent.RemoveFromContinueWatching -> {
+                progressManager?.removeProgress(event.url)
+                AppToaster.show(R.string.toast_removed_from_continue_watching)
+            }
+
             is BaseEvent.MarkAsWatched -> {
                 progressManager?.markAsWatched(event.movie)
                 watchlistManager?.removeFromWatchlist(event.movie.url)
+                AppToaster.show(R.string.toast_marked_as_watched)
             }
 
-            is BaseEvent.MarkAsNotWatched -> progressManager?.markAsNotWatched(event.url)
+            is BaseEvent.MarkAsNotWatched -> {
+                progressManager?.markAsNotWatched(event.url)
+                AppToaster.show(R.string.toast_progress_reset)
+            }
+
+            is BaseEvent.DontRecommend -> {
+                dislikedManager?.addDisliked(event.movie)
+                AppToaster.show(R.string.toast_dont_recommend)
+            }
+
+            is BaseEvent.RecommendAgain -> {
+                dislikedManager?.removeDisliked(event.url)
+                AppToaster.show(R.string.toast_recommend_again)
+            }
+
             is BaseEvent.MarkPreviousAsWatched -> Unit
             is BaseEvent.WatchOnYoutube -> Unit
             is BaseEvent.OpenContextMenu -> {
@@ -146,7 +217,11 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
                     progressMap = currentState.shared.progressMap,
                     favoritesManager = favoritesManager,
                     watchlistManager = watchlistManager,
-                    options = event.options,
+                    options = if (dislikedManager == null) {
+                        event.options - ContextMenuOption.DONT_RECOMMEND
+                    } else {
+                        event.options
+                    },
                     onEvent = ::onEvent,
                 )
                 updateSharedState { it.copy(overlayMenuData = menuData) }

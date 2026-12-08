@@ -192,6 +192,7 @@ internal fun TiwiApp(
         val isLektorModelExtracting by viewModel.isLektorModelExtracting.collectAsState()
         val systemVoices by viewModel.systemVoices.collectAsState()
         val contentRules by viewModel.contentRules.collectAsState()
+        val hiddenTitles by viewModel.hiddenTitles.collectAsState()
         val loggedInUsername by viewModel.loggedInUsername.collectAsState()
         val appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
 
@@ -225,6 +226,8 @@ internal fun TiwiApp(
             isLektorModelExtracting = isLektorModelExtracting,
             systemVoices = systemVoices,
             contentRules = contentRules,
+            hiddenTitles = hiddenTitles,
+            onRecommendAgain = viewModel::onRecommendAgain,
             isUpdateAvailable = isUpdateAvailable,
             onUpdateClicked = {
                 viewModel.setShowSettingsOverlay(false)

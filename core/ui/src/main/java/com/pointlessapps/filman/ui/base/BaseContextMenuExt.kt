@@ -59,6 +59,9 @@ fun buildStandardOverlayContextMenu(
             override fun onMarkPreviousAsWatched(movie: MovieItem) =
                 onEvent(BaseEvent.MarkPreviousAsWatched(movie))
 
+            override fun onDontRecommend(movie: MovieItem) =
+                onEvent(BaseEvent.DontRecommend(movie))
+
             override fun onOpenDetails(movie: MovieItem) {
                 onEvent(
                     BaseEvent.OpenMovieDetails(

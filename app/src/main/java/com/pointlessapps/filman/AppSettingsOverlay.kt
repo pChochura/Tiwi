@@ -8,6 +8,7 @@ import com.pointlessapps.filman.data.model.ContentCategory
 import com.pointlessapps.filman.data.model.ContentRule
 import com.pointlessapps.filman.data.model.ContentRulesPreferences
 import com.pointlessapps.filman.data.model.LektorEdgeVoiceOptions
+import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.player.lektor.engine.SystemVoiceList
 import com.pointlessapps.filman.ui.components.TiwiOverlayClickScope
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenu
@@ -45,6 +46,8 @@ internal fun AppOverlayMenu(
     isLektorModelExtracting: Boolean,
     systemVoices: SystemVoiceList,
     contentRules: ContentRulesPreferences = ContentRulesPreferences(),
+    hiddenTitles: List<MovieItem> = emptyList(),
+    onRecommendAgain: (String) -> Unit = {},
     isUpdateAvailable: Boolean = false,
     onUpdateClicked: () -> Unit = {},
     onContentRuleChanged: (ContentCategory, ContentRule) -> Unit = { _, _ -> },
@@ -88,6 +91,7 @@ internal fun AppOverlayMenu(
             TiwiOverlayMenuItem.Button(
                 id = "app_update",
                 label = TextValue.StringResource(R.string.overlay_menu_update_available),
+                icon = R.drawable.ic_arrow_up,
                 onClick = { onUpdateClicked() },
             ),
         )
@@ -152,6 +156,7 @@ internal fun AppOverlayMenu(
         TiwiOverlayMenuItem.Button(
             id = "watch_history",
             label = TextValue.StringResource(R.string.overlay_menu_watch_history),
+            icon = R.drawable.ic_calendar,
             onClick = onWatchHistoryClicked,
         ),
     )
@@ -160,9 +165,12 @@ internal fun AppOverlayMenu(
         TiwiOverlayMenuItem.Button(
             id = "favorites",
             label = TextValue.StringResource(R.string.overlay_menu_favorites),
+            icon = R.drawable.ic_favorite,
             onClick = onFavoritesClicked,
         ),
     )
+
+    items.add(hiddenTitlesNestedMenu(hiddenTitles, onRecommendAgain))
 
     items.add(
         TiwiOverlayMenuItem.Header(
@@ -211,6 +219,7 @@ internal fun AppOverlayMenu(
         TiwiOverlayMenuItem.NestedMenu(
             id = "advanced_settings",
             label = TextValue.StringResource(R.string.overlay_menu_advanced),
+            icon = R.drawable.ic_settings,
             items = advancedItems,
         ),
     )
@@ -225,6 +234,7 @@ internal fun AppOverlayMenu(
             TiwiOverlayMenuItem.Button(
                 id = "sync_now",
                 label = TextValue.StringResource(R.string.overlay_menu_sync_now),
+                icon = R.drawable.ic_swap,
                 onClick = { onSyncNowClicked() },
             ),
         )
@@ -241,6 +251,7 @@ internal fun AppOverlayMenu(
             TiwiOverlayMenuItem.Button(
                 id = "login",
                 label = TextValue.StringResource(R.string.overlay_menu_login),
+                icon = R.drawable.ic_login,
                 onClick = { onLoginClicked() },
             ),
         )
@@ -288,4 +299,33 @@ private fun confirmActionNestedMenu(
             onClick = { popBack() },
         ),
     ),
+)
+
+private fun hiddenTitlesNestedMenu(
+    hiddenTitles: List<MovieItem>,
+    onRecommendAgain: (String) -> Unit,
+): TiwiOverlayMenuItem.NestedMenu = TiwiOverlayMenuItem.NestedMenu(
+    id = "hidden_titles",
+    label = TextValue.StringResource(R.string.overlay_menu_hidden_titles),
+    value = hiddenTitles.takeIf { it.isNotEmpty() }?.let { TextValue.DynamicString(it.size.toString()) },
+    icon = R.drawable.ic_block,
+    items = if (hiddenTitles.isEmpty()) {
+        listOf(
+            TiwiOverlayMenuItem.Header(
+                id = "hidden_titles_empty",
+                label = TextValue.StringResource(R.string.overlay_menu_hidden_titles_empty),
+            ),
+        )
+    } else {
+        hiddenTitles.map { movie ->
+            TiwiOverlayMenuItem.Button(
+                id = "hidden_${movie.url}",
+                label = TextValue.DynamicString(movie.titlePl),
+                value = TextValue.StringResource(R.string.overlay_menu_hidden_titles_restore),
+                isLoading = false,
+                icon = R.drawable.ic_replay,
+                onClick = { onRecommendAgain(movie.url) },
+            )
+        }
+    },
 )

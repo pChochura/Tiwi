@@ -25,7 +25,11 @@ import GeneratedRowsSection from '../components/sections/GeneratedRowsSection.js
 import { favoritesStore } from '../data/local/favoritesStore.js';
 import { watchlistStore } from '../data/local/watchlistStore.js';
 import { progressStore } from '../data/local/progressStore.js';
-import { buildMediaContextMenu } from '../components/contextMenuBuilder.js';
+import {
+  RECOMMENDATION_CONTEXT_OPTIONS,
+  buildMediaContextMenu,
+} from '../components/contextMenuBuilder.js';
+import { useDislikedKeys, withoutDislikedItems, withoutDislikedSections } from '../data/local/dislikedStore.js';
 import { useDeviceCasting } from '../hooks/useDeviceCasting.js';
 import { buildFilterMenu } from '../components/filterMenuBuilder.js';
 import TiwiFullscreenLoader from '../components/TiwiFullscreenLoader.jsx';
@@ -86,7 +90,7 @@ export function CatalogScreen({
 }) {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState(null);
-  const [featuredItems, setFeaturedItems] = useState([]);
+  const [rawFeaturedItems, setFeaturedItems] = useState([]);
   const [sections, setSections] = useState([]);
   const [availableGenres, setAvailableGenres] = useState([]);
   const [filterState, setFilterState] = useState(DEFAULT_FILTER_STATE);
@@ -102,14 +106,23 @@ export function CatalogScreen({
   useWatchlist();
   const progressMap = buildProgressMap(progressItems);
   const fullyWatchedUrls = useMemo(() => extractFullyWatchedUrls(progressItems), [progressItems]);
+  // Titles hidden with "Don't recommend" never show up in the recommendation rows
+  const dislikedKeys = useDislikedKeys();
+  const featuredItems = useMemo(
+    () => withoutDislikedItems(rawFeaturedItems, dislikedKeys),
+    [rawFeaturedItems, dislikedKeys],
+  );
   const visibleSections = useMemo(
     () =>
-      sections.map((s) =>
-        s.titleKey === 'tvshows_new_episodes'
-          ? { ...s, movies: s.movies.filter((m) => !fullyWatchedUrls.has(canonicalUrl(m.url))) }
-          : s,
+      withoutDislikedSections(
+        sections.map((s) =>
+          s.titleKey === 'tvshows_new_episodes'
+            ? { ...s, movies: s.movies.filter((m) => !fullyWatchedUrls.has(canonicalUrl(m.url))) }
+            : s,
+        ),
+        dislikedKeys,
       ),
-    [sections, fullyWatchedUrls],
+    [sections, fullyWatchedUrls, dislikedKeys],
   );
   const { buildContextMenuProps } = useDeviceCasting({ onToast, onCloseOverlay });
 
@@ -220,7 +233,7 @@ export function CatalogScreen({
       if (focusKey) pushFocusKey(focusKey);
       onOpenOverlay?.(
         buildMediaContextMenu(
-          buildContextMenuProps(movie, undefined, { progressMap })
+          buildContextMenuProps(movie, RECOMMENDATION_CONTEXT_OPTIONS, { progressMap })
         ),
       );
     },

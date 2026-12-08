@@ -149,4 +149,4 @@ internal fun PlayerControlsBackHandler(
     }
 }
 
-private val CONTROLS_VISIBILITY_TIMEOUT = 5.seconds
+private val CONTROLS_VISIBILITY_TIMEOUT = 2.seconds

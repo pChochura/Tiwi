@@ -17,6 +17,12 @@ import {
   mergeSyncedWatchlist,
   watchlistStore,
 } from '../local/watchlistStore.js';
+import {
+  applyDislikedSnapshot,
+  DISLIKED_SYNC_PREFERENCE_KEY,
+  dislikedSnapshotForSync,
+  dislikedStore,
+} from '../local/dislikedStore.js';
 import { mergeSyncedProgress, progressStore } from '../local/progressStore.js';
 import {
   applySettingsSnapshotMap,
@@ -65,6 +71,7 @@ favoritesStore.subscribe(handleAutoSyncTrigger);
 deletedWatchlistStore.subscribe(handleAutoSyncTrigger);
 deletedFavoritesStore.subscribe(handleAutoSyncTrigger);
 settingsStore.subscribe(handleAutoSyncTrigger);
+dislikedStore.subscribe(handleAutoSyncTrigger);
 
 if (typeof window !== 'undefined') {
   window.addEventListener('visibilitychange', () => {
@@ -281,6 +288,8 @@ export async function syncNow() {
 
       if (pullResponse.preferences && typeof pullResponse.preferences === 'object') {
         applySettingsSnapshotMap(pullResponse.preferences);
+        const dislikedSnapshot = pullResponse.preferences[DISLIKED_SYNC_PREFERENCE_KEY];
+        if (dislikedSnapshot) applyDislikedSnapshot(dislikedSnapshot);
       }
 
       const localProgressEntries = [];
@@ -361,7 +370,12 @@ export async function syncNow() {
         progress: localProgressEntries,
         watchlist: [...mapMediaItemsToSync(watchlistStore.get()), ...tombstoneWatchlist],
         favorites: [...mapMediaItemsToSync(favoritesStore.get()), ...tombstoneFavorites],
-        preferences: toSettingsSnapshotMap(),
+        preferences: {
+          ...toSettingsSnapshotMap(),
+          ...(dislikedSnapshotForSync()
+            ? { [DISLIKED_SYNC_PREFERENCE_KEY]: dislikedSnapshotForSync() }
+            : {}),
+        },
       };
 
       const pushResponse = await callSyncEndpoint('push', {

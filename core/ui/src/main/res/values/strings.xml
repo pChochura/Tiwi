@@ -443,4 +443,18 @@
     <string name="player_lektor_fine_tune">Fine-tune voiceover</string>
     <string name="player_menu_more">More</string>
     <string name="player_subtitles_sync_menu">Out of sync?</string>
+
+    <string name="common_dont_recommend">Don\'t recommend</string>
+    <string name="toast_added_to_favorites">Added to favorites</string>
+    <string name="toast_removed_from_favorites">Removed from favorites</string>
+    <string name="toast_added_to_watchlist">Saved for later</string>
+    <string name="toast_removed_from_watchlist">Removed from Watch Later</string>
+    <string name="toast_marked_as_watched">Marked as watched</string>
+    <string name="toast_progress_reset">Progress reset</string>
+    <string name="toast_removed_from_continue_watching">Hidden from Continue Watching</string>
+    <string name="toast_dont_recommend">We won\'t recommend this title again</string>
+    <string name="toast_recommend_again">This title can be recommended again</string>
+    <string name="overlay_menu_hidden_titles">Hidden titles</string>
+    <string name="overlay_menu_hidden_titles_empty">No hidden titles</string>
+    <string name="overlay_menu_hidden_titles_restore">Recommend again</string>
 </resources>

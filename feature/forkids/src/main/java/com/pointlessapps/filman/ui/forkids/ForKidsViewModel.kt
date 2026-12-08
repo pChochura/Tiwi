@@ -3,6 +3,7 @@ package com.pointlessapps.filman.ui.forkids
 import androidx.compose.runtime.Immutable
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.TiwiRepository
+import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.WatchlistManager
@@ -51,11 +52,13 @@ class ForKidsViewModel(
     private val repository: TiwiRepository,
     favoritesManager: FavoritesManager,
     watchlistManager: WatchlistManager,
+    dislikedManager: DislikedManager,
     progressManager: ProgressManager,
 ) : BaseViewModel<ForKidsState, ForKidsEvent, ForKidsEffect>(
     initialState = ForKidsState(),
     favoritesManager = favoritesManager,
     watchlistManager = watchlistManager,
+    dislikedManager = dislikedManager,
     progressManager = progressManager,
 ) {
     private var currentLoadJob: Job? = null

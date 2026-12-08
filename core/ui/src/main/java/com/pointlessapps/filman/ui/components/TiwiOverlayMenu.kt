@@ -108,8 +108,39 @@ private fun findMenuPath(
     return null
 }
 
+/**
+ * Context menu entry point. With [quickActions] it first shows a compact icon row, and the full
+ * list of [items] opens behind its "More" button.
+ */
 @Composable
 fun TiwiOverlayMenu(
+    title: TextValue,
+    items: List<TiwiOverlayMenuItem>,
+    onDismissRequest: () -> Unit,
+    initialMenuId: String? = null,
+    quickActions: List<QuickAction> = emptyList(),
+) {
+    var isShowingFullMenu by remember(quickActions.isEmpty()) { mutableStateOf(quickActions.isEmpty()) }
+
+    if (isShowingFullMenu) {
+        TiwiFullOverlayMenu(
+            title = title,
+            items = items,
+            onDismissRequest = onDismissRequest,
+            initialMenuId = initialMenuId,
+        )
+    } else {
+        TiwiQuickActionsMenu(
+            title = title,
+            actions = quickActions,
+            onMoreClicked = { isShowingFullMenu = true },
+            onDismissRequest = onDismissRequest,
+        )
+    }
+}
+
+@Composable
+private fun TiwiFullOverlayMenu(
     title: TextValue,
     items: List<TiwiOverlayMenuItem>,
     onDismissRequest: () -> Unit,

@@ -2,6 +2,8 @@ package com.pointlessapps.filman.ui.movies
 
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.TiwiRepository
+import com.pointlessapps.filman.data.local.DislikedManager
+import com.pointlessapps.filman.data.local.DislikedState
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.WatchlistManager
@@ -12,9 +14,11 @@ import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.PageResult
 import com.pointlessapps.filman.data.model.SortOption
 import com.pointlessapps.filman.data.model.TmdbFeed
+import com.pointlessapps.filman.ui.base.BaseEvent
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +41,9 @@ class MoviesViewModelTest {
     private val repository: TiwiRepository = mockk(relaxed = true)
     private val favoritesManager: FavoritesManager = mockk(relaxed = true)
     private val watchlistManager: WatchlistManager = mockk(relaxed = true)
+    private val dislikedManager: DislikedManager = mockk(relaxed = true) {
+        every { state } returns MutableStateFlow(DislikedState())
+    }
     private val progressManager: ProgressManager = mockk(relaxed = true)
 
     @Before
@@ -65,6 +72,7 @@ class MoviesViewModelTest {
         favoritesManager = favoritesManager,
         watchlistManager = watchlistManager,
         progressManager = progressManager,
+        dislikedManager = dislikedManager,
     )
 
     @Test
@@ -81,6 +89,45 @@ class MoviesViewModelTest {
             assertFalse(state.isLoading)
             assertEquals(listOf(FilterOption("28", "Action")), state.availableGenres)
             assertTrue(state.moviesSections.isNotEmpty())
+        }
+
+    @Test
+    fun `a title marked as not recommended disappears from every row at once`() =
+        runTest(testDispatcher) {
+            val dislikedFlow = MutableStateFlow(DislikedState())
+            every { dislikedManager.state } returns dislikedFlow
+            coEvery { repository.getFeedPage(any(), any()) } answers {
+                val items = List(3) {
+                    MovieItem(url = "movie_${nextId++}", titlePl = "Item", posterUrl = "poster")
+                }
+                PageResult(items, items)
+            }
+            coEvery { repository.getMovieCategories() } returns emptyList()
+
+            val viewModel = createViewModel()
+            viewModel.onEvent(MoviesEvent.LoadHomeData)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            val allTitles = viewModel.state.value.moviesSections.flatMap { s -> s.movies.map { it.movieItem } }
+            assertTrue(allTitles.size > 1)
+            val hidden = allTitles.first()
+
+            dislikedFlow.value = DislikedState(items = listOf(hidden), updatedAt = 1L)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            val remaining = viewModel.state.value.moviesSections.flatMap { s -> s.movies.map { it.movieItem.url } }
+            assertFalse(hidden.url in remaining)
+            assertEquals(allTitles.map { it.url }.filter { it != hidden.url }, remaining)
+        }
+
+    @Test
+    fun `DontRecommend event stores the title in the disliked manager`() =
+        runTest(testDispatcher) {
+            val item = MovieItem(url = "movie_5", titlePl = "Five", posterUrl = "p")
+
+            createViewModel().onEvent(BaseEvent.DontRecommend(item))
+
+            verify { dislikedManager.addDisliked(item) }
         }
 
     @Test

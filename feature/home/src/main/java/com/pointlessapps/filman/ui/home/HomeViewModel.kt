@@ -2,6 +2,7 @@ package com.pointlessapps.filman.ui.home
 
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.TiwiRepository
+import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.NewEpisodesManager
 import com.pointlessapps.filman.data.local.ProgressManager
@@ -50,11 +51,13 @@ class HomeViewModel(
     favoritesManager: FavoritesManager,
     progressManager: ProgressManager,
     watchlistManager: WatchlistManager,
+    dislikedManager: DislikedManager,
 ) : BaseViewModel<HomeState, HomeEvent, HomeEffect>(
     initialState = HomeState(),
     favoritesManager = favoritesManager,
     progressManager = progressManager,
     watchlistManager = watchlistManager,
+    dislikedManager = dislikedManager,
 ) {
     private var currentLoadJob: Job? = null
     private val infinite = createInfiniteRows(repository, RowScope.HOME)

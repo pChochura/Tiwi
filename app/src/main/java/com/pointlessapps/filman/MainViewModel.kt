@@ -5,9 +5,11 @@ import android.content.Intent
 import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.StreamApiLinkSource
 import com.pointlessapps.filman.data.device.RemoteDeviceManager
 import com.pointlessapps.filman.data.device.RemotePlayCommand
+import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SearchHistoryManager
 import com.pointlessapps.filman.data.local.SessionManager
@@ -19,6 +21,7 @@ import com.pointlessapps.filman.data.model.ContentRule
 import com.pointlessapps.filman.data.model.ContentRulesPreferences
 import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.MediaRef
+import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
 import com.pointlessapps.filman.data.sync.SyncManager
 import com.pointlessapps.filman.player.lektor.controller.LektorControllerDelegate
@@ -26,6 +29,7 @@ import com.pointlessapps.filman.player.lektor.engine.LektorModelManager
 import com.pointlessapps.filman.player.lektor.engine.LektorVoiceTester
 import com.pointlessapps.filman.player.lektor.engine.SystemVoiceCatalog
 import com.pointlessapps.filman.player.lektor.engine.SystemVoiceList
+import com.pointlessapps.filman.ui.core.AppToaster
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,6 +55,7 @@ internal class MainViewModel(
     val systemVoiceCatalog: SystemVoiceCatalog? = null,
     val voiceTester: LektorVoiceTester? = null,
     private val appUpdateHelper: AppUpdateHelper? = null,
+    private val dislikedManager: DislikedManager? = null,
 ) : ViewModel() {
     val backStack = mutableStateListOf<Route>()
 
@@ -58,6 +63,21 @@ internal class MainViewModel(
         appUpdateHelper?.isUpdateAvailable ?: MutableStateFlow(false)
     val shouldShowUpdatePopup: StateFlow<Boolean> =
         appUpdateHelper?.shouldShowPopup ?: MutableStateFlow(false)
+
+    /** Titles hidden with "Don't recommend", listed in settings so they can be restored. */
+    val hiddenTitles: StateFlow<List<MovieItem>> =
+        dislikedManager?.let { manager ->
+            manager.state.map { it.items }.stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = manager.getDisliked(),
+            )
+        } ?: MutableStateFlow(emptyList())
+
+    fun onRecommendAgain(url: String) {
+        dislikedManager?.removeDisliked(url)
+        AppToaster.show(R.string.toast_recommend_again)
+    }
 
     private val _showSettingsOverlay = MutableStateFlow(false)
     val showSettingsOverlay = _showSettingsOverlay.asStateFlow()

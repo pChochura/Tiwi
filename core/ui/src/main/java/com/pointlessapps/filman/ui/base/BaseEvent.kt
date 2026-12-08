@@ -38,6 +38,7 @@ sealed interface BaseEvent : TiwiEvent {
                 ContextMenuOption.WATCHLIST,
                 ContextMenuOption.MARK_AS_WATCHED,
                 ContextMenuOption.MARK_AS_NOT_WATCHED,
+                ContextMenuOption.DONT_RECOMMEND,
             ),
     ) : BaseEvent
 
@@ -56,6 +57,15 @@ sealed interface BaseEvent : TiwiEvent {
     ) : BaseEvent
 
     data class MarkAsNotWatched(
+        val url: String,
+    ) : BaseEvent
+
+    /** Hides the title (its whole series for an episode) from recommendation rows. */
+    data class DontRecommend(
+        val movie: MovieItem,
+    ) : BaseEvent
+
+    data class RecommendAgain(
         val url: String,
     ) : BaseEvent
 

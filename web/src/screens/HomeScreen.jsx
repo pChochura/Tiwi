@@ -26,10 +26,11 @@ import {
 } from '../focus/focusRestoration.js';
 import {
   ContextOption,
-  DEFAULT_CONTEXT_OPTIONS,
+  RECOMMENDATION_CONTEXT_OPTIONS,
   buildMediaContextMenu,
 } from '../components/contextMenuBuilder.js';
 import { useDeviceCasting } from '../hooks/useDeviceCasting.js';
+import { useDislikedKeys, withoutDislikedItems, withoutDislikedSections } from '../data/local/dislikedStore.js';
 import { prefetchStreamsForMediaUrl } from '../data/api/videoUrlResolver.js';
 import TiwiFullscreenLoader from '../components/TiwiFullscreenLoader.jsx';
 import { CatalogSkeleton } from '../components/TiwiSkeletonLoader.jsx';
@@ -54,10 +55,21 @@ function appendUniqueMovies(existing, incoming) {
 export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, onToast }) {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState(null);
-  const [featuredItems, setFeaturedItems] = useState([]);
-  const [sections, setSections] = useState([]);
+  const [rawFeaturedItems, setFeaturedItems] = useState([]);
+  const [rawSections, setSections] = useState([]);
   const [loadingMoreKey, setLoadingMoreKey] = useState(null);
   const [initialShown, setInitialShown] = useState([]);
+
+  // Titles hidden with "Don't recommend" never show up in the recommendation rows
+  const dislikedKeys = useDislikedKeys();
+  const featuredItems = useMemo(
+    () => withoutDislikedItems(rawFeaturedItems, dislikedKeys),
+    [rawFeaturedItems, dislikedKeys],
+  );
+  const sections = useMemo(
+    () => withoutDislikedSections(rawSections, dislikedKeys),
+    [rawSections, dislikedKeys],
+  );
 
   const favorites = useFavorites();
   const watchlist = useWatchlist();
@@ -307,7 +319,7 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
     if (focusKey) pushFocusKey(focusKey);
     onOpenOverlay?.(
       buildMediaContextMenu(
-        buildContextMenuProps(movie, DEFAULT_CONTEXT_OPTIONS, { progressMap })
+        buildContextMenuProps(movie, RECOMMENDATION_CONTEXT_OPTIONS, { progressMap })
       ),
     );
   };

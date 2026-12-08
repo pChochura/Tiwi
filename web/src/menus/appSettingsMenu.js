@@ -12,6 +12,8 @@ import {
 } from '../data/models/contentClassification.js';
 import { logoutAccount, triggerSync } from '../data/sync/syncManager.js';
 import { buildLektorSettingsMenu } from './lektorSettingsMenu.js';
+import { dislikedStore, undoDislike } from '../data/local/dislikedStore.js';
+import { showAppToast } from '../data/local/toaster.js';
 
 const INITIAL_DELAY_SECONDS = [0, 2, 5, 10, 15, 20, 30];
 const SECONDARY_DELAY_SECONDS = [0, 2, 5, 10, 15, 20, 30, 45, 60];
@@ -512,6 +514,31 @@ function buildLanguageMenu(settings) {
   };
 }
 
+export function buildHiddenTitlesMenu() {
+  const { items } = dislikedStore.get();
+  return {
+    id: 'hidden_titles',
+    type: 'nested',
+    icon: 'block',
+    label: t('overlay_menu_hidden_titles'),
+    value: items.length > 0 ? String(items.length) : null,
+    items:
+      items.length === 0
+        ? [{ id: 'hidden_titles_empty', type: 'header', label: t('overlay_menu_hidden_titles_empty') }]
+        : items.map((item) => ({
+            id: `hidden_${item.url}`,
+            type: 'button',
+            icon: 'replay',
+            label: item.titlePl || item.url,
+            value: t('overlay_menu_hidden_titles_restore'),
+            onClick: () => {
+              undoDislike(item.url, item.isTvShow);
+              showAppToast(t('toast_recommend_again'));
+            },
+          })),
+  };
+}
+
 export function buildAppSettingsMenu({
   settings,
   session,
@@ -580,6 +607,7 @@ export function buildAppSettingsMenu({
     {
       id: 'watch_history',
       type: 'button',
+      icon: 'calendar',
       label: t('overlay_menu_watch_history'),
       onClick: () => {
         onClose?.();
@@ -589,12 +617,14 @@ export function buildAppSettingsMenu({
     {
       id: 'favorites',
       type: 'button',
+      icon: 'favorite',
       label: t('overlay_menu_favorites'),
       onClick: () => {
         onClose?.();
         onNavigate?.({ name: 'favorites' });
       },
     },
+    buildHiddenTitlesMenu(),
     {
       id: 'other_header',
       type: 'header',
@@ -604,6 +634,7 @@ export function buildAppSettingsMenu({
     {
       id: 'advanced_settings',
       type: 'nested',
+      icon: 'settings',
       label: t('overlay_menu_advanced'),
       items: advancedItems,
     },
@@ -613,6 +644,7 @@ export function buildAppSettingsMenu({
     items.push({
       id: 'sync_now',
       type: 'button',
+      icon: 'swap',
       label: syncLabel,
       onClick: () => triggerSync(),
     });
@@ -660,6 +692,7 @@ export function buildAppSettingsMenu({
     items.push({
       id: 'login',
       type: 'button',
+      icon: 'login',
       label: t('overlay_menu_login'),
       onClick: () => {
         onClose?.();
@@ -681,7 +714,7 @@ export function buildAppSettingsMenu({
   items.push({
     id: 'footer_version',
     type: 'footer',
-    label: t('overlay_menu_app_version', '2.89 (web)'),
+    label: t('overlay_menu_app_version', '2.90 (web)'),
   });
 
   return {

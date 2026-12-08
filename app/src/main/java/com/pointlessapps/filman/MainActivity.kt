@@ -28,6 +28,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import com.pointlessapps.filman.data.api.StreamApiLinkSource
 import com.pointlessapps.filman.ui.components.TiwiToast
+import com.pointlessapps.filman.ui.core.AppToaster
+import com.pointlessapps.filman.ui.core.TextValue
 import com.pointlessapps.filman.ui.theme.TiwiTheme
 import com.pointlessapps.filman.ui.theme.spacing
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,15 +68,19 @@ class MainActivity : ComponentActivity() {
                 Locale.setDefault(effectiveLocale)
             }
 
-            var toastMessage by remember { mutableStateOf<String?>(null) }
+            var toastMessage by remember { mutableStateOf<TextValue?>(null) }
 
             LaunchedEffect(Unit) {
                 viewModel.remotePlayEvent.collect { title ->
-                    toastMessage = getString(
+                    toastMessage = TextValue.StringResource(
                         com.pointlessapps.filman.core.ui.R.string.remote_playback_toast,
                         title,
                     )
                 }
+            }
+
+            LaunchedEffect(Unit) {
+                AppToaster.messages.collect { toastMessage = it }
             }
 
             val context = LocalContext.current
@@ -109,7 +115,7 @@ class MainActivity : ComponentActivity() {
                             )
                             toastMessage?.let { message ->
                                 TiwiToast(
-                                    message = message,
+                                    message = message.asString(),
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .padding(bottom = MaterialTheme.spacing.large),

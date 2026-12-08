@@ -5,6 +5,7 @@ import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SessionManager
 import com.pointlessapps.filman.data.local.SettingsManager
+import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.WatchlistManager
 import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.MediaRef
@@ -43,6 +44,7 @@ class SyncManager(
     private val watchlistManager: WatchlistManager,
     favoritesManager: FavoritesManager,
     private val settingsManager: SettingsManager,
+    private val dislikedManager: DislikedManager,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val syncMutex = Mutex()
@@ -64,6 +66,7 @@ class SyncManager(
                 watchlistManager.deletedUrlsFlow,
                 this@SyncManager.favoritesManager.favoritesFlow,
                 this@SyncManager.favoritesManager.deletedUrlsFlow,
+                dislikedManager.state,
             ) { _ -> System.currentTimeMillis() }
                 .drop(1)
                 .collect {
@@ -199,6 +202,8 @@ class SyncManager(
             // 5. Merge pulled preferences
             if (pullResponse.preferences.isNotEmpty()) {
                 settingsManager.applyPreferencesSnapshot(pullResponse.preferences)
+                pullResponse.preferences[DislikedManager.SYNC_PREFERENCE_KEY]
+                    ?.let(dislikedManager::applySyncedSnapshot)
             }
 
             // 6. Push local changes to server
@@ -287,7 +292,11 @@ class SyncManager(
             }
             val localFavoritesEntries = activeFavoritesEntries + tombstoneFavoritesEntries
 
-            val localPreferences = settingsManager.getPreferencesSnapshot()
+            val localPreferences = settingsManager.getPreferencesSnapshot() +
+                listOfNotNull(
+                    dislikedManager.snapshotForSync()
+                        ?.let { DislikedManager.SYNC_PREFERENCE_KEY to it },
+                )
 
             val pushPayload = SyncPushRequest(
                 clientTimestamp = System.currentTimeMillis(),

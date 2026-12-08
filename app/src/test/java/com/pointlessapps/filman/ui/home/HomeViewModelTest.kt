@@ -2,6 +2,8 @@ package com.pointlessapps.filman.ui.home
 
 import app.cash.turbine.test
 import com.pointlessapps.filman.data.api.TiwiRepository
+import com.pointlessapps.filman.data.local.DislikedManager
+import com.pointlessapps.filman.data.local.DislikedState
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.NewEpisodesManager
 import com.pointlessapps.filman.data.local.ProgressManager
@@ -35,6 +37,9 @@ class HomeViewModelTest {
     private val favoritesManager: FavoritesManager = mockk()
     private val progressManager: ProgressManager = mockk()
     private val watchlistManager: WatchlistManager = mockk()
+    private val dislikedManager: DislikedManager = mockk(relaxed = true) {
+        every { state } returns MutableStateFlow(DislikedState())
+    }
 
     private lateinit var favoritesFlow: MutableStateFlow<List<MovieItem>>
     private lateinit var progressFlow: MutableStateFlow<List<ProgressItem>>
@@ -67,6 +72,7 @@ class HomeViewModelTest {
             favoritesManager = favoritesManager,
             progressManager = progressManager,
             watchlistManager = watchlistManager,
+            dislikedManager = dislikedManager,
         )
     }
 

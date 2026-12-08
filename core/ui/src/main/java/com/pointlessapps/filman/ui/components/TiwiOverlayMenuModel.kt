@@ -1,5 +1,6 @@
 package com.pointlessapps.filman.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -63,33 +64,38 @@ sealed class TiwiOverlayMenuItem {
         override val label: TextValue,
         val value: TextValue? = null,
         val isLoading: Boolean = false,
+        @DrawableRes val icon: Int? = null,
         val onClick: TiwiOverlayClickScope.() -> Unit,
     ) : TiwiOverlayMenuItem() {
         constructor(
             label: TextValue,
             value: TextValue? = null,
             isLoading: Boolean = false,
+            @DrawableRes icon: Int? = null,
             onClick: TiwiOverlayClickScope.() -> Unit,
-        ) : this(defaultItemId("btn", label, value), label, value, isLoading, onClick)
+        ) : this(defaultItemId("btn", label, value), label, value, isLoading, icon, onClick)
 
         constructor(
             id: String,
             label: TextValue,
             value: String,
             isLoading: Boolean = false,
+            @DrawableRes icon: Int? = null,
             onClick: TiwiOverlayClickScope.() -> Unit,
-        ) : this(id, label, TextValue.DynamicString(value), isLoading, onClick)
+        ) : this(id, label, TextValue.DynamicString(value), isLoading, icon, onClick)
 
         constructor(
             label: TextValue,
             value: String,
             isLoading: Boolean = false,
+            @DrawableRes icon: Int? = null,
             onClick: TiwiOverlayClickScope.() -> Unit,
         ) : this(
             defaultItemId("btn", label, TextValue.DynamicString(value)),
             label,
             TextValue.DynamicString(value),
             isLoading,
+            icon,
             onClick,
         )
     }
@@ -134,29 +140,34 @@ sealed class TiwiOverlayMenuItem {
         override val id: String,
         override val label: TextValue,
         val value: TextValue? = null,
+        @DrawableRes val icon: Int? = null,
         val items: List<TiwiOverlayMenuItem>,
     ) : TiwiOverlayMenuItem() {
         constructor(
             label: TextValue,
             value: TextValue? = null,
+            @DrawableRes icon: Int? = null,
             items: List<TiwiOverlayMenuItem>,
-        ) : this(defaultItemId("menu", label, value), label, value, items)
+        ) : this(defaultItemId("menu", label, value), label, value, icon, items)
 
         constructor(
             id: String,
             label: TextValue,
             value: String,
+            @DrawableRes icon: Int? = null,
             items: List<TiwiOverlayMenuItem>,
-        ) : this(id, label, TextValue.DynamicString(value), items)
+        ) : this(id, label, TextValue.DynamicString(value), icon, items)
 
         constructor(
             label: TextValue,
             value: String,
+            @DrawableRes icon: Int? = null,
             items: List<TiwiOverlayMenuItem>,
         ) : this(
             defaultItemId("menu", label, TextValue.DynamicString(value)),
             label,
             TextValue.DynamicString(value),
+            icon,
             items,
         )
     }
@@ -224,11 +235,22 @@ sealed class TiwiOverlayMenuItem {
     }
 }
 
+/** One icon button of the compact quick-action row shown before the full overlay menu. */
+@Immutable
+data class QuickAction(
+    val id: String,
+    @DrawableRes val icon: Int,
+    val label: TextValue,
+    val onClick: () -> Unit,
+)
+
 @Immutable
 data class OverlayMenuData(
     val title: TextValue,
     val items: List<TiwiOverlayMenuItem>,
     val initialMenuId: String? = null,
+    /** When not empty, the menu opens as a compact icon row with a "More" button for [items]. */
+    val quickActions: List<QuickAction> = emptyList(),
 )
 
 typealias FilmanOverlayMenuItem = TiwiOverlayMenuItem

@@ -1,4 +1,6 @@
 import { t } from '../i18n/index.js';
+import { dislikeTitle } from '../data/local/dislikedStore.js';
+import { showAppToast } from '../data/local/toaster.js';
 import { isFavorite, toggleFavorite } from '../data/local/favoritesStore.js';
 import { isInWatchlist, toggleWatchlist } from '../data/local/watchlistStore.js';
 import {
@@ -17,6 +19,7 @@ export const ContextOption = {
   MARK_PREVIOUS_AS_WATCHED: 'MARK_PREVIOUS_AS_WATCHED',
   FAVORITES: 'FAVORITES',
   WATCHLIST: 'WATCHLIST',
+  DONT_RECOMMEND: 'DONT_RECOMMEND',
 };
 
 export const DEFAULT_CONTEXT_OPTIONS = [
@@ -25,6 +28,12 @@ export const DEFAULT_CONTEXT_OPTIONS = [
   ContextOption.WATCHLIST,
   ContextOption.MARK_AS_WATCHED,
   ContextOption.MARK_AS_NOT_WATCHED,
+];
+
+/** Options of screens that show recommendation rows, where a title can be hidden for good. */
+export const RECOMMENDATION_CONTEXT_OPTIONS = [
+  ...DEFAULT_CONTEXT_OPTIONS,
+  ContextOption.DONT_RECOMMEND,
 ];
 
 export function buildMediaContextMenu({
@@ -46,143 +55,211 @@ export function buildMediaContextMenu({
   const fav = isFavorite(movie.url);
   const inWatchlist = isInWatchlist(movie.url);
 
-  const items = [];
+  // Actions that can also be a shortcut in the quick action row (`quickOrder`) and always close the menu
+  const actions = [];
 
   if (options.includes(ContextOption.REMOVE_FROM_CONTINUE_WATCHING)) {
-    items.push({
+    actions.push({
       id: 'ctx_remove_continue',
-      type: 'button',
+      icon: 'visibility_off',
       label: t('common_remove_from_continue_watching'),
-      onClick: () => {
+      quickOrder: 3,
+      run: () => {
         removeProgress(movie.url);
+        showAppToast(t('toast_removed_from_continue_watching'));
         onAfterMutate?.('remove_continue', movie);
-        onClose?.();
       },
-    });
-  }
-
-  if (
-    options.includes(ContextOption.PLAY_ON_TV) &&
-    isLoggedIn &&
-    (isLoadingDevices || (connectedDevices && connectedDevices.length > 0))
-  ) {
-    const deviceItems = [];
-    if (isLoadingDevices) {
-      deviceItems.push({
-        id: 'ctx_dev_loading',
-        type: 'button',
-        label: t('player_devices_loading'),
-        disabled: true,
-      });
-    } else if (!connectedDevices || connectedDevices.length === 0) {
-      deviceItems.push({
-        id: 'ctx_dev_empty',
-        type: 'button',
-        label: t('player_devices_empty'),
-        disabled: true,
-      });
-    } else {
-      for (const dev of connectedDevices) {
-        deviceItems.push({
-          id: `ctx_dev_${dev.deviceId}`,
-          type: 'button',
-          label: dev.deviceName || 'Android TV',
-          value: t('player_devices_active_now'),
-          onClick: () => {
-            onClose?.();
-            onCastToDevice?.(dev, movie);
-          },
-        });
-      }
-    }
-
-    items.push({
-      id: 'ctx_cast_device',
-      type: 'nested',
-      label: t('player_menu_play_on_tv'),
-      value: connectedDevices?.length ? `${connectedDevices.length}` : null,
-      items: deviceItems,
     });
   }
 
   if (options.includes(ContextOption.OPEN_DETAILS)) {
-    items.push({
+    actions.push({
       id: 'ctx_open_details',
-      type: 'button',
+      icon: 'info',
       label: t('common_open_details'),
-      onClick: () => {
-        onClose?.();
-        onOpenDetails?.(movie);
-      },
+      quickOrder: 5,
+      closeFirst: true,
+      run: () => onOpenDetails?.(movie),
     });
   }
 
   if (options.includes(ContextOption.MARK_AS_NOT_WATCHED) && isWatched) {
-    items.push({
+    actions.push({
       id: 'ctx_mark_not_watched',
-      type: 'button',
+      icon: 'replay',
       label: t('common_mark_as_not_watched'),
-      onClick: () => {
+      quickOrder: 2,
+      run: () => {
         markAsNotWatched(movie.url);
+        showAppToast(t('toast_progress_reset'));
         onAfterMutate?.('mark_not_watched', movie);
-        onClose?.();
       },
     });
   }
 
   if (options.includes(ContextOption.MARK_AS_WATCHED) && !isWatched) {
-    items.push({
+    actions.push({
       id: 'ctx_mark_watched',
-      type: 'button',
+      icon: 'check',
       label: t('common_mark_as_watched'),
-      onClick: () => {
+      quickOrder: 2,
+      run: () => {
         markAsWatched(movie);
+        showAppToast(t('toast_marked_as_watched'));
         onAfterMutate?.('mark_watched', movie);
-        onClose?.();
       },
     });
   }
 
   if (options.includes(ContextOption.MARK_PREVIOUS_AS_WATCHED) && !isWatched) {
-    items.push({
+    actions.push({
       id: 'ctx_mark_prev_watched',
-      type: 'button',
+      icon: 'check',
       label: t('common_mark_previous_as_watched'),
-      onClick: () => {
-        onMarkPreviousAsWatched?.(movie);
-        onClose?.();
-      },
+      closeFirst: true,
+      run: () => onMarkPreviousAsWatched?.(movie),
     });
   }
 
   if (options.includes(ContextOption.FAVORITES)) {
-    items.push({
+    actions.push({
       id: 'ctx_favorites',
-      type: 'button',
+      icon: fav ? 'favorite' : 'favorite_border',
       label: fav ? t('common_remove_from_favorites') : t('common_add_to_favorites'),
-      onClick: () => {
+      quickOrder: 0,
+      run: () => {
         toggleFavorite(movie);
+        showAppToast(t(fav ? 'toast_removed_from_favorites' : 'toast_added_to_favorites'));
         onAfterMutate?.('toggle_favorite', movie);
-        onClose?.();
       },
     });
   }
 
   if (options.includes(ContextOption.WATCHLIST)) {
-    items.push({
+    actions.push({
       id: 'ctx_watchlist',
-      type: 'button',
+      icon: inWatchlist ? 'bookmark' : 'bookmark_border',
       label: inWatchlist ? t('common_remove_from_watchlist') : t('common_add_to_watchlist'),
-      onClick: () => {
+      quickOrder: 1,
+      run: () => {
         toggleWatchlist(movie);
+        showAppToast(t(inWatchlist ? 'toast_removed_from_watchlist' : 'toast_added_to_watchlist'));
         onAfterMutate?.('toggle_watchlist', movie);
-        onClose?.();
       },
     });
   }
 
+  if (options.includes(ContextOption.DONT_RECOMMEND)) {
+    actions.push({
+      id: 'ctx_dont_recommend',
+      icon: 'block',
+      label: t('common_dont_recommend'),
+      quickOrder: 4,
+      run: () => {
+        if (dislikeTitle(movie)) showAppToast(t('toast_dont_recommend'));
+        onAfterMutate?.('dont_recommend', movie);
+      },
+    });
+  }
+
+  const runAction = (action) => {
+    if (action.closeFirst) {
+      onClose?.();
+      action.run();
+    } else {
+      action.run();
+      onClose?.();
+    }
+  };
+
+  const items = [];
+  const castItem = buildCastItem({
+    movie,
+    options,
+    connectedDevices,
+    isLoadingDevices,
+    isLoggedIn,
+    onCastToDevice,
+    onClose,
+  });
+  if (castItem) items.push(castItem);
+
+  // Same order as before: continue watching first, details, then the rest of the list
+  for (const action of actions) {
+    items.push({
+      id: action.id,
+      type: 'button',
+      icon: action.icon,
+      label: action.label,
+      onClick: () => runAction(action),
+    });
+  }
+
+  const quickActions = actions
+    .filter((a) => a.quickOrder != null)
+    .sort((a, b) => a.quickOrder - b.quickOrder)
+    .map((a) => ({ id: a.id, icon: a.icon, label: a.label, onClick: () => runAction(a) }));
+
   return {
     title: movie.titlePl || '',
     items,
+    // A single icon is no shortcut: open the regular menu instead
+    quickActions: quickActions.length >= 2 ? quickActions : [],
+  };
+}
+
+function buildCastItem({
+  movie,
+  options,
+  connectedDevices,
+  isLoadingDevices,
+  isLoggedIn,
+  onCastToDevice,
+  onClose,
+}) {
+  if (
+    !options.includes(ContextOption.PLAY_ON_TV) ||
+    !isLoggedIn ||
+    !(isLoadingDevices || (connectedDevices && connectedDevices.length > 0))
+  ) {
+    return null;
+  }
+
+  const deviceItems = [];
+  if (isLoadingDevices) {
+    deviceItems.push({
+      id: 'ctx_dev_loading',
+      type: 'button',
+      label: t('player_devices_loading'),
+      disabled: true,
+    });
+  } else if (!connectedDevices || connectedDevices.length === 0) {
+    deviceItems.push({
+      id: 'ctx_dev_empty',
+      type: 'button',
+      label: t('player_devices_empty'),
+      disabled: true,
+    });
+  } else {
+    for (const dev of connectedDevices) {
+      deviceItems.push({
+        id: `ctx_dev_${dev.deviceId}`,
+        type: 'button',
+        label: dev.deviceName || 'Android TV',
+        value: t('player_devices_active_now'),
+        onClick: () => {
+          onClose?.();
+          onCastToDevice?.(dev, movie);
+        },
+      });
+    }
+  }
+
+  return {
+    id: 'ctx_cast_device',
+    type: 'nested',
+    label: t('player_menu_play_on_tv'),
+    value: connectedDevices?.length ? `${connectedDevices.length}` : null,
+    items: deviceItems,
   };
 }

@@ -6,6 +6,7 @@ import {
 } from './data/api/tmdbClient.js';
 import { isStreamApiConfigured, wakeUpStreamApi } from './data/api/streamApiClient.js';
 import { useSettings } from './data/local/settingsStore.js';
+import { useDisliked } from './data/local/dislikedStore.js';
 import { useSession } from './data/local/sessionStore.js';
 import { checkForNewEpisodes } from './data/local/newEpisodesStore.js';
 import { parseMediaRef } from './data/models/mediaRef.js';
@@ -17,6 +18,7 @@ import { installTvFocusManager } from './focus/tvFocusManager.js';
 import TiwiNavigationBar from './components/TiwiNavigationBar.jsx';
 import TiwiOverlayMenu from './components/TiwiOverlayMenu.jsx';
 import TiwiToast from './components/TiwiToast.jsx';
+import { subscribeAppToast } from './data/local/toaster.js';
 import { handleOverlayPopstate, resetOverlayHistory } from './components/overlayHistoryManager.js';
 import HomeScreen from './screens/HomeScreen.jsx';
 import { ForKidsScreen, MoviesScreen, TvShowsScreen } from './screens/CatalogScreen.jsx';
@@ -123,6 +125,8 @@ export default function App() {
   const [envBannerDismissed, setEnvBannerDismissed] = useState(false);
 
   const settings = useSettings();
+  // Rebuilds the open settings menu when titles are hidden or restored
+  const disliked = useDisliked();
   const session = useSession();
   const syncStatus = useSyncStatus();
 
@@ -143,6 +147,8 @@ export default function App() {
     if (!msg) return;
     setToastMessage(String(msg));
   }, []);
+
+  useEffect(() => subscribeAppToast(showToast), [showToast]);
 
   const refreshSystemVoices = useCallback(() => {
     setSystemVoices(getPolishSystemVoices());
@@ -344,6 +350,7 @@ export default function App() {
   }, [
     overlayState,
     settings,
+    disliked,
     session,
     syncStatus,
     systemVoices,

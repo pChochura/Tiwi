@@ -4,6 +4,7 @@ import { t } from '../i18n/index.js';
 import TiwiButton from './TiwiButton.jsx';
 import TiwiIconButton from './TiwiIconButton.jsx';
 import { IconBack, IconCheck, IconClose, IconDelete, IconMoreVert, IconSwap } from './Icons.jsx';
+import { renderMenuIcon } from './menuIcons.jsx';
 import {
   isHandlingPopstate,
   popAllOverlayHistoryByUI,
@@ -56,6 +57,15 @@ export default function TiwiOverlayMenu({ menuData, onClose, onResetInactivity }
   const prevTitleRef = useRef(null);
   const historyPushedCountRef = useRef(0);
   const popBackRef = useRef(null);
+  const quickRef = useRef(null);
+
+  // With quick actions the menu opens as a compact icon row; "More" reveals the full list
+  const quickActions = menuData?.quickActions || [];
+  const [isQuickDismissed, setIsQuickDismissed] = useState(false);
+  useEffect(() => {
+    setIsQuickDismissed(false);
+  }, [menuData ? menuData.title || true : null]);
+  const showQuick = quickActions.length > 0 && !isQuickDismissed;
 
   // Re-render if fullscreen mode changes so portal target syncs
   const [, setFullscreenTick] = useState(0);
@@ -188,11 +198,12 @@ export default function TiwiOverlayMenu({ menuData, onClose, onResetInactivity }
   useEffect(() => {
     if (!currentLevel) return undefined;
     const timer = setTimeout(() => {
-      const first = listRef.current?.querySelector('[data-focusable="true"]');
+      const container = showQuick ? quickRef.current : listRef.current;
+      const first = container?.querySelector('[data-focusable="true"]');
       first?.focus();
     }, 60);
     return () => clearTimeout(timer);
-  }, [stack.length, currentLevel?.id, currentLevel?.title]);
+  }, [stack.length, currentLevel?.id, currentLevel?.title, showQuick]);
 
   // Handle Escape / Backspace inside drawer
   useEffect(() => {
@@ -217,7 +228,51 @@ export default function TiwiOverlayMenu({ menuData, onClose, onResetInactivity }
 
   if (!menuData || !currentLevel) return null;
 
-  const modal = (
+  const quickModal = showQuick ? (
+    <div
+      className="overlay-backdrop overlay-backdrop--center"
+      onClick={(e) => {
+        onResetInactivity?.();
+        if (e.target === e.currentTarget) handleClose();
+      }}
+      onPointerMove={() => onResetInactivity?.()}
+    >
+      <div className="overlay-quick" role="dialog" aria-modal="true" aria-label={currentLevel.title}>
+        <h2 className="overlay-quick__title type-title-medium">{currentLevel.title}</h2>
+        <div ref={quickRef} className="overlay-quick__row">
+          {quickActions.map((action) => (
+            <button
+              key={action.id}
+              type="button"
+              data-focusable="true"
+              data-focus-zone="overlay"
+              className="overlay-quick__action selectable-pulse"
+              aria-label={action.label}
+              title={action.label}
+              onClick={() => action.onClick?.()}
+            >
+              <span className="overlay-quick__icon">{renderMenuIcon(action.icon, 24)}</span>
+              <span className="overlay-quick__label type-label-small">{action.label}</span>
+            </button>
+          ))}
+          <button
+            type="button"
+            data-focusable="true"
+            data-focus-zone="overlay"
+            className="overlay-quick__action selectable-pulse"
+            aria-label={t('common_more_options')}
+            title={t('common_more_options')}
+            onClick={() => setIsQuickDismissed(true)}
+          >
+            <span className="overlay-quick__icon">{renderMenuIcon('more', 24)}</span>
+            <span className="overlay-quick__label type-label-small">{t('common_more_options')}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  const modal = quickModal || (
     <div
       className="overlay-backdrop"
       onClick={(e) => {
@@ -301,6 +356,9 @@ export default function TiwiOverlayMenu({ menuData, onClose, onResetInactivity }
                   className={`overlay-item selectable-pulse ${item.disabled ? 'is-disabled' : ''}`}
                   onClick={() => !item.disabled && item.onClick?.(scope)}
                 >
+                  {item.icon && (
+                    <span className="overlay-item__icon">{renderMenuIcon(item.icon)}</span>
+                  )}
                   <div className="overlay-item__text">
                     <div className="overlay-item__label type-body-large">{item.label}</div>
                     {item.value && (
@@ -345,6 +403,9 @@ export default function TiwiOverlayMenu({ menuData, onClose, onResetInactivity }
                   className="overlay-item selectable-pulse"
                   onClick={() => pushSubmenu(item.id, item.label, item.items)}
                 >
+                  {item.icon && (
+                    <span className="overlay-item__icon">{renderMenuIcon(item.icon)}</span>
+                  )}
                   <div className="overlay-item__text">
                     <div className="overlay-item__label type-body-large">{item.label}</div>
                   </div>

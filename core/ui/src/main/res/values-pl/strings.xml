@@ -451,4 +451,18 @@
     <string name="player_lektor_fine_tune">Szczegółowe ustawienia lektora</string>
     <string name="player_menu_more">Więcej</string>
     <string name="player_subtitles_sync_menu">Napisy się rozjeżdżają?</string>
+
+    <string name="common_dont_recommend">Nie polecaj</string>
+    <string name="toast_added_to_favorites">Dodano do ulubionych</string>
+    <string name="toast_removed_from_favorites">Usunięto z ulubionych</string>
+    <string name="toast_added_to_watchlist">Zapisano na później</string>
+    <string name="toast_removed_from_watchlist">Usunięto z listy Do obejrzenia</string>
+    <string name="toast_marked_as_watched">Oznaczono jako obejrzane</string>
+    <string name="toast_progress_reset">Zresetowano postęp</string>
+    <string name="toast_removed_from_continue_watching">Ukryto z listy Oglądaj dalej</string>
+    <string name="toast_dont_recommend">Nie będziemy już polecać tego tytułu</string>
+    <string name="toast_recommend_again">Ten tytuł może być znów polecany</string>
+    <string name="overlay_menu_hidden_titles">Ukryte tytuły</string>
+    <string name="overlay_menu_hidden_titles_empty">Brak ukrytych tytułów</string>
+    <string name="overlay_menu_hidden_titles_restore">Polecaj ponownie</string>
 </resources>

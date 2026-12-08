@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchFeedPage } from '../data/api/tmdbClient.js';
 import { createRowGenerator } from '../data/api/rowGenerator.js';
 import { buildRowContext } from '../data/api/rowContext.js';
@@ -7,6 +7,7 @@ import { getSessionSeed } from '../data/api/rowRandom.js';
 import { favoritesStore } from '../data/local/favoritesStore.js';
 import { watchlistStore } from '../data/local/watchlistStore.js';
 import { progressStore } from '../data/local/progressStore.js';
+import { useDislikedKeys, withoutDislikedSections } from '../data/local/dislikedStore.js';
 
 const INITIAL_ROWS = 2;
 const MAX_GENERATED_ROWS = 40;
@@ -20,6 +21,11 @@ const MAX_GENERATED_ROWS = 40;
  */
 export function useInfiniteRows({ scope, enabled, initialItems = [], resetToken = 0 }) {
   const [rows, setRows] = useState([]);
+  const dislikedKeys = useDislikedKeys();
+  const visibleRows = useMemo(
+    () => withoutDislikedSections(rows, dislikedKeys, { dropEmpty: true }),
+    [rows, dislikedKeys],
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [done, setDone] = useState(false);
   const [ready, setReady] = useState(false);
@@ -137,5 +143,5 @@ export function useInfiniteRows({ scope, enabled, initialItems = [], resetToken 
     }
   }, [rows]);
 
-  return { rows, isLoading, done, sentinelRef, loadMoreInRow };
+  return { rows: visibleRows, isLoading, done, sentinelRef, loadMoreInRow };
 }

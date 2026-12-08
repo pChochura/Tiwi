@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.ui.components
 
 import android.view.KeyEvent
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
@@ -10,6 +11,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -170,6 +172,7 @@ internal fun TiwiOverlayButtonItem(
                 TiwiOverlayItemLabel(item.label)
             }
         },
+        leadingContent = if (item.isLoading) null else item.icon?.let { TiwiOverlayItemIcon(it) },
         supportingContent = if (item.isLoading) null else item.value?.let { value ->
             {
                 Text(
@@ -225,6 +228,7 @@ internal fun TiwiOverlayNestedMenuItem(
         selected = false,
         onClick = onClick,
         headlineContent = { TiwiOverlayItemLabel(item.label) },
+        leadingContent = item.icon?.let { TiwiOverlayItemIcon(it) },
         trailingContent = {
             item.value?.let { value ->
                 Text(
@@ -373,5 +377,13 @@ internal fun TiwiOverlayItemLabel(label: TextValue) {
         text = label.asString(),
         style = MaterialTheme.typography.bodyLarge,
         fontWeight = FontWeight.Bold,
+    )
+}
+
+private fun TiwiOverlayItemIcon(@DrawableRes icon: Int): @Composable (BoxScope.() -> Unit) = {
+    Icon(
+        painter = painterResource(icon),
+        contentDescription = null,
+        modifier = Modifier.size(24.dp),
     )
 }

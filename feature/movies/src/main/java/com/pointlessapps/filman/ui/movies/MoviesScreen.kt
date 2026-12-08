@@ -169,6 +169,7 @@ fun MoviesScreen(
         TiwiOverlayMenu(
             title = data.title,
             items = data.items,
+            quickActions = data.quickActions,
             onDismissRequest = { viewModel.onEvent(BaseEvent.CloseContextMenu) },
         )
     }

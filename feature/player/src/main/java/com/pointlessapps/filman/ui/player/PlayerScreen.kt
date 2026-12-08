@@ -163,6 +163,7 @@ fun PlayerScreen(
             TiwiOverlayMenu(
                 title = data.title,
                 items = data.items,
+                quickActions = data.quickActions,
                 initialMenuId = data.initialMenuId,
                 onDismissRequest = { viewModel.onEvent(BaseEvent.CloseContextMenu) },
             )

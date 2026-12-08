@@ -183,7 +183,7 @@ test('continueWatchingMapper handles sampling filter, active vs jump back in, an
 
 test('videoSignatureExtractor & subtitleRanking prioritize moviehash and matching release group', () => {
   const sig = extractVideoSignature({
-    videoUrl: 'https://cdn.test/files/Inception.2010.1080p.WEB-DL.x264-FLUX.mp4',
+    videoUrl: '/api/proxy?url=' + encodeURIComponent('https://cdn.test/files/Inception.2010.1080p.WEB-DL.x264-FLUX.mp4'),
   });
   assert.equal(sig, 'Inception.2010.1080p.WEB-DL.x264-FLUX');
 

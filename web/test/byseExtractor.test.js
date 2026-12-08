@@ -7,6 +7,7 @@ import {
   extractVideoId,
 } from '../src/data/api/byseExtractor.js';
 import { resolveExtractedVideo } from '../src/data/api/streamApiClient.js';
+import { needsProxyByDefault, shouldRetryWithProxy } from '../src/data/api/videoUrlResolver.js';
 
 const fixture = {
   algorithm: 'AES-256-GCM',
@@ -69,6 +70,8 @@ test('extractBysePlayback solves the challenge and resolveExtractedVideo replace
   assert.equal(resolved.url, 'https://example.com/master.m3u8');
   assert.equal(resolved.headers.Origin, 'https://byse.test');
   assert.equal(resolved.directOnly, true);
+  assert.equal(needsProxyByDefault(resolved, 'https:'), false);
+  assert.equal(shouldRetryWithProxy(resolved, false), false);
 
   const fallback = await resolveExtractedVideo({
     url: 'https://api.test/m3u8-proxy?url=signed',
@@ -87,6 +90,8 @@ test('extractBysePlayback solves the challenge and resolveExtractedVideo replace
     url: 'https://api.test/m3u8-proxy?url=signed',
     byseEmbed: { url: 'https://byse.test/e/video' },
   }, async () => ({ url: 'https://byse.test/e/video' })), null);
+  assert.equal(needsProxyByDefault({ url: 'https://cdn.test/a', headers: { Referer: 'https://example.test' } }, 'https:'), true);
+  assert.equal(shouldRetryWithProxy({ url: 'https://cdn.test/a' }, false), true);
 });
 
 function jsonResponse(body) {

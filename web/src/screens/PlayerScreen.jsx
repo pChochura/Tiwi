@@ -7,9 +7,11 @@ import {
   findBestSource,
   isEmbedUrl,
   isPolishSource,
+  needsProxyByDefault,
   pickNextSource,
   prefetchStreamsForMediaUrl,
   resolveStreamsWithUpdates,
+  shouldRetryWithProxy,
 } from '../data/api/videoUrlResolver.js';
 import {
   downloadSubtitleCandidate,
@@ -87,6 +89,14 @@ function isHlsUrl(rawUrl) {
   if (!rawUrl) return false;
   const lower = String(rawUrl).toLowerCase();
   return lower.includes('.m3u8') || lower.includes('m3u8-proxy') || lower.includes('/hls/') || lower.includes('/hls2/');
+}
+
+function buildProxiedUrl(rawUrl, headers = {}) {
+  const base = `/api/proxy?url=${encodeURIComponent(rawUrl)}`;
+  if (headers && Object.keys(headers).length > 0) {
+    return `${base}&headers=${encodeURIComponent(JSON.stringify(headers))}`;
+  }
+  return base;
 }
 
 function getAspectClass(mode) {
@@ -239,6 +249,7 @@ function VideoPlayerCore({
   const [streamAttempt, setStreamAttempt] = useState(0);
 
   const [activeSource, setActiveSource] = useState(null);
+  const [useProxyForSource, setUseProxyForSource] = useState(false);
   const [fatalError, setFatalError] = useState(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
@@ -338,6 +349,7 @@ function VideoPlayerCore({
   const initialResumeMsRef = useRef(0);
   const hasResumedPlaybackRef = useRef(false);
   const failedUrlsRef = useRef(new Set());
+  const useProxyRef = useRef(false);
   const baseItemRef = useRef(null);
   const positionRef = useRef(0);
   const durationRef = useRef(0);
@@ -370,7 +382,7 @@ function VideoPlayerCore({
   const isMenuOpen = Boolean(menuOpenTarget);
   const isEmbed = Boolean(activeSource && isEmbedUrl(activeSource.url));
   const videoKey = settings.volumeNormalizationEnabled
-    ? `${activeSource?.url || ''}:${videoRevision}`
+    ? `${activeSource?.url || ''}:${useProxyForSource}:${videoRevision}`
     : `native:${videoRevision}`;
   isEmbedRef.current = isEmbed;
   playbackSpeedRef.current = playbackSpeed;
@@ -544,6 +556,8 @@ function VideoPlayerCore({
       }
     }
     hasResumedPlaybackRef.current = false;
+    const useProxy = needsProxyByDefault(src, window.location.protocol);
+    useProxyRef.current = useProxy;
     mediaErrorRecoveryUsedRef.current = false;
     setFatalError(null);
     setAudioTracks([]);
@@ -551,6 +565,7 @@ function VideoPlayerCore({
     setSelectedSubtitleUrl(null);
     userDisabledSubtitlesRef.current = false;
     setActiveSubtitleText('');
+    setUseProxyForSource(useProxy);
     setActiveSource(src);
     setIsBuffering(!isEmbedUrl(src.url));
   }, []);
@@ -611,8 +626,11 @@ function VideoPlayerCore({
               findBestSource(candidates, targetSettingsWithRule) ||
               findBestSource(candidates, tvShowSettingsRef.current);
             if (picked) {
+              const useProxy = needsProxyByDefault(picked, window.location.protocol);
+              useProxyRef.current = useProxy;
               mediaErrorRecoveryUsedRef.current = false;
               setFatalError(null);
+              setUseProxyForSource(useProxy);
               setIsBuffering(!isEmbedUrl(picked.url));
               return picked;
             }
@@ -644,7 +662,18 @@ function VideoPlayerCore({
     const current = activeSource;
     if (!current) return;
 
-    // Mark current failed and advance to next untried alternative source
+    // Step 1: retry same source via /api/proxy if not already proxied
+    if (shouldRetryWithProxy(current, useProxyRef.current)) {
+      if (videoRef.current && Number.isFinite(videoRef.current.currentTime)) {
+        resumeMsRef.current = Math.round(videoRef.current.currentTime * 1000);
+      }
+      useProxyRef.current = true;
+      setUseProxyForSource(true);
+      setIsBuffering(true);
+      return;
+    }
+
+    // Step 2: mark current failed and advance to next untried alternative source
     failedUrlsRef.current.add(current.url);
     const nextCandidate = pickNextSource(alternativeSources, current, failedUrlsRef.current);
     if (nextCandidate) {
@@ -674,7 +703,7 @@ function VideoPlayerCore({
     const video = videoRef.current;
     if (!video || !activeSource || isEmbed) return undefined;
     video.volume = duckVolumeRef.current;
-    const supported = canNormalizeSource(activeSource, Hls.isSupported());
+    const supported = canNormalizeSource(activeSource, useProxyForSource, Hls.isSupported(), window.location.origin);
     const controller = createLoudnessController(video, supported, (error) => {
       console.warn('[Player] Volume matching unavailable', error);
       onToastRef.current?.(t('player_volume_normalization_unavailable'));
@@ -707,7 +736,7 @@ function VideoPlayerCore({
     loudnessRef.current?.reset();
   }, [selectedAudioTrackId]);
 
-  // Attach HLS or native HTML5 video whenever activeSource changes
+  // Attach HLS or native HTML5 video whenever activeSource or proxy mode changes
   useEffect(() => {
     if (!activeSource || isEmbedUrl(activeSource.url)) {
       if (hlsRef.current) {
@@ -726,7 +755,9 @@ function VideoPlayerCore({
       hlsRef.current = null;
     }
 
-    const playbackUrl = activeSource.url;
+    const playbackUrl = useProxyForSource && !activeSource.directOnly
+      ? buildProxiedUrl(activeSource.url, activeSource.headers)
+      : activeSource.url;
 
     let cancelled = false;
     setIsBuffering(true);
@@ -902,7 +933,7 @@ function VideoPlayerCore({
       videoEl.removeAttribute('src');
       videoEl.load();
     };
-  }, [activeSource, videoKey, handleSourcePlaybackFailure]);
+  }, [activeSource, useProxyForSource, videoKey, handleSourcePlaybackFailure]);
 
   // Apply playbackSpeed live
   useEffect(() => {

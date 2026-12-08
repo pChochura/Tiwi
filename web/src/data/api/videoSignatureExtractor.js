@@ -78,7 +78,7 @@ function extractQueryParam(url, keyToFind) {
 }
 
 function unwrapProxyUrl(url) {
-  if (url.includes('/m3u8-proxy') || url.includes('/ts-proxy')) {
+  if (url.includes('/m3u8-proxy') || url.includes('/ts-proxy') || url.includes('/api/proxy')) {
     const nested = extractQueryParam(url, 'url');
     if (nested && nested.trim()) {
       return safeDecode(nested);

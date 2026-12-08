@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { loadServerConfig, sendJson } from './server/env.js';
 import { handleStreamRequest } from './server/streamHandler.js';
+import { handleProxyRequest } from './server/proxyHandler.js';
 import { handleSyncRequest } from './server/syncHandler.js';
 import { handleSubtitlesRequest } from './server/subtitlesHandler.js';
 import { handleTtsRequest } from './server/ttsHandler.js';
@@ -392,6 +393,9 @@ async function handleRequest(req, res) {
   // API routing
   if (pathname === '/api/stream' || pathname.startsWith('/api/stream/')) {
     return handleStreamRequest(req, res);
+  }
+  if (pathname === '/api/proxy' || pathname.startsWith('/api/proxy/')) {
+    return handleProxyRequest(req, res);
   }
   if (pathname === '/api/sync' || pathname.startsWith('/api/sync/')) {
     return handleSyncRequest(req, res);

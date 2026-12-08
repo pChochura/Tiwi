@@ -6,6 +6,7 @@ import {
   parseAudioFrame,
   parseWordBoundaryRangeMs,
 } from '../server/edgeTtsClient.js';
+import { rewriteHlsPlaylist } from '../server/proxyHandler.js';
 
 test('generateGecToken matches exact Edge GEC v2 test vectors from Android suite', () => {
   assert.equal(
@@ -70,3 +71,17 @@ test('parseWordBoundaryRangeMs extracts millisecond bounds from Edge metadata ti
   assert.deepEqual(range, { speechStartMs: 100, speechEndMs: 500 });
 });
 
+test('rewriteHlsPlaylist rewrites segment URLs and key URIs through /api/proxy', () => {
+  const m3u8 = [
+    '#EXTM3U',
+    '#EXT-X-KEY:METHOD=AES-128,URI="/keys/k1.key"',
+    '#EXTINF:6.0,',
+    'seg_001.ts?token=abc',
+  ].join('\n');
+
+  const headersParam = JSON.stringify({ Referer: 'https://example.com/' });
+  const out = rewriteHlsPlaylist(m3u8, 'https://cdn.example.com/hls/master.m3u8', headersParam);
+
+  assert.ok(out.includes('URI="/api/proxy?url=https%3A%2F%2Fcdn.example.com%2Fkeys%2Fk1.key&headers='));
+  assert.ok(out.includes('/api/proxy?url=https%3A%2F%2Fcdn.example.com%2Fhls%2Fseg_001.ts%3Ftoken%3Dabc&headers='));
+});

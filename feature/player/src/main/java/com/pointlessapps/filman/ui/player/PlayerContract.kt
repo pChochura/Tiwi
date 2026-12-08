@@ -8,6 +8,8 @@ import com.pointlessapps.filman.data.model.DetailedMedia
 import com.pointlessapps.filman.data.model.LektorDucking
 import com.pointlessapps.filman.data.model.LektorEdgeVoiceOptions
 import com.pointlessapps.filman.data.model.LektorTiming
+import com.pointlessapps.filman.data.model.SourceAudioKind
+import com.pointlessapps.filman.data.model.WatchModeResolver
 import com.pointlessapps.filman.data.model.SubtitleCandidate
 import com.pointlessapps.filman.data.model.SubtitleStylePreferences
 import com.pointlessapps.filman.player.lektor.engine.SystemVoiceList
@@ -163,12 +165,7 @@ sealed interface PlayerEvent : TiwiEvent {
     data object SourceUnhealthy : PlayerEvent
 }
 
-enum class WatchMode {
-    ORIGINAL,
-    SUBTITLES,
-    LEKTOR,
-    DUBBING,
-}
+typealias WatchMode = com.pointlessapps.filman.data.model.WatchMode
 
 @Immutable
 data class PlayerState(
@@ -218,12 +215,24 @@ data class PlayerState(
     val isTimerCancelled: Boolean = false,
     val autoPlayNextEpisode: Boolean = true,
     val subtitleStylePreferences: SubtitleStylePreferences = SubtitleStylePreferences(),
+    val isPolishProduction: Boolean = false,
+    /** Mode the player is aiming for (startup default or the user's pick); drives fallbacks. */
+    val activeWatchMode: WatchMode? = null,
+    /** Mode picked in the quick row while its source, audio or subtitles are still loading. */
+    val pendingWatchMode: WatchMode? = null,
+    val isSwitchingWatchMode: Boolean = false,
+    val isFetchingPolishSubtitles: Boolean = false,
+    val isLoadingSubtitleContent: Boolean = false,
     override val shared: SharedState = SharedState(),
 ) : StateWithShared<PlayerState> {
     val showSubtitles: Boolean get() = !isLektorEnabled || !lektorHideSubtitles
 
+    val currentSource: ExtractedVideo?
+        get() = alternativeSources.find { it.url == videoUrl }
+
     val currentWatchMode: WatchMode
         get() {
+            if (isSwitchingWatchMode && pendingWatchMode != null) return pendingWatchMode
             val activeTrack =
                 audioTracks.find { it.id == selectedAudioTrackId || (selectedAudioTrackId == null && it.isSelected) }
             val activeTrackName = activeTrack?.label?.lowercase().orEmpty()
@@ -236,6 +245,13 @@ data class PlayerState(
                 activeTrackName.contains("lektor") || activeTrackLang.contains("lektor")
             if (isLektorEnabled || isLektorTrack) return WatchMode.LEKTOR
 
+            // The whole source can carry the Polish audio even when its track label does not say so.
+            when (currentSource?.let { WatchModeResolver.classify(it, isPolishProduction) }) {
+                SourceAudioKind.DUBBING -> return WatchMode.DUBBING
+                SourceAudioKind.LEKTOR -> return WatchMode.LEKTOR
+                else -> Unit
+            }
+
             if (selectedSubtitleUrl != null && showSubtitles) return WatchMode.SUBTITLES
 
             return WatchMode.ORIGINAL
@@ -246,6 +262,9 @@ data class PlayerState(
             val name = track.label.lowercase()
             val lang = track.language?.lowercase().orEmpty()
             name.contains("dubbing") || lang.contains("dubbing")
+        } || alternativeSources.any {
+            it.url !in failedUrls &&
+                    WatchModeResolver.classify(it, isPolishProduction) == SourceAudioKind.DUBBING
         }
 
     override fun copyWithShared(shared: SharedState) = copy(shared = shared)

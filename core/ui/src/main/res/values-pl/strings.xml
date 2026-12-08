@@ -211,6 +211,9 @@
     <string name="player_mode_lektor">Lektor</string>
     <string name="player_mode_dubbing">Dubbing</string>
     <string name="player_mode_more">Więcej</string>
+    <string name="player_mode_switching">Przełączanie…</string>
+    <string name="player_mode_switch_timeout">To trwa dłużej niż zwykle. Wznowiono odtwarzanie.</string>
+    <string name="player_mode_ai_lektor_fallback">Brak źródła z polskim dźwiękiem. Używam lektora AI.</string>
     <string name="player_speed_format" translatable="false">%1$sx</string>
     <string name="player_still_waiting">Ciągle czekasz? Sprawdź pozostałe źródła</string>
     <string name="player_still_watching_title">Nadal oglądasz?</string>

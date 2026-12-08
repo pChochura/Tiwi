@@ -20,6 +20,8 @@ data class TvShowSourceSettings(
     val aspectRatioMode: Int? = null,
     val lastKnownEpisodeCount: Int? = null,
     val audioLanguage: String? = null,
+    /** Last mode picked in the player's quick mode row ([WatchMode.value]); null = follow the content rule. */
+    val watchMode: String? = null,
 )
 
 fun MovieItem.getMediaKey(): String? {

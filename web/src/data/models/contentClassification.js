@@ -170,9 +170,9 @@ export function resolveShouldEnableLektor({
   if (!isLektorSettingEnabled) return false;
   if (isPolishProduction) return false;
   if (hasPolishSpokenAudio) return false;
-  if (contentRule?.audioMode === AudioPreferenceMode.ORIGINAL_ONLY) return false;
-
-  return true;
+  // Only voice-over rules start AI Lektor; "original" rules must match the Original/Subtitles buttons.
+  const mode = contentRule?.audioMode || AudioPreferenceMode.LEKTOR_PREFERRED;
+  return mode === AudioPreferenceMode.DUBBING_PREFERRED || mode === AudioPreferenceMode.LEKTOR_PREFERRED;
 }
 
 export function resolveSubtitlesEnabled({

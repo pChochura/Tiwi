@@ -69,6 +69,7 @@ export default function PlayerControls({
   watchMode = 'original',
   hasDubbing = false,
   onSelectWatchMode,
+  isSwitchingWatchMode = false,
   playBtnRef,
   seekBarRef,
   onBackClick,
@@ -264,7 +265,7 @@ export default function PlayerControls({
             />
           </div>
 
-          <div className="player-watch-modes-row">
+          <div className="player-watch-modes-row" aria-busy={isSwitchingWatchMode ? 'true' : 'false'}>
             <button
               type="button"
               className={`player-mode-btn selectable-pulse ${

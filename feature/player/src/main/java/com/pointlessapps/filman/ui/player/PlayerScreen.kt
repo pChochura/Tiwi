@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Row
@@ -585,6 +586,8 @@ private fun PlayerContent(
                 }
             }
 
+            PlayerWatchModeSwitchOverlay(isVisible = state.isSwitchingWatchMode)
+
             PlayerControls(
                 detailedMedia = state.detailedMedia,
                 isPlayingProvider = { state.isPlaying },
@@ -709,6 +712,30 @@ private fun StillWatchingDialog(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Scrim and spinner shown over the paused video while a quick mode switch loads. */
+@Composable
+private fun PlayerWatchModeSwitchOverlay(isVisible: Boolean) {
+    if (!isVisible) return
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.45f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
+        ) {
+            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            Text(
+                text = stringResource(R.string.player_mode_switching),
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+            )
         }
     }
 }

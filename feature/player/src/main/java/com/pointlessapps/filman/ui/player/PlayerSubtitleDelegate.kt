@@ -40,6 +40,19 @@ internal class PlayerSubtitleDelegate(
     private var lastAutoAlignedKey: String? = null
     private var alignJob: Job? = null
 
+    /** Raw subtitle bodies by URL, filled by the background prefetch and by every successful load. */
+    private val rawContentCache = object : LinkedHashMap<String, String>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > RAW_CACHE_SIZE
+    }
+
+    /** Best Polish subtitle found for each video URL, so a mode switch can select it without a new search. */
+    private val polishSubtitleByVideo = mutableMapOf<String, String>()
+    private var polishSearchJob: Job? = null
+    private var polishSearchVideoUrl: String? = null
+    private var selectWhenPolishSearchEnds = false
+    private var onPolishSearchNotFound: (() -> Unit)? = null
+    private var inFlightRawLoads = 0
+
     fun setPreferredAudioLanguage(lang: String?) {
         preferredAudioLanguage = lang
     }
@@ -219,66 +232,165 @@ internal class PlayerSubtitleDelegate(
 
     fun onLektorEnabled() {
         val currentState = stateProvider()
-        val allSubs = currentState.subtitles + currentState.openSubtitles
-        val currentSub = allSubs.find { it.url == currentState.selectedSubtitleUrl }
-        if (currentSub == null || !subtitleRepository.isPolishSubtitle(currentSub)) {
-            val existingPolish = allSubs.find { subtitleRepository.isPolishSubtitle(it) }
-            if (existingPolish != null) {
-                selectSubtitle(existingPolish.url)
-            } else {
-                downloadPolishSubtitles()
+        val currentSub = (currentState.subtitles + currentState.openSubtitles)
+            .find { it.url == currentState.selectedSubtitleUrl }
+        if (currentSub != null && subtitleRepository.isPolishSubtitle(currentSub) &&
+            currentState.rawSubtitleContent != null
+        ) {
+            if (currentState.subtitleOffsetMs == 0) autoAlignCurrentSubtitles(silent = true)
+            return
+        }
+        ensurePolishSubtitleSelected(allowAnyLanguage = false)
+    }
+
+    /**
+     * Finds the best Polish subtitle for the current video. With [select] = false (background prefetch) it is
+     * only added to [PlayerState.openSubtitles] and its body cached. A search already running for the same
+     * video is joined instead of started again.
+     */
+    fun downloadPolishSubtitles(
+        savedSettings: TvShowSourceSettings? = null,
+        select: Boolean = true,
+        onNotFound: (() -> Unit)? = null,
+    ) {
+        val state = stateProvider()
+        val detailedMedia = state.detailedMedia ?: return
+        val videoUrl = state.videoUrl
+        if (polishSearchJob?.isActive == true && polishSearchVideoUrl == videoUrl) {
+            if (select) {
+                selectWhenPolishSearchEnds = true
+                onPolishSearchNotFound = onNotFound
             }
-        } else if (currentState.rawSubtitleContent == null && currentState.selectedSubtitleUrl != null) {
-            loadRawSubtitleContent(currentState.selectedSubtitleUrl)
-        } else if (currentState.subtitleOffsetMs == 0) {
-            autoAlignCurrentSubtitles(silent = true)
+            return
+        }
+        val currentSource = state.alternativeSources.find { it.url == videoUrl }
+        selectWhenPolishSearchEnds = select
+        onPolishSearchNotFound = onNotFound
+        polishSearchVideoUrl = videoUrl
+        updateState { it.copy(isFetchingPolishSubtitles = true) }
+        polishSearchJob = launchWork(EmptyCoroutineContext, null) {
+            try {
+                val result = subtitleRepository.findBestPolishSubtitle(
+                    detailedMedia = detailedMedia,
+                    videoUrl = videoUrl,
+                    videoHeaders = state.videoHeaders,
+                    durationMs = stateProvider().duration.takeIf { it > 0 }
+                        ?: (detailedMedia.metaInfo?.duration?.inWholeMilliseconds ?: 0L),
+                    serverName = currentSource?.serverName,
+                    quality = currentSource?.quality,
+                    filename = currentSource?.filename,
+                    preferredGroup = savedSettings?.preferredSubtitleGroup,
+                    preferredSource = savedSettings?.preferredRipSource,
+                    isPossiblyIncomplete = { body, duration ->
+                        diagnoseSubtitle(body, duration) != null || isLowQualityPolishSubtitle(body)
+                    },
+                )
+                if (stateProvider().detailedMedia != detailedMedia) return@launchWork
+                when (result) {
+                    is PolishSubtitleSearchResult.Found -> {
+                        val subtitle = result.subtitle
+                        if (videoUrl != null) polishSubtitleByVideo[videoUrl] = subtitle.url
+                        updateState {
+                            it.copy(openSubtitles = (it.openSubtitles + subtitle).distinctBy { sub -> sub.url })
+                        }
+                        if (selectWhenPolishSearchEnds) {
+                            selectWhenPolishSearchEnds = false
+                            applySubtitleSelection(subtitle.url)
+                        } else {
+                            cacheRawContent(subtitle.url, isDownloaded = true)
+                        }
+                    }
+
+                    is PolishSubtitleSearchResult.NotFound -> {
+                        if (selectWhenPolishSearchEnds) {
+                            selectWhenPolishSearchEnds = false
+                            val fallback = onPolishSearchNotFound
+                            if (fallback != null) {
+                                fallback()
+                            } else {
+                                val msgRes = if (result.searchFailed) {
+                                    R.string.player_subtitle_search_failed
+                                } else {
+                                    R.string.player_lektor_subtitles_not_found
+                                }
+                                sendEffect(PlayerEffect.ShowToast(TextValue.StringResource(msgRes)))
+                            }
+                        }
+                    }
+                }
+            } finally {
+                onPolishSearchNotFound = null
+                updateState { it.copy(isFetchingPolishSubtitles = false) }
+            }
         }
     }
 
-    fun downloadPolishSubtitles(savedSettings: TvShowSourceSettings? = null) {
-        val detailedMedia = stateProvider().detailedMedia ?: return
-        val currentSource =
-            stateProvider().alternativeSources.find { it.url == stateProvider().videoUrl }
-        launchWork(EmptyCoroutineContext, null) {
-            val result = subtitleRepository.findBestPolishSubtitle(
-                detailedMedia = detailedMedia,
-                videoUrl = stateProvider().videoUrl,
-                videoHeaders = stateProvider().videoHeaders,
-                durationMs = stateProvider().duration.takeIf { it > 0 }
-                    ?: (detailedMedia.metaInfo?.duration?.inWholeMilliseconds ?: 0L),
-                serverName = currentSource?.serverName,
-                quality = currentSource?.quality,
-                filename = currentSource?.filename,
-                preferredGroup = savedSettings?.preferredSubtitleGroup,
-                preferredSource = savedSettings?.preferredRipSource,
-                isPossiblyIncomplete = { body, duration ->
-                    diagnoseSubtitle(body, duration) != null || isLowQualityPolishSubtitle(body)
-                },
+    /**
+     * Background prefetch for quick mode switches: finds (or reuses an embedded) Polish subtitle for the current
+     * video and caches its body, without selecting it. Runs once per video URL.
+     */
+    fun prefetchPolishSubtitles(savedSettings: TvShowSourceSettings? = null) {
+        val state = stateProvider()
+        val videoUrl = state.videoUrl ?: return
+        if (state.detailedMedia == null) return
+        if (polishSubtitleByVideo.containsKey(videoUrl)) return
+        val embedded = state.subtitles.find { subtitleRepository.isPolishSubtitle(it) }
+        if (embedded != null) {
+            polishSubtitleByVideo[videoUrl] = embedded.url
+            cacheRawContent(embedded.url, isDownloaded = false)
+            return
+        }
+        if (polishSearchJob?.isActive == true && polishSearchVideoUrl == videoUrl) return
+        downloadPolishSubtitles(savedSettings = savedSettings, select = false)
+    }
+
+    /**
+     * Selects the best Polish subtitle for the current video: prefetched, embedded or downloaded, in that order.
+     * When none exists and [allowAnyLanguage] is set, the first available subtitle is used.
+     */
+    fun ensurePolishSubtitleSelected(allowAnyLanguage: Boolean) {
+        val state = stateProvider()
+        val allSubs = state.subtitles + state.openSubtitles
+        val current = allSubs.find { it.url == state.selectedSubtitleUrl }
+        if (current != null && subtitleRepository.isPolishSubtitle(current)) {
+            if (state.rawSubtitleContent == null) loadRawSubtitleContent(current.url)
+            return
+        }
+        val prefetched = state.videoUrl?.let { polishSubtitleByVideo[it] }?.takeIf { url -> allSubs.any { it.url == url } }
+        val target = prefetched ?: allSubs.find { subtitleRepository.isPolishSubtitle(it) }?.url
+        if (target != null) {
+            selectSubtitle(target)
+            return
+        }
+        val anyLanguage = if (allowAnyLanguage) allSubs.firstOrNull()?.url else null
+        downloadPolishSubtitles(onNotFound = anyLanguage?.let { url -> { selectSubtitle(url) } })
+    }
+
+    fun clearSubtitleSelection() {
+        if (stateProvider().selectedSubtitleUrl != null) selectSubtitle(null)
+    }
+
+    private fun applySubtitleSelection(url: String) {
+        updateState { it.copy(selectedSubtitleUrl = url, rawSubtitleContent = null) }
+        loadRawSubtitleContent(url)
+    }
+
+    private fun cacheRawContent(url: String, isDownloaded: Boolean) {
+        if (rawContentCache.containsKey(url)) return
+        val headers = stateProvider().videoHeaders
+        launchWork(Dispatchers.IO, null) {
+            val result = subtitleRepository.fetchRawSubtitleContent(
+                url = url,
+                isDownloaded = isDownloaded,
+                videoHeaders = headers,
             )
-            when (result) {
-                is PolishSubtitleSearchResult.Found -> {
-                    val subtitle = result.subtitle
-                    updateState {
-                        it.copy(
-                            openSubtitles = (it.openSubtitles + subtitle).distinctBy { sub -> sub.url },
-                            selectedSubtitleUrl = subtitle.url,
-                            rawSubtitleContent = null,
-                        )
-                    }
-                    loadRawSubtitleContent(subtitle.url)
-                }
-
-                is PolishSubtitleSearchResult.NotFound -> {
-                    val msgRes = if (result.searchFailed) {
-                        R.string.player_subtitle_search_failed
-                    } else {
-                        R.string.player_lektor_subtitles_not_found
-                    }
-                    sendEffect(PlayerEffect.ShowToast(TextValue.StringResource(msgRes)))
-                }
+            if (result is RawSubtitleLoadResult.Success && result.body.contains("-->")) {
+                synchronized(rawContentCache) { rawContentCache[url] = result.body }
             }
         }
     }
+
+    internal fun cachedRawContent(url: String): String? = synchronized(rawContentCache) { rawContentCache[url] }
 
     fun searchSubtitles(language: String) {
         val detailedMedia = stateProvider().detailedMedia ?: return
@@ -358,20 +470,41 @@ internal class PlayerSubtitleDelegate(
     }
 
     fun loadRawSubtitleContent(url: String) {
+        inFlightRawLoads++
+        updateState { it.copy(isLoadingSubtitleContent = true) }
         launchWork(Dispatchers.IO, null) {
+            try {
+                loadRawSubtitleContentInternal(url)
+            } finally {
+                withContext(Dispatchers.Main.immediate) {
+                    inFlightRawLoads = (inFlightRawLoads - 1).coerceAtLeast(0)
+                    if (inFlightRawLoads == 0) updateState { it.copy(isLoadingSubtitleContent = false) }
+                }
+            }
+        }
+    }
+
+    private suspend fun loadRawSubtitleContentInternal(url: String) {
+        run {
             val currentState = stateProvider()
             val isDownloaded = currentState.openSubtitles.any { it.url == url }
+            val cached = cachedRawContent(url)
             when (
-                val result = subtitleRepository.fetchRawSubtitleContent(
-                    url = url,
-                    isDownloaded = isDownloaded,
-                    videoHeaders = currentState.videoHeaders,
-                )
+                val result = if (cached != null) {
+                    RawSubtitleLoadResult.Success(cached)
+                } else {
+                    subtitleRepository.fetchRawSubtitleContent(
+                        url = url,
+                        isDownloaded = isDownloaded,
+                        videoHeaders = currentState.videoHeaders,
+                    )
+                }
             ) {
                 is RawSubtitleLoadResult.Success -> {
                     val body = result.body
+                    if (body.contains("-->")) synchronized(rawContentCache) { rawContentCache[url] = body }
                     val latest = stateProvider()
-                    if (latest.selectedSubtitleUrl != url) return@launchWork
+                    if (latest.selectedSubtitleUrl != url) return
                     val checkableFormat = url.contains(".srt", ignoreCase = true) ||
                             url.contains(".vtt", ignoreCase = true)
                     if (latest.openSubtitles.any { it.url == url } && checkableFormat) {
@@ -609,3 +742,5 @@ internal class PlayerSubtitleDelegate(
         }
     }
 }
+
+private const val RAW_CACHE_SIZE = 8

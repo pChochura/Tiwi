@@ -16,6 +16,7 @@ export const DEFAULT_TV_SHOW_SOURCE_SETTINGS = {
   aspectRatioMode: null,
   lastKnownEpisodeCount: null,
   audioLanguage: null,
+  watchMode: null,
 };
 
 function sanitizeMap(raw) {

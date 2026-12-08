@@ -587,28 +587,338 @@ class PlayerViewModelTest {
             subSource,
             lektorSource,
         )
+        every { videoUrlResolver.sortVideos(any(), any()) } returns listOf(subSource, lektorSource)
 
         val viewModel = createViewModel(isLektorEnabled = true)
         viewModel.onEvent(PlayerEvent.LoadDetails(url))
         testScheduler.runCurrent()
 
-        // Initial sub source has no Polish audio, so lektor & subtitles are enabled
-        assertEquals(true, viewModel.state.value.isLektorEnabled)
-        assertEquals(subTrack.url, viewModel.state.value.selectedSubtitleUrl)
-
-        // Switching to lektor source: source already has Polish voiceover -> Lektor TTS is disabled, subtitles disabled
-        viewModel.onEvent(PlayerEvent.ChangeVideoSource(lektorSource))
-        testScheduler.runCurrent()
-
+        // Voice-over rule with a real lektor source: it starts on that source without AI Lektor
+        assertEquals(lektorSource.url, viewModel.state.value.videoUrl)
         assertEquals(false, viewModel.state.value.isLektorEnabled)
         assertNull(viewModel.state.value.selectedSubtitleUrl)
+        assertEquals(WatchMode.LEKTOR, viewModel.state.value.currentWatchMode)
 
-        // Switching back to napisy source: preferences re-adjusted -> Lektor TTS and subtitles re-enabled
+        // Manually picking the napisy source: no Polish audio -> AI Lektor and subtitles enabled
         viewModel.onEvent(PlayerEvent.ChangeVideoSource(subSource))
         testScheduler.runCurrent()
 
         assertEquals(true, viewModel.state.value.isLektorEnabled)
         assertEquals(subTrack.url, viewModel.state.value.selectedSubtitleUrl)
+
+        // Back to the lektor source: Polish voice-over already present -> AI Lektor and subtitles disabled
+        viewModel.onEvent(PlayerEvent.ChangeVideoSource(lektorSource))
+        testScheduler.runCurrent()
+
+        assertEquals(false, viewModel.state.value.isLektorEnabled)
+        assertNull(viewModel.state.value.selectedSubtitleUrl)
+    }
+
+    private fun foreignMovie(url: String) = DetailedMedia(
+        baseItem = MovieItem(url = url, titlePl = "Inception", originalLanguage = "en", posterUrl = ""),
+        metaInfo = com.pointlessapps.filman.data.model.MediaMetadata(countries = listOf("United States")),
+    )
+
+    private fun loadWithSources(
+        url: String,
+        details: DetailedMedia,
+        sources: List<ExtractedVideo>,
+        start: ExtractedVideo,
+    ) {
+        coEvery { repository.getMediaDetails(url) } returns details
+        coEvery { videoUrlResolver.resolveAll(url, details) } returns sources
+        every { videoUrlResolver.findBest(any(), any()) } returns start
+        every { videoUrlResolver.getAlternativeUrls(details) } returns sources
+        // Background polling finishes at once and re-sorts the same list instead of wiping it.
+        every { videoUrlResolver.sortVideos(any(), any()) } returns sources
+        coEvery { repository.getLinks(url, any(), any()) } returns
+                com.pointlessapps.filman.data.api.dto.LinksResponse(status = "READY", links = emptyList())
+    }
+
+    @Test
+    fun `voice-over waits briefly for a lektor source that is still being fetched`() = runTest {
+        val url = "movie_late"
+        val original = ExtractedVideo(url = "https://example.test/en.mp4", sourceWebsite = "stream_api", version = "ENG")
+        val lektor = ExtractedVideo(url = "https://example.test/lektor.mp4", sourceWebsite = "stream_api", version = "Lektor")
+        val pollGate = CompletableDeferred<Unit>()
+        val details = foreignMovie(url)
+        coEvery { repository.getMediaDetails(url) } returns details
+        coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(original)
+        every { videoUrlResolver.findBest(any(), any()) } returns original
+        every { videoUrlResolver.getAlternativeUrls(details) } returns listOf(original)
+        every { videoUrlResolver.sortVideos(any(), any()) } returns listOf(original, lektor)
+        coEvery { repository.getLinks(url, any(), any()) } coAnswers {
+            pollGate.await()
+            com.pointlessapps.filman.data.api.dto.LinksResponse(status = "READY", links = emptyList())
+        }
+        val viewModel = createViewModel(isLektorEnabled = false)
+        viewModel.onEvent(PlayerEvent.LoadDetails(url))
+        testScheduler.runCurrent()
+        assertTrue(viewModel.state.value.isFetchingMoreSources)
+
+        viewModel.onEvent(PlayerEvent.SelectWatchMode(WatchMode.LEKTOR))
+        testScheduler.runCurrent()
+        assertTrue(viewModel.state.value.isSwitchingWatchMode)
+        assertEquals(original.url, viewModel.state.value.videoUrl)
+
+        pollGate.complete(Unit)
+        testScheduler.advanceTimeBy(300)
+        testScheduler.runCurrent()
+
+        assertEquals(lektor.url, viewModel.state.value.videoUrl)
+        assertEquals(false, viewModel.state.value.isLektorEnabled)
+    }
+
+    /** Simulates the native player finishing preparing the new source. */
+    private fun PlayerViewModel.reportSourceReady() {
+        onEvent(PlayerEvent.DurationProvided(7_200_000L))
+        onEvent(PlayerEvent.IsBufferingChanged(false))
+    }
+
+    @Test
+    fun `voice-over switches to a real lektor source, pauses with loader and resumes when ready`() = runTest {
+        val url = "movie_switch"
+        val original = ExtractedVideo(url = "https://example.test/en.mp4", sourceWebsite = "stream_api", version = "ENG")
+        val lektor = ExtractedVideo(url = "https://example.test/lektor.mp4", sourceWebsite = "stream_api", version = "Lektor")
+        loadWithSources(url, foreignMovie(url), listOf(original, lektor), start = original)
+        val viewModel = createViewModel(isLektorEnabled = false)
+        viewModel.onEvent(PlayerEvent.LoadDetails(url))
+        testScheduler.runCurrent()
+        // Start mode follows the rule: a lektor source exists, but the saved-source path picked ENG.
+        viewModel.onEvent(PlayerEvent.SelectWatchMode(WatchMode.ORIGINAL))
+        testScheduler.runCurrent()
+        assertEquals(original.url, viewModel.state.value.videoUrl)
+        viewModel.onEvent(PlayerEvent.IsPlayingChanged(true))
+
+        viewModel.onEvent(PlayerEvent.SelectWatchMode(WatchMode.LEKTOR))
+        testScheduler.runCurrent()
+
+        val switching = viewModel.state.value
+        assertEquals(lektor.url, switching.videoUrl)
+        assertTrue(switching.isSwitchingWatchMode)
+        assertEquals(false, switching.isPlaying)
+        assertEquals(false, switching.isLektorEnabled)
+        assertEquals(WatchMode.LEKTOR, switching.currentWatchMode)
+
+        viewModel.reportSourceReady()
+        testScheduler.advanceTimeBy(500)
+        testScheduler.runCurrent()
+
+        val done = viewModel.state.value
+        assertEquals(false, done.isSwitchingWatchMode)
+        assertEquals(true, done.isPlaying)
+        assertEquals(WatchMode.LEKTOR, done.currentWatchMode)
+        verify(exactly = 0) { settingsManager.setLektorEnabled(any()) }
+    }
+
+    @Test
+    fun `original after voice-over switches back to the original source`() = runTest {
+        val url = "movie_back"
+        val original = ExtractedVideo(url = "https://example.test/en.mp4", sourceWebsite = "stream_api", version = "ENG")
+        val lektor = ExtractedVideo(url = "https://example.test/lektor.mp4", sourceWebsite = "stream_api", version = "Lektor")
+        loadWithSources(url, foreignMovie(url), listOf(original, lektor), start = lektor)
+        val viewModel = createViewModel(isLektorEnabled = true)
+        viewModel.onEvent(PlayerEvent.LoadDetails(url))
+        testScheduler.runCurrent()
+        assertEquals(lektor.url, viewModel.state.value.videoUrl)
+
+        viewModel.onEvent(PlayerEvent.SelectWatchMode(WatchMode.ORIGINAL))
+        testScheduler.runCurrent()
+        viewModel.reportSourceReady()
+        testScheduler.advanceTimeBy(500)
+        testScheduler.runCurrent()
+
+        assertEquals(original.url, viewModel.state.value.videoUrl)
+        assertEquals(false, viewModel.state.value.isLektorEnabled)
+        assertNull(viewModel.state.value.selectedSubtitleUrl)
+        assertEquals(WatchMode.ORIGINAL, viewModel.state.value.currentWatchMode)
+        assertEquals(false, viewModel.state.value.isSwitchingWatchMode)
+    }
+
+    @Test
+    fun `voice-over without any Polish source enables AI Lektor on the current source`() = runTest {
+        val url = "movie_ai"
+        val plSub = com.pointlessapps.filman.data.api.extractors.Subtitle(
+            url = "https://example.test/pl.srt",
+            label = "Polski",
+            language = "pl",
+        )
+        val original = ExtractedVideo(
+            url = "https://example.test/en.mp4",
+            sourceWebsite = "stream_api",
+            version = "ENG",
+            subtitles = listOf(plSub),
+        )
+        loadWithSources(url, foreignMovie(url), listOf(original), start = original)
+        val viewModel = createViewModel(isLektorEnabled = false)
+        viewModel.onEvent(PlayerEvent.LoadDetails(url))
+        testScheduler.runCurrent()
+        // AI Lektor is off globally, so the voice-over rule starts in Original.
+        assertEquals(WatchMode.ORIGINAL, viewModel.state.value.currentWatchMode)
+
+        viewModel.onEvent(PlayerEvent.SelectWatchMode(WatchMode.LEKTOR))
+        testScheduler.runCurrent()
+
+        assertEquals(original.url, viewModel.state.value.videoUrl)
+        assertEquals(true, viewModel.state.value.isLektorEnabled)
+        assertEquals(plSub.url, viewModel.state.value.selectedSubtitleUrl)
+        assertEquals(WatchMode.LEKTOR, viewModel.state.value.currentWatchMode)
+        verify(exactly = 0) { settingsManager.setLektorEnabled(any()) }
+    }
+
+    @Test
+    fun `mode switch does not resume playback the user had paused`() = runTest {
+        val url = "movie_paused"
+        val original = ExtractedVideo(url = "https://example.test/en.mp4", sourceWebsite = "stream_api", version = "ENG")
+        val lektor = ExtractedVideo(url = "https://example.test/lektor.mp4", sourceWebsite = "stream_api", version = "Lektor")
+        loadWithSources(url, foreignMovie(url), listOf(original, lektor), start = lektor)
+        val viewModel = createViewModel(isLektorEnabled = true)
+        viewModel.onEvent(PlayerEvent.LoadDetails(url))
+        testScheduler.runCurrent()
+        viewModel.onEvent(PlayerEvent.IsPlayingChanged(false))
+
+        viewModel.onEvent(PlayerEvent.SelectWatchMode(WatchMode.ORIGINAL))
+        testScheduler.runCurrent()
+        assertTrue(viewModel.state.value.isSwitchingWatchMode)
+        viewModel.reportSourceReady()
+        testScheduler.advanceTimeBy(500)
+        testScheduler.runCurrent()
+
+        assertEquals(false, viewModel.state.value.isSwitchingWatchMode)
+        assertEquals(false, viewModel.state.value.isPlaying)
+    }
+
+    @Test
+    fun `mode switch times out, shows a toast and resumes`() = runTest {
+        val url = "movie_timeout"
+        val original = ExtractedVideo(url = "https://example.test/en.mp4", sourceWebsite = "stream_api", version = "ENG")
+        val lektor = ExtractedVideo(url = "https://example.test/lektor.mp4", sourceWebsite = "stream_api", version = "Lektor")
+        loadWithSources(url, foreignMovie(url), listOf(original, lektor), start = lektor)
+        val viewModel = createViewModel(isLektorEnabled = true)
+        viewModel.onEvent(PlayerEvent.LoadDetails(url))
+        testScheduler.runCurrent()
+        viewModel.onEvent(PlayerEvent.IsPlayingChanged(true))
+
+        viewModel.effect.test {
+            viewModel.onEvent(PlayerEvent.SelectWatchMode(WatchMode.ORIGINAL))
+            testScheduler.runCurrent()
+            assertTrue(viewModel.state.value.isSwitchingWatchMode)
+            // The new source never reports ready.
+            testScheduler.advanceTimeBy(21_000)
+            testScheduler.runCurrent()
+
+            val effect = awaitItem() as PlayerEffect.ShowToast
+            assertEquals(
+                TextValue.StringResource(com.pointlessapps.filman.core.ui.R.string.player_mode_switch_timeout),
+                effect.message,
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(false, viewModel.state.value.isSwitchingWatchMode)
+        assertEquals(true, viewModel.state.value.isPlaying)
+    }
+
+    @Test
+    fun `failed lektor source falls back to another lektor source`() = runTest {
+        val url = "movie_fallback"
+        val original = ExtractedVideo(url = "https://example.test/en.mp4", sourceWebsite = "stream_api", version = "ENG")
+        val lektor1 = ExtractedVideo(url = "https://a.test/lektor.mp4", serverName = "a", sourceWebsite = "stream_api", version = "Lektor")
+        val lektor2 = ExtractedVideo(url = "https://b.test/lektor.mp4", serverName = "b", sourceWebsite = "stream_api", version = "Lektor")
+        loadWithSources(url, foreignMovie(url), listOf(lektor1, original, lektor2), start = lektor1)
+        val viewModel = createViewModel(isLektorEnabled = true)
+        viewModel.onEvent(PlayerEvent.LoadDetails(url))
+        testScheduler.runCurrent()
+        assertEquals(lektor1.url, viewModel.state.value.videoUrl)
+
+        viewModel.onEvent(PlayerEvent.PlayerError)
+        testScheduler.runCurrent()
+
+        assertEquals(lektor2.url, viewModel.state.value.videoUrl)
+        assertEquals(false, viewModel.state.value.isLektorEnabled)
+        assertEquals(WatchMode.LEKTOR, viewModel.state.value.currentWatchMode)
+    }
+
+    @Test
+    fun `anime starts in subtitles mode without AI Lektor`() = runTest {
+        val url = "anime_1"
+        val details = DetailedMedia(
+            baseItem = MovieItem(
+                url = url,
+                titlePl = "Frieren",
+                originalLanguage = "ja",
+                genreIds = listOf(16),
+                posterUrl = "",
+            ),
+            metaInfo = com.pointlessapps.filman.data.model.MediaMetadata(countries = listOf("Japan")),
+        )
+        val plSub = com.pointlessapps.filman.data.api.extractors.Subtitle(
+            url = "https://example.test/pl.srt",
+            label = "Polski",
+            language = "pl",
+        )
+        val original = ExtractedVideo(
+            url = "https://example.test/ja.mp4",
+            sourceWebsite = "stream_api",
+            subtitles = listOf(plSub),
+        )
+        val lektor = ExtractedVideo(url = "https://example.test/lektor.mp4", sourceWebsite = "stream_api", version = "Lektor")
+        coEvery { repository.getMediaDetails(url) } returns details
+        coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(lektor, original)
+        every { videoUrlResolver.findBest(any(), any()) } returns lektor
+        every { videoUrlResolver.getAlternativeUrls(details) } returns listOf(lektor, original)
+
+        val viewModel = createViewModel(isLektorEnabled = true)
+        viewModel.onEvent(PlayerEvent.LoadDetails(url))
+        testScheduler.runCurrent()
+
+        assertEquals(original.url, viewModel.state.value.videoUrl)
+        assertEquals(false, viewModel.state.value.isLektorEnabled)
+        assertEquals(plSub.url, viewModel.state.value.selectedSubtitleUrl)
+        assertEquals(WatchMode.SUBTITLES, viewModel.state.value.currentWatchMode)
+    }
+
+    @Test
+    fun `Polish subtitles are prefetched without selection and reused by the subtitles button`() = runTest {
+        val url = "movie_prefetch"
+        val videoUrl = "https://cdn.test/Movie.2024.1080p.WEB-DL-FLUX.mkv"
+        val lektor = ExtractedVideo(url = videoUrl, sourceWebsite = "stream_api", version = "Lektor")
+        val original = ExtractedVideo(url = "https://cdn.test/en.mkv", sourceWebsite = "stream_api", version = "ENG")
+        val candidate = OpenSubtitleCandidate(
+            fileId = 7,
+            fileName = "Movie.2024.1080p.WEB-DL-FLUX.srt",
+            language = "pl",
+            release = "FLUX",
+            downloadCount = 100,
+            rating = 9.0,
+            foreignPartsOnly = false,
+            hearingImpaired = false,
+        )
+        loadWithSources(url, foreignMovie(url), listOf(lektor, original), start = lektor)
+        coEvery {
+            openSubtitlesClient.search(any(), "pl", any(), any(), any(), any(), any(), any())
+        } returns listOf(candidate)
+        coEvery { openSubtitlesClient.download(7) } returns OpenSubtitlesDownloadResponse(
+            link = "https://download.opensubtitles.com/sub/7.srt",
+            fileName = "Movie.2024.1080p.WEB-DL-FLUX.srt",
+        )
+
+        val viewModel = createViewModel(isLektorEnabled = true)
+        viewModel.onEvent(PlayerEvent.LoadDetails(url))
+        testScheduler.runCurrent()
+
+        // Real lektor audio: nothing is shown, but the Polish subtitle is already known.
+        assertNull(viewModel.state.value.selectedSubtitleUrl)
+        val prefetched = viewModel.state.value.openSubtitles.single().url
+        coVerify(exactly = 1) { openSubtitlesClient.download(7) }
+
+        viewModel.onEvent(PlayerEvent.SelectWatchMode(WatchMode.SUBTITLES))
+        testScheduler.runCurrent()
+
+        // Subtitles button switches to the original-audio source and selects the prefetched subtitle.
+        assertEquals(original.url, viewModel.state.value.videoUrl)
+        assertEquals(prefetched, viewModel.state.value.selectedSubtitleUrl)
+        assertEquals(false, viewModel.state.value.isLektorEnabled)
+        assertEquals(WatchMode.SUBTITLES, viewModel.state.value.currentWatchMode)
     }
 
     @Test

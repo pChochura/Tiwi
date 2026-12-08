@@ -7,9 +7,7 @@ import {
   extractYoutubeVideoId,
   findBestSource,
   isEmbedUrl,
-  isPolishSource,
   needsProxyByDefault,
-  pickNextSource,
   prefetchStreamsForMediaUrl,
   resolveStreamsWithUpdates,
   shouldRetryWithProxy,
@@ -54,6 +52,7 @@ import {
 } from '../data/local/tvShowSettingsStore.js';
 import { getMediaKey, getTvShowKey, parseMediaRef } from '../data/models/mediaRef.js';
 import {
+  AudioPreferenceMode,
   ContentCategory,
   DEFAULT_CONTENT_RULES,
   classifyContent,
@@ -62,6 +61,17 @@ import {
   resolveShouldEnableLektor,
   resolveSubtitlesEnabled,
 } from '../data/models/contentClassification.js';
+import {
+  WatchMode,
+  classifySource,
+  needsAiLektor,
+  needsSubtitles,
+  pickFallbackForMode,
+  pickSourceForMode,
+  preferredKinds,
+  resolveStartupWatchMode,
+  SourceAudioKind,
+} from '../data/models/watchModeResolver.js';
 import {
   AspectRatio,
   EdgeType,
@@ -81,6 +91,8 @@ import PlayerControls from './PlayerControls.jsx';
 const HUD_HIDE_DELAY_MS = 2000;
 const BUFFERING_PROMPT_DELAY_MS = 5000;
 const QUICK_SEEK_COMMIT_DELAY_MS = 1000;
+const MODE_SWITCH_TIMEOUT_MS = 20_000;
+const MODE_SWITCH_SOURCE_WAIT_MS = 3_000;
 const STILL_WATCHING_INACTIVITY_MS = 2 * 60 * 60 * 1000;
 const STILL_WATCHING_COUNTDOWN_SECONDS = 30;
 const PROGRESS_SAVE_INTERVAL_MS = 30_000;
@@ -372,6 +384,22 @@ function VideoPlayerCore({
   const prefetchedNextRef = useRef(false);
   const mediaErrorRecoveryUsedRef = useRef(false);
 
+  // Quick mode row (Original / Subtitles / Voice-over / Dubbing). Mirrors PlayerWatchModeDelegate.kt.
+  // watchModeRef: the user's pick (or a manual source pick); null = follow the content rule.
+  const watchModeRef = useRef(null);
+  const userChoseSourceRef = useRef(false);
+  const modeSwitchRef = useRef(null);
+  const [isSwitchingWatchMode, setIsSwitchingWatchMode] = useState(false);
+  const [pendingWatchMode, setPendingWatchMode] = useState(null);
+  // Background Polish subtitle prefetch: video URL -> search promise / found subtitle URL; raw bodies by URL.
+  const polishSearchByVideoRef = useRef(new Map());
+  const polishSubByVideoRef = useRef(new Map());
+  const rawSubtitleCacheRef = useRef(new Map());
+  const polishFetchCountRef = useRef(0);
+  const subtitleLoadingRef = useRef(false);
+  const isLektorActiveRef = useRef(false);
+  const activeSourceRef = useRef(null);
+
   const hudTimerRef = useRef(null);
   const quickSeekTimerRef = useRef(null);
   const quickSeekCountRef = useRef(0);
@@ -404,6 +432,73 @@ function VideoPlayerCore({
   );
   const tvShowSettingsRef = useRef(tvShowSettings);
   tvShowSettingsRef.current = tvShowSettings;
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const detailedMediaRef = useRef(detailedMedia);
+  detailedMediaRef.current = detailedMedia;
+  isLektorActiveRef.current = isLektorActive;
+  activeSourceRef.current = activeSource;
+
+  // Polish-production flag and content rule for a source; read through a ref from stale closures.
+  const contentContextRef = useRef(null);
+  contentContextRef.current = (source, sources) => {
+    const dm = detailedMediaRef.current;
+    const baseItem = dm?.baseItem;
+    const countries = dm?.metaInfo?.countries || [];
+    const isPolishProduction = isOriginallyPolish({
+      originalLanguage: baseItem?.originalLanguage,
+      countries,
+      sourceVersion: source?.version,
+      sourceFilename: source?.filename,
+      allSources: sources || [],
+    });
+    const category = classifyContent(
+      {
+        genreIds: baseItem?.genreIds || [],
+        originalLanguage: baseItem?.originalLanguage || '',
+        countries,
+      },
+      isKids,
+    );
+    const effectiveCategory = isPolishProduction ? ContentCategory.NATIVE_DOMESTIC : category;
+    const contentRule =
+      settingsRef.current.contentRules?.[effectiveCategory] || DEFAULT_CONTENT_RULES[effectiveCategory];
+    return { isPolishProduction, contentRule };
+  };
+
+  // Mode the player aims for: the user's pick, the saved per-title pick, or the content rule's start mode.
+  const effectiveModeRef = useRef(null);
+  effectiveModeRef.current = (sources) => {
+    if (watchModeRef.current) return watchModeRef.current;
+    const saved = tvShowSettingsRef.current?.watchMode;
+    if (saved) return saved;
+    const ctx = contentContextRef.current(null, sources);
+    return resolveStartupWatchMode({
+      audioMode: ctx.contentRule?.audioMode,
+      isPolishProduction: ctx.isPolishProduction,
+      sources,
+      isAiLektorAllowed: Boolean(settingsRef.current.lektorEnabled),
+      subtitlesPreferred: Boolean(ctx.contentRule?.subtitlesEnabled),
+    });
+  };
+  // A manual pick of the voice-over mode is consent for AI Lektor on this title.
+  const isAiLektorAllowed = () =>
+    Boolean(settingsRef.current.lektorEnabled) ||
+    watchModeRef.current === WatchMode.LEKTOR ||
+    tvShowSettingsRef.current?.watchMode === WatchMode.LEKTOR;
+
+  // New title: forget mode picks and prefetched subtitles.
+  useEffect(() => {
+    watchModeRef.current = null;
+    userChoseSourceRef.current = false;
+    polishSearchByVideoRef.current = new Map();
+    polishSubByVideoRef.current = new Map();
+    rawSubtitleCacheRef.current = new Map();
+    modeSwitchRef.current?.cleanup?.();
+    modeSwitchRef.current = null;
+    setIsSwitchingWatchMode(false);
+    setPendingWatchMode(null);
+  }, [url]);
 
   // Inform App shell so screensaver stays suppressed
   useEffect(() => {
@@ -588,44 +683,32 @@ function VideoPlayerCore({
         if (sorted.length > 0) {
           setActiveSource((prev) => {
             const hasPrev = prev && !failedUrlsRef.current.has(prev.url);
-            const prevIsPolish = hasPrev && isPolishSource(prev);
-            if (hasPrev && (prevIsPolish || !isBuffering)) return prev;
-
             const candidates = sorted.filter((s) => !failedUrlsRef.current.has(s.url));
             if (candidates.length === 0) return prev;
-            const baseItem = detailedMedia?.baseItem;
-            const countries = detailedMedia?.metaInfo?.countries || [];
-            const isPolishProduction = isOriginallyPolish({
-              originalLanguage: baseItem?.originalLanguage,
-              countries,
-              allSources: candidates,
-            });
-            const category = classifyContent(
-              {
-                genreIds: baseItem?.genreIds || [],
-                originalLanguage: baseItem?.originalLanguage || '',
-                countries,
-              },
-              isKids,
-            );
-            const effectiveCategory = isPolishProduction ? ContentCategory.NATIVE_DOMESTIC : category;
-            const contentRule = settings.contentRules?.[effectiveCategory] || DEFAULT_CONTENT_RULES[effectiveCategory];
-            const preferredVersion =
-              contentRule.audioMode === 'dubbing'
-                ? 'dub'
-                : contentRule.audioMode === 'lektor'
-                ? 'lektor'
-                : isPolishProduction
-                ? 'pl'
-                : 'napisy';
-            const targetSettingsWithRule = !tvShowSettingsRef.current?.version && contentRule ? {
-              ...(tvShowSettingsRef.current || {}),
-              version: preferredVersion,
-            } : tvShowSettingsRef.current;
+            const saved = tvShowSettingsRef.current;
+            const mode = effectiveModeRef.current(candidates);
+            const { isPolishProduction } = contentContextRef.current(null, candidates);
 
-            const picked =
-              findBestSource(candidates, targetSettingsWithRule) ||
-              findBestSource(candidates, tvShowSettingsRef.current);
+            let picked = null;
+            if (hasPrev) {
+              // A better match for the mode that arrived late (e.g. a lektor source), applied only early in
+              // playback and only while the user has not picked a source or mode.
+              const canUpgrade =
+                !userChoseSourceRef.current &&
+                !watchModeRef.current &&
+                !saved?.version &&
+                !modeSwitchRef.current &&
+                positionRef.current < 10_000;
+              if (!canUpgrade) return prev;
+              picked = pickSourceForMode(mode, candidates, prev, failedUrlsRef.current, isPolishProduction);
+              if (!picked) return prev;
+            } else {
+              picked =
+                (saved?.version ? findBestSource(candidates, saved) : null) ||
+                pickSourceForMode(mode, candidates, null, new Set(), isPolishProduction) ||
+                findBestSource(candidates, saved) ||
+                candidates[0];
+            }
             if (picked) {
               const useProxy = needsProxyByDefault(picked, window.location.protocol);
               useProxyRef.current = useProxy;
@@ -676,7 +759,13 @@ function VideoPlayerCore({
 
     // Step 2: mark current failed and advance to next untried alternative source
     failedUrlsRef.current.add(current.url);
-    const nextCandidate = pickNextSource(alternativeSources, current, failedUrlsRef.current);
+    const nextCandidate = pickFallbackForMode(
+      alternativeSources,
+      current,
+      failedUrlsRef.current,
+      effectiveModeRef.current(alternativeSources),
+      contentContextRef.current(current, alternativeSources).isPolishProduction,
+    );
     if (nextCandidate) {
       selectSourceInternal(nextCandidate, true);
       return;
@@ -695,7 +784,14 @@ function VideoPlayerCore({
     if (!current) return;
     const failed = new Set(failedUrlsRef.current);
     failed.add(current.url);
-    const next = pickNextSource(alternativeSources, current, failed, { sameGroupOnly });
+    const next = pickFallbackForMode(
+      alternativeSources,
+      current,
+      failed,
+      effectiveModeRef.current(alternativeSources),
+      contentContextRef.current(current, alternativeSources).isPolishProduction,
+      { sameGroupOnly },
+    );
     if (!next) return;
     failedUrlsRef.current.add(current.url);
     selectSourceInternal(next, true);
@@ -1056,7 +1152,13 @@ function VideoPlayerCore({
             if (activeSource?.url) {
               failedUrlsRef.current.add(activeSource.url);
             }
-            const nextCandidate = pickNextSource(alternativeSources, activeSource, failedUrlsRef.current);
+            const nextCandidate = pickFallbackForMode(
+              alternativeSources,
+              activeSource,
+              failedUrlsRef.current,
+              effectiveModeRef.current(alternativeSources),
+              contentContextRef.current(activeSource, alternativeSources).isPolishProduction,
+            );
             if (nextCandidate) {
               selectSourceInternal(nextCandidate, true);
               return;
@@ -1159,117 +1261,163 @@ function VideoPlayerCore({
     [sourceSubtitles, downloadedSubtitles],
   );
 
+  // Caches a subtitle body so selecting it later needs no network request.
+  const cacheSubtitleBody = useCallback((subUrl, isDownloaded, headers) => {
+    if (!subUrl || rawSubtitleCacheRef.current.has(subUrl)) return;
+    fetchRawSubtitleContent({ url: subUrl, isDownloaded, videoHeaders: headers || {} })
+      .then((res) => {
+        if (res.ok && String(res.body || '').includes('-->')) rawSubtitleCacheRef.current.set(subUrl, res.body);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Best Polish subtitle for a source: embedded first, then a search. One search per video URL, shared by
+  // the background prefetch and the mode buttons.
+  const findPolishSubtitleFor = useCallback(
+    (source) => {
+      if (!source || isEmbedUrl(source.url)) return Promise.resolve({ found: false });
+      const embedded = (source.subtitles || []).find((s) => isPolishSubtitle(s));
+      if (embedded) {
+        polishSubByVideoRef.current.set(source.url, embedded.url);
+        cacheSubtitleBody(embedded.url, false, source.headers);
+        return Promise.resolve({ found: true, subtitle: embedded });
+      }
+      const existing = polishSearchByVideoRef.current.get(source.url);
+      if (existing) return existing;
+      const dm = detailedMediaRef.current;
+      if (!dm) return Promise.resolve({ found: false });
+      polishFetchCountRef.current += 1;
+      const saved = tvShowSettingsRef.current;
+      const promise = findBestPolishSubtitle({
+        detailedMedia: dm,
+        videoUrl: source.url,
+        videoHeaders: source.headers,
+        durationMs: durationRef.current,
+        serverName: source.serverName,
+        quality: source.quality,
+        filename: source.filename,
+        preferredGroup: saved?.preferredSubtitleGroup,
+        preferredSource: saved?.preferredRipSource,
+      })
+        .catch(() => ({ found: false, searchFailed: true }))
+        .then((res) => {
+          if (res?.found && res.subtitle) {
+            polishSubByVideoRef.current.set(source.url, res.subtitle.url);
+            setDownloadedSubtitles((prev) =>
+              prev.some((s) => s.url === res.subtitle.url) ? prev : [...prev, res.subtitle],
+            );
+            cacheSubtitleBody(res.subtitle.url, true, source.headers);
+          } else {
+            // Allow a later retry (e.g. after the duration is known).
+            polishSearchByVideoRef.current.delete(source.url);
+          }
+          return res;
+        })
+        .finally(() => {
+          polishFetchCountRef.current = Math.max(0, polishFetchCountRef.current - 1);
+        });
+      polishSearchByVideoRef.current.set(source.url, promise);
+      return promise;
+    },
+    [cacheSubtitleBody],
+  );
+
+  // Selects the best Polish subtitle for the source (prefetched, embedded or searched). With
+  // allowAnyLanguage, falls back to the first available subtitle when no Polish one exists.
   const ensurePolishLektorSubtitle = useCallback(
-    async (explicitSource = activeSource) => {
+    async (explicitSource = activeSource, { allowAnyLanguage = false } = {}) => {
       if (!explicitSource || isEmbedUrl(explicitSource.url)) return;
       const available = [...(explicitSource.subtitles || []), ...downloadedSubtitles];
-      const existingPolish = available.find((s) => isPolishSubtitle(s));
+      const prefetchedUrl = polishSubByVideoRef.current.get(explicitSource.url);
+      const existingPolish =
+        available.find((s) => s.url === prefetchedUrl) || available.find((s) => isPolishSubtitle(s));
       if (existingPolish) {
         setSelectedSubtitleUrl(existingPolish.url);
         return;
       }
 
+      const res = await findPolishSubtitleFor(explicitSource);
+      if (activeSourceRef.current?.url !== explicitSource.url || userDisabledSubtitlesRef.current) return;
+      if (res.found && res.subtitle) {
+        setSelectedSubtitleUrl(res.subtitle.url);
+        return;
+      }
+      const anyLanguage = allowAnyLanguage ? available[0] : null;
+      if (anyLanguage) {
+        setSelectedSubtitleUrl(anyLanguage.url);
+        return;
+      }
       const sourceKey = `${url}::${explicitSource.url}`;
       if (autoLektorSourceKeyRef.current === sourceKey) return;
       autoLektorSourceKeyRef.current = sourceKey;
-
-      const res = await findBestPolishSubtitle({
-        detailedMedia,
-        videoUrl: explicitSource.url,
-        videoHeaders: explicitSource.headers,
-        durationMs: durationRef.current,
-        serverName: explicitSource.serverName,
-        quality: explicitSource.quality,
-        filename: explicitSource.filename,
-        preferredGroup: tvShowSettings?.preferredSubtitleGroup,
-        preferredSource: tvShowSettings?.preferredRipSource,
-      });
-
-      if (res.found && res.subtitle) {
-        setDownloadedSubtitles((prev) =>
-          prev.some((s) => s.url === res.subtitle.url) ? prev : [...prev, res.subtitle],
-        );
-        setSelectedSubtitleUrl(res.subtitle.url);
-      } else {
-        onToast?.(
-          res.searchFailed
-            ? t('player_subtitle_search_failed')
-            : t('player_lektor_subtitles_not_found'),
-        );
-      }
+      onToast?.(
+        res.searchFailed ? t('player_subtitle_search_failed') : t('player_lektor_subtitles_not_found'),
+      );
     },
-    [activeSource, downloadedSubtitles, url, detailedMedia, tvShowSettings, onToast],
+    [activeSource, downloadedSubtitles, url, onToast, findPolishSubtitleFor],
   );
+
+  // Background prefetch of the default Polish subtitle so switching to Subtitles / Voice-over is instant.
+  // Skipped for Polish productions under the "original only" rule (they rarely need it).
+  useEffect(() => {
+    if (!activeSource || isEmbed || !detailedMedia || detailedMedia.baseItem?.isTrailer) return;
+    const ctx = contentContextRef.current(activeSource, alternativeSources);
+    if (ctx.isPolishProduction && ctx.contentRule?.audioMode === AudioPreferenceMode.ORIGINAL_ONLY) return;
+    findPolishSubtitleFor(activeSource);
+  }, [activeSource?.url, isEmbed, detailedMedia, findPolishSubtitleFor]);
 
   useEffect(() => {
     if (!activeSource || isEmbed) return;
     const sourceKey = activeSource.url;
-    const baseItem = detailedMedia?.baseItem;
-    const countries = detailedMedia?.metaInfo?.countries || [];
-
-    const isPolishProduction = isOriginallyPolish({
-      originalLanguage: baseItem?.originalLanguage,
-      countries,
-      sourceVersion: activeSource.version,
-      sourceFilename: activeSource.filename,
-      allSources: alternativeSources,
-    });
-    const category = classifyContent(
-      {
-        genreIds: baseItem?.genreIds || [],
-        originalLanguage: baseItem?.originalLanguage || '',
-        countries,
-      },
-      isKids,
-    );
-    const effectiveCategory = isPolishProduction ? ContentCategory.NATIVE_DOMESTIC : category;
-    const contentRule = settings.contentRules?.[effectiveCategory] || DEFAULT_CONTENT_RULES[effectiveCategory];
+    const { isPolishProduction, contentRule } = contentContextRef.current(activeSource, alternativeSources);
+    const saved = tvShowSettings;
+    const savedMode = watchModeRef.current || saved?.watchMode || null;
+    let mode = effectiveModeRef.current(alternativeSources);
 
     const hasPolishSpoken = hasPolishSpokenAudio(
       isPolishProduction,
       activeSource.version,
       activeSource.filename,
     );
-    const shouldEnableLektor = resolveShouldEnableLektor({
-      isPolishProduction,
-      hasPolishSpokenAudio: hasPolishSpoken,
-      contentRule,
-      isLektorSettingEnabled: Boolean(settings.lektorEnabled),
-    });
+    // AI Lektor only for the voice-over mode on a source without Polish audio.
+    const shouldEnableLektor =
+      needsAiLektor(mode, activeSource, isPolishProduction) && !hasPolishSpoken && isAiLektorAllowed();
+    if (mode === WatchMode.LEKTOR && !shouldEnableLektor && needsAiLektor(mode, activeSource, isPolishProduction)) {
+      mode = WatchMode.ORIGINAL;
+    }
     setIsLektorActive(shouldEnableLektor);
+
+    let subtitlesDefault;
+    if (shouldEnableLektor || mode === WatchMode.SUBTITLES) subtitlesDefault = true;
+    else if (savedMode) subtitlesDefault = false;
+    else if (mode === WatchMode.ORIGINAL)
+      subtitlesDefault = Boolean(saved?.subtitlesEnabled) && contentRule?.audioMode !== AudioPreferenceMode.ORIGINAL_ONLY;
+    else subtitlesDefault = saved?.subtitlesEnabled ?? Boolean(contentRule?.subtitlesEnabled);
 
     if (initialSubtitlePickedRef.current !== sourceKey) {
       initialSubtitlePickedRef.current = sourceKey;
-
-      const subtitlesDefault = resolveSubtitlesEnabled({
-        isPolishProduction,
-        hasPolishSpokenAudio: hasPolishSpoken,
-        contentRule,
-        shouldEnableLektor,
-        savedSubtitlesEnabled: tvShowSettings?.subtitlesEnabled,
-      });
-
-      const targetPrefs =
-        tvShowSettings ||
-        (shouldEnableLektor || subtitlesDefault
-          ? { subtitlesEnabled: true, subtitleLanguage: 'pl', subtitleLabel: null }
-          : null);
       if (subtitlesDefault) {
-        const matched = findMatchingSubtitle(allSubtitles, targetPrefs);
+        const targetPrefs = saved?.subtitlesEnabled
+          ? saved
+          : { subtitlesEnabled: true, subtitleLanguage: 'pl', subtitleLabel: null };
+        const prefetchedUrl = polishSubByVideoRef.current.get(activeSource.url);
+        const matched =
+          (allSubtitles.some((s) => s.url === prefetchedUrl) ? prefetchedUrl : null) ||
+          findMatchingSubtitle(allSubtitles, targetPrefs);
         if (matched) {
           setSelectedSubtitleUrl(matched);
           return;
         }
       } else {
         setSelectedSubtitleUrl(null);
+        return;
       }
     }
 
-    if (shouldEnableLektor && detailedMedia && !userDisabledSubtitlesRef.current) {
-      const selectedObj = allSubtitles.find((s) => s.url === selectedSubtitleUrl);
-      if (!selectedObj || !isPolishSubtitle(selectedObj)) {
-        ensurePolishLektorSubtitle(activeSource);
-      }
+    if (!subtitlesDefault || !detailedMedia || userDisabledSubtitlesRef.current) return;
+    const selectedObj = allSubtitles.find((s) => s.url === selectedSubtitleUrl);
+    if (shouldEnableLektor ? !selectedObj || !isPolishSubtitle(selectedObj) : !selectedObj) {
+      ensurePolishLektorSubtitle(activeSource, { allowAnyLanguage: !shouldEnableLektor });
     }
   }, [
     activeSource,
@@ -1298,13 +1446,22 @@ function VideoPlayerCore({
 
     let cancelled = false;
     const isDownloaded = downloadedSubtitles.some((s) => s.url === selectedSubtitleUrl);
+    const cachedBody = rawSubtitleCacheRef.current.get(selectedSubtitleUrl);
+    subtitleLoadingRef.current = !cachedBody;
 
-    fetchRawSubtitleContent({
-      url: selectedSubtitleUrl,
-      isDownloaded,
-      videoHeaders: activeSource?.headers || {},
-    }).then((res) => {
+    const load = cachedBody
+      ? Promise.resolve({ ok: true, body: cachedBody })
+      : fetchRawSubtitleContent({
+          url: selectedSubtitleUrl,
+          isDownloaded,
+          videoHeaders: activeSource?.headers || {},
+        });
+    load.then((res) => {
       if (cancelled) return;
+      subtitleLoadingRef.current = false;
+      if (res.ok && String(res.body || '').includes('-->')) {
+        rawSubtitleCacheRef.current.set(selectedSubtitleUrl, res.body);
+      }
       if (!res.ok) {
         parsedCuesRef.current = [];
         subtitleTimelineRef.current = null;
@@ -1347,6 +1504,7 @@ function VideoPlayerCore({
 
     return () => {
       cancelled = true;
+      subtitleLoadingRef.current = false;
     };
   }, [selectedSubtitleUrl, downloadedSubtitles, activeSource?.headers, onToast]);
 
@@ -1379,7 +1537,7 @@ function VideoPlayerCore({
           ? Math.round(videoEl.currentTime * 1000)
           : positionRef.current;
 
-      const hideVisual = Boolean(settings.lektorEnabled && settings.lektorHideSubtitles);
+      const hideVisual = Boolean(isLektorActiveRef.current && settings.lektorHideSubtitles);
       if (selectedSubtitleUrl && !hideVisual && subtitleTimelineRef.current) {
         const cuesNow = activeCuesAt(subtitleTimelineRef.current, rawMs);
         const nextText = cuesNow
@@ -1405,7 +1563,7 @@ function VideoPlayerCore({
     }, 50);
 
     return () => clearInterval(timer);
-  }, [isEmbed, selectedSubtitleUrl, settings.lektorEnabled, settings.lektorHideSubtitles]);
+  }, [isEmbed, selectedSubtitleUrl, settings.lektorHideSubtitles]);
 
   // 3-minute next-episode prefetch + 2-phase Next Episode appearance state
   const nextEpisodeUrl = detailedMedia?.baseItem?.nextEpisodeUrl || null;
@@ -2094,108 +2252,216 @@ function VideoPlayerCore({
   const activeAudioLabel = (activeAudioTrack?.label || activeAudioTrack?.language || '').toLowerCase();
   const isDubbingTrack = activeAudioLabel.includes('dubbing');
   const isLektorTrack = activeAudioLabel.includes('lektor');
+  const isPolishProductionTitle = useMemo(
+    () => contentContextRef.current(null, alternativeSources).isPolishProduction,
+    [detailedMedia, alternativeSources],
+  );
+  const activeSourceKind = activeSource ? classifySource(activeSource, isPolishProductionTitle) : null;
 
-  let currentWatchMode = 'original';
-  if (isDubbingTrack) {
-    currentWatchMode = 'dubbing';
+  let currentWatchMode = WatchMode.ORIGINAL;
+  if (isSwitchingWatchMode && pendingWatchMode) {
+    currentWatchMode = pendingWatchMode;
+  } else if (isDubbingTrack) {
+    currentWatchMode = WatchMode.DUBBING;
   } else if (isLektorActive || isLektorTrack) {
-    currentWatchMode = 'lektor';
-  } else if (selectedSubtitleUrl && !(settings.lektorEnabled && settings.lektorHideSubtitles)) {
-    currentWatchMode = 'subtitles';
-  } else {
-    currentWatchMode = 'original';
+    currentWatchMode = WatchMode.LEKTOR;
+  } else if (activeSourceKind === SourceAudioKind.DUBBING) {
+    currentWatchMode = WatchMode.DUBBING;
+  } else if (activeSourceKind === SourceAudioKind.LEKTOR) {
+    currentWatchMode = WatchMode.LEKTOR;
+  } else if (selectedSubtitleUrl && !(isLektorActive && settings.lektorHideSubtitles)) {
+    currentWatchMode = WatchMode.SUBTITLES;
   }
 
-  const hasDubbing = audioTracks.some((t) => {
-    const lbl = (t.label || t.language || '').toLowerCase();
-    return lbl.includes('dubbing');
-  });
+  const hasDubbing =
+    audioTracks.some((t) => (t.label || t.language || '').toLowerCase().includes('dubbing')) ||
+    alternativeSources.some(
+      (s) =>
+        !failedUrlsRef.current.has(s.url) &&
+        classifySource(s, isPolishProductionTitle) === SourceAudioKind.DUBBING,
+    );
 
-  const handleSelectWatchMode = useCallback(
-    (mode) => {
-      if (mode === 'original') {
-        if (isLektorActive) {
-          updateSetting('lektorEnabled', false);
-          setIsLektorActive(false);
-          lektorRef.current?.clearSubtitles();
-        }
+  // Makes audio track, AI Lektor and subtitles on the current source match `mode`.
+  // Voice-over uses a Polish audio track when the source has one, AI Lektor otherwise.
+  const applyWatchModeOnCurrent = (mode) => {
+    const src = activeSourceRef.current;
+    const isLek = (tr) => (tr.label || tr.language || '').toLowerCase().includes('lektor');
+    const isDub = (tr) => (tr.label || tr.language || '').toLowerCase().includes('dubbing');
+    let trackId = null;
+    if (mode === WatchMode.ORIGINAL || mode === WatchMode.SUBTITLES) {
+      if (audioTracks.length > 1) trackId = audioTracks.find((tr) => !isLek(tr) && !isDub(tr))?.id ?? null;
+    } else if (mode === WatchMode.LEKTOR) {
+      trackId = audioTracks.find(isLek)?.id ?? audioTracks.find(isDub)?.id ?? null;
+    } else if (mode === WatchMode.DUBBING) {
+      trackId = audioTracks.find(isDub)?.id ?? null;
+    }
+    let ai = needsAiLektor(mode, src, isPolishProductionTitle);
+    if (mode === WatchMode.LEKTOR && trackId != null) ai = false;
+    if (trackId != null && trackId !== selectedAudioTrackId) handleSelectAudioTrack(trackId);
+
+    setIsLektorActive(ai);
+    isLektorActiveRef.current = ai;
+    if (ai) {
+      lektorRef.current?.unlockAudio();
+      userDisabledSubtitlesRef.current = false;
+      const selectedObj = allSubtitles.find((s) => s.url === selectedSubtitleUrl);
+      if (!selectedObj || !isPolishSubtitle(selectedObj)) ensurePolishLektorSubtitle(src);
+    } else {
+      lektorRef.current?.clearSubtitles();
+      if (mode === WatchMode.SUBTITLES) {
+        userDisabledSubtitlesRef.current = false;
+        if (!selectedSubtitleUrl) ensurePolishLektorSubtitle(src, { allowAnyLanguage: true });
+      } else if (selectedSubtitleUrl) {
         handleSelectSubtitle(null);
-        if (audioTracks.length > 1) {
-          const origTrack = audioTracks.find((t) => {
-            const lbl = (t.label || t.language || '').toLowerCase();
-            return !lbl.includes('dubbing') && !lbl.includes('lektor');
-          });
-          if (origTrack && origTrack.id !== selectedAudioTrackId) {
-            handleSelectAudioTrack(origTrack.id);
-          }
-        }
-      } else if (mode === 'subtitles') {
-        if (isLektorActive) {
-          updateSetting('lektorEnabled', false);
-          setIsLektorActive(false);
-          lektorRef.current?.clearSubtitles();
-        }
-        if (!selectedSubtitleUrl) {
-          const plSub =
-            allSubtitles.find((s) => (s.language || '').toLowerCase().startsWith('pl')) || allSubtitles[0];
-          if (plSub) {
-            handleSelectSubtitle(plSub.url);
-          }
-        }
-        if (audioTracks.length > 1) {
-          const origTrack = audioTracks.find((t) => {
-            const lbl = (t.label || t.language || '').toLowerCase();
-            return !lbl.includes('dubbing') && !lbl.includes('lektor');
-          });
-          if (origTrack && origTrack.id !== selectedAudioTrackId) {
-            handleSelectAudioTrack(origTrack.id);
-          }
-        }
-      } else if (mode === 'lektor') {
-        const lektorTrack = audioTracks.find((t) =>
-          (t.label || t.language || '').toLowerCase().includes('lektor'),
-        );
-        if (lektorTrack) {
-          if (isLektorActive) {
-            updateSetting('lektorEnabled', false);
-            setIsLektorActive(false);
-            lektorRef.current?.clearSubtitles();
-          }
-          handleSelectAudioTrack(lektorTrack.id);
-        } else {
-          updateSetting('lektorEnabled', true);
-          setIsLektorActive(true);
-          lektorRef.current?.unlockAudio();
-          userDisabledSubtitlesRef.current = false;
-          ensurePolishLektorSubtitle(activeSource);
-        }
-      } else if (mode === 'dubbing') {
-        if (isLektorActive) {
-          updateSetting('lektorEnabled', false);
-          setIsLektorActive(false);
-          lektorRef.current?.clearSubtitles();
-        }
-        handleSelectSubtitle(null);
-        const dubTrack = audioTracks.find((t) =>
-          (t.label || t.language || '').toLowerCase().includes('dubbing'),
-        );
-        if (dubTrack) {
-          handleSelectAudioTrack(dubTrack.id);
-        }
       }
-    },
-    [
-      isLektorActive,
-      handleSelectSubtitle,
-      audioTracks,
-      selectedAudioTrackId,
-      handleSelectAudioTrack,
-      selectedSubtitleUrl,
-      allSubtitles,
-      activeSource,
-      ensurePolishLektorSubtitle,
-    ],
-  );
+    }
+  };
+  const applyWatchModeRef = useRef(null);
+  applyWatchModeRef.current = applyWatchModeOnCurrent;
+
+  const persistWatchMode = (mode, source) => {
+    if (!tvShowKey) return;
+    saveTvShowSourceSettings(tvShowKey, {
+      watchMode: mode,
+      subtitlesEnabled: needsSubtitles(mode, source, isPolishProductionTitle),
+      ...(source && source.url !== activeSourceRef.current?.url
+        ? {
+            serverName: source.serverName,
+            version: source.version,
+            quality: source.quality,
+            sourceWebsite: source.sourceWebsite,
+          }
+        : {}),
+    });
+  };
+
+  const finishModeSwitch = useCallback((switchState, { timedOut = false } = {}) => {
+    if (!switchState || modeSwitchRef.current !== switchState) return;
+    switchState.cleanup();
+    modeSwitchRef.current = null;
+    setIsSwitchingWatchMode(false);
+    setPendingWatchMode(null);
+    if (timedOut) {
+      onToastRef.current?.(t('player_mode_switch_timeout'));
+    } else if (switchState.mode === WatchMode.LEKTOR && isLektorActiveRef.current) {
+      onToastRef.current?.(t('player_mode_ai_lektor_fallback'));
+    }
+    if (switchState.wasPlaying) videoRef.current?.play().catch(() => {});
+  }, []);
+
+  const switchSourceForMode = (source, mode) => {
+    persistWatchMode(mode, source);
+    failedUrlsRef.current.delete(source.url);
+    // Load paused; the switch resumes playback once audio and subtitles are ready.
+    resumePlaybackAfterRebuildRef.current = false;
+    selectSourceInternal(source, true);
+  };
+
+  // Ready when the new source can play and no subtitle search or download is in flight.
+  const isModeSwitchReady = (switchState) => {
+    if (switchState.phase === 'awaitSource') return false;
+    if (Date.now() - switchState.phaseStartedAt < 150) return false; // let React effects settle
+    if (fatalError) return true;
+    if (switchState.sourceUrl) {
+      // Whatever source is active now (an automatic fallback may have replaced the target) must be playable.
+      const v = videoRef.current;
+      if (!isEmbedRef.current && (!v || v.readyState < 3 || !(v.duration > 0))) return false;
+    }
+    const needsSubs = switchState.mode === WatchMode.SUBTITLES || isLektorActiveRef.current;
+    if (needsSubs && (polishFetchCountRef.current > 0 || subtitleLoadingRef.current)) return false;
+    return true;
+  };
+  const modeSwitchStepRef = useRef(null);
+  modeSwitchStepRef.current = () => {
+    const sw = modeSwitchRef.current;
+    if (!sw) return;
+    if (sw.phase === 'awaitSource') {
+      const { isPolishProduction } = contentContextRef.current(null, alternativeSources);
+      const target = pickSourceForMode(
+        sw.mode,
+        alternativeSources,
+        activeSourceRef.current,
+        failedUrlsRef.current,
+        isPolishProduction,
+      );
+      const waitedOut = Date.now() - sw.startedAt >= MODE_SWITCH_SOURCE_WAIT_MS || streamsSettled;
+      if (target) {
+        sw.phase = 'loading';
+        sw.phaseStartedAt = Date.now();
+        sw.sourceUrl = target.url;
+        switchSourceForMode(target, sw.mode);
+      } else if (waitedOut) {
+        sw.phase = 'loading';
+        sw.phaseStartedAt = Date.now();
+        persistWatchMode(sw.mode, null);
+        applyWatchModeRef.current(sw.mode);
+      }
+      return;
+    }
+    if (isModeSwitchReady(sw)) finishModeSwitch(sw);
+  };
+
+  const handleSelectWatchMode = (mode) => {
+    const src = activeSource;
+    if (!src) return;
+    const v = videoRef.current;
+    const previous = modeSwitchRef.current;
+    const wasPlaying = previous ? previous.wasPlaying : Boolean(v && !v.paused && !v.ended);
+    if (previous) {
+      previous.cleanup();
+      modeSwitchRef.current = null;
+    }
+    watchModeRef.current = mode;
+    userChoseSourceRef.current = true;
+    lektorRef.current?.unlockAudio();
+
+    const target = isEmbed
+      ? null
+      : pickSourceForMode(mode, alternativeSources, src, failedUrlsRef.current, isPolishProductionTitle);
+    const currentFitsBest = classifySource(src, isPolishProductionTitle) === preferredKinds(mode)[0];
+    const mayWaitForSources = !target && !streamsSettled && !currentFitsBest && !isEmbed;
+    const needsLoading =
+      Boolean(target) || mayWaitForSources || (!isEmbed && needsSubtitles(mode, src, isPolishProductionTitle));
+
+    if (!needsLoading) {
+      persistWatchMode(mode, null);
+      applyWatchModeOnCurrent(mode);
+      if (wasPlaying && v?.paused) v.play().catch(() => {});
+      return;
+    }
+
+    const now = Date.now();
+    const switchState = {
+      mode,
+      wasPlaying,
+      phase: mayWaitForSources ? 'awaitSource' : 'loading',
+      startedAt: now,
+      phaseStartedAt: now,
+      sourceUrl: target?.url || null,
+      cleanup: () => {
+        clearInterval(switchState.timer);
+        clearTimeout(switchState.timeout);
+      },
+    };
+    modeSwitchRef.current = switchState;
+    setPendingWatchMode(mode);
+    setIsSwitchingWatchMode(true);
+    v?.pause();
+
+    if (target) {
+      switchSourceForMode(target, mode);
+    } else if (!mayWaitForSources) {
+      persistWatchMode(mode, null);
+      applyWatchModeOnCurrent(mode);
+    }
+    switchState.timer = setInterval(() => modeSwitchStepRef.current?.(), 100);
+    switchState.timeout = setTimeout(
+      () => finishModeSwitch(switchState, { timedOut: true }),
+      MODE_SWITCH_TIMEOUT_MS,
+    );
+  };
+
+  useEffect(() => () => modeSwitchRef.current?.cleanup(), []);
 
   const playerMenuData = useMemo(() => {
     if (!menuOpenTarget) return null;
@@ -2224,25 +2490,15 @@ function VideoPlayerCore({
       onCastToDevice: handleCastToDevice,
       onSelectSource: (src) => {
         failedUrlsRef.current.delete(src.url);
-        const baseItem = detailedMedia?.baseItem;
-        const countries = detailedMedia?.metaInfo?.countries || [];
-        const isPolishProd = isOriginallyPolish({
-          originalLanguage: baseItem?.originalLanguage,
-          countries,
-          sourceVersion: src.version,
-          sourceFilename: src.filename,
-          allSources: alternativeSources,
-        });
-        const cat = classifyContent(
-          {
-            genreIds: baseItem?.genreIds || [],
-            originalLanguage: baseItem?.originalLanguage || '',
-            countries,
-          },
-          isKids,
+        modeSwitchRef.current?.cleanup();
+        modeSwitchRef.current = null;
+        setIsSwitchingWatchMode(false);
+        setPendingWatchMode(null);
+        // A manual source pick decides the mode by what the source carries (and the rule for AI Lektor).
+        const { isPolishProduction: isPolishProd, contentRule: rule } = contentContextRef.current(
+          src,
+          alternativeSources,
         );
-        const effCat = isPolishProd ? ContentCategory.NATIVE_DOMESTIC : cat;
-        const rule = settings.contentRules?.[effCat] || DEFAULT_CONTENT_RULES[effCat];
         const hasPlSpoken = hasPolishSpokenAudio(isPolishProd, src.version, src.filename);
         const shouldEnableLek = resolveShouldEnableLektor({
           isPolishProduction: isPolishProd,
@@ -2257,6 +2513,17 @@ function VideoPlayerCore({
           shouldEnableLektor: shouldEnableLek,
           savedSubtitlesEnabled: null,
         });
+        const kind = classifySource(src, isPolishProd);
+        watchModeRef.current = shouldEnableLek
+          ? WatchMode.LEKTOR
+          : kind === SourceAudioKind.LEKTOR
+            ? WatchMode.LEKTOR
+            : kind === SourceAudioKind.DUBBING
+              ? WatchMode.DUBBING
+              : subsDef
+                ? WatchMode.SUBTITLES
+                : WatchMode.ORIGINAL;
+        userChoseSourceRef.current = true;
         setIsLektorActive(shouldEnableLek);
         if (tvShowKey) {
           saveTvShowSourceSettings(tvShowKey, {
@@ -2265,6 +2532,7 @@ function VideoPlayerCore({
             quality: src.quality,
             sourceWebsite: src.sourceWebsite,
             subtitlesEnabled: subsDef,
+            watchMode: null,
           });
         }
         selectSourceInternal(src, true);
@@ -2447,7 +2715,7 @@ function VideoPlayerCore({
           />
         )}
 
-        {!isEmbed && selectedSubtitleUrl && activeSubtitleText && !(settings.lektorEnabled && settings.lektorHideSubtitles) && (
+        {!isEmbed && selectedSubtitleUrl && activeSubtitleText && !(isLektorActive && settings.lektorHideSubtitles) && (
           <div
             className="player-subtitles-layer"
             style={{
@@ -2465,6 +2733,13 @@ function VideoPlayerCore({
             >
               {activeSubtitleText}
             </span>
+          </div>
+        )}
+
+        {isSwitchingWatchMode && (
+          <div className="player-mode-switch-overlay" role="status" aria-live="polite">
+            <div className="spinner" />
+            <span className="type-title-medium">{t('player_mode_switching')}</span>
           </div>
         )}
 
@@ -2489,6 +2764,7 @@ function VideoPlayerCore({
           }}
           watchMode={currentWatchMode}
           hasDubbing={hasDubbing}
+          isSwitchingWatchMode={isSwitchingWatchMode}
           onSelectWatchMode={handleSelectWatchMode}
           playBtnRef={playBtnRef}
           seekBarRef={seekBarRef}

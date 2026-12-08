@@ -1256,3 +1256,18 @@
   border-color: rgba(255, 255, 255, 0.45);
   box-shadow: 0 0 0 3px var(--color-on-surface-variant);
 }
+
+/* Quick mode switch (Original / Subtitles / Voice-over): scrim + spinner over the paused video */
+.player-mode-switch-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 22; /* above subtitles (20), below the HUD (25) so the mode row stays usable */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  pointer-events: none;
+}

@@ -192,9 +192,16 @@ fun resolveShouldEnableLektor(
     if (!isLektorSettingEnabled) return false
     if (isPolishProduction) return false
     if (hasPolishSpokenAudio) return false
-    if (contentRule.resolvedAudioMode == AudioPreferenceMode.ORIGINAL_ONLY) return false
+    // Only voice-over rules start AI Lektor; "original" rules must match the Original/Subtitles buttons.
+    return when (contentRule.resolvedAudioMode) {
+        AudioPreferenceMode.DUBBING_PREFERRED,
+        AudioPreferenceMode.LEKTOR_PREFERRED,
+            -> true
 
-    return true
+        AudioPreferenceMode.ORIGINAL_SUBTITLES,
+        AudioPreferenceMode.ORIGINAL_ONLY,
+            -> false
+    }
 }
 
 fun resolveSubtitlesEnabled(

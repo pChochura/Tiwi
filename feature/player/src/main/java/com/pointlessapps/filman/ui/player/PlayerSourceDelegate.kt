@@ -19,7 +19,9 @@ import com.pointlessapps.filman.data.model.DetailedMedia
 import com.pointlessapps.filman.data.model.MediaMetadata
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
+import com.pointlessapps.filman.data.model.SourceAudioKind
 import com.pointlessapps.filman.data.model.TvShowSourceSettings
+import com.pointlessapps.filman.data.model.WatchModeResolver
 import com.pointlessapps.filman.data.model.classifyContent
 import com.pointlessapps.filman.data.model.getMediaKey
 import com.pointlessapps.filman.data.model.getTvShowKey
@@ -57,6 +59,19 @@ internal class PlayerSourceDelegate(
     ) -> Job,
 ) {
     private var currentMediaUrl: String? = null
+
+    /** Set after a manual source or mode pick; stops automatic source upgrades for this title. */
+    private var userChoseSource = false
+    private var currentAudioMode: AudioPreferenceMode? = null
+
+    /** Applies the player's AI Lektor state for this title only (never the global setting). */
+    var setLektorSessionEnabled: (Boolean) -> Unit = { enabled ->
+        updateState { it.copy(isLektorEnabled = enabled) }
+    }
+
+    fun markUserSourceChoice() {
+        userChoseSource = true
+    }
 
     fun loadDetails(
         url: String,
@@ -157,24 +172,25 @@ internal class PlayerSourceDelegate(
                 if (isPolishProduction) ContentCategory.NATIVE_DOMESTIC else category
             val contentRule = settingsManager.contentRulesFlow.value.getRule(effectiveCategory)
 
-            val targetSettingsWithRule = if (savedSettings?.version == null) {
-                val preferredVersion = when (contentRule.resolvedAudioMode) {
-                    AudioPreferenceMode.DUBBING_PREFERRED -> "dub"
-                    AudioPreferenceMode.LEKTOR_PREFERRED -> "lektor"
-                    AudioPreferenceMode.ORIGINAL_SUBTITLES -> "napisy"
-                    AudioPreferenceMode.ORIGINAL_ONLY -> if (isPolishProduction) "pl" else "napisy"
-                }
-                savedSettings?.copy(version = preferredVersion)
-                    ?: TvShowSourceSettings(version = preferredVersion)
-            } else {
-                savedSettings
-            }
-
             val allSources = videoUrlResolver.resolveAll(url, detailedMedia = detailedMedia)
-            val extracted =
-                videoUrlResolver.findBest(allSources, targetSettings = targetSettingsWithRule)
-                    ?: videoUrlResolver.findBest(allSources, targetSettings = savedSettings)
-                    ?: allSources.firstOrNull()
+            val savedWatchMode = WatchMode.fromValue(savedSettings?.watchMode)
+            val isLektorSettingEnabled = settingsManager.isLektorEnabled.value
+            val initialMode = savedWatchMode ?: WatchModeResolver.resolveStartupWatchMode(
+                audioMode = contentRule.resolvedAudioMode,
+                isPolishProduction = isPolishProduction,
+                sources = allSources,
+                isAiLektorAllowed = isLektorSettingEnabled,
+                subtitlesPreferred = contentRule.subtitlesEnabled,
+            )
+            // A previously chosen source wins; otherwise the source that matches the start mode.
+            val extracted = (if (savedSettings?.version != null) {
+                videoUrlResolver.findBest(allSources, targetSettings = savedSettings)
+            } else {
+                null
+            })
+                ?: WatchModeResolver.pickStartupSource(initialMode, allSources, isPolishProduction)
+                ?: videoUrlResolver.findBest(allSources, targetSettings = savedSettings)
+                ?: allSources.firstOrNull()
 
             if (extracted == null) {
                 updateState {
@@ -198,38 +214,40 @@ internal class PlayerSourceDelegate(
             val finalCategory =
                 if (isFinalPolishProduction) ContentCategory.NATIVE_DOMESTIC else category
             val finalContentRule = settingsManager.contentRulesFlow.value.getRule(finalCategory)
+            val startMode = savedWatchMode ?: if (isFinalPolishProduction == isPolishProduction) {
+                initialMode
+            } else {
+                WatchModeResolver.resolveStartupWatchMode(
+                    audioMode = finalContentRule.resolvedAudioMode,
+                    isPolishProduction = isFinalPolishProduction,
+                    sources = allSources,
+                    isAiLektorAllowed = isLektorSettingEnabled,
+                    subtitlesPreferred = finalContentRule.subtitlesEnabled,
+                )
+            }
+            currentAudioMode = finalContentRule.resolvedAudioMode
 
-            val hasPolishSpoken = hasPolishSpokenAudio(
-                isPolishProduction = isFinalPolishProduction,
-                sourceVersion = extracted.version,
-                sourceFilename = extracted.filename,
-            )
-            val shouldEnableLektor = resolveShouldEnableLektor(
-                isPolishProduction = isFinalPolishProduction,
-                hasPolishSpokenAudio = hasPolishSpoken,
-                contentRule = finalContentRule,
-                isLektorSettingEnabled = settingsManager.isLektorEnabled.value,
-            )
-            val subtitlesDefault = resolveSubtitlesEnabled(
-                isPolishProduction = isFinalPolishProduction,
-                hasPolishSpokenAudio = hasPolishSpoken,
-                contentRule = finalContentRule,
-                shouldEnableLektor = shouldEnableLektor,
-                savedSubtitlesEnabled = savedSettings?.subtitlesEnabled,
-            )
+            // AI Lektor: only for the voice-over mode on a source without Polish audio. A saved manual pick
+            // counts as consent even when the global "start AI Lektor automatically" setting is off.
+            val shouldEnableLektor =
+                WatchModeResolver.needsAiLektor(startMode, extracted, isFinalPolishProduction) &&
+                        (savedWatchMode == WatchMode.LEKTOR || isLektorSettingEnabled)
+            val subtitlesDefault = when {
+                shouldEnableLektor || startMode == WatchMode.SUBTITLES -> true
+                savedWatchMode != null -> false
+                startMode == WatchMode.ORIGINAL -> savedSettings?.subtitlesEnabled == true &&
+                        !finalContentRule.resolvedAudioMode.isOriginalOnly()
+                else -> savedSettings?.subtitlesEnabled ?: finalContentRule.subtitlesEnabled
+            }
 
             val selectedSubtitleUrl = if (subtitlesDefault) {
                 subtitleDelegate.resolveInitialSubtitleUrl(
                     extracted.subtitles,
                     savedSettings,
                 )
-                    ?: if (shouldEnableLektor || finalContentRule.resolvedAudioMode == AudioPreferenceMode.ORIGINAL_SUBTITLES) {
-                        extracted.subtitles.find {
-                            subtitleDelegate.subtitleRepository.isPolishSubtitle(
-                                it,
-                            )
-                        }?.url
-                    } else null
+                    ?: extracted.subtitles.find {
+                        subtitleDelegate.subtitleRepository.isPolishSubtitle(it)
+                    }?.url
             } else {
                 null
             }
@@ -252,23 +270,29 @@ internal class PlayerSourceDelegate(
                     aspectRatioMode = aspect,
                     alternativeSources = allSources,
                     isLektorEnabled = shouldEnableLektor,
+                    isPolishProduction = isFinalPolishProduction,
+                    activeWatchMode = if (shouldEnableLektor || !WatchModeResolver.needsAiLektor(
+                            startMode,
+                            extracted,
+                            isFinalPolishProduction,
+                        )
+                    ) {
+                        startMode
+                    } else {
+                        WatchMode.ORIGINAL
+                    },
                 )
             }
 
             if (selectedSubtitleUrl != null) {
                 subtitleDelegate.loadRawSubtitleContent(selectedSubtitleUrl)
             }
-            if (shouldEnableLektor || (subtitlesDefault && (savedSettings?.subtitleLanguage?.lowercase() in setOf(
-                    "pl",
-                    "pol",
-                )))
-            ) {
-                subtitleDelegate.ensurePolishSubtitlesForLektorOrPreference(
-                    sourceSubtitles = extracted.subtitles,
-                    selectedSubtitleUrl = selectedSubtitleUrl,
-                    savedSettings = savedSettings,
-                )
+            if (shouldEnableLektor) {
+                subtitleDelegate.ensurePolishSubtitleSelected(allowAnyLanguage = false)
+            } else if (subtitlesDefault && selectedSubtitleUrl == null) {
+                subtitleDelegate.ensurePolishSubtitleSelected(allowAnyLanguage = startMode == WatchMode.SUBTITLES)
             }
+            prefetchPolishSubtitlesIfUseful(savedSettings)
 
             if (mediaKey != null && savedSettings == null) {
                 val initialSettings = TvShowSourceSettings(
@@ -306,13 +330,30 @@ internal class PlayerSourceDelegate(
                         val currentState = stateProvider()
                         val currentVideoUrl = currentState.videoUrl
                         val currentVideo = newSources.find { it.url == currentVideoUrl }
-                        val bestSource = videoUrlResolver.findBest(
-                            newSources,
-                            targetSettings = targetSettingsWithRule,
-                        )
-                            ?: newSources.firstOrNull()
-                        val nextUntried =
-                            newSources.firstOrNull { it.url !in currentState.failedUrls }
+                        val activeMode = currentState.activeWatchMode
+                        val nextUntried = WatchModeResolver.pickFallback(
+                            candidates = newSources,
+                            current = null,
+                            failedUrls = currentState.failedUrls,
+                            mode = activeMode,
+                            isPolishProduction = currentState.isPolishProduction,
+                        ) ?: newSources.firstOrNull { it.url !in currentState.failedUrls }
+                        // A better match for the start mode that arrived late (e.g. a lektor source), applied
+                        // only early in playback and only while the user has not picked a source or mode.
+                        val lateUpgrade = if (
+                            activeMode != null && currentVideo != null && !userChoseSource &&
+                            savedSettings?.version == null && currentState.currentPositionMs < 10_000L
+                        ) {
+                            WatchModeResolver.pickSource(
+                                mode = activeMode,
+                                sources = newSources,
+                                current = currentVideo,
+                                failedUrls = currentState.failedUrls,
+                                isPolishProduction = currentState.isPolishProduction,
+                            )
+                        } else {
+                            null
+                        }
                         updateState {
                             it.copy(
                                 alternativeSources = newSources,
@@ -320,15 +361,10 @@ internal class PlayerSourceDelegate(
                             )
                         }
                         if ((currentVideoUrl == null || currentVideoUrl in currentState.failedUrls) && nextUntried != null) {
-                            changeVideoSource(nextUntried)
+                            changeVideoSource(nextUntried, persistChoice = false, forcedMode = activeMode)
                             updateState { it.copy(shared = it.shared.copy(isLoading = false)) }
-                        } else if (currentVideo != null && !VideoUrlResolver.isPolishSource(
-                                currentVideo,
-                            ) &&
-                            bestSource != null && VideoUrlResolver.isPolishSource(bestSource) &&
-                            currentState.currentPositionMs < 10_000L
-                        ) {
-                            changeVideoSource(bestSource)
+                        } else if (lateUpgrade != null && activeMode != null) {
+                            changeVideoSource(lateUpgrade, persistChoice = false, forcedMode = activeMode)
                         }
                         if (stateProvider().shared.overlayMenuData != null) {
                             refreshOverlayMenu()
@@ -362,6 +398,8 @@ internal class PlayerSourceDelegate(
 
     private fun resetStateForNewLoad() {
         subtitleDelegate.setPreferredAudioLanguage(null)
+        userChoseSource = false
+        currentAudioMode = null
         updateState {
             it.copy(
                 shared = it.shared.copy(isLoading = true, errorMessage = null),
@@ -386,6 +424,10 @@ internal class PlayerSourceDelegate(
                 isInitialPhaseDismissed = false,
                 isSecondaryPhaseDismissed = false,
                 downloadedLektorVoices = lektorModelManager.getDownloadedVoices(),
+                isPolishProduction = false,
+                activeWatchMode = null,
+                pendingWatchMode = null,
+                isSwitchingWatchMode = false,
             )
         }
     }
@@ -482,7 +524,24 @@ internal class PlayerSourceDelegate(
         }
     }
 
-    fun changeVideoSource(source: ExtractedVideo, persistChoice: Boolean = true) {
+    /**
+     * Switches playback to [source], keeping the position. With [forcedMode] the subtitle and AI Lektor state
+     * follows that mode instead of the content rule, so automatic fallbacks and quick mode switches never
+     * contradict the mode row.
+     */
+    fun changeVideoSource(
+        source: ExtractedVideo,
+        persistChoice: Boolean = true,
+        forcedMode: WatchMode? = null,
+    ) {
+        if (forcedMode != null) {
+            changeVideoSourceForMode(source, persistChoice, forcedMode)
+            return
+        }
+        if (persistChoice) {
+            userChoseSource = true
+            updateTvShowSettings { it.copy(watchMode = null) }
+        }
         subtitleDelegate.cancelAlignment()
         val currentPos = stateProvider().currentPositionMs.takeIf { it > 0 }
             ?: stateProvider().startPositionMs
@@ -562,6 +621,14 @@ internal class PlayerSourceDelegate(
                 selectedSubtitleUrl = preferredSub,
             )
         }
+        updateState {
+            it.copy(
+                activeWatchMode = when {
+                    shouldEnableLektor -> WatchMode.LEKTOR
+                    else -> modeOfSource(source, preferredSub != null, isPolishProduction)
+                },
+            )
+        }
         if (persistChoice) {
             updateTvShowSettings {
                 it.copy(
@@ -573,6 +640,101 @@ internal class PlayerSourceDelegate(
                 )
             }
         }
+        prefetchPolishSubtitlesIfUseful()
+    }
+
+    private fun changeVideoSourceForMode(source: ExtractedVideo, persistChoice: Boolean, mode: WatchMode) {
+        subtitleDelegate.cancelAlignment()
+        val state = stateProvider()
+        val currentPos = state.currentPositionMs.takeIf { it > 0 } ?: state.startPositionMs
+        updateState {
+            it.copy(
+                videoUrl = source.url,
+                videoHeaders = source.headers,
+                audioTracks = emptyList(),
+                selectedAudioTrackId = null,
+                subtitles = source.subtitles,
+                startPositionMs = currentPos,
+                currentPositionMs = currentPos,
+                duration = 0,
+                failedUrls = it.failedUrls - source.url,
+                shared = it.shared.copy(errorMessage = null),
+            )
+        }
+        // The selected subtitle may belong to the previous source's track list; re-resolve it for the mode.
+        val selected = stateProvider().selectedSubtitleUrl
+        val stillAvailable = (source.subtitles + stateProvider().openSubtitles).any { it.url == selected }
+        if (!stillAvailable && selected != null) {
+            updateState { it.copy(selectedSubtitleUrl = null, rawSubtitleContent = null) }
+        }
+        applyWatchMode(mode)
+        if (persistChoice) {
+            updateTvShowSettings {
+                it.copy(
+                    serverName = SourceGrouping.displayProvider(source),
+                    version = source.version,
+                    quality = source.quality,
+                    sourceWebsite = source.sourceWebsite,
+                )
+            }
+        }
+        prefetchPolishSubtitlesIfUseful()
+    }
+
+    /**
+     * Makes audio track, AI Lektor and subtitles on the current source match [mode]. Voice-over uses a Polish
+     * audio track when the source has one and AI Lektor otherwise.
+     */
+    fun applyWatchMode(mode: WatchMode) {
+        val state = stateProvider()
+        val source = state.currentSource
+        val tracks = state.audioTracks
+        var aiLektor = WatchModeResolver.needsAiLektor(mode, source, state.isPolishProduction)
+        val trackId = when (mode) {
+            WatchMode.ORIGINAL, WatchMode.SUBTITLES -> tracks.takeIf { it.size > 1 }
+                ?.firstOrNull { !it.isLektorTrack() && !it.isDubbingTrack() }?.id
+
+            WatchMode.LEKTOR -> tracks.firstOrNull { it.isLektorTrack() }?.id
+                ?: tracks.firstOrNull { it.isDubbingTrack() }?.id
+
+            WatchMode.DUBBING -> tracks.firstOrNull { it.isDubbingTrack() }?.id
+        }
+        if (mode == WatchMode.LEKTOR && trackId != null) aiLektor = false
+        if (trackId != null && trackId != state.selectedAudioTrackId) {
+            subtitleDelegate.selectAudioTrack(trackId)
+        }
+        if (aiLektor != stateProvider().isLektorEnabled) setLektorSessionEnabled(aiLektor)
+        when {
+            aiLektor -> subtitleDelegate.onLektorEnabled()
+            mode == WatchMode.SUBTITLES -> subtitleDelegate.ensurePolishSubtitleSelected(allowAnyLanguage = true)
+            else -> subtitleDelegate.clearSubtitleSelection()
+        }
+        updateState { it.copy(activeWatchMode = mode) }
+    }
+
+    /** Re-applies the active mode once a source reports its audio tracks (e.g. an embedded lektor track). */
+    fun onAudioTracksResolved() {
+        val state = stateProvider()
+        val mode = state.activeWatchMode ?: return
+        val selected = state.audioTracks.find { it.id == state.selectedAudioTrackId } ?: return
+        if (mode == WatchMode.LEKTOR && state.isLektorEnabled && (selected.isLektorTrack() || selected.isDubbingTrack())) {
+            setLektorSessionEnabled(false)
+            subtitleDelegate.clearSubtitleSelection()
+        }
+    }
+
+    fun persistWatchMode(mode: WatchMode) {
+        val subtitlesEnabled = stateProvider().selectedSubtitleUrl != null ||
+                WatchModeResolver.needsSubtitles(mode, stateProvider().currentSource, stateProvider().isPolishProduction)
+        updateTvShowSettings { it.copy(watchMode = mode.value, subtitlesEnabled = subtitlesEnabled) }
+    }
+
+    /** Background Polish subtitle prefetch, skipped for Polish productions under the "original only" rule. */
+    private fun prefetchPolishSubtitlesIfUseful(savedSettings: TvShowSourceSettings? = null) {
+        val state = stateProvider()
+        if (state.isPolishProduction && currentAudioMode?.isOriginalOnly() != false) return
+        if (state.detailedMedia?.baseItem?.isTrailer == true) return
+        subtitleDelegate.prefetchPolishSubtitles(savedSettings)
     }
 
     /**
@@ -592,9 +754,15 @@ internal class PlayerSourceDelegate(
         } else {
             state.alternativeSources
         }
-        val next = SourceGrouping.pickFallback(candidates, current, failed) ?: return
+        val next = WatchModeResolver.pickFallback(
+            candidates = candidates,
+            current = current,
+            failedUrls = failed,
+            mode = state.activeWatchMode,
+            isPolishProduction = state.isPolishProduction,
+        ) ?: return
         updateState { it.copy(failedUrls = it.failedUrls + url) }
-        changeVideoSource(next, persistChoice = false)
+        changeVideoSource(next, persistChoice = false, forcedMode = state.activeWatchMode)
         if (stateProvider().shared.overlayMenuData != null) {
             refreshOverlayMenu()
         }
@@ -610,13 +778,15 @@ internal class PlayerSourceDelegate(
         val newFailedUrls = currentState.failedUrls + listOfNotNull(currentUrl)
         updateState { it.copy(failedUrls = newFailedUrls) }
 
-        val nextSource = SourceGrouping.pickFallback(
+        val nextSource = WatchModeResolver.pickFallback(
             candidates = alternatives,
             current = alternatives.find { it.url == currentUrl },
             failedUrls = newFailedUrls,
+            mode = currentState.activeWatchMode,
+            isPolishProduction = currentState.isPolishProduction,
         )
         if (nextSource != null) {
-            changeVideoSource(nextSource, persistChoice = false)
+            changeVideoSource(nextSource, persistChoice = false, forcedMode = currentState.activeWatchMode)
         } else if (currentState.isFetchingMoreSources) {
             updateState {
                 it.copy(
@@ -685,3 +855,19 @@ internal class PlayerSourceDelegate(
         tvShowSettingsManager.saveSettingsForMedia(mediaKey, transform(current))
     }
 }
+
+private fun AudioPreferenceMode.isOriginalOnly() = this == AudioPreferenceMode.ORIGINAL_ONLY
+
+internal fun PlayerAudioTrack.isLektorTrack(): Boolean =
+    label.contains("lektor", ignoreCase = true) || language?.contains("lektor", ignoreCase = true) == true
+
+internal fun PlayerAudioTrack.isDubbingTrack(): Boolean =
+    label.contains("dubbing", ignoreCase = true) || language?.contains("dubbing", ignoreCase = true) == true
+
+private fun modeOfSource(source: ExtractedVideo, hasSubtitles: Boolean, isPolishProduction: Boolean): WatchMode =
+    when (WatchModeResolver.classify(source, isPolishProduction)) {
+        SourceAudioKind.LEKTOR -> WatchMode.LEKTOR
+        SourceAudioKind.DUBBING -> WatchMode.DUBBING
+        SourceAudioKind.SUBTITLED, SourceAudioKind.ORIGINAL ->
+            if (hasSubtitles) WatchMode.SUBTITLES else WatchMode.ORIGINAL
+    }

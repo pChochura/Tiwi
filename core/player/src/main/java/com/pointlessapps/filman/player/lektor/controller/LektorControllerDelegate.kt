@@ -157,8 +157,12 @@ class LektorControllerDelegate(
         }
     }
 
-    fun setEnabled(enabled: Boolean) {
-        settingsManager.setLektorEnabled(enabled)
+    /**
+     * [persist] = false is used by the player's quick mode row: it turns Lektor on or off for this title only,
+     * without changing the global setting that decides whether AI Lektor may start automatically.
+     */
+    fun setEnabled(enabled: Boolean, persist: Boolean = true) {
+        if (persist) settingsManager.setLektorEnabled(enabled)
         _state.update { it.copy(isEnabled = enabled) }
         if (enabled) {
             val selectedVoice = LektorVoice.fromId(_state.value.voiceId)

@@ -209,6 +209,9 @@
     <string name="player_mode_lektor">Voice-over</string>
     <string name="player_mode_dubbing">Dubbing</string>
     <string name="player_mode_more">More</string>
+    <string name="player_mode_switching">Switching…</string>
+    <string name="player_mode_switch_timeout">This is taking longer than expected. Playback resumed.</string>
+    <string name="player_mode_ai_lektor_fallback">No Polish audio source found. Using AI voice-over.</string>
     <string name="player_speed_format" translatable="false">%1$sx</string>
     <string name="player_still_waiting">Still waiting? Check other sources</string>
     <string name="player_still_watching_title">Still watching?</string>

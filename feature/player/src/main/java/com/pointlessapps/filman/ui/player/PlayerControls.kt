@@ -54,7 +54,8 @@ fun PlayerControls(
         if (wasVisible != visible) {
             onControlsVisibilityChanged(visible)
         }
-        if (!wasVisible && visible) {
+        // Keep focus on the next episode prompt so OK on it is not redirected to the play button
+        if (!wasVisible && visible && !nextEpisodeButtonUIState.isVisible) {
             playButtonFocusRequester.requestFocus()
         } else if (!visible && !nextEpisodeButtonUIState.isVisible) {
             playButtonFocusRequester.requestFocus()

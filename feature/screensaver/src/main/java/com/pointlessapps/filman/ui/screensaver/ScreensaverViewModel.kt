@@ -22,6 +22,11 @@ class ScreensaverViewModel(
     val movies = _movies.asStateFlow()
     val watchlist = watchlistManager.watchlistFlow
 
+    // Logo and age rating per slide (url -> enriched item), loaded when a slide is shown.
+    private val _extras = MutableStateFlow<Map<String, MovieItem>>(emptyMap())
+    val extras = _extras.asStateFlow()
+    private val requestedExtras = mutableSetOf<String>()
+
     init {
         viewModelScope.launch {
             loadSlides()
@@ -54,6 +59,14 @@ class ScreensaverViewModel(
         if (validPool.isNotEmpty()) {
             val combined = (_movies.value + validPool.shuffled()).distinctBy { it.url }
             _movies.value = combined
+        }
+    }
+
+    fun loadExtras(movie: MovieItem) {
+        if (!requestedExtras.add(movie.url)) return
+        viewModelScope.launch {
+            val enriched = repository.enrichHeroItems(listOf(movie)).firstOrNull() ?: return@launch
+            _extras.value = _extras.value + (movie.url to enriched)
         }
     }
 

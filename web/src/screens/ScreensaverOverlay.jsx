@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n/index.js';
-import { TmdbFeed, fetchFeedPage } from '../data/api/tmdbClient.js';
+import { TmdbFeed, fetchFeedPage, getHeroEnrichment } from '../data/api/tmdbClient.js';
 import { toggleWatchlist, useWatchlist } from '../data/local/watchlistStore.js';
 import { canonicalUrl } from '../data/models/mediaRef.js';
 import TiwiButton from '../components/TiwiButton.jsx';
@@ -15,6 +15,7 @@ export default function ScreensaverOverlay({
 }) {
   const [slides, setSlides] = useState([]);
   const [index, setIndex] = useState(0);
+  const [extras, setExtras] = useState({});
   const watchlist = useWatchlist();
   const watchlistBtnRef = useRef(null);
   const detailsBtnRef = useRef(null);
@@ -136,7 +137,26 @@ export default function ScreensaverOverlay({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [slides.length, onDismiss, onDetails]);
 
-  const current = slides[index] || null;
+  const baseCurrent = slides[index] || null;
+  const current = baseCurrent ? { ...baseCurrent, ...(extras[baseCurrent.url] || {}) } : null;
+
+  // Logo and age rating for the visible slide (one append_to_response request per title).
+  useEffect(() => {
+    if (!baseCurrent || extras[baseCurrent.url]) return undefined;
+    let cancelled = false;
+    getHeroEnrichment(baseCurrent.detailsRequest || { url: baseCurrent.url, isTvShow: baseCurrent.isTvShow })
+      .then((extra) => {
+        if (cancelled || !extra) return;
+        setExtras((prev) => ({
+          ...prev,
+          [baseCurrent.url]: { logoUrl: extra.logoUrl, certification: extra.certification },
+        }));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [baseCurrent?.url]);
   const inWatchlist = current
     ? watchlist.some((w) => canonicalUrl(w.url) === canonicalUrl(current.url))
     : false;
@@ -169,7 +189,16 @@ export default function ScreensaverOverlay({
           <div className="hero-scrim" />
 
           <div className="screensaver-info" onClick={(e) => e.stopPropagation()}>
-            <h1 className="featured-title type-display-medium">{current.titlePl}</h1>
+            {current.logoUrl ? (
+              <h1 className="featured-title featured-title--logo">
+                <img src={current.logoUrl} alt={current.titlePl} className="featured-logo" />
+              </h1>
+            ) : (
+              <h1 className="featured-title type-display-medium">{current.titlePl}</h1>
+            )}
+            {current.certification && (
+              <span className="featured-certification type-label-large">{current.certification}</span>
+            )}
             <div className="meta-info-row type-body-medium">
               {(current.tiwiRating || current.filmanRating) && (
                 <>

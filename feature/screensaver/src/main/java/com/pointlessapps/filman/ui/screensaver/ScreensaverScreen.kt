@@ -8,6 +8,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
@@ -72,6 +76,7 @@ fun ScreensaverScreen(
 ) {
     val movies by viewModel.movies.collectAsStateWithLifecycle()
     val watchlist by viewModel.watchlist.collectAsStateWithLifecycle()
+    val extras by viewModel.extras.collectAsStateWithLifecycle()
     var toastMessage by remember { mutableStateOf<String?>(null) }
 
     BackHandler(onBack = onDismiss)
@@ -93,6 +98,8 @@ fun ScreensaverScreen(
                     movies = movies,
                     watchlist = watchlist,
                     slideDuration = slideDuration,
+                    extras = extras,
+                    onSlideShown = viewModel::loadExtras,
                     onToggleWatchlist = { movie ->
                         toastMessage =
                             if (viewModel.toggleWatchlist(movie)) successMsg else removedMsg
@@ -127,6 +134,8 @@ internal fun ScreensaverBackground(
     onToggleWatchlist: (MovieItem) -> Unit,
     onPlay: ((MovieItem) -> Unit)? = null,
     onDetails: ((MovieItem) -> Unit)? = null,
+    extras: Map<String, MovieItem> = emptyMap(),
+    onSlideShown: (MovieItem) -> Unit = {},
 ) {
     var index by remember(movies) { mutableStateOf(0) }
     val movie = movies[index]
@@ -136,6 +145,8 @@ internal fun ScreensaverBackground(
     val currentMovie = rememberUpdatedState(movie)
     val currentToggle = rememberUpdatedState(onToggleWatchlist)
     val onClick = remember { { currentToggle.value(currentMovie.value) } }
+
+    LaunchedEffect(movie.url) { onSlideShown(movie) }
 
     LaunchedEffect(watchlistFocusRequester) {
         watchlistFocusRequester.requestFocus()
@@ -227,16 +238,44 @@ internal fun ScreensaverBackground(
                             fadeOut(animationSpec = tween(1000))
                 },
                 label = "Screensaver details",
-            ) { slide ->
+            ) { baseSlide ->
+                val slide = extras[baseSlide.url] ?: baseSlide
                 Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
-                    Text(
-                        text = slide.titlePl,
-                        style = MaterialTheme.typography.displayMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (!slide.logoUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = slide.logoUrl,
+                            contentDescription = slide.titlePl,
+                            contentScale = ContentScale.Fit,
+                            alignment = Alignment.CenterStart,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 96.dp),
+                        )
+                    } else {
+                        Text(
+                            text = slide.titlePl,
+                            style = MaterialTheme.typography.displayMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    slide.certification?.takeIf { it.isNotBlank() }?.let { certification ->
+                        Text(
+                            text = certification,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .border(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.onSurfaceVariant,
+                                    RoundedCornerShape(4.dp),
+                                )
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
 
                     PosterSectionMetaInfo(
                         imdbRating = slide.tiwiRating ?: slide.filmanRating ?: slide.imdbRating,

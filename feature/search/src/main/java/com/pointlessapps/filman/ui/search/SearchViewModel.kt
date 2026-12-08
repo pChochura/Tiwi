@@ -297,6 +297,7 @@ class SearchViewModel(
                 isSearching = true,
                 shared = it.shared.copy(
                     moviesSections = emptyList(),
+                    isLoading = false,
                     isLoadingNextPage = true,
                     errorMessage = null,
                 ),
@@ -308,6 +309,7 @@ class SearchViewModel(
                 updateState { it.copy(isSearching = false) }
                 updateSharedState {
                     it.copy(
+                        isLoading = false,
                         isLoadingNextPage = false,
                         errorMessage = t.message?.let(TextValue::DynamicString)
                             ?: TextValue.StringResource(R.string.error_unknown),

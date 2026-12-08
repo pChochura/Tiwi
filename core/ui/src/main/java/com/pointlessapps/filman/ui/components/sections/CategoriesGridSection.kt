@@ -38,6 +38,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.pointlessapps.filman.data.model.FilterOption
 import com.pointlessapps.filman.ui.core.selectablePulse
+import com.pointlessapps.filman.ui.core.withFocusRestoration
 import com.pointlessapps.filman.ui.theme.spacing
 import kotlinx.serialization.Serializable
 
@@ -151,6 +152,7 @@ internal fun CategoriesGridSectionRow(
     rowItems: List<FilterOption>,
     onItemClicked: (FilterOption) -> Unit,
     modifier: Modifier = Modifier,
+    focusRestorationPrefix: String? = null,
 ) {
     Row(
         modifier =
@@ -184,6 +186,13 @@ internal fun CategoriesGridSectionRow(
                                 Modifier
                                     .focusRequester(ownFocusRequester)
                                     .focusProperties { left = ownFocusRequester }
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .then(
+                            if (focusRestorationPrefix != null) {
+                                Modifier.withFocusRestoration("$focusRestorationPrefix${item.id}")
                             } else {
                                 Modifier
                             },

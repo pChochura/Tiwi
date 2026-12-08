@@ -30,6 +30,7 @@ import com.pointlessapps.filman.ui.base.BaseEvent
 import com.pointlessapps.filman.ui.components.DetailsSkeleton
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenu
 import com.pointlessapps.filman.ui.components.TiwiToast
+import com.pointlessapps.filman.ui.components.sections.THEME_CARD_FOCUS_PREFIX
 import com.pointlessapps.filman.ui.core.CollectEffect
 import com.pointlessapps.filman.ui.core.Event
 import com.pointlessapps.filman.ui.core.FocusRestorationState
@@ -169,6 +170,7 @@ fun MovieDetailsScreen(
                     onThemeClicked = { theme ->
                         val genreId = theme.id.toIntOrNull()
                         if (genreId != null) {
+                            lastFocusedItemIds = lastFocusedItemIds + "$THEME_CARD_FOCUS_PREFIX${theme.id}"
                             onNavigateTo(
                                 Route.Theme(
                                     keywordId = genreId,

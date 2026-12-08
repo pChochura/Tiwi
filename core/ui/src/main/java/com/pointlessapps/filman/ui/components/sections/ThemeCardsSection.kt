@@ -1,15 +1,12 @@
 package com.pointlessapps.filman.ui.components.sections
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.ui.Modifier
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
 import com.pointlessapps.filman.data.model.FilterOption
-import com.pointlessapps.filman.ui.theme.spacing
+import com.pointlessapps.filman.ui.components.SectionHeader
+
+const val THEME_CARD_FOCUS_PREFIX = "theme_card_"
 
 fun LazyGridScope.themeCardsSection(
     title: String,
@@ -23,14 +20,7 @@ fun LazyGridScope.themeCardsSection(
         span = { GridItemSpan(maxLineSpan) },
         contentType = "ThemeCardsTitle",
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = MaterialTheme.spacing.extraLarge),
-        )
+        SectionHeader(title = title)
     }
 
     val chunkedThemes = themes.chunked(CATEGORIES_ITEM_COUNT_PER_ROW)
@@ -45,6 +35,7 @@ fun LazyGridScope.themeCardsSection(
             rowIndex = rowIndex,
             rowItems = chunk,
             onItemClicked = onThemeClicked,
+            focusRestorationPrefix = THEME_CARD_FOCUS_PREFIX,
         )
     }
 }

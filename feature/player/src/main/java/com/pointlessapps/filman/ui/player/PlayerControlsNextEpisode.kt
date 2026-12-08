@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -124,19 +125,21 @@ internal fun PlayerControlsNextEpisodeUI(
     onNextEpisodeRequested: () -> Unit,
     onStopTimer: () -> Unit,
 ) {
-
-    LaunchedEffect(isVisible, areControlsVisible) {
-        if (isVisible && !areControlsVisible) {
-            nextEpisodeButtonFocusRequester.requestFocus()
-        }
-    }
-
     AnimatedVisibility(
         visible = isVisible,
         enter = fadeIn(),
         exit = fadeOut(),
     ) {
         val backgroundColor = MaterialTheme.colorScheme.surfaceVariant
+
+        // Request focus from inside the visibility block so the button is already attached
+        // to the focus tree; otherwise the request is dropped and OK does nothing useful.
+        LaunchedEffect(areControlsVisible) {
+            if (!areControlsVisible) {
+                withFrameNanos { }
+                runCatching { nextEpisodeButtonFocusRequester.requestFocus() }
+            }
+        }
 
         TiwiButton(
             text = stringResource(R.string.player_next_episode),

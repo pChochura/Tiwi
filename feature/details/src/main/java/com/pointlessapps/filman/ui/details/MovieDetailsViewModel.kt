@@ -211,6 +211,8 @@ class MovieDetailsViewModel(
                         title = title,
                         description = description,
                         isTrailer = true,
+                        year = currentState.mediaDetails?.metaInfo?.year ?: details?.year,
+                        titleEn = details?.titleEn?.ifBlank { null },
                     ),
                 )
             }

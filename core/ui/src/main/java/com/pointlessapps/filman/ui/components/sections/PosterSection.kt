@@ -258,7 +258,6 @@ private fun PosterSectionCTA(
 
         TiwiButton(
             text = stringResource(R.string.common_watch_trailer),
-            enabled = trailerUrl != null,
             iconRes = R.drawable.ic_trailer,
             onClick = { onWatchTrailerClicked(trailerUrl.orEmpty()) },
             modifier =

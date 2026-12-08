@@ -5,6 +5,7 @@ import com.pointlessapps.filman.data.api.SourceGrouping
 import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.api.VideoQualityUtils
 import com.pointlessapps.filman.data.api.VideoUrlResolver
+import com.pointlessapps.filman.data.api.YoutubeSearchService
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.api.extractors.YoutubeExtractor
 import com.pointlessapps.filman.data.api.pollStreamLinks
@@ -42,6 +43,7 @@ internal class PlayerSourceDelegate(
     private val tvShowSettingsManager: TvShowSettingsManager,
     private val progressManager: ProgressManager?,
     private val lektorModelManager: LektorModelManager,
+    private val youtubeSearchService: YoutubeSearchService,
     private val subtitleDelegate: PlayerSubtitleDelegate,
     private val nextEpisodeDelegate: PlayerNextEpisodeDelegate,
     private val stateProvider: () -> PlayerState,
@@ -61,6 +63,8 @@ internal class PlayerSourceDelegate(
         title: String? = null,
         description: String? = null,
         isTrailer: Boolean = false,
+        year: Int? = null,
+        titleEn: String? = null,
     ) {
         nextEpisodeDelegate.resetForNewMedia()
         resetStateForNewLoad()
@@ -101,7 +105,8 @@ internal class PlayerSourceDelegate(
             updateState { it.copy(startPositionMs = startPos, currentPositionMs = startPos) }
 
             val isDirectYoutube = url.contains("youtube.com", ignoreCase = true) ||
-                    url.contains("youtu.be", ignoreCase = true)
+                    url.contains("youtu.be", ignoreCase = true) ||
+                    (isTrailer && url.isBlank())
 
             if (isDirectYoutube) {
                 currentMediaUrl = url
@@ -110,6 +115,8 @@ internal class PlayerSourceDelegate(
                     initialTitle = title,
                     initialDescription = description,
                     isTrailer = isTrailer,
+                    year = year,
+                    titleEn = titleEn,
                 )
                 return@launchWork
             }
@@ -388,10 +395,36 @@ internal class PlayerSourceDelegate(
         initialTitle: String? = null,
         initialDescription: String? = null,
         isTrailer: Boolean = false,
+        year: Int? = null,
+        titleEn: String? = null,
     ) {
-        val extractionResult = runCatching {
-            YoutubeExtractor.extractYoutubeVideo(url)
-        }.getOrNull()
+        var effectiveUrl = url
+        var extractionResult = if (url.isBlank()) {
+            null
+        } else {
+            runCatching { YoutubeExtractor.extractYoutubeVideo(url) }.getOrNull()
+        }
+
+        if (isTrailer && extractionResult?.videos.isNullOrEmpty()) {
+            val foundUrl = runCatching {
+                youtubeSearchService.searchTrailer(
+                    titleEn = titleEn ?: initialTitle,
+                    titlePl = initialTitle,
+                    year = year,
+                    language = settingsManager.getEffectiveLanguage(),
+                )
+            }.getOrNull()
+            if (foundUrl != null && foundUrl != url) {
+                val fallbackResult = runCatching {
+                    YoutubeExtractor.extractYoutubeVideo(foundUrl)
+                }.getOrNull()
+                if (!fallbackResult?.videos.isNullOrEmpty()) {
+                    extractionResult = fallbackResult
+                    effectiveUrl = foundUrl
+                    currentMediaUrl = foundUrl
+                }
+            }
+        }
 
         val extractedList = extractionResult?.videos.orEmpty()
 
@@ -411,7 +444,7 @@ internal class PlayerSourceDelegate(
             val durationMs = extractionResult?.durationMs
             val detailedMedia = DetailedMedia(
                 baseItem = MovieItem(
-                    url = url,
+                    url = effectiveUrl,
                     titlePl = finalTitle,
                     titleEn = finalTitle,
                     posterUrl = extractionResult?.thumbnailUrl.orEmpty(),

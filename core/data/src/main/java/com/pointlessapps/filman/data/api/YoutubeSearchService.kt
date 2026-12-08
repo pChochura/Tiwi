@@ -19,6 +19,95 @@ class YoutubeSearchService {
         private val EXCLUDED_TITLE_KEYWORDS = listOf(
             "trailer", "teaser", "review", "reaction", "video essay", "behind the scenes",
         )
+
+        private const val MIN_TRAILER_DURATION_SEC = 20L
+        private const val MAX_TRAILER_DURATION_SEC = 6 * 60L
+        private val TRAILER_TITLE_KEYWORDS = listOf("trailer", "teaser", "zwiastun")
+        private val EXCLUDED_TRAILER_TITLE_KEYWORDS = listOf(
+            "review", "reaction", "react", "video essay", "behind the scenes", "full movie",
+            "explained", "breakdown", "recap", "parody", "fan made", "fan-made", "recenzja",
+            "reakcja", "cały film", "caly film", "pełny film", "lektor pl cały",
+        )
+
+        internal data class TrailerCandidate(
+            val title: String,
+            val url: String,
+            val durationSec: Long,
+            val isShort: Boolean,
+        )
+
+        internal fun buildTrailerQueries(
+            titleEn: String?,
+            titlePl: String?,
+            year: Int?,
+            language: String,
+        ): List<String> {
+            val en = titleEn?.trim()?.ifBlank { null }
+            val pl = titlePl?.trim()?.ifBlank { null }
+            val yearSuffix = if (year != null) " $year" else ""
+            val isPolish = language.startsWith("pl", ignoreCase = true)
+            return buildList {
+                if (isPolish) {
+                    if (pl != null) add("$pl$yearSuffix zwiastun PL")
+                    if (en != null) add("$en$yearSuffix official trailer")
+                } else {
+                    if (en != null) add("$en$yearSuffix official trailer")
+                    if (pl != null && pl != en) add("$pl$yearSuffix trailer")
+                }
+                if (en != null) add("$en trailer")
+            }.distinct()
+        }
+
+        internal fun selectTrailer(
+            candidates: List<TrailerCandidate>,
+            titleEn: String?,
+            titlePl: String?,
+            year: Int?,
+        ): String? = candidates.firstOrNull { candidate ->
+            if (candidate.isShort) return@firstOrNull false
+            if (candidate.durationSec !in MIN_TRAILER_DURATION_SEC..MAX_TRAILER_DURATION_SEC) {
+                return@firstOrNull false
+            }
+            if (TRAILER_TITLE_KEYWORDS.none { candidate.title.contains(it, ignoreCase = true) }) {
+                return@firstOrNull false
+            }
+            isCandidateMatch(candidate.title, titleEn, year, EXCLUDED_TRAILER_TITLE_KEYWORDS) ||
+                    isCandidateMatch(candidate.title, titlePl, year, EXCLUDED_TRAILER_TITLE_KEYWORDS)
+        }?.url
+
+        internal fun isCandidateMatch(
+            candidateTitle: String,
+            expectedTitle: String?,
+            expectedYear: Int?,
+            excludedKeywords: List<String> = EXCLUDED_TITLE_KEYWORDS,
+        ): Boolean {
+            if (expectedTitle.isNullOrBlank()) return false
+
+            if (excludedKeywords.any { candidateTitle.contains(it, ignoreCase = true) }) {
+                return false
+            }
+
+            // If both years are present, verify they don't diverge by more than 1 year
+            val candYear = VideoSignatureExtractor.extractYear(candidateTitle)
+            if (expectedYear != null && candYear != null && abs(expectedYear - candYear) > 1) {
+                return false
+            }
+
+            val candTokens = VideoSignatureExtractor.tokenize(candidateTitle)
+            val targetTokens = VideoSignatureExtractor.tokenize(expectedTitle)
+            if (targetTokens.isNotEmpty() && targetTokens.all { it in candTokens }) {
+                return true
+            }
+
+            val confidence =
+                VideoSignatureExtractor.computeConfidence(candidateTitle, expectedTitle, expectedYear)
+            if (confidence >= 10) {
+                return true
+            }
+
+            val similarity = VideoSignatureExtractor.jaccardSimilarity(candTokens, targetTokens)
+            return similarity >= 0.30
+        }
     }
 
     suspend fun searchFullMovie(detailedMedia: DetailedMedia): String? =
@@ -66,13 +155,38 @@ class YoutubeSearchService {
             null
         }
 
-    private fun executeSearch(
-        query: String,
+    /**
+     * Searches YouTube for an official trailer of the given title.
+     * Returns the URL of the best matching video or null when nothing suitable is found.
+     */
+    suspend fun searchTrailer(
         titleEn: String?,
         titlePl: String?,
         year: Int?,
-        expectedDurationSec: Long?,
-    ): String? {
+        language: String,
+    ): String? = withContext(Dispatchers.IO) {
+        val queries = buildTrailerQueries(titleEn, titlePl, year, language)
+        for (query in queries) {
+            try {
+                Log.d(TAG, "Searching YouTube trailer with query: '$query'")
+                val candidates = searchStreamItems(query).map {
+                    TrailerCandidate(
+                        title = it.name,
+                        url = it.url,
+                        durationSec = it.duration,
+                        isShort = it.isShortFormContent,
+                    )
+                }
+                val match = selectTrailer(candidates, titleEn, titlePl, year)
+                if (match != null) return@withContext match
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to search YouTube trailer for query: '$query'", e)
+            }
+        }
+        null
+    }
+
+    private fun searchStreamItems(query: String): List<StreamInfoItem> {
         val service = ServiceList.YouTube
         val handler = service.searchQHFactory.fromQuery(
             query,
@@ -80,7 +194,17 @@ class YoutubeSearchService {
             "",
         )
         val searchInfo = SearchInfo.getInfo(service, handler)
-        val streamItems = searchInfo.relatedItems.filterIsInstance<StreamInfoItem>()
+        return searchInfo.relatedItems.filterIsInstance<StreamInfoItem>()
+    }
+
+    private fun executeSearch(
+        query: String,
+        titleEn: String?,
+        titlePl: String?,
+        year: Int?,
+        expectedDurationSec: Long?,
+    ): String? {
+        val streamItems = searchStreamItems(query)
 
         for (item in streamItems) {
             if (item.isShortFormContent) continue
@@ -106,38 +230,5 @@ class YoutubeSearchService {
         }
 
         return null
-    }
-
-    private fun isCandidateMatch(
-        candidateTitle: String,
-        expectedTitle: String?,
-        expectedYear: Int?,
-    ): Boolean {
-        if (expectedTitle.isNullOrBlank()) return false
-
-        if (EXCLUDED_TITLE_KEYWORDS.any { candidateTitle.contains(it, ignoreCase = true) }) {
-            return false
-        }
-
-        // If both years are present, verify they don't diverge by more than 1 year
-        val candYear = VideoSignatureExtractor.extractYear(candidateTitle)
-        if (expectedYear != null && candYear != null && abs(expectedYear - candYear) > 1) {
-            return false
-        }
-
-        val candTokens = VideoSignatureExtractor.tokenize(candidateTitle)
-        val targetTokens = VideoSignatureExtractor.tokenize(expectedTitle)
-        if (targetTokens.isNotEmpty() && targetTokens.all { it in candTokens }) {
-            return true
-        }
-
-        val confidence =
-            VideoSignatureExtractor.computeConfidence(candidateTitle, expectedTitle, expectedYear)
-        if (confidence >= 10) {
-            return true
-        }
-
-        val similarity = VideoSignatureExtractor.jaccardSimilarity(candTokens, targetTokens)
-        return similarity >= 0.30
     }
 }

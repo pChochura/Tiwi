@@ -96,6 +96,8 @@ sealed interface MovieDetailsEffect {
         val title: String? = null,
         val description: String? = null,
         val isTrailer: Boolean = false,
+        val year: Int? = null,
+        val titleEn: String? = null,
     ) : MovieDetailsEffect
 
     data class NavigateToDetails(

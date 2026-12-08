@@ -196,6 +196,8 @@ internal fun AppContent(
                             title = route.title,
                             description = route.description,
                             isTrailer = route.isTrailer,
+                            year = route.year,
+                            titleEn = route.titleEn,
                             onNavigateTo = onNavigateTo,
                         )
                     }

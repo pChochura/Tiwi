@@ -26,6 +26,8 @@ sealed interface PlayerEvent : TiwiEvent {
         val title: String? = null,
         val description: String? = null,
         val isTrailer: Boolean = false,
+        val year: Int? = null,
+        val titleEn: String? = null,
     ) : PlayerEvent
 
     data class IsPlayingChanged(

@@ -79,13 +79,15 @@ fun PlayerScreen(
     title: String? = null,
     description: String? = null,
     isTrailer: Boolean = false,
+    year: Int? = null,
+    titleEn: String? = null,
     onNavigateTo: (Route?) -> Unit,
     viewModel: PlayerViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    LaunchedEffect(url, title, description, isTrailer) {
-        viewModel.onEvent(PlayerEvent.LoadDetails(url, title, description, isTrailer))
+    LaunchedEffect(url, title, description, isTrailer, year, titleEn) {
+        viewModel.onEvent(PlayerEvent.LoadDetails(url, title, description, isTrailer, year, titleEn))
     }
 
     var toastMessage by remember { mutableStateOf<String?>(null) }

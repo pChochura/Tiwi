@@ -83,6 +83,8 @@ fun MovieDetailsScreen(
                     title = effect.title,
                     description = effect.description,
                     isTrailer = effect.isTrailer,
+                    year = effect.year,
+                    titleEn = effect.titleEn,
                 ),
             )
 

@@ -109,6 +109,8 @@ sealed interface Route : Parcelable {
         val title: String? = null,
         val description: String? = null,
         val isTrailer: Boolean = false,
+        val year: Int? = null,
+        val titleEn: String? = null,
     ) : Route {
         override val showNavigationBar: Boolean
             get() = false

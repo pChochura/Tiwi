@@ -5,6 +5,7 @@ import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.OpenSubtitlesClient
 import com.pointlessapps.filman.data.api.SubtitleRepository
 import com.pointlessapps.filman.data.api.TiwiRepository
+import com.pointlessapps.filman.data.api.YoutubeSearchService
 import com.pointlessapps.filman.data.api.VideoHasher
 import com.pointlessapps.filman.data.api.VideoUrlResolver
 import com.pointlessapps.filman.data.api.WyzieSubsClient
@@ -28,6 +29,7 @@ class PlayerViewModel(
     val lektorModelManager: LektorModelManager = LektorModelManager(),
     val systemVoiceCatalog: SystemVoiceCatalog? = null,
     val voiceTester: LektorVoiceTester? = null,
+    private val youtubeSearchService: YoutubeSearchService = YoutubeSearchService(),
 ) : BaseViewModel<PlayerState, PlayerEvent, PlayerEffect>(
     initialState = PlayerState(
         isLektorEnabled = settingsManager.isLektorEnabled.value,
@@ -114,6 +116,7 @@ class PlayerViewModel(
             tvShowSettingsManager = tvShowSettingsManager,
             progressManager = progressManager,
             lektorModelManager = lektorModelManager,
+            youtubeSearchService = youtubeSearchService,
             subtitleDelegate = subtitleDelegate,
             nextEpisodeDelegate = nextEpisodeDelegate,
             stateProvider = { state.value },
@@ -181,6 +184,8 @@ class PlayerViewModel(
                 title = event.title,
                 description = event.description,
                 isTrailer = event.isTrailer,
+                year = event.year,
+                titleEn = event.titleEn,
             )
 
             is PlayerEvent.IsPlayingChanged -> updateState { it.copy(isPlaying = event.isPlaying) }

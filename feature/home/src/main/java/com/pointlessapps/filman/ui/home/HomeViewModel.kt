@@ -14,11 +14,19 @@ import com.pointlessapps.filman.data.local.filterUnwatchedEpisodes
 import com.pointlessapps.filman.data.local.toActiveContinueWatchingItems
 import com.pointlessapps.filman.data.local.toJumpBackInItems
 import com.pointlessapps.filman.data.model.DetailsRequest
+import com.pointlessapps.filman.data.local.canonicalUrl
 import com.pointlessapps.filman.data.model.MovieItem
+import com.pointlessapps.filman.data.model.PageResult
 import com.pointlessapps.filman.data.model.ProgressItem
 import com.pointlessapps.filman.data.model.TmdbFeed
 import com.pointlessapps.filman.data.model.TrendingWindow
 import com.pointlessapps.filman.data.recommendation.RecommendationManager
+import com.pointlessapps.filman.data.rows.RowScope
+import com.pointlessapps.filman.data.rows.SessionSeed
+import com.pointlessapps.filman.data.rows.createRng
+import com.pointlessapps.filman.data.rows.getFeedPageWithFallback
+import com.pointlessapps.filman.data.rows.prepareRowItems
+import com.pointlessapps.filman.data.rows.randomPage
 import com.pointlessapps.filman.ui.base.BaseEvent
 import com.pointlessapps.filman.ui.base.BaseEvent.RemoveFromContinueWatching
 import com.pointlessapps.filman.ui.base.BaseViewModel
@@ -49,6 +57,7 @@ class HomeViewModel(
     watchlistManager = watchlistManager,
 ) {
     private var currentLoadJob: Job? = null
+    private val infinite = createInfiniteRows(repository, RowScope.HOME)
 
     init {
         launchHandled {
@@ -215,20 +224,40 @@ class HomeViewModel(
                 handleError(t)
             },
         ) {
-            val trendingTodayDeferred =
+            // The hero uses page 1 of trending; the rows below start at a random page (stable for the
+            // app session) so the same top titles do not greet the user on every launch.
+            val rng = createRng(SessionSeed.value, "home", "fixed-rows")
+            val trendingPage = rng.randomPage(3)
+            val popularPage = rng.randomPage(10)
+            val trendingTvPage = rng.randomPage(5)
+
+            val heroDeferred =
                 async { repository.getFeedPage(TmdbFeed.TrendingAll(TrendingWindow.DAY)) }
-            val popularMoviesDeferred = async { repository.getFeedPage(TmdbFeed.MoviesPopular) }
-            val trendingSeriesDeferred =
-                async { repository.getFeedPage(TmdbFeed.TrendingTv(TrendingWindow.WEEK)) }
+            val trendingTodayDeferred = async {
+                repository.getFeedPageWithFallback(
+                    TmdbFeed.TrendingAll(TrendingWindow.DAY),
+                    trendingPage,
+                )
+            }
+            val popularMoviesDeferred = async {
+                repository.getFeedPageWithFallback(TmdbFeed.MoviesPopular, popularPage)
+            }
+            val trendingSeriesDeferred = async {
+                repository.getFeedPageWithFallback(
+                    TmdbFeed.TrendingTv(TrendingWindow.WEEK),
+                    trendingTvPage,
+                )
+            }
             val personalizedDeferred =
                 async { recommendationManager.getPersonalizedRecommendations() }
 
+            val heroFeed = heroDeferred.await()
             val trendingToday = trendingTodayDeferred.await()
             val popularMovies = popularMoviesDeferred.await()
             val trendingSeries = trendingSeriesDeferred.await()
             val (personalized, hasMorePersonalized) = personalizedDeferred.await()
 
-            val allFeeds = listOf(trendingToday, popularMovies, trendingSeries)
+            val allFeeds = listOf(heroFeed, trendingToday, popularMovies, trendingSeries)
             if (allFeeds.all { it.movies.isEmpty() } && allFeeds.any { it.errorMessage != null }) {
                 val errorMsg = allFeeds.firstNotNullOfOrNull { it.errorMessage }
                 updateSharedState {
@@ -240,6 +269,13 @@ class HomeViewModel(
                 }
                 return@launchHandled
             }
+
+            val hero = heroFeed.featuredItems.ifEmpty { popularMovies.featuredItems }
+            val seen = currentSeenSet()
+            val shown = (hero.map { it.url } + personalized.map { it.url })
+                .map { it.canonicalUrl() }
+                .toMutableSet()
+            fun PageResult.prepared() = copy(movies = movies.prepareRowItems(seen, shown, rng))
 
             val sections = buildList {
                 if (personalized.isNotEmpty()) {
@@ -254,9 +290,9 @@ class HomeViewModel(
                     )
                 }
                 listOf(
-                    R.string.home_trending_today to trendingToday,
-                    R.string.home_recommended to popularMovies,
-                    R.string.home_trending_series to trendingSeries,
+                    R.string.home_trending_today to trendingToday.prepared(),
+                    R.string.home_recommended to popularMovies.prepared(),
+                    R.string.home_trending_series to trendingSeries.prepared(),
                 ).forEach { (titleRes, pageResult) ->
                     if (pageResult.movies.isNotEmpty()) {
                         add(
@@ -274,12 +310,17 @@ class HomeViewModel(
 
             updateSharedState {
                 it.copy(
-                    featuredItems = trendingToday.featuredItems.ifEmpty { popularMovies.featuredItems },
+                    featuredItems = hero,
                     moviesSections = sections,
                     isLoading = false,
                 )
             }
             sendEffect(HomeEffect.ScrollToTop)
+
+            infinite.start(
+                hero + personalized + sections.flatMap { section -> section.movies.map { it.movieItem } },
+            )
+            enrichHero(repository, hero)
         }
         currentLoadJob = thisJob
     }

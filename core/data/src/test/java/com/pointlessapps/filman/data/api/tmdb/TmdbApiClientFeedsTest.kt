@@ -1,6 +1,8 @@
 package com.pointlessapps.filman.data.api.tmdb
 
 import com.pointlessapps.filman.data.model.DecadeOption
+import com.pointlessapps.filman.data.model.DiscoverParams
+import com.pointlessapps.filman.data.model.DiscoverSort
 import com.pointlessapps.filman.data.model.MediaFilterState
 import com.pointlessapps.filman.data.model.MediaType
 import com.pointlessapps.filman.data.model.SortOption
@@ -203,4 +205,65 @@ class TmdbApiClientFeedsTest {
                 assertNull(url.queryParameter("region"))
             }
         }
+
+    @Test
+    fun `Discover feed maps filters and sort onto discover tv`() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(pageJson(2, "tv")))
+            val api = TmdbApiClient(clientFor(server), TmdbLocaleProvider {
+                Locale.Builder().setLanguage("en").setRegion("US").build()
+            })
+
+            api.fetchFeed(
+                TmdbFeed.Discover(
+                    mediaType = MediaType.TV,
+                    params = DiscoverParams(
+                        withGenres = "10765",
+                        dateGte = "1990-01-01",
+                        dateLte = "1999-12-31",
+                        sort = DiscoverSort.RATING,
+                        voteCountGte = 100,
+                        voteCountLte = 2500,
+                        voteAverageGte = 7.4,
+                    ),
+                ),
+                page = 3,
+            )
+
+            val url = server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!
+            assertEquals("/3/discover/tv", url.encodedPath)
+            assertEquals("3", url.queryParameter("page"))
+            assertEquals("vote_average.desc", url.queryParameter("sort_by"))
+            assertEquals("10765", url.queryParameter("with_genres"))
+            assertEquals("1990-01-01", url.queryParameter("first_air_date.gte"))
+            assertEquals("2500", url.queryParameter("vote_count.lte"))
+            assertEquals("7.4", url.queryParameter("vote_average.gte"))
+            assertNull(url.queryParameter("certification.lte"))
+        }
+    }
+
+    @Test
+    fun `kids Discover movie queries always carry the certification limit`() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(pageJson(6)))
+            val api = TmdbApiClient(clientFor(server), TmdbLocaleProvider {
+                Locale.Builder().setLanguage("pl").setRegion("PL").build()
+            })
+
+            api.fetchFeed(
+                TmdbFeed.Discover(
+                    mediaType = MediaType.MOVIE,
+                    params = DiscoverParams(withGenres = "16", sort = DiscoverSort.NEWEST),
+                    kids = true,
+                ),
+                page = 2,
+            )
+
+            val url = server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!
+            assertEquals("/3/discover/movie", url.encodedPath)
+            assertEquals("PL", url.queryParameter("certification_country"))
+            assertEquals("12", url.queryParameter("certification.lte"))
+            assertEquals("primary_release_date.desc", url.queryParameter("sort_by"))
+        }
+    }
 }

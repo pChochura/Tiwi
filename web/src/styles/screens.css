@@ -50,6 +50,27 @@
   overflow: hidden;
 }
 
+.featured-title--logo {
+  display: block;
+  margin: 0;
+}
+
+.featured-logo {
+  display: block;
+  max-width: 100%;
+  max-height: 120px;
+  object-fit: contain;
+  object-position: left bottom;
+}
+
+.featured-certification {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border: 1px solid var(--color-on-surface-variant);
+  border-radius: 4px;
+  color: var(--color-on-surface-variant);
+}
+
 .featured-overview {
   color: var(--color-on-surface-variant);
   display: -webkit-box;

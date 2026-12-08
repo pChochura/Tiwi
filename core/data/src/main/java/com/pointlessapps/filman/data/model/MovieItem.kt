@@ -31,6 +31,8 @@ data class MovieItem(
     val voteCount: Int? = null,
     val originalLanguage: String? = null,
     val isTrailer: Boolean = false,
+    val logoUrl: String? = null,
+    val certification: String? = null,
 ) {
     val filmanRating: Rating?
         get() = tiwiRating

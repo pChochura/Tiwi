@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.data.api.tmdb
 
 import com.pointlessapps.filman.data.model.MediaRef
+import com.pointlessapps.filman.data.model.DiscoverSort
 import com.pointlessapps.filman.data.model.MediaType
 import com.pointlessapps.filman.data.model.SortOption
 import com.pointlessapps.filman.data.model.TmdbFeed
@@ -45,6 +46,9 @@ internal object TmdbUrlBuilder {
             if (feed.mediaType == MediaType.TV) "TV_SHOW" else "MOVIE"
 
         is TmdbFeed.DiscoverFiltered ->
+            if (feed.mediaType == MediaType.TV) "TV_SHOW" else "MOVIE"
+
+        is TmdbFeed.Discover ->
             if (feed.mediaType == MediaType.TV) "TV_SHOW" else "MOVIE"
 
         is TmdbFeed.Recommendations ->
@@ -145,6 +149,8 @@ internal object TmdbUrlBuilder {
         is TmdbFeed.DiscoverFiltered ->
             discoverFilteredUrl(feed, apiKey, page, lang, country, localeProvider)
 
+        is TmdbFeed.Discover -> discoverUrl(feed, apiKey, page, lang, country, certification = null)
+
         is TmdbFeed.Recommendations -> {
             val type = if (feed.ref.isTvShow) "tv" else "movie"
             "$BASE_URL/$type/${feed.ref.tmdbId}/recommendations?api_key=$apiKey&page=$page&language=$lang"
@@ -156,6 +162,63 @@ internal object TmdbUrlBuilder {
         TmdbFeed.KidsDreamWorksGhibli,
         TmdbFeed.PersonalizedForYou,
             -> null
+    }
+
+    /**
+     * Generic discover URL used by the rotating rows. Kids movie queries must pass the
+     * certification pair (country, limit) so the limit is always applied.
+     */
+    fun discoverUrl(
+        feed: TmdbFeed.Discover,
+        apiKey: String,
+        page: Int,
+        lang: String,
+        country: String,
+        certification: Pair<String, String>?,
+    ): String {
+        val isTv = feed.mediaType == MediaType.TV
+        val p = feed.params
+        val dateParam = if (isTv) "first_air_date" else "primary_release_date"
+        val sortBy = when (p.sort) {
+            DiscoverSort.POPULARITY -> "popularity.desc"
+            DiscoverSort.RATING -> "vote_average.desc"
+            DiscoverSort.NEWEST -> "$dateParam.desc"
+        }
+        val params = buildList {
+            add("api_key=$apiKey")
+            add("page=$page")
+            add("language=$lang")
+            if (!isTv) add("region=$country")
+            add("include_adult=false")
+            add("sort_by=$sortBy")
+            p.withGenres?.let { add("with_genres=$it") }
+            p.withKeywords?.let { add("with_keywords=$it") }
+            p.withPeople?.let { add("with_people=$it") }
+            p.withCast?.let { add("with_cast=$it") }
+            p.withCompanies?.let { add("with_companies=$it") }
+            p.dateGte?.let { add("$dateParam.gte=$it") }
+            p.dateLte?.let { add("$dateParam.lte=$it") }
+            p.voteCountGte?.let { add("vote_count.gte=$it") }
+            p.voteCountLte?.let { add("vote_count.lte=$it") }
+            p.voteAverageGte?.let { add("vote_average.gte=$it") }
+            if (feed.kids && !isTv && certification != null) {
+                add("certification_country=${certification.first}")
+                add("certification.lte=${URLEncoder.encode(certification.second, "UTF-8")}")
+            }
+        }
+        return "$BASE_URL/discover/${if (isTv) "tv" else "movie"}?${params.joinToString("&")}"
+    }
+
+    fun profileDetailsUrl(apiKey: String, ref: MediaRef, language: String): String {
+        val type = if (ref.isTvShow) "tv" else "movie"
+        return "$BASE_URL/$type/${ref.tmdbId}?api_key=$apiKey&language=$language&append_to_response=keywords,credits,recommendations,similar"
+    }
+
+    fun heroEnrichmentUrl(apiKey: String, ref: MediaRef, language: String, languages: String): String {
+        val type = if (ref.isTvShow) "tv" else "movie"
+        val append = if (ref.isTvShow) "images,videos,content_ratings" else "images,videos,release_dates"
+        val encoded = URLEncoder.encode(languages, "UTF-8")
+        return "$BASE_URL/$type/${ref.tmdbId}?api_key=$apiKey&language=$language&append_to_response=$append&include_image_language=$encoded&include_video_language=$encoded"
     }
 
     fun searchUrl(apiKey: String, query: String, page: Int, language: String): String {

@@ -398,3 +398,95 @@ private fun JsonObject.extractTrailerUrl(preferredLanguageCode: String): String?
     val key = best?.get("key")?.jsonPrimitive?.contentOrNull ?: return null
     return "https://www.youtube.com/watch?v=$key"
 }
+
+internal fun JsonObject.toProfileDetails(isTvShow: Boolean, key: String): ProfileDetails {
+    val defaultType = if (isTvShow) "TV_SHOW" else "MOVIE"
+    val directors = if (isTvShow) {
+        this["created_by"]?.jsonArray.orEmpty().mapNotNull { it.toNamedId() }
+    } else {
+        this["credits"]?.jsonObject?.get("crew")?.jsonArray.orEmpty()
+            .filter { it.jsonObject["job"]?.jsonPrimitive?.contentOrNull == "Director" }
+            .mapNotNull { it.toNamedId() }
+    }
+    val cast = this["credits"]?.jsonObject?.get("cast")?.jsonArray.orEmpty()
+        .take(3)
+        .mapNotNull { it.toNamedId() }
+    val keywords = parseTmdbKeywords().map { NamedId(it.id, it.name) }
+    val recommendations = this["recommendations"]?.jsonObject
+        ?.parsePagedSummaries(1, defaultType)?.results.orEmpty()
+    val similar = this["similar"]?.jsonObject
+        ?.parsePagedSummaries(1, defaultType)?.results.orEmpty()
+    return ProfileDetails(
+        key = key,
+        isTvShow = isTvShow,
+        title = this["title"]?.jsonPrimitive?.contentOrNull
+            ?: this["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+        genreIds = this["genres"]?.jsonArray.orEmpty().mapNotNull {
+            it.jsonObject["id"]?.jsonPrimitive?.content?.toIntOrNull()
+        },
+        keywords = keywords,
+        directors = directors.take(2),
+        cast = cast,
+        recommendations = recommendations,
+        similar = similar,
+    )
+}
+
+private fun JsonElement.toNamedId(): NamedId? {
+    val obj = this.jsonObject
+    val id = obj["id"]?.jsonPrimitive?.content?.toIntOrNull() ?: return null
+    val name = obj["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+    return NamedId(id, name)
+}
+
+internal fun JsonObject.toHeroEnrichment(
+    isTvShow: Boolean,
+    languageCode: String,
+    country: String,
+): HeroEnrichment = HeroEnrichment(
+    logoUrl = extractLogoUrl(languageCode),
+    certification = extractCertification(isTvShow, country),
+)
+
+internal fun JsonObject.extractLogoUrl(preferredLanguage: String): String? {
+    val logos = this["images"]?.jsonObject?.get("logos")?.jsonArray.orEmpty().mapNotNull {
+        val obj = it.jsonObject
+        val path = obj["file_path"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+        Triple(
+            path,
+            obj["iso_639_1"]?.jsonPrimitive?.contentOrNull,
+            obj["vote_average"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull() ?: 0.0,
+        )
+    }
+    // SVG logos are skipped: the image loader on Android renders raster images only.
+    val best = logos.filter { !it.first.lowercase().endsWith(".svg") }.sortedWith(
+        compareBy<Triple<String, String?, Double>> { 0 }
+            .thenBy {
+                when (it.second) {
+                    preferredLanguage -> 0
+                    "en" -> 1
+                    else -> 2
+                }
+            }
+            .thenByDescending { it.third },
+    ).firstOrNull() ?: return null
+    return "https://image.tmdb.org/t/p/w500${best.first}"
+}
+
+internal fun JsonObject.extractCertification(isTvShow: Boolean, country: String): String? {
+    val wanted = country.uppercase()
+    if (isTvShow) {
+        val list = this["content_ratings"]?.jsonObject?.get("results")?.jsonArray.orEmpty()
+        fun rating(code: String) = list.firstOrNull {
+            it.jsonObject["iso_3166_1"]?.jsonPrimitive?.contentOrNull == code
+        }?.jsonObject?.get("rating")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        return rating(wanted) ?: rating("US")
+    }
+    val list = this["release_dates"]?.jsonObject?.get("results")?.jsonArray.orEmpty()
+    fun certification(code: String) = list.firstOrNull {
+        it.jsonObject["iso_3166_1"]?.jsonPrimitive?.contentOrNull == code
+    }?.jsonObject?.get("release_dates")?.jsonArray.orEmpty().firstNotNullOfOrNull {
+        it.jsonObject["certification"]?.jsonPrimitive?.contentOrNull?.takeIf { c -> c.isNotBlank() }
+    }
+    return certification(wanted) ?: certification("US")
+}

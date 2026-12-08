@@ -40,6 +40,7 @@ import com.pointlessapps.filman.ui.components.sections.MoviesGridItem
 import com.pointlessapps.filman.ui.components.sections.emptyFilterResultsSection
 import com.pointlessapps.filman.ui.components.sections.errorSection
 import com.pointlessapps.filman.ui.components.sections.featuredSection
+import com.pointlessapps.filman.ui.components.sections.generatedRowsSection
 import com.pointlessapps.filman.ui.components.sections.moviesGridSection
 import com.pointlessapps.filman.ui.components.sections.staleBannerSection
 import com.pointlessapps.filman.ui.core.CollectEffect
@@ -188,6 +189,7 @@ private fun MoviesScreenContent(
     val progressMapState = rememberUpdatedState(state.shared.progressMap)
     val filteredLeftFocusRequester = remember(state.filteredSection) { FocusRequester() }
 
+    val generatedFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     val leftItemFocusRequesters =
         remember(state.moviesSections) {
             state.moviesSections.associate { it.title to FocusRequester() }
@@ -333,6 +335,21 @@ private fun MoviesScreenContent(
                         headerAction = if (index == 0) filterActionContent else null,
                     )
                 }
+
+                generatedRowsSection(
+                    rows = state.generatedRows,
+                    isGenerating = state.isGeneratingRow,
+                    isDone = state.generatorDone,
+                    resources = resources,
+                    leftItemFocusRequesters = generatedFocusRequesters,
+                    onItemClicked = { onItemClicked(RECOMMENDED.prefix, it) },
+                    onItemLongClicked = { item ->
+                        onSetLastFocusedItemId("${RECOMMENDED.prefix}${item.movieItem.url}")
+                        onEvent(BaseEvent.OpenContextMenu(movie = item.movieItem))
+                    },
+                    onEvent = onEvent,
+                    progressProvider = { progressMapState.value },
+                )
             }
         }
     }

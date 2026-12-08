@@ -50,6 +50,7 @@ export const TmdbFeed = {
   DISCOVER_BY_GENRE: 'DISCOVER_BY_GENRE',
   DISCOVER_BY_KEYWORD: 'DISCOVER_BY_KEYWORD',
   DISCOVER_FILTERED: 'DISCOVER_FILTERED',
+  DISCOVER: 'DISCOVER',
   RECOMMENDATIONS: 'RECOMMENDATIONS',
   PERSONALIZED_FOR_YOU: 'PERSONALIZED_FOR_YOU',
 };
@@ -140,6 +141,83 @@ function buildDiscoverFilteredUrl(feedSpec, page, lang, country) {
   }
 
   return `${BASE_URL}/discover/${endpoint}?${params.toString()}`;
+}
+
+/**
+ * Generic discover query used by the rotating row recipes.
+ * spec: { mediaType: 'MOVIE' | 'TV', kids?: boolean, params: { withGenres, withKeywords, withPeople,
+ *         withCast, withCompanies, dateGte, dateLte, sortBy, voteCountGte, voteCountLte, voteAverageGte } }
+ * Kids movie queries always carry the certification limit.
+ */
+export function buildDiscoverUrl(spec, page, lang, country, cert = null) {
+  const isTv = spec.mediaType === 'TV';
+  const p = spec.params || {};
+  const dateParam = isTv ? 'first_air_date' : 'primary_release_date';
+  const defaultSort = isTv ? 'popularity.desc' : 'popularity.desc';
+  const sortBy =
+    p.sortBy === 'rating'
+      ? 'vote_average.desc'
+      : p.sortBy === 'newest'
+        ? `${dateParam}.desc`
+        : defaultSort;
+
+  const params = new URLSearchParams();
+  params.set('api_key', TMDB_API_KEY);
+  params.set('page', String(page));
+  params.set('language', lang);
+  if (!isTv) params.set('region', country);
+  params.set('include_adult', 'false');
+  params.set('sort_by', sortBy);
+  if (p.withGenres) params.set('with_genres', String(p.withGenres));
+  if (p.withKeywords) params.set('with_keywords', String(p.withKeywords));
+  if (p.withPeople) params.set('with_people', String(p.withPeople));
+  if (p.withCast) params.set('with_cast', String(p.withCast));
+  if (p.withCompanies) params.set('with_companies', String(p.withCompanies));
+  if (p.dateGte) params.set(`${dateParam}.gte`, p.dateGte);
+  if (p.dateLte) params.set(`${dateParam}.lte`, p.dateLte);
+  if (p.voteCountGte) params.set('vote_count.gte', String(p.voteCountGte));
+  if (p.voteCountLte) params.set('vote_count.lte', String(p.voteCountLte));
+  if (p.voteAverageGte) params.set('vote_average.gte', String(p.voteAverageGte));
+  if (spec.kids && !isTv && cert) {
+    params.set('certification_country', cert.country);
+    params.set('certification.lte', cert.certificationLte);
+  }
+  return `${BASE_URL}/discover/${isTv ? 'tv' : 'movie'}?${params.toString()}`;
+}
+
+function shapePage(data, page, defaultType) {
+  const movies = (data.results || []).map((r) => mapSummaryToMovieItem(r, defaultType)).filter(Boolean);
+  const featured = movies.filter((m) => Boolean(m.backgroundUrl));
+  const currentPage = data.page || page;
+  const totalPages = data.total_pages || 1;
+  return {
+    movies,
+    featuredItems: (featured.length > 0 ? featured : movies).slice(0, 5),
+    hasMore: currentPage < totalPages && movies.length > 0,
+    page: currentPage,
+    totalPages,
+    errorMessage: null,
+  };
+}
+
+async function fetchDiscoverPage(spec, page, lang, country) {
+  const isTv = spec.mediaType === 'TV';
+  const defaultType = isTv ? 'TV_SHOW' : 'MOVIE';
+  if (spec.kids && !isTv) {
+    let cert = getKidsCertification(country);
+    if (sparseKidsCountries.has(cert.country)) {
+      cert = { country: 'US', certificationLte: 'PG' };
+    }
+    const first = shapePage(await fetchJson(buildDiscoverUrl(spec, page, lang, country, cert)), page, defaultType);
+    if (page === 1 && cert.country !== 'US' && first.movies.length < 5) {
+      sparseKidsCountries.add(cert.country);
+      const us = { country: 'US', certificationLte: 'PG' };
+      const fallback = shapePage(await fetchJson(buildDiscoverUrl(spec, page, lang, country, us)), page, defaultType);
+      if (fallback.movies.length > first.movies.length) return fallback;
+    }
+    return first;
+  }
+  return shapePage(await fetchJson(buildDiscoverUrl(spec, page, lang, country)), page, defaultType);
 }
 
 function kidsExtraParams(feedType) {
@@ -272,6 +350,9 @@ export async function fetchFeedPage(feedSpec, page = 1) {
   const country = countryCode();
 
   try {
+    if (feedType === TmdbFeed.DISCOVER) {
+      return await fetchDiscoverPage(feedSpec, page, lang, country);
+    }
     const kidsExtra = kidsExtraParams(feedType);
     if (kidsExtra) {
       let cert = getKidsCertification(country);
@@ -440,6 +521,35 @@ export async function searchMulti(query, page = 1) {
   }
 }
 
+export function extractCertification(data, isTv, country) {
+  const wanted = String(country || 'US').toUpperCase();
+  if (isTv) {
+    const list = data?.content_ratings?.results || [];
+    const hit = list.find((r) => r.iso_3166_1 === wanted) || list.find((r) => r.iso_3166_1 === 'US');
+    return hit?.rating || null;
+  }
+  const list = data?.release_dates?.results || [];
+  const pick = (code) => {
+    const entry = list.find((r) => r.iso_3166_1 === code);
+    return (entry?.release_dates || []).map((d) => d.certification).find((c) => c && c.trim()) || null;
+  };
+  return pick(wanted) || pick('US');
+}
+
+export function extractLogoUrl(images, preferredLang) {
+  const logos = images?.logos || [];
+  if (logos.length === 0) return null;
+  const rank = (l) => (l.iso_639_1 === preferredLang ? 0 : l.iso_639_1 === 'en' ? 1 : 2);
+  const isSvg = (l) => String(l.file_path || '').toLowerCase().endsWith('.svg');
+  const best = [...logos].sort(
+    (a, b) =>
+      Number(isSvg(a)) - Number(isSvg(b)) ||
+      rank(a) - rank(b) ||
+      (b.vote_average || 0) - (a.vote_average || 0),
+  )[0];
+  return best?.file_path ? `https://image.tmdb.org/t/p/w500${best.file_path}` : null;
+}
+
 function extractTrailerUrl(videosResult, preferredLang) {
   const list = (videosResult?.results || []).filter(
     (v) => v.site === 'YouTube' && typeof v.key === 'string' && v.key.trim().length > 0,
@@ -517,11 +627,15 @@ async function fetchMediaDetailsDirect(ref) {
   const lang = languageTag();
   const langCode = languageCode();
   const videoLangs = [...new Set([langCode, 'en', 'null'])].join(',');
-  const append = 'credits,recommendations,similar,videos,external_ids,keywords';
+  const imageLangs = [...new Set([langCode, 'en', 'null'])].join(',');
+  const append = ref.isTvShow
+    ? 'credits,recommendations,similar,videos,external_ids,keywords,images,content_ratings'
+    : 'credits,recommendations,similar,videos,external_ids,keywords,images,release_dates';
+  const imageParam = `&include_image_language=${encodeURIComponent(imageLangs)}`;
 
   if (!ref.isTvShow) {
     const data = await fetchJson(
-      `${BASE_URL}/movie/${ref.tmdbId}?api_key=${TMDB_API_KEY}&language=${lang}&append_to_response=${append}&include_video_language=${encodeURIComponent(videoLangs)}`,
+      `${BASE_URL}/movie/${ref.tmdbId}?api_key=${TMDB_API_KEY}&language=${lang}&append_to_response=${append}&include_video_language=${encodeURIComponent(videoLangs)}${imageParam}`,
     );
     const collectionId = data.belongs_to_collection?.id;
     let collectionMovies = [];
@@ -584,11 +698,13 @@ async function fetchMediaDetailsDirect(ref) {
         .filter(Boolean),
       recommendationsTotalPages: data.recommendations?.total_pages || 1,
       trailerUrl: extractTrailerUrl(data.videos, langCode),
+      certification: extractCertification(data, false, countryCode()),
+      logoUrl: extractLogoUrl(data.images, langCode),
     };
   }
 
   const tvData = await fetchJson(
-    `${BASE_URL}/tv/${ref.tmdbId}?api_key=${TMDB_API_KEY}&language=${lang}&append_to_response=${append}&include_video_language=${encodeURIComponent(videoLangs)}`,
+    `${BASE_URL}/tv/${ref.tmdbId}?api_key=${TMDB_API_KEY}&language=${lang}&append_to_response=${append}&include_video_language=${encodeURIComponent(videoLangs)}${imageParam}`,
   );
 
   const validSeasons = (tvData.seasons || []).filter((s) => s.season_number > 0);
@@ -691,6 +807,8 @@ async function fetchMediaDetailsDirect(ref) {
       .filter(Boolean),
     recommendationsTotalPages: tvData.recommendations?.total_pages || 1,
     trailerUrl: extractTrailerUrl(tvData.videos, langCode),
+    certification: extractCertification(tvData, true, countryCode()),
+    logoUrl: extractLogoUrl(tvData.images, langCode),
   };
 }
 
@@ -799,4 +917,102 @@ export async function getTvSummaryForEpisodeCheck(tmdbId) {
   } catch {
     return null;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Lightweight detail fetches built on append_to_response. Used for the taste
+// profile (keywords, credits, recommendations, similar in one request) and for
+// hero enrichment (logo, trailer, age rating in one request).
+// ---------------------------------------------------------------------------
+
+const profileDetailsCache = new Map();
+const heroEnrichmentCache = new Map();
+const MAX_LIGHT_CACHE_SIZE = 120;
+
+function rememberLight(cache, key, value) {
+  if (cache.size >= MAX_LIGHT_CACHE_SIZE) {
+    cache.delete(cache.keys().next().value);
+  }
+  cache.set(key, value);
+}
+
+export function clearLightDetailsCaches() {
+  profileDetailsCache.clear();
+  heroEnrichmentCache.clear();
+}
+
+export async function getProfileDetails(rawRequest) {
+  const ref =
+    typeof rawRequest === 'string'
+      ? parseMediaRef(rawRequest)
+      : parseMediaRef(rawRequest?.url, rawRequest?.isTvShow);
+  if (!ref) return null;
+  const key = buildDetailsCacheKey(ref);
+  if (profileDetailsCache.has(key)) return profileDetailsCache.get(key);
+
+  const lang = languageTag();
+  const type = ref.isTvShow ? 'tv' : 'movie';
+  const data = await fetchJson(
+    `${BASE_URL}/${type}/${ref.tmdbId}?api_key=${TMDB_API_KEY}&language=${lang}&append_to_response=keywords,credits,recommendations,similar`,
+  );
+  const defaultType = ref.isTvShow ? 'TV_SHOW' : 'MOVIE';
+  const directors = ref.isTvShow
+    ? (data.created_by || []).map((p) => ({ id: p.id, name: p.name }))
+    : (data.credits?.crew || [])
+        .filter((p) => p.job === 'Director')
+        .map((p) => ({ id: p.id, name: p.name }));
+  const result = {
+    key: ref.canonicalKey,
+    isTvShow: ref.isTvShow,
+    title: data.title || data.name || '',
+    genreIds: (data.genres || []).map((g) => g.id),
+    keywords: ((ref.isTvShow ? data.keywords?.results : data.keywords?.keywords) || []).map((k) => ({
+      id: k.id,
+      name: k.name,
+    })),
+    directors: directors.slice(0, 2),
+    cast: (data.credits?.cast || []).slice(0, 3).map((p) => ({ id: p.id, name: p.name })),
+    recommendations: (data.recommendations?.results || [])
+      .map((r) => mapSummaryToMovieItem(r, defaultType))
+      .filter(Boolean),
+    similar: (data.similar?.results || [])
+      .map((r) => mapSummaryToMovieItem(r, defaultType))
+      .filter(Boolean),
+  };
+  rememberLight(profileDetailsCache, key, result);
+  return result;
+}
+
+export async function getHeroEnrichment(rawRequest) {
+  const cached = getCachedMediaDetails(rawRequest);
+  if (cached) {
+    return {
+      logoUrl: cached.logoUrl || null,
+      trailerUrl: cached.trailerUrl || null,
+      certification: cached.certification || null,
+    };
+  }
+  const ref =
+    typeof rawRequest === 'string'
+      ? parseMediaRef(rawRequest)
+      : parseMediaRef(rawRequest?.url, rawRequest?.isTvShow);
+  if (!ref) return null;
+  const key = buildDetailsCacheKey(ref);
+  if (heroEnrichmentCache.has(key)) return heroEnrichmentCache.get(key);
+
+  const lang = languageTag();
+  const langCode = languageCode();
+  const langs = [...new Set([langCode, 'en', 'null'])].join(',');
+  const type = ref.isTvShow ? 'tv' : 'movie';
+  const append = ref.isTvShow ? 'images,videos,content_ratings' : 'images,videos,release_dates';
+  const data = await fetchJson(
+    `${BASE_URL}/${type}/${ref.tmdbId}?api_key=${TMDB_API_KEY}&language=${lang}&append_to_response=${append}&include_image_language=${encodeURIComponent(langs)}&include_video_language=${encodeURIComponent(langs)}`,
+  );
+  const result = {
+    logoUrl: extractLogoUrl(data.images, langCode),
+    trailerUrl: extractTrailerUrl(data.videos, langCode),
+    certification: extractCertification(data, ref.isTvShow, countryCode()),
+  };
+  rememberLight(heroEnrichmentCache, key, result);
+  return result;
 }

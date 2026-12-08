@@ -98,6 +98,31 @@
     <string name="kids_top_rated_family">Klasyki kina familijnego</string>
     <string name="kids_disney_pixar">Disney i Pixar</string>
     <string name="kids_dreamworks_ghibli">DreamWorks i Studio Ghibli</string>
+    <string name="row_best_of_genre">Najlepsze: %1$s</string>
+    <string name="row_popular_genre">Popularne: %1$s</string>
+    <string name="row_genre_decade">%1$s z lat %2$s</string>
+    <string name="row_decade_best">Najlepsze z lat %1$s</string>
+    <string name="row_hidden_gems">Ukryte perełki</string>
+    <string name="row_hidden_gems_genre">Ukryte perełki: %1$s</string>
+    <string name="row_from_studio">Od %1$s</string>
+    <string name="row_because_you_watched">Bo oglądałeś %1$s</string>
+    <string name="row_more_from_director">Więcej od reżysera %1$s</string>
+    <string name="row_starring">W roli głównej: %1$s</string>
+    <string name="row_like_keyword">Podobne: „%1$s”</string>
+    <string name="row_kw_superhero">Superbohaterowie</string>
+    <string name="row_kw_dystopia">Dystopijne światy</string>
+    <string name="row_kw_zombie">Walka z zombie</string>
+    <string name="row_kw_space">W kosmosie</string>
+    <string name="row_kw_musical">Musicale</string>
+    <string name="row_kw_romcom">Komedie romantyczne</string>
+    <string name="row_kw_revenge">Historie zemsty</string>
+    <string name="row_kw_true_story">Na podstawie prawdziwych wydarzeń</string>
+    <string name="row_kw_based_on_book">Na podstawie książek</string>
+    <string name="row_kw_serial_killer">Thrillery o seryjnych mordercach</string>
+    <string name="row_kids_tv_best">Najlepiej oceniane seriale dla dzieci</string>
+    <string name="row_kids_tv_popular">Popularne seriale dla dzieci</string>
+    <string name="row_kids_tv_decade">Seriale dla dzieci z lat %1$s</string>
+    <string name="row_kids_tv_gems">Ukryte perełki: seriale dla dzieci</string>
 
     <!-- Auth & Login -->
     <string name="login_confirm">Zaloguj się</string>

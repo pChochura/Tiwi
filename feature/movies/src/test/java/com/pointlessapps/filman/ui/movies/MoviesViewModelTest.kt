@@ -52,6 +52,14 @@ class MoviesViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private var nextId = 1
+
+    // Every feed gets its own title: rows never repeat a title that is already on screen.
+    private fun uniqueFeedPage(): PageResult {
+        val item = MovieItem(url = "movie_${nextId++}", titlePl = "Item", posterUrl = "poster")
+        return PageResult(listOf(item), listOf(item))
+    }
+
     private fun createViewModel() = MoviesViewModel(
         repository = repository,
         favoritesManager = favoritesManager,
@@ -62,11 +70,7 @@ class MoviesViewModelTest {
     @Test
     fun `LoadHomeData loads curated feeds and movie genres in parallel`() =
         runTest(testDispatcher) {
-            val sample = MovieItem(url = "movie_1", titlePl = "Sample", posterUrl = "poster1")
-            coEvery { repository.getFeedPage(any(), any()) } returns PageResult(
-                listOf(sample),
-                listOf(sample),
-            )
+            coEvery { repository.getFeedPage(any(), any()) } answers { uniqueFeedPage() }
             coEvery { repository.getMovieCategories() } returns listOf(FilterOption("28", "Action"))
 
             val viewModel = createViewModel()
@@ -82,16 +86,12 @@ class MoviesViewModelTest {
     @Test
     fun `toggling genre loads filtered results, paginates, and resetting restores curated rails`() =
         runTest(testDispatcher) {
-            val curated = MovieItem(url = "movie_1", titlePl = "Curated", posterUrl = "p1")
             val filtered1 = MovieItem(url = "movie_10", titlePl = "Filtered 1", posterUrl = "p10")
             val filtered2 = MovieItem(url = "movie_11", titlePl = "Filtered 2", posterUrl = "p11")
             val expectedFilter = MediaFilterState(selectedGenreIds = listOf(28))
             val expectedFeed = TmdbFeed.DiscoverFiltered(MediaType.MOVIE, expectedFilter)
 
-            coEvery { repository.getFeedPage(any(), any()) } returns PageResult(
-                listOf(curated),
-                listOf(curated),
-            )
+            coEvery { repository.getFeedPage(any(), any()) } answers { uniqueFeedPage() }
             coEvery { repository.getMovieCategories() } returns listOf(FilterOption("28", "Action"))
             coEvery { repository.getFeedPage(expectedFeed, 1) } returns PageResult(
                 featuredItems = emptyList(),

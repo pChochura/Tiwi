@@ -13,6 +13,10 @@ import com.pointlessapps.filman.ui.base.FeedSectionSpec
 import com.pointlessapps.filman.ui.base.SharedState
 import com.pointlessapps.filman.ui.base.StateWithShared
 import com.pointlessapps.filman.ui.base.TiwiEvent
+import com.pointlessapps.filman.data.rows.RowScope
+import com.pointlessapps.filman.data.rows.SessionSeed
+import com.pointlessapps.filman.data.rows.createRng
+import com.pointlessapps.filman.ui.base.CatalogRandomization
 import com.pointlessapps.filman.ui.base.loadFeedCatalog
 import com.pointlessapps.filman.ui.base.loadMoreMoviesForSection
 import com.pointlessapps.filman.ui.core.TextValue
@@ -55,6 +59,7 @@ class ForKidsViewModel(
     progressManager = progressManager,
 ) {
     private var currentLoadJob: Job? = null
+    private val infinite = createInfiniteRows(repository, RowScope.KIDS)
 
     override fun getAuthErrorEffect(): ForKidsEffect = ForKidsEffect.NavigateToAuth
 
@@ -90,7 +95,7 @@ class ForKidsViewModel(
                 handleError(t)
             },
         ) {
-            val catalog = repository.loadFeedCatalog(FEED_SPECS)
+            val catalog = repository.loadFeedCatalog(FEED_SPECS, randomization = catalogRandomization())
             if (catalog.hasError) {
                 updateSharedState {
                     it.copy(
@@ -110,8 +115,15 @@ class ForKidsViewModel(
                 )
             }
             sendEffect(ForKidsEffect.ScrollToTop)
+            infinite.start(catalog.shownItems)
+            enrichHero(repository, catalog.featuredItems)
         }
     }
+
+    private fun catalogRandomization() = CatalogRandomization(
+        rng = createRng(SessionSeed.value, RowScope.KIDS, "fixed-rows"),
+        seen = currentSeenSet(),
+    )
 
     private fun loadMoreForSection(sectionTitle: Int) {
         if (currentState.isLoadingNextPage) return
@@ -143,11 +155,29 @@ class ForKidsViewModel(
                 R.string.kids_popular_movies,
                 TmdbFeed.KidsPopularMovies,
                 includeInFeatured = true,
+                randomPageMax = 8,
             ),
-            FeedSectionSpec(R.string.kids_tv_shows, TmdbFeed.KidsTvShows, includeInFeatured = true),
-            FeedSectionSpec(R.string.kids_top_rated_family, TmdbFeed.KidsTopRatedFamily),
-            FeedSectionSpec(R.string.kids_disney_pixar, TmdbFeed.KidsDisneyPixar),
-            FeedSectionSpec(R.string.kids_dreamworks_ghibli, TmdbFeed.KidsDreamWorksGhibli),
+            FeedSectionSpec(
+                R.string.kids_tv_shows,
+                TmdbFeed.KidsTvShows,
+                includeInFeatured = true,
+                randomPageMax = 6,
+            ),
+            FeedSectionSpec(
+                R.string.kids_top_rated_family,
+                TmdbFeed.KidsTopRatedFamily,
+                randomPageMax = 5,
+            ),
+            FeedSectionSpec(
+                R.string.kids_disney_pixar,
+                TmdbFeed.KidsDisneyPixar,
+                randomPageMax = 6,
+            ),
+            FeedSectionSpec(
+                R.string.kids_dreamworks_ghibli,
+                TmdbFeed.KidsDreamWorksGhibli,
+                randomPageMax = 4,
+            ),
         )
     }
 }

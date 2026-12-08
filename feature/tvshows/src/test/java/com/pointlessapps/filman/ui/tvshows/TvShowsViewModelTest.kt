@@ -52,6 +52,19 @@ class TvShowsViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private var nextId = 1
+
+    // Every feed gets its own title: rows never repeat a title that is already on screen.
+    private fun uniqueFeedPage(): PageResult {
+        val item = MovieItem(
+            url = "show_${nextId++}",
+            titlePl = "Item",
+            posterUrl = "poster",
+            isTvShow = true,
+        )
+        return PageResult(listOf(item), listOf(item))
+    }
+
     private fun createViewModel() = TvShowsViewModel(
         repository = repository,
         favoritesManager = favoritesManager,
@@ -67,10 +80,7 @@ class TvShowsViewModelTest {
             posterUrl = "poster1",
             isTvShow = true,
         )
-        coEvery { repository.getFeedPage(any(), any()) } returns PageResult(
-            listOf(sample),
-            listOf(sample),
-        )
+        coEvery { repository.getFeedPage(any(), any()) } answers { uniqueFeedPage() }
         coEvery { repository.getTvCategories() } returns listOf(
             FilterOption(
                 "10765",
@@ -98,10 +108,7 @@ class TvShowsViewModelTest {
             val expectedFilter = MediaFilterState(selectedGenreIds = listOf(10765))
             val expectedFeed = TmdbFeed.DiscoverFiltered(MediaType.TV, expectedFilter)
 
-            coEvery { repository.getFeedPage(any(), any()) } returns PageResult(
-                listOf(curated),
-                listOf(curated),
-            )
+            coEvery { repository.getFeedPage(any(), any()) } answers { uniqueFeedPage() }
             coEvery { repository.getTvCategories() } returns listOf(
                 FilterOption(
                     "10765",

@@ -62,4 +62,10 @@ sealed interface BaseEvent : TiwiEvent {
     data class WatchOnYoutube(
         val movie: MovieItem,
     ) : BaseEvent
+
+    /** The screen is close to its last row: generate the next discovery row. */
+    data object RequestNextGeneratedRow : BaseEvent
+
+    /** "Show more" inside a generated row. */
+    data class LoadMoreForGeneratedRow(val rowId: String) : BaseEvent
 }

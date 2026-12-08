@@ -54,6 +54,11 @@ class HomeViewModelTest {
         every { progressManager.progressItemsFlow } returns progressFlow
         every { watchlistManager.watchlistFlow } returns watchlistFlow
         every { newEpisodesManager.newEpisodesFlow } returns newEpisodesFlow
+        every { favoritesManager.getFavorites() } answers { favoritesFlow.value }
+        every { watchlistManager.getWatchlist() } answers { watchlistFlow.value }
+        coEvery { repository.getMovieCategories() } returns emptyList()
+        coEvery { repository.getTvCategories() } returns emptyList()
+        coEvery { repository.enrichHeroItems(any()) } answers { firstArg() }
 
         return HomeViewModel(
             repository = repository,

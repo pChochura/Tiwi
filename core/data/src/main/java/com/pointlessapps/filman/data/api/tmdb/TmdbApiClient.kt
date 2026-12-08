@@ -10,6 +10,7 @@ import com.pointlessapps.filman.data.api.dto.PaginatedResponse
 import com.pointlessapps.filman.data.api.dto.Season
 import com.pointlessapps.filman.data.api.dto.TvShow
 import com.pointlessapps.filman.data.model.MediaRef
+import com.pointlessapps.filman.data.model.MediaType
 import com.pointlessapps.filman.data.model.TmdbFeed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +55,10 @@ class TmdbApiClient(
         val lang = localeProvider.languageTag()
         val country = localeProvider.countryCode()
 
+        if (feed is TmdbFeed.Discover && feed.kids && feed.mediaType == MediaType.MOVIE) {
+            return fetchKidsDiscover(feed, apiKey, lang, country, page)
+        }
+
         val kidsExtra = TmdbUrlBuilder.kidsExtraParams(feed)
         if (kidsExtra != null) {
             return fetchKidsMoviesWithFallback(apiKey, lang, page, kidsExtra)
@@ -65,6 +70,30 @@ class TmdbApiClient(
             page,
             TmdbUrlBuilder.defaultMediaType(feed),
         )
+    }
+
+    private suspend fun fetchKidsDiscover(
+        feed: TmdbFeed.Discover,
+        apiKey: String,
+        lang: String,
+        country: String,
+        page: Int,
+    ): PaginatedResponse<MediaSummary> {
+        val (certCountry, certLte) = localeProvider.kidsMovieCertification()
+        val effectiveCountry = if (certCountry in sparseKidsCountries) "US" else certCountry
+        val effectiveCert = if (effectiveCountry == "US") "PG" else certLte
+
+        fun url(c: String, lte: String) =
+            TmdbUrlBuilder.discoverUrl(feed, apiKey, page, lang, country, c to lte)
+
+        val primary = executeGet(url(effectiveCountry, effectiveCert)).jsonObject
+            .parsePagedSummaries(page, "MOVIE")
+        if (effectiveCountry != "US" && page == 1 && primary.results.size < 5) {
+            sparseKidsCountries.add(certCountry)
+            val fallback = executeGet(url("US", "PG")).jsonObject.parsePagedSummaries(page, "MOVIE")
+            if (fallback.results.size > primary.results.size) return fallback
+        }
+        return primary
     }
 
     private suspend fun fetchKidsMoviesWithFallback(
@@ -222,6 +251,27 @@ class TmdbApiClient(
         val resolvedLanguage = language ?: localeProvider.languageTag()
         val url = TmdbUrlBuilder.actorDetailsUrl(getApiKey(), id, resolvedLanguage)
         return executeGet(url).jsonObject.toActorDetail(id)
+    }
+
+    /** Keywords, credits, recommendations and similar titles in one request. */
+    suspend fun getProfileDetails(ref: MediaRef): ProfileDetails {
+        val url = TmdbUrlBuilder.profileDetailsUrl(getApiKey(), ref, localeProvider.languageTag())
+        return executeGet(url).jsonObject.toProfileDetails(ref.isTvShow, ref.parentRef.canonicalKey)
+    }
+
+    /** Logo and age rating in one request. */
+    suspend fun getHeroEnrichment(ref: MediaRef): HeroEnrichment {
+        val url = TmdbUrlBuilder.heroEnrichmentUrl(
+            getApiKey(),
+            ref,
+            localeProvider.languageTag(),
+            preferredVideoLanguages(),
+        )
+        return executeGet(url).jsonObject.toHeroEnrichment(
+            isTvShow = ref.isTvShow,
+            languageCode = localeProvider.languageCode(),
+            country = localeProvider.countryCode(),
+        )
     }
 
     private fun preferredVideoLanguages(): String =

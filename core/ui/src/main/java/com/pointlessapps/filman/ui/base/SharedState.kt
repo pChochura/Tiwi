@@ -14,6 +14,9 @@ data class SharedState(
     val overlayMenuData: OverlayMenuData? = null,
     val featuredItems: List<MovieItem> = emptyList(),
     val moviesSections: List<MoviesSection> = emptyList(),
+    val generatedRows: List<MoviesSection> = emptyList(),
+    val isGeneratingRow: Boolean = false,
+    val generatorDone: Boolean = false,
     val isShowingStaleData: Boolean = false,
     val progressMap: Map<String, Float> = emptyMap(),
     val showAuthError: Boolean = false,
@@ -30,6 +33,9 @@ interface StateWithShared<S> {
     val overlayMenuData: OverlayMenuData? get() = shared.overlayMenuData
     val featuredItems: List<MovieItem> get() = shared.featuredItems
     val moviesSections: List<MoviesSection> get() = shared.moviesSections
+    val generatedRows: List<MoviesSection> get() = shared.generatedRows
+    val isGeneratingRow: Boolean get() = shared.isGeneratingRow
+    val generatorDone: Boolean get() = shared.generatorDone
     val isShowingStaleData: Boolean get() = shared.isShowingStaleData
     val progressMap: Map<String, Float> get() = shared.progressMap
     val showAuthError: Boolean get() = shared.showAuthError

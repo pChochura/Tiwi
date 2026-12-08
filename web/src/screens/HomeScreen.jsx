@@ -1,10 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/index.js';
-import { TmdbFeed, fetchFeedPage } from '../data/api/tmdbClient.js';
+import { TmdbFeed, fetchFeedPage, getHeroEnrichment } from '../data/api/tmdbClient.js';
+import { createRng, getSessionSeed } from '../data/api/rowRandom.js';
+import { fetchRandomFeedPage, prepareRowItems } from '../data/api/randomFeedPage.js';
+import { RowScope } from '../data/api/rowRecipes.js';
+import { useInfiniteRows } from '../hooks/useInfiniteRows.js';
+import GeneratedRowsSection from '../components/sections/GeneratedRowsSection.jsx';
 import { getPersonalizedRecommendations } from '../data/api/recommendationManager.js';
-import { useFavorites } from '../data/local/favoritesStore.js';
-import { useWatchlist } from '../data/local/watchlistStore.js';
-import { buildProgressMap, useProgressItems } from '../data/local/progressStore.js';
+import { favoritesStore, useFavorites } from '../data/local/favoritesStore.js';
+import { useWatchlist, watchlistStore } from '../data/local/watchlistStore.js';
+import { buildProgressMap, progressStore, useProgressItems } from '../data/local/progressStore.js';
 import { clearNewEpisode, useNewEpisodes } from '../data/local/newEpisodesStore.js';
 import {
   distinctBySeries,
@@ -52,6 +57,7 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
   const [featuredItems, setFeaturedItems] = useState([]);
   const [sections, setSections] = useState([]);
   const [loadingMoreKey, setLoadingMoreKey] = useState(null);
+  const [initialShown, setInitialShown] = useState([]);
 
   const favorites = useFavorites();
   const watchlist = useWatchlist();
@@ -97,10 +103,21 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
     setErrorMessage(null);
 
     try {
-      const [trendingToday, popularMovies, trendingTv, forYou] = await Promise.all([
+      const seed = getSessionSeed();
+      const rng = createRng(seed, 'home', 'fixed-rows');
+      const library = {
+        favorites: favoritesStore.get(),
+        watchlist: watchlistStore.get(),
+        progress: progressStore.get(),
+      };
+
+      // The hero always uses page 1 of trending; the rows below use a random page so
+      // the same top titles do not greet the user on every launch.
+      const [trendingToday, trendingRowRaw, popularMovies, trendingTv, forYou] = await Promise.all([
         fetchFeedPage(TmdbFeed.TRENDING_ALL_DAY, 1),
-        fetchFeedPage(TmdbFeed.MOVIES_POPULAR, 1),
-        fetchFeedPage(TmdbFeed.TRENDING_TV_WEEK, 1),
+        fetchRandomFeedPage(TmdbFeed.TRENDING_ALL_DAY, rng, 3),
+        fetchRandomFeedPage(TmdbFeed.MOVIES_POPULAR, rng, 10),
+        fetchRandomFeedPage(TmdbFeed.TRENDING_TV_WEEK, rng, 5),
         getPersonalizedRecommendations(1),
       ]);
 
@@ -120,6 +137,12 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
           : popularMovies.featuredItems;
       setFeaturedItems(hero);
 
+      const shown = new Set([...hero.map((m) => m.url), ...forYou.movies.map((m) => m.url)]);
+      const trendingRow = { ...trendingRowRaw, movies: prepareRowItems(trendingRowRaw.movies, { library, shown, rng }) };
+      const popularRow = { ...popularMovies, movies: prepareRowItems(popularMovies.movies, { library, shown, rng }) };
+      const trendingTvRow = { ...trendingTv, movies: prepareRowItems(trendingTv.movies, { library, shown, rng }) };
+      setInitialShown([...shown].map((url) => ({ url })));
+
       const built = [];
       if (forYou.movies.length > 0) {
         built.push({
@@ -130,31 +153,31 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
           hasMore: forYou.hasMore,
         });
       }
-      if (trendingToday.movies.length > 0) {
+      if (trendingRow.movies.length > 0) {
         built.push({
           titleKey: 'home_trending_today',
           feed: TmdbFeed.TRENDING_ALL_DAY,
-          movies: trendingToday.movies,
-          page: trendingToday.page,
-          hasMore: trendingToday.hasMore,
+          movies: trendingRow.movies,
+          page: trendingRow.page,
+          hasMore: trendingRow.hasMore,
         });
       }
-      if (popularMovies.movies.length > 0) {
+      if (popularRow.movies.length > 0) {
         built.push({
           titleKey: 'home_recommended',
           feed: TmdbFeed.MOVIES_POPULAR,
-          movies: popularMovies.movies,
-          page: popularMovies.page,
-          hasMore: popularMovies.hasMore,
+          movies: popularRow.movies,
+          page: popularRow.page,
+          hasMore: popularRow.hasMore,
         });
       }
-      if (trendingTv.movies.length > 0) {
+      if (trendingTvRow.movies.length > 0) {
         built.push({
           titleKey: 'home_trending_series',
           feed: TmdbFeed.TRENDING_TV_WEEK,
-          movies: trendingTv.movies,
-          page: trendingTv.page,
-          hasMore: trendingTv.hasMore,
+          movies: trendingTvRow.movies,
+          page: trendingTvRow.page,
+          hasMore: trendingTvRow.hasMore,
         });
       }
       setSections(built);
@@ -172,6 +195,36 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
   useEffect(() => {
     loadHomeData();
   }, [loadHomeData]);
+
+  // Endless discovery rows below the fixed ones, generated while scrolling.
+  const infinite = useInfiniteRows({
+    scope: RowScope.HOME,
+    enabled: !isLoading && !errorMessage && initialShown.length > 0,
+    initialItems: initialShown,
+  });
+
+  // Hero extras (title logo, age rating) come from one append_to_response request per title.
+  useEffect(() => {
+    if (featuredItems.length === 0) return undefined;
+    if (featuredItems.every((i) => 'logoUrl' in i)) return undefined;
+    let cancelled = false;
+    Promise.all(
+      featuredItems.map((item) =>
+        getHeroEnrichment(item.detailsRequest || { url: item.url, isTvShow: item.isTvShow }).catch(() => null),
+      ),
+    ).then((extras) => {
+      if (cancelled) return;
+      setFeaturedItems((prev) =>
+        prev.map((item, idx) => {
+          const extra = extras[idx];
+          return extra ? { ...item, logoUrl: extra.logoUrl, certification: extra.certification } : item;
+        }),
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [featuredItems]);
 
   // Live-update "For You" 500ms after favorites change
   const favKeySignature = useMemo(() => favorites.map((f) => f.url).join(','), [favorites]);
@@ -434,6 +487,21 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
           onLoadNextPage={() => handleLoadMoreSection(sec.titleKey)}
         />
       ))}
+
+      <GeneratedRowsSection
+        rows={infinite.rows}
+        isLoading={infinite.isLoading}
+        done={infinite.done}
+        sentinelRef={infinite.sentinelRef}
+        mixedMedia
+        focusScope="home_gen"
+        progressMap={progressMap}
+        onItemClick={(m, focusKey) =>
+          openDetails(m.detailsRequest || { url: m.url, isTvShow: m.isTvShow }, false, null, focusKey)
+        }
+        onItemLongClick={(m, focusKey) => openStandardContextMenu(m, focusKey)}
+        onLoadMoreInRow={infinite.loadMoreInRow}
+      />
     </div>
   );
 }

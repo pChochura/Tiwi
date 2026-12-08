@@ -37,6 +37,7 @@ import com.pointlessapps.filman.ui.components.TiwiOverlayMenu
 import com.pointlessapps.filman.ui.components.sections.MoviesGridItem
 import com.pointlessapps.filman.ui.components.sections.errorSection
 import com.pointlessapps.filman.ui.components.sections.featuredSection
+import com.pointlessapps.filman.ui.components.sections.generatedRowsSection
 import com.pointlessapps.filman.ui.components.sections.moviesGridSection
 import com.pointlessapps.filman.ui.components.sections.staleBannerSection
 import com.pointlessapps.filman.ui.core.CollectEffect
@@ -161,6 +162,7 @@ private fun ForKidsScreenContent(
     val resources = LocalResources.current
     val progressMapState = rememberUpdatedState(state.shared.progressMap)
 
+    val generatedFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     val leftItemFocusRequesters = remember(state.moviesSections) {
         state.moviesSections.associate { it.title to FocusRequester() }
     }
@@ -222,6 +224,20 @@ private fun ForKidsScreenContent(
                     progressProvider = { progressMapState.value },
                 )
             }
+
+            generatedRowsSection(
+                rows = state.generatedRows,
+                isGenerating = state.isGeneratingRow,
+                isDone = state.generatorDone,
+                resources = resources,
+                leftItemFocusRequesters = generatedFocusRequesters,
+                onItemClicked = { onItemClicked(RECOMMENDED.prefix, it) },
+                onItemLongClicked = { item ->
+                    onEvent(BaseEvent.OpenContextMenu(movie = item.movieItem))
+                },
+                onEvent = onEvent,
+                progressProvider = { progressMapState.value },
+            )
         }
     }
 }

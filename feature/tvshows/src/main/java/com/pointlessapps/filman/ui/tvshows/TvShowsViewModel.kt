@@ -17,6 +17,10 @@ import com.pointlessapps.filman.data.model.TmdbFeed
 import com.pointlessapps.filman.ui.base.BaseEvent
 import com.pointlessapps.filman.ui.base.BaseViewModel
 import com.pointlessapps.filman.ui.base.FeedSectionSpec
+import com.pointlessapps.filman.data.rows.RowScope
+import com.pointlessapps.filman.data.rows.SessionSeed
+import com.pointlessapps.filman.data.rows.createRng
+import com.pointlessapps.filman.ui.base.CatalogRandomization
 import com.pointlessapps.filman.ui.base.loadFeedCatalog
 import com.pointlessapps.filman.ui.base.loadMoreMoviesForSection
 import com.pointlessapps.filman.ui.components.FilterMenuBuilder
@@ -39,6 +43,7 @@ class TvShowsViewModel(
     progressManager = progressManager,
 ) {
     private var currentLoadJob: Job? = null
+    private val infinite = createInfiniteRows(repository, RowScope.TV)
     private var currentFilterJob: Job? = null
     private var isFilterMenuOpen: Boolean = false
 
@@ -132,7 +137,7 @@ class TvShowsViewModel(
                 handleError(t)
             },
         ) {
-            val catalogDeferred = async { repository.loadFeedCatalog(FEED_SPECS) }
+            val catalogDeferred = async { repository.loadFeedCatalog(FEED_SPECS, randomization = catalogRandomization()) }
             val genresDeferred = async { repository.getTvCategories() }
 
             val catalog = catalogDeferred.await()
@@ -167,8 +172,15 @@ class TvShowsViewModel(
                 )
             }
             sendEffect(TvShowsEffect.ScrollToTop)
+            infinite.start(catalog.shownItems)
+            enrichHero(repository, catalog.featuredItems)
         }
     }
+
+    private fun catalogRandomization() = CatalogRandomization(
+        rng = createRng(SessionSeed.value, RowScope.TV, "fixed-rows"),
+        seen = currentSeenSet(),
+    )
 
     private fun openFilterMenu() {
         isFilterMenuOpen = true
@@ -374,11 +386,13 @@ class TvShowsViewModel(
                 R.string.common_most_viewed,
                 TmdbFeed.TvPopular,
                 includeInFeatured = true,
+                randomPageMax = 10,
             ),
             FeedSectionSpec(
                 R.string.common_highest_rating,
                 TmdbFeed.TvTopRated,
                 includeInFeatured = true,
+                randomPageMax = 15,
             ),
             FeedSectionSpec(R.string.common_recently_added, TmdbFeed.TvNewReleases),
         )

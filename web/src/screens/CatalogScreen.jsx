@@ -5,7 +5,6 @@ import {
   fetchFeedPage,
   getMovieCategories,
   getTvCategories,
-  loadFeedCatalog,
 } from '../data/api/tmdbClient.js';
 import {
   DEFAULT_FILTER_STATE,
@@ -18,6 +17,14 @@ import { canonicalUrl } from '../data/models/mediaRef.js';
 import { useFavorites } from '../data/local/favoritesStore.js';
 import { useWatchlist } from '../data/local/watchlistStore.js';
 import { pushFocusKey } from '../focus/focusRestoration.js';
+import { createRng, getSessionSeed } from '../data/api/rowRandom.js';
+import { loadRandomizedFeedCatalog } from '../data/api/randomFeedPage.js';
+import { RowScope } from '../data/api/rowRecipes.js';
+import { useInfiniteRows } from '../hooks/useInfiniteRows.js';
+import GeneratedRowsSection from '../components/sections/GeneratedRowsSection.jsx';
+import { favoritesStore } from '../data/local/favoritesStore.js';
+import { watchlistStore } from '../data/local/watchlistStore.js';
+import { progressStore } from '../data/local/progressStore.js';
 import { buildMediaContextMenu } from '../components/contextMenuBuilder.js';
 import { useDeviceCasting } from '../hooks/useDeviceCasting.js';
 import { buildFilterMenu } from '../components/filterMenuBuilder.js';
@@ -34,24 +41,24 @@ import ErrorSection from '../components/sections/ErrorSection.jsx';
 
 const MOVIES_SPECS = [
   { feed: TmdbFeed.MOVIES_NOW_PLAYING, titleKey: 'movies_now_playing', includeInFeatured: true },
-  { feed: TmdbFeed.MOVIES_POPULAR, titleKey: 'common_most_viewed', includeInFeatured: true },
-  { feed: TmdbFeed.MOVIES_TOP_RATED, titleKey: 'common_highest_rating', includeInFeatured: true },
+  { feed: TmdbFeed.MOVIES_POPULAR, titleKey: 'common_most_viewed', includeInFeatured: true, randomPageMax: 10 },
+  { feed: TmdbFeed.MOVIES_TOP_RATED, titleKey: 'common_highest_rating', includeInFeatured: true, randomPageMax: 15 },
   { feed: TmdbFeed.MOVIES_NEW_RELEASES, titleKey: 'common_recently_added', includeInFeatured: false },
 ];
 
 const TV_SPECS = [
   { feed: TmdbFeed.TV_ON_THE_AIR, titleKey: 'tvshows_new_episodes', includeInFeatured: true },
-  { feed: TmdbFeed.TV_POPULAR, titleKey: 'common_most_viewed', includeInFeatured: true },
-  { feed: TmdbFeed.TV_TOP_RATED, titleKey: 'common_highest_rating', includeInFeatured: true },
+  { feed: TmdbFeed.TV_POPULAR, titleKey: 'common_most_viewed', includeInFeatured: true, randomPageMax: 10 },
+  { feed: TmdbFeed.TV_TOP_RATED, titleKey: 'common_highest_rating', includeInFeatured: true, randomPageMax: 15 },
   { feed: TmdbFeed.TV_NEW_RELEASES, titleKey: 'common_recently_added', includeInFeatured: false },
 ];
 
 const KIDS_SPECS = [
-  { feed: TmdbFeed.KIDS_POPULAR_MOVIES, titleKey: 'kids_popular_movies', includeInFeatured: true },
-  { feed: TmdbFeed.KIDS_TV_SHOWS, titleKey: 'kids_tv_shows', includeInFeatured: true },
-  { feed: TmdbFeed.KIDS_TOP_RATED_FAMILY, titleKey: 'kids_top_rated_family', includeInFeatured: false },
-  { feed: TmdbFeed.KIDS_DISNEY_PIXAR, titleKey: 'kids_disney_pixar', includeInFeatured: false },
-  { feed: TmdbFeed.KIDS_DREAMWORKS_GHIBLI, titleKey: 'kids_dreamworks_ghibli', includeInFeatured: false },
+  { feed: TmdbFeed.KIDS_POPULAR_MOVIES, titleKey: 'kids_popular_movies', includeInFeatured: true, randomPageMax: 8 },
+  { feed: TmdbFeed.KIDS_TV_SHOWS, titleKey: 'kids_tv_shows', includeInFeatured: true, randomPageMax: 6 },
+  { feed: TmdbFeed.KIDS_TOP_RATED_FAMILY, titleKey: 'kids_top_rated_family', includeInFeatured: false, randomPageMax: 5 },
+  { feed: TmdbFeed.KIDS_DISNEY_PIXAR, titleKey: 'kids_disney_pixar', includeInFeatured: false, randomPageMax: 6 },
+  { feed: TmdbFeed.KIDS_DREAMWORKS_GHIBLI, titleKey: 'kids_dreamworks_ghibli', includeInFeatured: false, randomPageMax: 4 },
 ];
 
 function appendUniqueMovies(existing, incoming) {
@@ -69,6 +76,7 @@ function appendUniqueMovies(existing, incoming) {
 export function CatalogScreen({
   specs,
   mediaType = null,
+  scope = RowScope.MOVIES,
   hasFilters = false,
   showLoadMoreButton = true,
   onNavigate,
@@ -87,6 +95,7 @@ export function CatalogScreen({
   const [filterError, setFilterError] = useState(null);
   const [loadingMoreKey, setLoadingMoreKey] = useState(null);
   const [isFilterOverlayOpen, setIsFilterOverlayOpen] = useState(false);
+  const [initialShown, setInitialShown] = useState([]);
 
   const progressItems = useProgressItems();
   useFavorites();
@@ -113,7 +122,14 @@ export function CatalogScreen({
 
     try {
       const [catalog, genres] = await Promise.all([
-        loadFeedCatalog(specs),
+        loadRandomizedFeedCatalog(specs, {
+          rng: createRng(getSessionSeed(), scope, 'fixed-rows'),
+          library: {
+            favorites: favoritesStore.get(),
+            watchlist: watchlistStore.get(),
+            progress: progressStore.get(),
+          },
+        }),
         hasFilters
           ? mediaType === 'TV'
             ? getTvCategories()
@@ -138,6 +154,7 @@ export function CatalogScreen({
       } else {
         setFeaturedItems(catalog.featuredItems);
         setSections(builtSections);
+        setInitialShown([...catalog.shown].map((url) => ({ url })));
         setAvailableGenres(genres);
       }
     } catch (err) {
@@ -149,11 +166,17 @@ export function CatalogScreen({
         setIsLoading(false);
       }
     }
-  }, [specs, hasFilters, mediaType]);
+  }, [specs, hasFilters, mediaType, scope]);
 
   useEffect(() => {
     loadInitial();
   }, [loadInitial]);
+
+  const infinite = useInfiniteRows({
+    scope,
+    enabled: !isLoading && !errorMessage && initialShown.length > 0,
+    initialItems: initialShown,
+  });
 
   // Run filtered discover when filterState becomes active
   useEffect(() => {
@@ -374,6 +397,21 @@ export function CatalogScreen({
           />
         ))
       )}
+
+      {!filtersActive && (
+        <GeneratedRowsSection
+          rows={infinite.rows}
+          isLoading={infinite.isLoading}
+          done={infinite.done}
+          sentinelRef={infinite.sentinelRef}
+          mixedMedia={scope === RowScope.KIDS}
+          focusScope={`${scope}_gen`}
+          progressMap={progressMap}
+          onItemClick={handleItemClick}
+          onItemLongClick={openContextMenu}
+          onLoadMoreInRow={infinite.loadMoreInRow}
+        />
+      )}
     </div>
   );
 }
@@ -384,6 +422,7 @@ export function MoviesScreen(props) {
       {...props}
       specs={MOVIES_SPECS}
       mediaType="MOVIE"
+      scope={RowScope.MOVIES}
       hasFilters={true}
       showLoadMoreButton={true}
     />
@@ -396,6 +435,7 @@ export function TvShowsScreen(props) {
       {...props}
       specs={TV_SPECS}
       mediaType="TV"
+      scope={RowScope.TV}
       hasFilters={true}
       showLoadMoreButton={true}
     />
@@ -408,6 +448,7 @@ export function ForKidsScreen(props) {
       {...props}
       specs={KIDS_SPECS}
       mediaType={null}
+      scope={RowScope.KIDS}
       hasFilters={false}
       showLoadMoreButton={false}
     />

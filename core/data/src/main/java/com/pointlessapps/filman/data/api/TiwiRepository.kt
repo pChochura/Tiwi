@@ -12,7 +12,13 @@ import com.pointlessapps.filman.data.model.MediaRef
 import com.pointlessapps.filman.data.model.PageResult
 import com.pointlessapps.filman.data.model.SearchResults
 import com.pointlessapps.filman.data.model.TmdbFeed
+import com.pointlessapps.filman.data.api.tmdb.HeroEnrichment
+import com.pointlessapps.filman.data.model.MovieItem
+import com.pointlessapps.filman.data.rows.ProfileEntry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -56,6 +62,56 @@ class TiwiRepository(
             Log.e("FilmanRepository", "Error during TMDB feed request for $feed", e)
             PageResult(emptyList(), emptyList(), errorMessage = e.message, feed = feed, page = page)
         }
+    }
+
+    private val profileCache = ConcurrentHashMap<String, ProfileEntry>()
+    private val heroCache = ConcurrentHashMap<String, HeroEnrichment>()
+
+    /** Loads (and caches) the taste profile data of one title with a single request. */
+    suspend fun getProfileEntry(ref: MediaRef): ProfileEntry? {
+        val parent = ref.parentRef
+        profileCache[parent.canonicalKey]?.let { return it }
+        return try {
+            val details = tmdbApiClient.getProfileDetails(parent)
+            val entry = ProfileEntry(
+                key = details.key,
+                isTvShow = details.isTvShow,
+                title = details.title,
+                keywords = details.keywords,
+                directors = details.directors,
+                cast = details.cast,
+                recommendations = details.recommendations
+                    .filter { !it.posterPath.isNullOrBlank() }.map { it.toMovieItem() },
+                similar = details.similar
+                    .filter { !it.posterPath.isNullOrBlank() }.map { it.toMovieItem() },
+            )
+            profileCache[parent.canonicalKey] = entry
+            entry
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("TiwiRepository", "Error loading profile details for $ref", e)
+            null
+        }
+    }
+
+    /** Adds a title logo and age rating to hero items. Items that fail are returned unchanged. */
+    suspend fun enrichHeroItems(items: List<MovieItem>): List<MovieItem> = coroutineScope {
+        items.map { item ->
+            async {
+                val ref = item.mediaRef ?: return@async item
+                val key = ref.parentRef.canonicalKey
+                try {
+                    val extra = heroCache[key]
+                        ?: tmdbApiClient.getHeroEnrichment(ref.parentRef).also { heroCache[key] = it }
+                    item.copy(logoUrl = extra.logoUrl, certification = extra.certification)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    item
+                }
+            }
+        }.awaitAll()
     }
 
     fun searchMovies(query: String): Flow<SearchResults> =

@@ -2,11 +2,15 @@ package com.pointlessapps.filman.ui.base
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.WatchlistManager
 import com.pointlessapps.filman.data.model.DetailsRequest
+import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
+import com.pointlessapps.filman.data.rows.RowScope
+import com.pointlessapps.filman.data.rows.buildSeenSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +35,44 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
     val effect = _effect.receiveAsFlow()
 
     protected val currentState: State get() = _state.value
+
+    /** Endless discovery rows below the screen's fixed rows. Set by screens that support them. */
+    protected var infiniteRows: InfiniteRowsController? = null
+
+    protected fun currentSeenSet(): Set<String> = buildSeenSet(
+        favorites = favoritesManager?.getFavorites().orEmpty(),
+        watchlist = watchlistManager?.getWatchlist().orEmpty(),
+        progress = progressManager?.progressItemsFlow?.value.orEmpty(),
+    )
+
+    /** Adds the title logo and age rating (one append_to_response request per title) to the hero. */
+    protected fun enrichHero(repository: TiwiRepository, hero: List<MovieItem>) {
+        if (hero.isEmpty()) return
+        launchHandled {
+            val enriched = repository.enrichHeroItems(hero)
+            updateSharedState { state ->
+                if (state.featuredItems.map { it.url } == hero.map { it.url }) {
+                    state.copy(featuredItems = enriched)
+                } else {
+                    state
+                }
+            }
+        }
+    }
+
+    protected fun createInfiniteRows(
+        repository: TiwiRepository,
+        scope: RowScope,
+    ): InfiniteRowsController = InfiniteRowsController(
+        coroutineScope = viewModelScope,
+        repository = repository,
+        rowScope = scope,
+        sharedState = { currentState.shared },
+        updateShared = ::updateSharedState,
+        favorites = { favoritesManager?.getFavorites().orEmpty() },
+        watchlist = { watchlistManager?.getWatchlist().orEmpty() },
+        progress = { progressManager?.progressItemsFlow?.value.orEmpty() },
+    ).also { infiniteRows = it }
 
     init {
         viewModelScope.launch {
@@ -113,6 +155,9 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
             is BaseEvent.CloseContextMenu -> {
                 updateSharedState { it.copy(overlayMenuData = null) }
             }
+
+            is BaseEvent.RequestNextGeneratedRow -> infiniteRows?.requestNext()
+            is BaseEvent.LoadMoreForGeneratedRow -> infiniteRows?.loadMoreInRow(event.rowId)
         }
     }
 

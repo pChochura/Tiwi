@@ -1,5 +1,6 @@
 package com.pointlessapps.filman.ui.components.sections
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -237,6 +238,20 @@ data class MoviesSection(
     val feed: TmdbFeed? = null,
     val page: Int = 1,
     val hasMore: Boolean = false,
+    /** Set for generated (infinite) rows, whose [title] resource is shared between many rows. */
+    val rowId: String = "",
+    val titleArgs: List<String> = emptyList(),
+    /** Optional media label appended to the title ("Movies" / "Series") on screens that mix both. */
+    @StringRes val titleSuffix: Int? = null,
 )
+
+fun MoviesSection.displayTitle(resources: Resources): String {
+    val base = if (titleArgs.isEmpty()) {
+        resources.getString(title)
+    } else {
+        resources.getString(title, *titleArgs.toTypedArray())
+    }
+    return titleSuffix?.let { "$base · ${resources.getString(it)}" } ?: base
+}
 
 private const val ITEM_COUNT_PER_ROW = 5

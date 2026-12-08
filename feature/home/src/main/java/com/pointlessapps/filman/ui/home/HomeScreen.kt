@@ -42,6 +42,7 @@ import com.pointlessapps.filman.ui.components.TiwiOverlayMenu
 import com.pointlessapps.filman.ui.components.sections.continueWatchingSection
 import com.pointlessapps.filman.ui.components.sections.errorSection
 import com.pointlessapps.filman.ui.components.sections.featuredSection
+import com.pointlessapps.filman.ui.components.sections.generatedRowsSection
 import com.pointlessapps.filman.ui.components.sections.moviesGridSection
 import com.pointlessapps.filman.ui.components.sections.moviesRowSection
 import com.pointlessapps.filman.ui.components.sections.staleBannerSection
@@ -240,6 +241,7 @@ private fun HomeScreenContent(
         remember(state.moviesSections) {
             state.moviesSections.associate { it.title to FocusRequester() }
         }
+    val generatedFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
 
     CompositionLocalProvider(LocalFocusRestorationState provides focusRestorationState) {
         LazyVerticalGrid(
@@ -468,6 +470,29 @@ private fun HomeScreenContent(
                     progressProvider = { progressMapState.value },
                 )
             }
+
+            generatedRowsSection(
+                rows = state.generatedRows,
+                isGenerating = state.isGeneratingRow,
+                isDone = state.generatorDone,
+                resources = resources,
+                leftItemFocusRequesters = generatedFocusRequesters,
+                onItemClicked = { item ->
+                    onItemClicked(
+                        RECOMMENDED.prefix,
+                        item.movieItem.url,
+                        false,
+                        null,
+                        item.movieItem.detailsRequest,
+                    )
+                },
+                onItemLongClicked = { item ->
+                    onSetLastFocusedItemId("${RECOMMENDED.prefix}${item.movieItem.url}")
+                    onEvent(BaseEvent.OpenContextMenu(movie = item.movieItem))
+                },
+                onEvent = onEvent,
+                progressProvider = { progressMapState.value },
+            )
         }
     }
 }

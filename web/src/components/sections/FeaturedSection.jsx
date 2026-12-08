@@ -100,7 +100,16 @@ export default function FeaturedSection({
       <div className="hero-scrim" />
 
       <div className="featured-info">
-        <h1 className="featured-title type-display-medium">{currentItem.titlePl}</h1>
+        {currentItem.logoUrl ? (
+          <h1 className="featured-title featured-title--logo">
+            <img src={currentItem.logoUrl} alt={currentItem.titlePl} className="featured-logo" />
+          </h1>
+        ) : (
+          <h1 className="featured-title type-display-medium">{currentItem.titlePl}</h1>
+        )}
+        {currentItem.certification && (
+          <span className="featured-certification type-label-large">{currentItem.certification}</span>
+        )}
         {currentItem.description && (
           <p className="featured-overview type-body-large">{currentItem.description}</p>
         )}

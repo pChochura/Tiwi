@@ -98,6 +98,31 @@
     <string name="kids_top_rated_family">Family Classics</string>
     <string name="kids_disney_pixar">Disney &amp; Pixar</string>
     <string name="kids_dreamworks_ghibli">DreamWorks &amp; Studio Ghibli</string>
+    <string name="row_best_of_genre">Best of %1$s</string>
+    <string name="row_popular_genre">Popular: %1$s</string>
+    <string name="row_genre_decade">%1$s of the %2$ss</string>
+    <string name="row_decade_best">Best of the %1$ss</string>
+    <string name="row_hidden_gems">Hidden gems</string>
+    <string name="row_hidden_gems_genre">Hidden gems: %1$s</string>
+    <string name="row_from_studio">From %1$s</string>
+    <string name="row_because_you_watched">Because you watched %1$s</string>
+    <string name="row_more_from_director">More from %1$s</string>
+    <string name="row_starring">Starring %1$s</string>
+    <string name="row_like_keyword">Like \"%1$s\"</string>
+    <string name="row_kw_superhero">Superheroes</string>
+    <string name="row_kw_dystopia">Dystopian worlds</string>
+    <string name="row_kw_zombie">Zombie survival</string>
+    <string name="row_kw_space">Out in space</string>
+    <string name="row_kw_musical">Musicals</string>
+    <string name="row_kw_romcom">Romantic comedies</string>
+    <string name="row_kw_revenge">Revenge stories</string>
+    <string name="row_kw_true_story">Based on true stories</string>
+    <string name="row_kw_based_on_book">Based on books</string>
+    <string name="row_kw_serial_killer">Serial killer thrillers</string>
+    <string name="row_kids_tv_best">Top-rated kids series</string>
+    <string name="row_kids_tv_popular">Popular kids series</string>
+    <string name="row_kids_tv_decade">Kids series of the %1$ss</string>
+    <string name="row_kids_tv_gems">Hidden gems: kids series</string>
 
     <!-- Auth & Login -->
     <string name="login_confirm">Login</string>

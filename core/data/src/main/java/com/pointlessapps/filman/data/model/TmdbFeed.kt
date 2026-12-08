@@ -77,6 +77,14 @@ sealed interface TmdbFeed {
         val filter: MediaFilterState,
     ) : TmdbFeed
 
+    // Generic discover query used by the rotating row recipes
+    @Serializable
+    data class Discover(
+        val mediaType: MediaType,
+        val params: DiscoverParams = DiscoverParams(),
+        val kids: Boolean = false,
+    ) : TmdbFeed
+
     // Recommendations for a specific media item
     @Serializable
     data class Recommendations(val ref: MediaRef) : TmdbFeed
@@ -85,3 +93,22 @@ sealed interface TmdbFeed {
     @Serializable
     data object PersonalizedForYou : TmdbFeed
 }
+
+
+@Serializable
+enum class DiscoverSort { POPULARITY, RATING, NEWEST }
+
+@Serializable
+data class DiscoverParams(
+    val withGenres: String? = null,
+    val withKeywords: String? = null,
+    val withPeople: String? = null,
+    val withCast: String? = null,
+    val withCompanies: String? = null,
+    val dateGte: String? = null,
+    val dateLte: String? = null,
+    val sort: DiscoverSort = DiscoverSort.POPULARITY,
+    val voteCountGte: Int? = null,
+    val voteCountLte: Int? = null,
+    val voteAverageGte: Double? = null,
+)

@@ -363,6 +363,8 @@ class PlayerViewModel(
             is PlayerEvent.DownloadOpenSubtitle -> subtitleDelegate.downloadOpenSubtitle(event.candidate)
             is PlayerEvent.SearchWyzieSubtitles -> subtitleDelegate.searchSubtitles(event.language)
             is PlayerEvent.PlayerError -> sourceDelegate.handlePlayerError()
+            is PlayerEvent.SourceLoadTimeout -> sourceDelegate.switchSilently(sameGroupOnly = false)
+            is PlayerEvent.SourceUnhealthy -> sourceDelegate.switchSilently(sameGroupOnly = true)
             else -> handleLektorEvent(event)
         }
     }

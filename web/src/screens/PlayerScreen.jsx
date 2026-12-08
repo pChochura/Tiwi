@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Hls from 'hls.js';
 import { t } from '../i18n/index.js';
 import { getMediaDetails } from '../data/api/tmdbClient.js';
+import { createPlaybackHealthTracker, HealthVerdict } from '../data/api/playbackHealth.js';
 import {
   extractYoutubeVideoId,
   findBestSource,
@@ -686,6 +687,46 @@ function VideoPlayerCore({
       setFatalError(t('player_all_sources_failed'));
     }
   }, [activeSource, alternativeSources, streamsSettled, selectSourceInternal]);
+
+  // Silent mirror switch: same provider first, never changes language or upgrades resolution when sameGroupOnly.
+  const silentSwitchRef = useRef(null);
+  silentSwitchRef.current = (sameGroupOnly) => {
+    const current = activeSource;
+    if (!current) return;
+    const failed = new Set(failedUrlsRef.current);
+    failed.add(current.url);
+    const next = pickNextSource(alternativeSources, current, failed, { sameGroupOnly });
+    if (!next) return;
+    failedUrlsRef.current.add(current.url);
+    selectSourceInternal(next, true);
+  };
+
+  // Watchdog: abandon a mirror that does not load in time, stalls, or rebuffers repeatedly.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !activeSource || isEmbed) return undefined;
+    const now = () => performance.now();
+    const tracker = createPlaybackHealthTracker(now());
+    const onReady = () => tracker.onReady();
+    const onWaiting = () => tracker.onBuffering(now(), !video.paused);
+    const onSeeking = () => tracker.onSeek(now());
+    video.addEventListener('playing', onReady);
+    video.addEventListener('canplay', onReady);
+    video.addEventListener('waiting', onWaiting);
+    video.addEventListener('seeking', onSeeking);
+    const timer = setInterval(() => {
+      const verdict = tracker.evaluate(now());
+      if (verdict === HealthVerdict.LOAD_TIMEOUT) silentSwitchRef.current?.(false);
+      else if (verdict === HealthVerdict.UNHEALTHY) silentSwitchRef.current?.(true);
+    }, 500);
+    return () => {
+      clearInterval(timer);
+      video.removeEventListener('playing', onReady);
+      video.removeEventListener('canplay', onReady);
+      video.removeEventListener('waiting', onWaiting);
+      video.removeEventListener('seeking', onSeeking);
+    };
+  }, [activeSource?.url, isEmbed, videoKey, useProxyForSource]);
 
   const preservePlaybackForRebuild = useCallback((video) => {
     resumeMsRef.current = Number.isFinite(video.currentTime) ? Math.round(video.currentTime * 1000) : 0;

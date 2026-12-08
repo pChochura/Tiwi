@@ -576,6 +576,8 @@ private fun PlayerContent(
                             playerReference = it
                         },
                         onPlayerError = { onEvent(PlayerEvent.PlayerError) },
+                        onLoadTimeout = { onEvent(PlayerEvent.SourceLoadTimeout) },
+                        onUnhealthy = { onEvent(PlayerEvent.SourceUnhealthy) },
                     )
                 }
             }

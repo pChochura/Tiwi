@@ -155,6 +155,10 @@ sealed interface PlayerEvent : TiwiEvent {
     ) : PlayerEvent
 
     data object PlayerError : PlayerEvent
+
+    data object SourceLoadTimeout : PlayerEvent
+
+    data object SourceUnhealthy : PlayerEvent
 }
 
 enum class WatchMode {

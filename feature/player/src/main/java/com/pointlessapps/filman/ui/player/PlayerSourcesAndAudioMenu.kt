@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.ui.player
 
 import com.pointlessapps.filman.core.ui.R
+import com.pointlessapps.filman.data.api.SourceGrouping
 import com.pointlessapps.filman.data.api.VideoQualityUtils
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.local.SettingsConstants
@@ -10,11 +11,6 @@ import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem
 import com.pointlessapps.filman.ui.core.PlayerConstants
 import com.pointlessapps.filman.ui.core.TextValue
 import java.net.URL
-
-private data class SourceGroupKey(
-    val serverName: String,
-    val version: String,
-)
 
 internal fun buildSourcesMenu(
     state: PlayerState,
@@ -44,18 +40,17 @@ internal fun buildSourcesMenu(
             ),
         )
 
-        val sourceGroups = items.groupBy { video ->
-            val serverName = video.serverName.ifEmpty {
-                runCatching { URL(video.url).host }.getOrNull().orEmpty()
-            }.ifEmpty { video.sourceWebsite }
-            SourceGroupKey(serverName.trim().lowercase(), video.version.trim().lowercase())
-        }
+        val sourceGroups = items.groupBy { video -> SourceGrouping.groupKey(video) }
 
         sourceGroups.forEach { (_, groupVideos) ->
             val representative = groupVideos.first()
-            val serverName = representative.serverName.ifEmpty {
-                runCatching { URL(representative.url).host }.getOrNull().orEmpty()
-            }.ifEmpty { representative.sourceWebsite }
+            val serverName = if (groupVideos.map { it.serverName }.distinct().size > 1) {
+                SourceGrouping.displayProvider(representative)
+            } else {
+                representative.serverName.ifEmpty {
+                    runCatching { URL(representative.url).host }.getOrNull().orEmpty()
+                }.ifEmpty { representative.sourceWebsite }
+            }
             val tags = listOf(
                 serverName,
                 representative.version,
@@ -124,30 +119,16 @@ internal fun buildQualityMenu(
     val currentUrl = state.videoUrl ?: return null
     val currentVideo = alternatives.find { it.url == currentUrl }
 
-    val currentServer = currentVideo?.serverName?.ifEmpty {
-        runCatching { URL(currentVideo.url).host }.getOrNull().orEmpty()
-    }?.ifEmpty { currentVideo.sourceWebsite }.orEmpty()
-
-    val currentVersion = currentVideo?.version.orEmpty()
-    val currentWebsite = currentVideo?.sourceWebsite.orEmpty()
-
     val groupVideos = if (currentVideo != null) {
-        alternatives.filter { video ->
-            val server = video.serverName.ifEmpty {
-                runCatching { URL(video.url).host }.getOrNull().orEmpty()
-            }.ifEmpty { video.sourceWebsite }
-
-            video.sourceWebsite.equals(currentWebsite, ignoreCase = true) &&
-                    server.equals(currentServer, ignoreCase = true) &&
-                    video.version.equals(currentVersion, ignoreCase = true)
-        }
+        val currentKey = SourceGrouping.groupKey(currentVideo)
+        alternatives.filter { SourceGrouping.groupKey(it) == currentKey }
     } else {
         emptyList()
     }
 
     val distinctQualities = groupVideos
         .filter { it.quality.isNotBlank() }
-        .distinctBy { it.quality.lowercase().trim() }
+        .distinctBy { SourceGrouping.resolution(it).takeIf { r -> r > 0 } ?: it.quality.lowercase().trim() }
         .sortedByDescending { VideoQualityUtils.parseQualityResolution(it.quality) }
 
     if (distinctQualities.isEmpty() && currentVideo?.quality.isNullOrBlank()) {
@@ -159,6 +140,8 @@ internal fun buildQualityMenu(
     val qualityItems = if (distinctQualities.isNotEmpty()) {
         distinctQualities.map { video ->
             val isSelected = video.url == currentUrl ||
+                    (currentVideo != null && SourceGrouping.resolution(video) == SourceGrouping.resolution(currentVideo) &&
+                            SourceGrouping.resolution(video) > 0) ||
                     video.quality.equals(currentQuality, ignoreCase = true)
             TiwiOverlayMenuItem.Option(
                 id = "quality_${video.quality.lowercase().trim()}",

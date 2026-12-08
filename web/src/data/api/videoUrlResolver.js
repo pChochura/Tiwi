@@ -43,15 +43,42 @@ export function sourceGroupKey(video) {
   ].join('|||');
 }
 
-// Next untried source, preferring ones from the same provider group as the current one.
-export function pickNextSource(sources, current, failedUrls) {
-  const untried = (sources || []).filter((s) => !failedUrls.has(s.url));
-  if (current) {
-    const key = sourceGroupKey(current);
-    const sameGroup = untried.find((s) => sourceGroupKey(s) === key);
-    if (sameGroup) return sameGroup;
+export function sourceResolution(video) {
+  return parseQualityResolution(video?.quality);
+}
+
+// Lower is better. Within one provider and resolution, avoid very large files:
+// they start slowly and rebuffer on typical connections.
+export function mirrorPenalty(video) {
+  const text = `${video?.filename || ''} ${video?.serverName || ''}`.toLowerCase();
+  let penalty = 0;
+  if (text.includes('remux')) penalty += 3;
+  const m = /(\d+(?:\.\d+)?)\s?(gb|mb)/i.exec(String(video?.filename || ''));
+  if (m) {
+    const gb = m[2].toLowerCase() === 'mb' ? parseFloat(m[1]) / 1024 : parseFloat(m[1]);
+    if (gb > 12) penalty += 2;
+    else if (gb > 6) penalty += 1;
   }
-  return untried[0] || null;
+  return penalty;
+}
+
+// Next untried source: same provider and resolution, then same provider, then anything.
+// With sameGroupOnly, only same-provider sources at or below the current resolution qualify
+// (used for silent switches, which must never change language or upgrade resolution).
+export function pickNextSource(sources, current, failedUrls, { sameGroupOnly = false } = {}) {
+  let untried = (sources || []).filter((s) => !failedUrls.has(s.url) && s.url !== current?.url);
+  if (!current) return sameGroupOnly ? null : untried[0] || null;
+  const key = sourceGroupKey(current);
+  const res = sourceResolution(current);
+  if (sameGroupOnly) {
+    untried = untried.filter((s) => sourceGroupKey(s) === key && sourceResolution(s) <= res);
+  }
+  return (
+    untried.find((s) => sourceGroupKey(s) === key && sourceResolution(s) === res) ||
+    untried.find((s) => sourceGroupKey(s) === key) ||
+    untried[0] ||
+    null
+  );
 }
 
 export function needsProxyByDefault(src, pageProtocol) {
@@ -173,10 +200,11 @@ export function sortVideos(
     if (polishA !== polishB) {
       return polishB - polishA;
     }
-    return (
+    const rankDiff =
       qualityRank(a.quality, a.version, preferredQuality) -
-      qualityRank(b.quality, b.version, preferredQuality)
-    );
+      qualityRank(b.quality, b.version, preferredQuality);
+    if (rankDiff !== 0) return rankDiff;
+    return mirrorPenalty(a) - mirrorPenalty(b);
   });
 }
 

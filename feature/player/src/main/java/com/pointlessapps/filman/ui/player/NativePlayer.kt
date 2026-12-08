@@ -92,6 +92,8 @@ fun Player(
     onEmbeddedSubtitlesDiscovered: (List<Subtitle>) -> Unit = {},
     onPlayerProvided: (WeakReference<ExoPlayer>) -> Unit,
     onPlayerError: () -> Unit,
+    onLoadTimeout: () -> Unit = {},
+    onUnhealthy: () -> Unit = {},
 ) {
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
     var mediaSession by remember { mutableStateOf<MediaSession?>(null) }
@@ -112,6 +114,13 @@ fun Player(
     LaunchedEffect(playbackSpeed) {
         player?.setPlaybackSpeed(playbackSpeed)
     }
+
+    PlaybackHealthEffect(
+        player = player,
+        videoUrl = videoUrl,
+        onLoadTimeout = onLoadTimeout,
+        onUnhealthy = onUnhealthy,
+    )
 
     LaunchedEffect(aspectRatioMode, playerViewRef) {
         val view = playerViewRef ?: return@LaunchedEffect

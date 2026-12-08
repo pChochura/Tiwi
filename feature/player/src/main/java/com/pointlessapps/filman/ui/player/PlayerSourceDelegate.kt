@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.ui.player
 
 import com.pointlessapps.filman.core.ui.R
+import com.pointlessapps.filman.data.api.SourceGrouping
 import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.api.VideoQualityUtils
 import com.pointlessapps.filman.data.api.VideoUrlResolver
@@ -448,7 +449,7 @@ internal class PlayerSourceDelegate(
         }
     }
 
-    fun changeVideoSource(source: ExtractedVideo) {
+    fun changeVideoSource(source: ExtractedVideo, persistChoice: Boolean = true) {
         subtitleDelegate.cancelAlignment()
         val currentPos = stateProvider().currentPositionMs.takeIf { it > 0 }
             ?: stateProvider().startPositionMs
@@ -528,14 +529,41 @@ internal class PlayerSourceDelegate(
                 selectedSubtitleUrl = preferredSub,
             )
         }
-        updateTvShowSettings {
-            it.copy(
-                serverName = source.serverName,
-                version = source.version,
-                quality = source.quality,
-                sourceWebsite = source.sourceWebsite,
-                subtitlesEnabled = subtitlesDefault,
-            )
+        if (persistChoice) {
+            updateTvShowSettings {
+                it.copy(
+                    serverName = SourceGrouping.displayProvider(source),
+                    version = source.version,
+                    quality = source.quality,
+                    sourceWebsite = source.sourceWebsite,
+                    subtitlesEnabled = subtitlesDefault,
+                )
+            }
+        }
+    }
+
+    /**
+     * Moves to another mirror of the same provider (same resolution first) without any UI.
+     * The abandoned URL is remembered so the switch does not bounce back. Does nothing if no mirror is left.
+     */
+    fun switchSilently(sameGroupOnly: Boolean) {
+        val state = stateProvider()
+        val url = state.videoUrl ?: return
+        val current = state.alternativeSources.find { it.url == url } ?: return
+        val failed = state.failedUrls + url
+        val candidates = if (sameGroupOnly) {
+            state.alternativeSources.filter {
+                SourceGrouping.groupKey(it) == SourceGrouping.groupKey(current) &&
+                        SourceGrouping.resolution(it) <= SourceGrouping.resolution(current)
+            }
+        } else {
+            state.alternativeSources
+        }
+        val next = SourceGrouping.pickFallback(candidates, current, failed) ?: return
+        updateState { it.copy(failedUrls = it.failedUrls + url) }
+        changeVideoSource(next, persistChoice = false)
+        if (stateProvider().shared.overlayMenuData != null) {
+            refreshOverlayMenu()
         }
     }
 
@@ -549,17 +577,13 @@ internal class PlayerSourceDelegate(
         val newFailedUrls = currentState.failedUrls + listOfNotNull(currentUrl)
         updateState { it.copy(failedUrls = newFailedUrls) }
 
-        val currentIndex = alternatives.indexOfFirst { it.url == currentUrl }
-        val orderedAlternatives = if (currentIndex != -1) {
-            alternatives.subList(currentIndex + 1, alternatives.size) +
-                    alternatives.subList(0, currentIndex + 1)
-        } else {
-            alternatives
-        }
-
-        val nextSource = orderedAlternatives.firstOrNull { it.url !in newFailedUrls }
+        val nextSource = SourceGrouping.pickFallback(
+            candidates = alternatives,
+            current = alternatives.find { it.url == currentUrl },
+            failedUrls = newFailedUrls,
+        )
         if (nextSource != null) {
-            changeVideoSource(nextSource)
+            changeVideoSource(nextSource, persistChoice = false)
         } else if (currentState.isFetchingMoreSources) {
             updateState {
                 it.copy(

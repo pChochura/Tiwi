@@ -144,7 +144,8 @@ function buildQualityItems({ alternativeSources, videoUrl, onSelectSource, onClo
   const seenQualities = new Set();
   const distinct = [];
   for (const v of groupVideos) {
-    const q = (v.quality || '').trim().toLowerCase();
+    const res = parseQualityResolution(v.quality);
+    const q = res > 0 ? String(res) : (v.quality || '').trim().toLowerCase();
     if (q && !seenQualities.has(q)) {
       seenQualities.add(q);
       distinct.push(v);
@@ -174,7 +175,11 @@ function buildQualityItems({ alternativeSources, videoUrl, onSelectSource, onClo
     id: `quality_${(v.quality || '').trim().toLowerCase()}`,
     type: 'option',
     label: v.quality,
-    isSelected: v.url === videoUrl || (activeSource.quality && v.quality.toLowerCase() === activeSource.quality.toLowerCase()),
+    isSelected:
+      v.url === videoUrl ||
+      (parseQualityResolution(v.quality) > 0
+        ? parseQualityResolution(v.quality) === parseQualityResolution(activeSource.quality)
+        : Boolean(activeSource.quality) && v.quality.toLowerCase() === activeSource.quality.toLowerCase()),
     onClick: () => {
       onClose?.();
       onSelectSource?.(v);

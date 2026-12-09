@@ -32,12 +32,15 @@ if [ -n "$CLASS_FILTER" ]; then
   ARGS+=("-Pandroid.testInstrumentationRunnerArguments.class=$PKG.$CLASS_FILTER")
 fi
 
-rm -rf "$OUT" benchmark/build/outputs/connected_android_test_additional_output
+# A full run replaces the label's results; a single class run only replaces that class's file.
+[ -z "$CLASS_FILTER" ] && rm -rf "$OUT"
+rm -rf benchmark/build/outputs/connected_android_test_additional_output
 ./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest "${ARGS[@]}"
 
 mkdir -p "$OUT"
+SUFFIX="${CLASS_FILTER:-all}"
 find benchmark/build/outputs/connected_android_test_additional_output -name '*benchmarkData.json' \
-  -exec cp {} "$OUT"/ \;
+  -exec cp {} "$OUT/$SUFFIX-benchmarkData.json" \;
 if ! ls "$OUT"/*benchmarkData.json >/dev/null 2>&1; then
   echo "No benchmark results were produced; see the Gradle output above." >&2
   exit 1

@@ -13,8 +13,8 @@ import org.junit.runner.RunWith
 
 /**
  * Player screen benchmarks. They need a configured stream API and network, because the title is
- * resolved and streamed for real. The player is already running when measuring starts, so the
- * numbers describe steady playback and not source resolution.
+ * resolved and streamed for real. Measuring starts only once the media session reports playback,
+ * so the numbers describe steady playback and not source resolution.
  */
 @OptIn(ExperimentalMetricApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -41,8 +41,8 @@ class PlayerBenchmark {
             pressHome()
             startActivityAndWait()
             startPlayerViaDeepLink()
-            // Source resolution plus start; controls hide themselves after a few seconds.
-            Thread.sleep(PLAYER_START_WAIT_MS)
+            // Controls hide themselves a few seconds after playback starts.
+            Thread.sleep(CONTROLS_HIDE_WAIT_MS)
         },
     ) {
         Thread.sleep(30_000)
@@ -60,7 +60,7 @@ class PlayerBenchmark {
             pressHome()
             startActivityAndWait()
             startPlayerViaDeepLink()
-            Thread.sleep(PLAYER_START_WAIT_MS)
+            Thread.sleep(2_000)
         },
     ) {
         // Any key press shows the controls; keep them alive with small seek-free focus moves.
@@ -82,7 +82,7 @@ class PlayerBenchmark {
             pressHome()
             startActivityAndWait()
             startPlayerViaDeepLink()
-            Thread.sleep(PLAYER_START_WAIT_MS)
+            Thread.sleep(2_000)
         },
     ) {
         repeat(6) {
@@ -95,6 +95,6 @@ class PlayerBenchmark {
     }
 
     private companion object {
-        const val PLAYER_START_WAIT_MS = 25_000L
+        const val CONTROLS_HIDE_WAIT_MS = 8_000L
     }
 }

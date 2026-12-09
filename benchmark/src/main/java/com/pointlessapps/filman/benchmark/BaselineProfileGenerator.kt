@@ -23,15 +23,7 @@ class BaselineProfileGenerator {
             pressHome()
             startActivityAndWait()
 
-            val detailsUrl =
-                "https://www.themoviedb.org/movie/550-fight-club"
-            val deepLink =
-                "filman://details?url=${java.net.URLEncoder.encode(detailsUrl, "UTF-8")}" +
-                    "&autoPlay=true"
-
-            device.executeShellCommand(
-                "am start -a android.intent.action.VIEW -d \"$deepLink\" com.pointlessapps.filman/.MainActivity",
-            )
+            startPlayerViaDeepLink()
 
             device.wait(Until.hasObject(By.focusable(true)), 20_000)
             Thread.sleep(5_000)

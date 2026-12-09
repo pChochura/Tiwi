@@ -8,8 +8,8 @@ import androidx.test.uiautomator.Until
 
 internal const val TARGET_PACKAGE = "com.pointlessapps.filman"
 
-/** A title that resolves to a playable stream; the same one the baseline profile generator uses. */
-private const val PLAYER_DETAILS_URL = "https://www.themoviedb.org/movie/550-fight-club"
+/** Canonical media key the deep link parser accepts; full TMDB URLs are rejected as legacy. */
+private const val PLAYER_MEDIA_KEY = "movie_550"
 
 /**
  * Compilation modes compared by the benchmarks. `None` is the worst case on a freshly installed
@@ -20,12 +20,20 @@ internal val COMPILATION_MODES = listOf(
     CompilationMode.Partial(baselineProfileMode = BaselineProfileMode.UseIfAvailable),
 )
 
-/** Opens the player through the same deep link the baseline profile generator uses. */
-internal fun MacrobenchmarkScope.startPlayerViaDeepLink() {
-    val deepLink = "filman://details?url=" +
-        java.net.URLEncoder.encode(PLAYER_DETAILS_URL, "UTF-8") + "&autoPlay=true"
+/**
+ * Opens the player through the app's deep link and waits until the media session reports real
+ * playback, so measurements never start on a loader or an error screen.
+ */
+internal fun MacrobenchmarkScope.startPlayerViaDeepLink(timeoutMs: Long = 90_000) {
     device.executeShellCommand(
-        "am start -a android.intent.action.VIEW -d \"$deepLink\" $TARGET_PACKAGE/.MainActivity",
+        "am start -a android.intent.action.VIEW " +
+            "-d \"tiwi://details?url=$PLAYER_MEDIA_KEY&autoplay=true\" $TARGET_PACKAGE/.MainActivity",
     )
     device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE)), 10_000)
+    val deadline = System.currentTimeMillis() + timeoutMs
+    while (System.currentTimeMillis() < deadline) {
+        if (device.executeShellCommand("dumpsys media_session").contains("state=PLAYING")) return
+        Thread.sleep(1_000)
+    }
+    error("Player did not start within ${timeoutMs / 1000} s; check the stream API and network")
 }

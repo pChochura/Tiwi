@@ -25,9 +25,11 @@ internal val COMPILATION_MODES = listOf(
  * playback, so measurements never start on a loader or an error screen.
  */
 internal fun MacrobenchmarkScope.startPlayerViaDeepLink(timeoutMs: Long = 90_000) {
+    // executeShellCommand splits on spaces without a shell, so the URI must not be quoted:
+    // quotes would reach the app as part of the scheme.
     device.executeShellCommand(
         "am start -a android.intent.action.VIEW " +
-            "-d \"tiwi://details?url=$PLAYER_MEDIA_KEY&autoplay=true\" $TARGET_PACKAGE/.MainActivity",
+            "-d tiwi://details?url=$PLAYER_MEDIA_KEY&autoplay=true $TARGET_PACKAGE/.MainActivity",
     )
     device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE)), 10_000)
     val deadline = System.currentTimeMillis() + timeoutMs

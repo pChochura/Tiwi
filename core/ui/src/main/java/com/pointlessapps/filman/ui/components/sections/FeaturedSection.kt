@@ -1,5 +1,6 @@
 package com.pointlessapps.filman.ui.components.sections
 
+import com.pointlessapps.filman.ui.components.quickActionsAnchor
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -395,6 +396,7 @@ private fun FeaturedSectionItem(
                     pressedScale = 1f,
                     borderWidth = null,
                 )
+                .quickActionsAnchor()
                 .handleMenuAsLongClick(onLongClicked)
                 .combinedClickable(
                     interactionSource = interactionSource,

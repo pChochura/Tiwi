@@ -59,6 +59,8 @@ private class ContextAction(
     val onClick: () -> Unit,
 )
 
+private const val MAX_QUICK_ACTIONS = 3
+
 fun createStandardContextMenu(
     movie: MovieItem,
     isFavorite: Boolean,
@@ -74,7 +76,7 @@ fun createStandardContextMenu(
                     id = "ctx_remove_continue",
                     icon = R.drawable.ic_visibility_off,
                     label = R.string.common_remove_from_continue_watching,
-                    quickOrder = 3,
+                    quickOrder = -1,
                     onClick = { handler.onRemoveFromContinueWatching(movie.url) },
                 ),
             )
@@ -200,6 +202,7 @@ fun createStandardContextMenu(
     val quickActions = actions
         .filter { it.quickOrder != null && it.closesMenu }
         .sortedBy { it.quickOrder }
+        .take(MAX_QUICK_ACTIONS)
         .map { action ->
             QuickAction(
                 id = action.id,

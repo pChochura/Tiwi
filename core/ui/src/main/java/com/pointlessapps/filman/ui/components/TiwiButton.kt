@@ -36,6 +36,7 @@ fun TiwiButton(
     enabled: Boolean = true,
     fullWidth: Boolean = false,
     shape: Shape = CircleShape,
+    contentArrangement: Alignment.Horizontal = Alignment.CenterHorizontally,
     containerColor: Color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
     focusedContainerColor: Color = MaterialTheme.colorScheme.onBackground,
     contentColor: Color = MaterialTheme.colorScheme.surface,
@@ -66,7 +67,7 @@ fun TiwiButton(
             horizontalArrangement =
                 Arrangement.spacedBy(
                     space = MaterialTheme.spacing.extraSmall,
-                    alignment = Alignment.CenterHorizontally,
+                    alignment = contentArrangement,
                 ),
         ) {
             if (isLoading) {

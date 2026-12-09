@@ -60,6 +60,7 @@ fun MediaCard(
     Surface(
         modifier =
             modifier
+                .quickActionsAnchor()
                 .handleMenuAsLongClick(onItemLongClicked)
                 .semantics(mergeDescendants = true, properties = {})
                 .let { if (width != null) it.width(width) else it }

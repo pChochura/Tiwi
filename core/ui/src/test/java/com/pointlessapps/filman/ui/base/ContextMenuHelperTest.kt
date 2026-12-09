@@ -41,7 +41,7 @@ class ContextMenuHelperTest {
     )
 
     @Test
-    fun `quick actions follow a fixed order and every menu button has an icon`() {
+    fun `quick actions follow a fixed order, are capped at three and every menu button has an icon`() {
         val menu = build(
             setOf(
                 ContextMenuOption.OPEN_DETAILS,
@@ -57,8 +57,6 @@ class ContextMenuHelperTest {
                 "ctx_favorites",
                 "ctx_watchlist",
                 "ctx_mark_watched",
-                "ctx_dont_recommend",
-                "ctx_open_details",
             ),
             menu.quickActions.map { it.id },
         )

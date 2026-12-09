@@ -322,6 +322,7 @@ export const STRINGS_PL = {
 
   common_open_details: 'Więcej informacji',
   overlay_menu_app_version: 'Wersja aplikacji %1$s',
+  overlay_menu_tmdb_attribution: 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
   overlay_menu_are_you_sure: 'Czy na pewno?',
   overlay_menu_autoplay_disabled: 'Wyłączone',
   overlay_menu_autoplay_enabled: 'Włączone',

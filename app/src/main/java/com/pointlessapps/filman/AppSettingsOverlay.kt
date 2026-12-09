@@ -259,6 +259,12 @@ internal fun AppOverlayMenu(
 
     items.add(
         TiwiOverlayMenuItem.Footer(
+            id = "footer_tmdb",
+            label = TextValue.StringResource(R.string.overlay_menu_tmdb_attribution),
+        ),
+    )
+    items.add(
+        TiwiOverlayMenuItem.Footer(
             id = "footer_version",
             label = TextValue.StringResource(R.string.overlay_menu_app_version, appVersion),
         ),

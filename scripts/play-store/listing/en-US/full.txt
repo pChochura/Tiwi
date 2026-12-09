@@ -1,0 +1,37 @@
+Tiwi is a movie and TV catalog with a built-in player, designed for Android TV and Android phones and tablets. Browse what's popular, trending and newly released, keep track of what you watch, and pick up where you left off on any of your devices.
+
+IMPORTANT: Tiwi does not host, store or provide any video content. It is a client application. Movie and series information comes from TMDB. To play video, you connect Tiwi to a stream API that you run or have the right to use, and you are responsible for making sure that you have the rights to the content you play. Without a stream API configured, Tiwi works as a browsable catalog.
+
+CATALOG
+• Browse trending, popular, top rated and newly released movies and series
+• Details with descriptions, genres, ratings, cast and recommendations
+• Actor pages with filmographies
+• Search across movies and series
+
+BUILT FOR THE BIG SCREEN
+• Designed for the TV remote: smooth D-pad navigation and clear focus highlights
+• Touch-friendly interface with gestures on phones and tablets
+• Home screen banner and ambient screensaver on Android TV
+
+PLAYER
+• Adaptive playback built on Jetpack Media3 (ExoPlayer)
+• Audio track selection and playback controls
+• Resume where you stopped
+
+SUBTITLES
+• Finds subtitles through OpenSubtitles and Wyzie
+• Ranks results automatically and recognizes forced and hearing-impaired tracks
+• Corrects subtitle timing drift
+
+POLISH VOICE-OVER (LEKTOR)
+• Optional text-to-speech narration read over the subtitles
+• Works offline with Android system voices, or with neural online voices
+• Adjustable timing and volume ducking
+
+SYNC AND PROFILES
+• Watch history, watchlist, favorites and settings sync across your devices when you use a compatible self-hosted sync server
+• Kids section that filters the catalog by age certification
+
+The app is available in English and Polish.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.

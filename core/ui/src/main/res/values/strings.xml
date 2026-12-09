@@ -328,6 +328,7 @@
     <!-- Settings & Overlay Menu -->
     <string name="common_open_details">More info</string>
     <string name="overlay_menu_app_version">App version %1$s</string>
+    <string name="overlay_menu_tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="overlay_menu_update_available">Update available</string>
     <string name="app_update_title">Update available</string>
     <string name="app_update_message">A new version of Tiwi is available on Google Play. Update now to get the latest fixes and improvements.</string>

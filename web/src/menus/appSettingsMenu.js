@@ -712,6 +712,12 @@ export function buildAppSettingsMenu({
   }
 
   items.push({
+    id: 'footer_tmdb',
+    type: 'footer',
+    label: t('overlay_menu_tmdb_attribution'),
+  });
+
+  items.push({
     id: 'footer_version',
     type: 'footer',
     label: t('overlay_menu_app_version', '2.94 (web)'),

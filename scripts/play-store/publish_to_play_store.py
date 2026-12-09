@@ -68,6 +68,41 @@ def find_default_aab(root_dir: Path) -> Path | None:
                 return p
     return None
 
+LISTING_DIR = Path(__file__).resolve().parent / "listing"
+RELEASE_NOTES_MAX = 500
+
+
+def resolve_release_notes(notes, notes_file, notes_lang, listing_dir: Path = LISTING_DIR) -> list[dict]:
+    """Returns the Play `releaseNotes` list.
+
+    --notes-file / --notes override everything (single language, --notes-lang).
+    Otherwise every listing/<lang>/release_notes.txt is used (multi-language).
+    """
+    override = None
+    if notes_file:
+        p = Path(notes_file).resolve()
+        if p.is_file():
+            override = p.read_text(encoding="utf-8").strip()
+    elif notes:
+        override = notes.strip()
+    if override:
+        if len(override) > RELEASE_NOTES_MAX:
+            raise SystemExit(f"❌ Release notes are {len(override)} chars (limit {RELEASE_NOTES_MAX}).")
+        return [{"language": notes_lang, "text": override}]
+
+    result: list[dict] = []
+    if listing_dir.is_dir():
+        for d in sorted(p for p in listing_dir.iterdir() if p.is_dir() and p.name != "images"):
+            f = d / "release_notes.txt"
+            if f.is_file():
+                text = f.read_text(encoding="utf-8").strip()
+                if text:
+                    if len(text) > RELEASE_NOTES_MAX:
+                        raise SystemExit(f"❌ {f} is {len(text)} chars (limit {RELEASE_NOTES_MAX}).")
+                    result.append({"language": d.name, "text": text})
+    return result
+
+
 def parse_args():
     parser = argparse.ArgumentParser(
         description="Publish Android App Bundle to Google Play internal testing track."
@@ -195,13 +230,7 @@ def main():
     file_size_mb = aab_file.stat().st_size / (1024 * 1024)
 
     # 4. Resolve Release Notes
-    release_notes_text = None
-    if args.notes_file:
-        notes_path = Path(args.notes_file).resolve()
-        if notes_path.is_file():
-            release_notes_text = notes_path.read_text(encoding="utf-8").strip()
-    elif args.notes:
-        release_notes_text = args.notes.strip()
+    release_notes_list = resolve_release_notes(args.notes, args.notes_file, args.notes_lang)
 
     print("==================================================")
     print("🚀 Google Play Deployment: Starting Publication")
@@ -211,8 +240,9 @@ def main():
     print(f"📊 Status:      {args.status}")
     print(f"📁 AAB Path:    {aab_file} ({file_size_mb:.2f} MB)")
     print(f"🔑 Credentials: {credentials_file.name}")
-    if release_notes_text:
-        print(f"📝 Notes ({args.notes_lang}): {release_notes_text[:60]}{'...' if len(release_notes_text) > 60 else ''}")
+    for note in release_notes_list:
+        text = note["text"]
+        print(f"📝 Notes ({note['language']}): {text[:60]}{'...' if len(text) > 60 else ''}")
     print("==================================================")
 
     # 5. Authenticate
@@ -293,13 +323,8 @@ def main():
             release_obj["name"] = args.release_name
         if args.status == "inProgress" and args.user_fraction is not None:
             release_obj["userFraction"] = args.user_fraction
-        if release_notes_text:
-            release_obj["releaseNotes"] = [
-                {
-                    "language": args.notes_lang,
-                    "text": release_notes_text,
-                }
-            ]
+        if release_notes_list:
+            release_obj["releaseNotes"] = release_notes_list
 
         track_body = {
             "track": args.track,

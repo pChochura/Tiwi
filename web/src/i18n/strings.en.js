@@ -314,6 +314,7 @@ export const STRINGS_EN = {
 
   common_open_details: 'More info',
   overlay_menu_app_version: 'App version %1$s',
+  overlay_menu_tmdb_attribution: 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
   overlay_menu_are_you_sure: 'Are you sure?',
   overlay_menu_autoplay_disabled: 'Disabled',
   overlay_menu_autoplay_enabled: 'Enabled',

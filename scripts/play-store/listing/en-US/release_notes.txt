@@ -1,0 +1,1 @@
+Smoother playback and lower memory use on low-end TVs. Faster startup.

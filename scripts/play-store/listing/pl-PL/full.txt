@@ -1,0 +1,37 @@
+Tiwi to katalog filmów i seriali z wbudowanym odtwarzaczem, stworzony dla Android TV oraz telefonów i tabletów z Androidem. Przeglądaj popularne, na czasie i najnowsze tytuły, zapisuj co oglądasz i wracaj do oglądania dokładnie tam, gdzie skończyłeś, na każdym swoim urządzeniu.
+
+WAŻNE: Tiwi nie przechowuje, nie udostępnia ani nie dostarcza żadnych treści wideo. To aplikacja kliencka. Informacje o filmach i serialach pochodzą z TMDB. Aby odtwarzać wideo, połącz Tiwi z własnym API strumieni, które uruchamiasz lub do którego masz prawo. Odpowiadasz za to, żeby mieć prawa do odtwarzanych treści. Bez skonfigurowanego API strumieni Tiwi działa jako katalog do przeglądania.
+
+KATALOG
+• Przeglądaj filmy i seriale: na czasie, popularne, najlepiej oceniane i nowości
+• Opisy, gatunki, oceny, obsada i rekomendacje
+• Strony aktorów z filmografią
+• Wyszukiwarka filmów i seriali
+
+DLA DUŻEGO EKRANU
+• Zaprojektowana pod pilota: płynna nawigacja strzałkami i wyraźne zaznaczenie
+• Wygodna obsługa dotykowa i gesty na telefonach i tabletach
+• Baner w launcherze oraz wygaszacz ekranu na Android TV
+
+ODTWARZACZ
+• Adaptacyjne odtwarzanie oparte na Jetpack Media3 (ExoPlayer)
+• Wybór ścieżki dźwiękowej i wygodne sterowanie
+• Wznawianie od miejsca, w którym skończyłeś
+
+NAPISY
+• Wyszukiwanie napisów przez OpenSubtitles i Wyzie
+• Automatyczne sortowanie wyników, rozpoznawanie napisów wymuszonych i dla niesłyszących
+• Korekta przesunięcia czasowego napisów
+
+LEKTOR
+• Opcjonalny lektor czytający napisy na głos
+• Działa offline z systemowymi głosami Androida albo z neuronowymi głosami online
+• Regulacja opóźnienia i automatyczne ściszanie dźwięku filmu
+
+SYNCHRONIZACJA I TRYB DLA DZIECI
+• Historia oglądania, lista do obejrzenia, ulubione i ustawienia synchronizują się między urządzeniami, jeśli korzystasz z własnego serwera synchronizacji
+• Sekcja dla dzieci filtruje katalog według kategorii wiekowej
+
+Aplikacja jest dostępna po polsku i angielsku.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.

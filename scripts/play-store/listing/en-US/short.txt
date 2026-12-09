@@ -1,0 +1,1 @@
+Movie and TV catalog powered by TMDB, with a player for Android TV and phones

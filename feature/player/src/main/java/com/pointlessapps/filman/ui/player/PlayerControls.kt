@@ -24,6 +24,7 @@ fun PlayerControls(
     detailedMedia: DetailedMedia?,
     isPlayingProvider: () -> Boolean,
     isBufferingProvider: () -> Boolean,
+    isLoaderVisibleProvider: () -> Boolean = isBufferingProvider,
     durationProvider: () -> Long,
     currentPositionProvider: () -> Long,
     watchModeProvider: () -> WatchMode,
@@ -160,7 +161,7 @@ fun PlayerControls(
         contentAlignment = Alignment.Center,
     ) {
         TiwiFullscreenLoader(
-            isVisibleProvider = isBufferingProvider,
+            isVisibleProvider = isLoaderVisibleProvider,
             longLoadingContent = {
                 PlayerControlsBufferingPrompt(
                     onSettingsClicked = onSettingsClicked,

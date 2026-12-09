@@ -56,6 +56,7 @@ export default function PlayerControls({
   isPlaying,
   isFullscreen = false,
   isBuffering,
+  showLoader = isBuffering,
   showBufferingPrompt,
   hasAlternativeSources,
   positionMs,
@@ -171,7 +172,7 @@ export default function PlayerControls({
         </div>
       )}
 
-      {!isEmbed && isBuffering && (
+      {!isEmbed && showLoader && (
         <div className="player-buffering-center">
           <div className="spinner" />
           {showBufferingPrompt && hasAlternativeSources && (

@@ -165,4 +165,17 @@ class WatchModeResolverTest {
             )
         }
     }
+
+    @Test
+    fun `dubbing mode never opens a lektor source`() {
+        assertNull(WatchModeResolver.pickSource(WatchMode.DUBBING, listOf(lektor, original), original))
+        assertEquals("dub", WatchModeResolver.pickSource(WatchMode.DUBBING, listOf(lektor, dub, original), lektor)?.url)
+    }
+
+    @Test
+    fun `saved dubbing mode replaces a saved source that is not dubbed`() {
+        assertEquals("dub", WatchModeResolver.pickSavedModeSource(WatchMode.DUBBING, lektor, listOf(lektor, dub))?.url)
+        assertEquals("lektor", WatchModeResolver.pickSavedModeSource(WatchMode.DUBBING, lektor, listOf(lektor))?.url)
+        assertEquals("lektor", WatchModeResolver.pickSavedModeSource(WatchMode.LEKTOR, lektor, listOf(lektor, dub))?.url)
+    }
 }

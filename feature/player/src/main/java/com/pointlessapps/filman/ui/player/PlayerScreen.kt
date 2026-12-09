@@ -592,6 +592,7 @@ private fun PlayerContent(
                 detailedMedia = state.detailedMedia,
                 isPlayingProvider = { state.isPlaying },
                 isBufferingProvider = { state.isBuffering },
+                isLoaderVisibleProvider = { state.isBuffering || state.isSwitchingWatchMode },
                 durationProvider = { state.duration },
                 currentPositionProvider = { state.currentPositionMs },
                 watchModeProvider = { state.currentWatchMode },
@@ -716,7 +717,7 @@ private fun StillWatchingDialog(
     }
 }
 
-/** Scrim and spinner shown over the paused video while a quick mode switch loads. */
+/** Scrim and label shown over the paused video while a quick mode switch loads; the spinner is the shared buffering loader. */
 @Composable
 private fun PlayerWatchModeSwitchOverlay(isVisible: Boolean) {
     if (!isVisible) return
@@ -726,16 +727,11 @@ private fun PlayerWatchModeSwitchOverlay(isVisible: Boolean) {
             .background(Color.Black.copy(alpha = 0.45f)),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
-        ) {
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-            Text(
-                text = stringResource(R.string.player_mode_switching),
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-            )
-        }
+        Text(
+            text = stringResource(R.string.player_mode_switching),
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
+            modifier = Modifier.padding(top = 96.dp),
+        )
     }
 }

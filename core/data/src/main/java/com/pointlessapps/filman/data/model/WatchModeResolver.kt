@@ -50,12 +50,15 @@ object WatchModeResolver {
         return SourceAudioKind.ORIGINAL
     }
 
-    /** Source kinds that satisfy [mode], best first. LEKTOR falls back to dubbing (both are Polish audio). */
+    /**
+     * Source kinds that satisfy [mode], best first. LEKTOR falls back to dubbing (both are Polish audio), but
+     * DUBBING only ever opens a real dubbing source.
+     */
     fun preferredKinds(mode: WatchMode): List<SourceAudioKind> = when (mode) {
         WatchMode.ORIGINAL -> listOf(SourceAudioKind.ORIGINAL, SourceAudioKind.SUBTITLED)
         WatchMode.SUBTITLES -> listOf(SourceAudioKind.SUBTITLED, SourceAudioKind.ORIGINAL)
         WatchMode.LEKTOR -> listOf(SourceAudioKind.LEKTOR, SourceAudioKind.DUBBING)
-        WatchMode.DUBBING -> listOf(SourceAudioKind.DUBBING, SourceAudioKind.LEKTOR)
+        WatchMode.DUBBING -> listOf(SourceAudioKind.DUBBING)
     }
 
     fun hasPolishAudio(kind: SourceAudioKind): Boolean =
@@ -105,7 +108,10 @@ object WatchModeResolver {
         if (untried.isEmpty()) return null
         val kinds = buildList {
             current?.let { add(classify(it, isPolishProduction)) }
-            mode?.let { addAll(preferredKinds(it)) }
+            mode?.let {
+                addAll(preferredKinds(it))
+                if (it == WatchMode.DUBBING) add(SourceAudioKind.LEKTOR)
+            }
         }.distinct()
         for (kind in kinds) {
             val sameKind = untried.filter { classify(it, isPolishProduction) == kind }
@@ -157,6 +163,23 @@ object WatchModeResolver {
     /** Whether Polish subtitles should be shown for [mode] on [source]. AI Lektor reads them too. */
     fun needsSubtitles(mode: WatchMode, source: ExtractedVideo?, isPolishProduction: Boolean = false): Boolean =
         mode == WatchMode.SUBTITLES || needsAiLektor(mode, source, isPolishProduction)
+
+    /**
+     * Source to open at startup when [mode] was saved: the previously chosen [saved] source unless another
+     * source carries a better audio kind for [mode] (e.g. dubbing was saved but the saved source is not dubbed).
+     */
+    fun pickSavedModeSource(
+        mode: WatchMode,
+        saved: ExtractedVideo?,
+        sources: List<ExtractedVideo>,
+        isPolishProduction: Boolean = false,
+    ): ExtractedVideo? {
+        val byMode = pickStartupSource(mode, sources, isPolishProduction) ?: return saved
+        if (saved == null) return byMode
+        val kinds = preferredKinds(mode)
+        fun rank(v: ExtractedVideo) = kinds.indexOf(classify(v, isPolishProduction)).let { if (it < 0) Int.MAX_VALUE else it }
+        return if (rank(byMode) < rank(saved)) byMode else saved
+    }
 
     private fun closestTo(matches: List<ExtractedVideo>, current: ExtractedVideo?): ExtractedVideo {
         if (current == null) return matches.first()

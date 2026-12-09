@@ -45,7 +45,7 @@ export function preferredKinds(mode) {
     case WatchMode.LEKTOR:
       return [SourceAudioKind.LEKTOR, SourceAudioKind.DUBBING];
     case WatchMode.DUBBING:
-      return [SourceAudioKind.DUBBING, SourceAudioKind.LEKTOR];
+      return [SourceAudioKind.DUBBING];
     default:
       return [];
   }
@@ -80,6 +80,20 @@ export function pickSourceForMode(mode, sources, current, failedUrls = new Set()
   return null;
 }
 
+// Source to open at startup when `mode` was saved: the previously chosen `saved` source unless another
+// source carries a better audio kind for the mode (e.g. dubbing was saved but the saved source is not dubbed).
+export function pickSavedModeSource(mode, saved, sources, isPolishProduction = false) {
+  const byMode = pickSourceForMode(mode, sources, null, new Set(), isPolishProduction);
+  if (!byMode) return saved || null;
+  if (!saved) return byMode;
+  const kinds = preferredKinds(mode);
+  const rank = (v) => {
+    const i = kinds.indexOf(classifySource(v, isPolishProduction));
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  return rank(byMode) < rank(saved) ? byMode : saved;
+}
+
 export function hasPolishAudioSource(sources, failedUrls = new Set(), isPolishProduction = false) {
   return (sources || []).some(
     (s) => !failedUrls.has(s.url) && hasPolishAudioKind(classifySource(s, isPolishProduction)),
@@ -93,6 +107,7 @@ export function pickFallbackForMode(candidates, current, failedUrls, mode, isPol
   const kinds = [];
   if (current) kinds.push(classifySource(current, isPolishProduction));
   if (mode) kinds.push(...preferredKinds(mode));
+  if (mode === WatchMode.DUBBING) kinds.push(SourceAudioKind.LEKTOR);
   for (const kind of [...new Set(kinds)]) {
     const sameKind = untried.filter((s) => classifySource(s, isPolishProduction) === kind);
     if (sameKind.length > 0) {

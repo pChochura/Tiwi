@@ -70,6 +70,7 @@ import {
   pickSourceForMode,
   preferredKinds,
   resolveStartupWatchMode,
+  pickSavedModeSource,
   SourceAudioKind,
 } from '../data/models/watchModeResolver.js';
 import {
@@ -703,8 +704,12 @@ function VideoPlayerCore({
               picked = pickSourceForMode(mode, candidates, prev, failedUrlsRef.current, isPolishProduction);
               if (!picked) return prev;
             } else {
+              const savedSource = saved?.version ? findBestSource(candidates, saved) : null;
+              const savedMode = watchModeRef.current || saved?.watchMode || null;
               picked =
-                (saved?.version ? findBestSource(candidates, saved) : null) ||
+                (savedMode
+                  ? pickSavedModeSource(savedMode, savedSource, candidates, isPolishProduction)
+                  : savedSource) ||
                 pickSourceForMode(mode, candidates, null, new Set(), isPolishProduction) ||
                 findBestSource(candidates, saved) ||
                 candidates[0];
@@ -2738,7 +2743,6 @@ function VideoPlayerCore({
 
         {isSwitchingWatchMode && (
           <div className="player-mode-switch-overlay" role="status" aria-live="polite">
-            <div className="spinner" />
             <span className="type-title-medium">{t('player_mode_switching')}</span>
           </div>
         )}
@@ -2749,6 +2753,7 @@ function VideoPlayerCore({
           isPlaying={isPlaying}
           isFullscreen={isFullscreen}
           isBuffering={isBuffering}
+          showLoader={isBuffering || isSwitchingWatchMode}
           showBufferingPrompt={showBufferingPrompt}
           hasAlternativeSources={alternativeSources.length > 1}
           positionMs={positionMs}

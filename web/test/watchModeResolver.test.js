@@ -6,6 +6,7 @@ import {
   classifySource,
   pickSourceForMode,
   pickFallbackForMode,
+  pickSavedModeSource,
   resolveStartupWatchMode,
   needsAiLektor,
   needsSubtitles,
@@ -140,5 +141,17 @@ describe('watch mode resolver', () => {
         false,
       );
     }
+  });
+
+  it('dubbing mode never opens a lektor source', () => {
+    assert.equal(pickSourceForMode(WatchMode.DUBBING, [lektor, original], original), null);
+    assert.equal(pickSourceForMode(WatchMode.DUBBING, [lektor, dub, original], lektor).url, 'dub');
+  });
+
+  it('saved dubbing mode replaces a saved source that is not dubbed', () => {
+    assert.equal(pickSavedModeSource(WatchMode.DUBBING, lektor, [lektor, dub]).url, 'dub');
+    assert.equal(pickSavedModeSource(WatchMode.DUBBING, dub, [lektor, dub]).url, 'dub');
+    assert.equal(pickSavedModeSource(WatchMode.DUBBING, lektor, [lektor]).url, 'lektor');
+    assert.equal(pickSavedModeSource(WatchMode.LEKTOR, lektor, [lektor, dub]).url, 'lektor');
   });
 });

@@ -1266,7 +1266,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  padding-top: 96px; /* label sits below the shared buffering spinner */
   background: rgba(0, 0, 0, 0.45);
   color: #fff;
   pointer-events: none;

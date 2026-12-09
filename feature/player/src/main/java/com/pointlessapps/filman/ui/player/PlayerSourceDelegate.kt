@@ -183,10 +183,15 @@ internal class PlayerSourceDelegate(
                 subtitlesPreferred = contentRule.subtitlesEnabled,
             )
             // A previously chosen source wins; otherwise the source that matches the start mode.
-            val extracted = (if (savedSettings?.version != null) {
+            val savedSource = if (savedSettings?.version != null) {
                 videoUrlResolver.findBest(allSources, targetSettings = savedSettings)
             } else {
                 null
+            }
+            val extracted = (if (savedWatchMode != null) {
+                WatchModeResolver.pickSavedModeSource(savedWatchMode, savedSource, allSources, isPolishProduction)
+            } else {
+                savedSource
             })
                 ?: WatchModeResolver.pickStartupSource(initialMode, allSources, isPolishProduction)
                 ?: videoUrlResolver.findBest(allSources, targetSettings = savedSettings)

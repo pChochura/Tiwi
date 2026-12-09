@@ -25,3 +25,6 @@ local.properties
 *service-account*.json
 *play-credentials*.json
 scripts/play-store/credentials/
+
+# Macrobenchmark results are per machine and run
+benchmark/results/

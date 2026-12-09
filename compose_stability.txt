@@ -1,1 +1,10 @@
 kotlin.collections.List
+kotlin.collections.Set
+kotlin.collections.Map
+// Immutable models from modules that do not apply the Compose compiler.
+// Without this they count as unstable and force recomposition whenever a parent recomposes.
+com.pointlessapps.filman.data.model.*
+com.pointlessapps.filman.data.api.extractors.Subtitle
+com.pointlessapps.filman.data.api.extractors.ExtractedVideo
+com.pointlessapps.filman.player.lektor.model.SubtitleCue
+com.pointlessapps.filman.player.lektor.model.SubtitleTimeline

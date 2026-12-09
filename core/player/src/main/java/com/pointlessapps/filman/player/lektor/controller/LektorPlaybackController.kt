@@ -454,10 +454,13 @@ class LektorPlaybackController(
         playbackLoopJob?.cancel()
         playbackLoopJob = scope.launch(Dispatchers.Default) {
             while (isActive) {
-                if (_isEnabled.value && !_selectedVoice.value.isOnline && isPlaying && cues.isNotEmpty()) {
+                val shouldCheck = _isEnabled.value && !_selectedVoice.value.isOnline &&
+                    isPlaying && cues.isNotEmpty()
+                if (shouldCheck) {
                     checkAndPlayCurrentCue()
                 }
-                delay(30)
+                // Nothing can be due while disabled, paused or using an online voice.
+                delay(if (shouldCheck) ACTIVE_POLL_MS else IDLE_POLL_MS)
             }
         }
     }
@@ -576,3 +579,6 @@ class LektorPlaybackController(
         if (_selectedVoice.value.isOnline) onSeek(positionMs)
     }
 }
+
+private const val ACTIVE_POLL_MS = 30L
+private const val IDLE_POLL_MS = 100L

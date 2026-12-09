@@ -3,9 +3,8 @@ package com.pointlessapps.filman.ui.components
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,6 +20,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -171,16 +173,24 @@ private fun FilmanSeekBarTrack(
     shape: Shape,
     modifier: Modifier = Modifier,
 ) {
-    val infiniteTransition = rememberInfiniteTransition()
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.3f,
-        targetValue = 0.7f,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(800, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-    )
+    // The pulse only runs while buffering; an idle infinite transition would invalidate every frame.
+    val pulse = remember { Animatable(0.3f) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { isBufferingProvider() }.collectLatest { isBuffering ->
+            if (isBuffering) {
+                pulse.animateTo(
+                    targetValue = 0.7f,
+                    animationSpec =
+                        infiniteRepeatable(
+                            animation = tween(800, easing = LinearEasing),
+                            repeatMode = RepeatMode.Reverse,
+                        ),
+                )
+            } else {
+                pulse.snapTo(0.3f)
+            }
+        }
+    }
 
     Box(
         modifier =
@@ -212,7 +222,7 @@ private fun FilmanSeekBarTrack(
                         val sectionWidth = (end - start) * size.width
                         val sectionStart = start * size.width
 
-                        val alpha = if (isBuffering) pulseAlpha else 0.5f
+                        val alpha = if (isBuffering) pulse.value else 0.5f
 
                         drawRoundRect(
                             color = progressColor.copy(alpha = alpha),

@@ -30,6 +30,8 @@ internal class PlayerNextEpisodeDelegate(
     private var prefetchJob: Job? = null
 
     private var cachedRawContent: String? = null
+    private var cachedCues: List<com.pointlessapps.filman.player.lektor.model.SubtitleCue> =
+        emptyList()
     private var cachedOffsetMs: Int = 0
     private var cachedFpsScale: Double = 1.0
     private var cachedTimeline: com.pointlessapps.filman.player.lektor.model.SubtitleTimeline? =
@@ -43,15 +45,18 @@ internal class PlayerNextEpisodeDelegate(
         ) {
             return cachedTimeline
         }
-        cachedRawContent = raw
+        // The text is parsed only when it changes; offset and scale edits just rewrap the cues.
+        if (raw != cachedRawContent) {
+            cachedCues = com.pointlessapps.filman.player.lektor.parser.SrtParser.parse(
+                raw,
+                normalizePolish = false,
+            )
+            cachedRawContent = raw
+        }
         cachedOffsetMs = state.subtitleOffsetMs
         cachedFpsScale = state.subtitleFpsScale
-        val cues = com.pointlessapps.filman.player.lektor.parser.SrtParser.parse(
-            raw,
-            normalizePolish = false,
-        )
         cachedTimeline = com.pointlessapps.filman.player.lektor.model.SubtitleTimeline(
-            cues = cues,
+            cues = cachedCues,
             offsetMs = state.subtitleOffsetMs,
             fpsScale = state.subtitleFpsScale,
         )

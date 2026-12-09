@@ -67,15 +67,19 @@ internal class LoudnessAudioProcessor : BaseAudioProcessor() {
     }
 
     private fun processFrame(input: ByteBuffer, output: ByteBuffer) {
-        var frameEnergy = 0.0
-        var framePeak = 0.0
+        // Integer accumulation keeps the per-sample work off the floating point unit, which is slow
+        // on the in-order cores of low-end TV SoCs. The result equals the normalized double math.
+        var squares = 0L
+        var maxAbs = 0
         for (channel in samples.indices) {
             val sample = input.short
             samples[channel] = sample
-            val value = sample.toDouble() / 32768.0
-            frameEnergy += value * value
-            framePeak = maxOf(framePeak, kotlin.math.abs(value))
+            val magnitude = if (sample < 0) -sample.toInt() else sample.toInt()
+            squares += magnitude.toLong() * magnitude
+            if (magnitude > maxAbs) maxAbs = magnitude
         }
+        val frameEnergy = squares * INV_FULL_SCALE_SQUARED
+        val framePeak = maxAbs * INV_FULL_SCALE
         windowEnergy += frameEnergy / samples.size
         windowFrames++
         if (windowFrames >= windowSize) {
@@ -123,3 +127,6 @@ internal class LoudnessAudioProcessor : BaseAudioProcessor() {
         peakGain = 1.0
     }
 }
+
+private const val INV_FULL_SCALE = 1.0 / 32768.0
+private const val INV_FULL_SCALE_SQUARED = INV_FULL_SCALE * INV_FULL_SCALE

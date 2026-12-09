@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -117,21 +118,22 @@ internal fun PlayerControlsProgressBar(
     var seekTargetPosition by remember { mutableStateOf<Long?>(null) }
     var hasStartedBuffering by remember { mutableStateOf(false) }
 
-    val isBuffering = isBufferingProvider()
-    val currentPosition = currentPositionProvider()
-
-    LaunchedEffect(isBuffering, currentPosition) {
-        seekTargetPosition?.let { target ->
-            if (isBuffering) {
-                hasStartedBuffering = true
-            } else {
-                val reachedTarget = abs(currentPosition - target) < 2000L
-                if (hasStartedBuffering || reachedTarget) {
-                    seekTargetPosition = null
-                    hasStartedBuffering = false
+    // Observed through snapshotFlow only while a seek is pending, so the bar itself does not
+    // recompose when the position or the buffering flag changes.
+    LaunchedEffect(seekTargetPosition) {
+        val target = seekTargetPosition ?: return@LaunchedEffect
+        snapshotFlow { isBufferingProvider() to currentPositionProvider() }
+            .collect { (isBuffering, currentPosition) ->
+                if (isBuffering) {
+                    hasStartedBuffering = true
+                } else {
+                    val reachedTarget = abs(currentPosition - target) < 2000L
+                    if (hasStartedBuffering || reachedTarget) {
+                        seekTargetPosition = null
+                        hasStartedBuffering = false
+                    }
                 }
             }
-        }
     }
 
     Column(

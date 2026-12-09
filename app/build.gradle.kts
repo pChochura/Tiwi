@@ -88,6 +88,11 @@ composeCompiler {
     )
 }
 
+baselineProfile {
+    // Orders classes in the dex by startup use, which shortens cold start on slow storage.
+    dexLayoutOptimization = true
+}
+
 dependencies {
     baselineProfile(project(":benchmark"))
 

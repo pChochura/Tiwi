@@ -2,6 +2,7 @@ package com.pointlessapps.filman.ui.player
 
 import android.graphics.Color
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -42,11 +43,13 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.session.MediaSession
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
+import com.pointlessapps.filman.config.DevicePerformanceTier
 import com.pointlessapps.filman.data.api.createPlaybackOkHttpClient
 import com.pointlessapps.filman.data.api.extractors.Subtitle
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
@@ -130,18 +133,25 @@ fun Player(
     LaunchedEffect(player, isPlaying, subtitleTimeline, areSubtitlesVisible, mySubtitleViewRef) {
         val currentPlayer = player ?: return@LaunchedEffect
         var lastRenderedCues: List<com.pointlessapps.filman.player.lektor.model.SubtitleCue>? = null
+        var lastPositionReportAt = 0L
         try {
             while (true) {
-                if (currentPlayer.duration != C.TIME_UNSET) {
-                    onDurationProvided(currentPlayer.duration)
-                }
                 val pos = currentPlayer.currentPosition
-                if (!(pos == 0L && startPositionMs > 0 && currentPlayer.playbackState == Player.STATE_BUFFERING)) {
-                    onCurrentPositionChanged(pos)
+                val now = SystemClock.elapsedRealtime()
+                // Position and duration feed the UI, which does not need frame accuracy.
+                if (now - lastPositionReportAt >= POSITION_REPORT_INTERVAL_MS) {
+                    lastPositionReportAt = now
+                    if (currentPlayer.duration != C.TIME_UNSET) {
+                        onDurationProvided(currentPlayer.duration)
+                    }
+                    if (!(pos == 0L && startPositionMs > 0 && currentPlayer.playbackState == Player.STATE_BUFFERING)) {
+                        onCurrentPositionChanged(pos)
+                    }
                 }
 
                 // Direct timeline rendering for external subtitles
                 val view = mySubtitleViewRef
+                var waitMs = POSITION_REPORT_INTERVAL_MS
                 if (view != null) {
                     if (subtitleTimeline != null && areSubtitlesVisible) {
                         val active = subtitleTimeline.activeCuesAt(pos)
@@ -162,6 +172,15 @@ fun Player(
                             }
                             view.setCues(cues)
                         }
+                        // Sleep until the next cue appears or disappears instead of polling.
+                        if (currentPlayer.isPlaying) {
+                            subtitleTimeline.nextChangeAfter(pos)?.let { next ->
+                                val speed = currentPlayer.playbackParameters.speed
+                                    .coerceAtLeast(0.25f)
+                                waitMs = ((next - pos) / speed).toLong()
+                                    .coerceIn(MIN_WAIT_MS, POSITION_REPORT_INTERVAL_MS)
+                            }
+                        }
                     } else if (lastRenderedCues != null || !areSubtitlesVisible || subtitleTimeline == null) {
                         if (lastRenderedCues != null || !areSubtitlesVisible) {
                             lastRenderedCues = null
@@ -169,7 +188,7 @@ fun Player(
                         }
                     }
                 }
-                delay(50)
+                delay(waitMs)
             }
         } finally {
             if (!areSubtitlesVisible || subtitleTimeline == null) {
@@ -330,17 +349,20 @@ fun Player(
                     .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                     .build()
 
-                val loadControl = DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(
-                        8_000,
-                        20_000,
-                        500,
-                        1_000,
+                val tier = DevicePerformanceTier.of(viewContext)
+                val loadControl = buildLoadControl(tier)
+                val trackSelector = DefaultTrackSelector(viewContext).apply {
+                    setParameters(
+                        buildUponParameters()
+                            // Never pick a video track larger than the screen can show.
+                            .setViewportSizeToPhysicalDisplaySize(viewContext, true)
+                            .apply {
+                                if (tier.isLow) setMaxVideoSize(LOW_TIER_MAX_WIDTH, LOW_TIER_MAX_HEIGHT)
+                            },
                     )
-                    .setPrioritizeTimeOverSizeThresholds(true)
-                    .build()
+                }
 
-                val renderersFactory = if (volumeNormalizationEnabled) {
+                val baseRenderersFactory = if (volumeNormalizationEnabled) {
                     object : DefaultRenderersFactory(viewContext) {
                         override fun buildAudioSink(
                             context: android.content.Context,
@@ -371,8 +393,15 @@ fun Player(
                 } else {
                     DefaultRenderersFactory(viewContext)
                 }
+                val renderersFactory = baseRenderersFactory.apply {
+                    // Try another decoder instead of failing when the preferred one cannot start.
+                    setEnableDecoderFallback(true)
+                    // Asynchronous codec queueing is only the default on API 31+.
+                    if (tier.isLow) forceEnableMediaCodecAsynchronousQueueing()
+                }
                 val newPlayer = ExoPlayer.Builder(viewContext, renderersFactory)
                     .setMediaSourceFactory(mediaSourceFactory)
+                    .setTrackSelector(trackSelector)
                     .setLoadControl(loadControl)
                     .setAudioAttributes(audioAttributes, true)
                     .build()
@@ -494,3 +523,37 @@ private fun aspectRatioToResizeMode(aspectRatioMode: Int): Int = when (aspectRat
     PlayerConstants.AspectRatio.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
     else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
 }
+
+/** How often the UI position is refreshed; subtitles are scheduled separately from cue boundaries. */
+private const val POSITION_REPORT_INTERVAL_MS = 250L
+private const val MIN_WAIT_MS = 16L
+
+private const val LOW_TIER_MAX_WIDTH = 1920
+private const val LOW_TIER_MAX_HEIGHT = 1080
+
+/**
+ * Buffers are capped in bytes as well as seconds: a high-bitrate source otherwise fills the heap
+ * long before the time target is met, which is what kills 1 GB TVs.
+ */
+@OptIn(UnstableApi::class)
+internal fun buildLoadControl(tier: DevicePerformanceTier): DefaultLoadControl {
+    val (maxBufferMs, targetBytes, startMs, rebufferMs) = when (tier) {
+        DevicePerformanceTier.LOW -> LoadControlProfile(16_000, 24 * MB, 1_000, 2_500)
+        DevicePerformanceTier.MEDIUM -> LoadControlProfile(20_000, 48 * MB, 750, 1_500)
+        DevicePerformanceTier.HIGH -> LoadControlProfile(20_000, 128 * MB, 500, 1_000)
+    }
+    return DefaultLoadControl.Builder()
+        .setBufferDurationsMs(8_000, maxBufferMs, startMs, rebufferMs)
+        .setTargetBufferBytes(targetBytes)
+        .setPrioritizeTimeOverSizeThresholds(false)
+        .build()
+}
+
+private data class LoadControlProfile(
+    val maxBufferMs: Int,
+    val targetBufferBytes: Int,
+    val bufferForPlaybackMs: Int,
+    val bufferForPlaybackAfterRebufferMs: Int,
+)
+
+private const val MB = 1024 * 1024

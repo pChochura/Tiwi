@@ -57,9 +57,13 @@ class SettingsManager(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
+    // Normalization forces PCM decoding of every audio format, which low-end TVs cannot afford.
+    private val defaultVolumeNormalization =
+        !com.pointlessapps.filman.config.DevicePerformanceTier.of(context).isLow
+
     val isLektorEnabled: StateFlow<Boolean> = stateFlow(false) { it[lektorEnabledKey] ?: false }
     val volumeNormalizationEnabled: StateFlow<Boolean> =
-        stateFlow(true) { it[volumeNormalizationKey] ?: true }
+        stateFlow(defaultVolumeNormalization) { it[volumeNormalizationKey] ?: defaultVolumeNormalization }
     val lektorHideSubtitles: StateFlow<Boolean> =
         stateFlow(true) { it[lektorHideSubtitlesKey] ?: true }
     val lektorVoiceId: StateFlow<String> =

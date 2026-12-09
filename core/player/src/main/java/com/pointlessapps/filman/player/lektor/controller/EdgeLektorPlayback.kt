@@ -109,7 +109,7 @@ internal class EdgeLektorPlayback(
                     if (playing) positionMs = nativePosition() ?: positionMs
                     tick()
                 }
-                delay(30)
+                delay(if (enabled && playing) ACTIVE_TICK_MS else IDLE_TICK_MS)
             }
         }
     }
@@ -431,6 +431,8 @@ internal class EdgeLektorPlayback(
     }
 
     companion object {
+        private const val ACTIVE_TICK_MS = 30L
+        private const val IDLE_TICK_MS = 100L
         private const val PREFETCH_CUES = 8
         private const val MAX_CONCURRENT_PREFETCH = 2
         private const val IMMINENT_PREFETCH_WINDOW_MS = 6_000L

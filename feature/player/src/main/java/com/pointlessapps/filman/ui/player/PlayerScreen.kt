@@ -24,7 +24,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -66,13 +69,19 @@ import com.pointlessapps.filman.ui.core.LocalIsPlaying
 import com.pointlessapps.filman.ui.core.PlayerConstants
 import com.pointlessapps.filman.ui.core.TextValue
 import com.pointlessapps.filman.ui.theme.spacing
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 import java.lang.ref.WeakReference
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.seconds
 
 private const val STILL_WATCHING_INACTIVITY_MS = 2 * 60 * 60 * 1000L
 private const val STILL_WATCHING_COUNTDOWN_SECONDS = 30
+
+/** The view model only needs a coarse position; the UI reads the live one from the holder. */
+private const val STATE_POSITION_INTERVAL_MS = 1_000L
 
 @Composable
 fun PlayerScreen(
@@ -241,7 +250,24 @@ private fun PlayerContent(
     var playerReference by remember { mutableStateOf<WeakReference<ExoPlayer>?>(null) }
     val duckingVolume = remember { floatArrayOf(1.0f) }
     val currentUrl = state.detailedMedia?.baseItem?.url
-    val currentPositionMs by rememberUpdatedState(state.currentPositionMs)
+    // The live position changes several times a second. It is kept out of PlayerState so that only
+    // the readers that really need it (seek bar, credits detection) are invalidated.
+    val positionHolder = remember { mutableLongStateOf(state.currentPositionMs) }
+    val lastPositionSentToState = remember { LongArray(1) { state.currentPositionMs } }
+    LaunchedEffect(state.currentPositionMs) {
+        // The view model resets the position when it loads another source.
+        if (state.currentPositionMs != lastPositionSentToState[0]) {
+            lastPositionSentToState[0] = state.currentPositionMs
+            positionHolder.longValue = state.currentPositionMs
+        }
+    }
+    fun flushPosition() {
+        val position = positionHolder.longValue
+        if (position != lastPositionSentToState[0]) {
+            lastPositionSentToState[0] = position
+            onEvent(PlayerEvent.CurrentPositionChanged(position))
+        }
+    }
     val currentSubtitleOffsetMs by rememberUpdatedState(state.subtitleOffsetMs)
     val currentSubtitleFpsScale by rememberUpdatedState(state.subtitleFpsScale)
     var stillWatchingOpen by remember { mutableStateOf(false) }
@@ -410,7 +436,7 @@ private fun PlayerContent(
 
     LaunchedEffect(state.subtitleOffsetMs, state.subtitleFpsScale) {
         val player = playerReference?.get()
-        val rawPos = player?.currentPosition ?: state.currentPositionMs
+        val rawPos = player?.currentPosition ?: positionHolder.longValue
         toCuePosition(rawPos)?.let { cuePos ->
             lektorController.onSeek(cuePos)
         }
@@ -419,7 +445,7 @@ private fun PlayerContent(
     DisposableEffect(currentUrl) {
         onDispose {
             if (currentUrl != null) {
-                onEvent(PlayerEvent.SaveProgress(currentUrl, currentPositionMs))
+                onEvent(PlayerEvent.SaveProgress(currentUrl, positionHolder.longValue))
             }
         }
     }
@@ -432,30 +458,44 @@ private fun PlayerContent(
 
     LaunchedEffect(state.isPlaying, currentUrl) {
         if (currentUrl != null && !state.isPlaying) {
-            onEvent(PlayerEvent.SaveProgress(currentUrl, currentPositionMs))
+            onEvent(PlayerEvent.SaveProgress(currentUrl, positionHolder.longValue))
         }
 
         if (!state.isPlaying || currentUrl == null) return@LaunchedEffect
         while (true) {
             delay(30.seconds)
-            onEvent(PlayerEvent.SaveProgress(currentUrl, currentPositionMs))
+            onEvent(PlayerEvent.SaveProgress(currentUrl, positionHolder.longValue))
         }
     }
 
-    val timeline =
-        remember(state.rawSubtitleContent, state.subtitleOffsetMs, state.subtitleFpsScale) {
-            state.rawSubtitleContent?.let { content ->
-                val cues = com.pointlessapps.filman.player.lektor.parser.SrtParser.parse(
+    // Parsed once per subtitle text and off the main thread; offset edits only rewrap the cues.
+    val parsedCues by produceState<List<com.pointlessapps.filman.player.lektor.model.SubtitleCue>?>(
+        initialValue = null,
+        key1 = state.rawSubtitleContent,
+    ) {
+        value = null
+        value = state.rawSubtitleContent?.let { content ->
+            withContext(Dispatchers.Default) {
+                com.pointlessapps.filman.player.lektor.parser.SrtParser.parse(
                     content,
                     normalizePolish = false,
                 )
-                com.pointlessapps.filman.player.lektor.model.SubtitleTimeline(
-                    cues = cues,
-                    offsetMs = state.subtitleOffsetMs,
-                    fpsScale = state.subtitleFpsScale,
-                )
             }
         }
+    }
+    val timeline = remember(parsedCues, state.subtitleOffsetMs, state.subtitleFpsScale) {
+        parsedCues?.let { cues ->
+            com.pointlessapps.filman.player.lektor.model.SubtitleTimeline(
+                cues = cues,
+                offsetMs = state.subtitleOffsetMs,
+                fpsScale = state.subtitleFpsScale,
+            )
+        }
+    }
+
+    val allSubtitles = remember(state.subtitles, state.openSubtitles) {
+        state.subtitles + state.openSubtitles
+    }
 
     val movieRecommendations = remember(state.detailedMedia) {
         if (state.detailedMedia?.baseItem?.nextEpisodeUrl == null) {
@@ -465,29 +505,36 @@ private fun PlayerContent(
         }
     }
 
-    val isMovieCredits = remember(
+    val detectedCreditsStart = remember(timeline, state.duration) {
+        timeline?.detectDialogueEndMs(state.duration)
+    }
+    // Derived so that the screen recomposes only when the answer flips, not on every position tick.
+    val isMovieCredits by remember(
         state.detailedMedia,
         state.isMovieCreditsDismissed,
         state.duration,
-        state.currentPositionMs,
+        movieRecommendations,
         timeline,
+        detectedCreditsStart,
     ) {
-        if (state.detailedMedia?.baseItem?.nextEpisodeUrl != null ||
-            state.isMovieCreditsDismissed ||
-            state.duration <= 10_000L ||
-            movieRecommendations.isEmpty()
-        ) {
-            false
-        } else {
-            val detectedCreditsStart = timeline?.detectDialogueEndMs(state.duration)
-            val isSpeaking = timeline?.hasSpokenDialogueAt(state.currentPositionMs) == true
-            if (isSpeaking) {
+        derivedStateOf {
+            if (state.detailedMedia?.baseItem?.nextEpisodeUrl != null ||
+                state.isMovieCreditsDismissed ||
+                state.duration <= 10_000L ||
+                movieRecommendations.isEmpty()
+            ) {
                 false
-            } else if (detectedCreditsStart != null) {
-                state.currentPositionMs >= detectedCreditsStart
             } else {
-                val remaining = state.duration - state.currentPositionMs
-                remaining <= 120_000L || (remaining.toDouble() / state.duration) <= 0.04
+                val position = positionHolder.longValue
+                val isSpeaking = timeline?.hasSpokenDialogueAt(position) == true
+                if (isSpeaking) {
+                    false
+                } else if (detectedCreditsStart != null) {
+                    position >= detectedCreditsStart
+                } else {
+                    val remaining = state.duration - position
+                    remaining <= 120_000L || (remaining.toDouble() / state.duration) <= 0.04
+                }
             }
         }
     }
@@ -545,7 +592,7 @@ private fun PlayerContent(
                         videoUrl = url,
                         audioUrl = state.alternativeSources.find { it.url == url }?.audioUrl,
                         headers = state.videoHeaders,
-                        subtitles = state.subtitles + state.openSubtitles,
+                        subtitles = allSubtitles,
                         alternativeSources = state.alternativeSources,
                         selectedSubtitleUrl = state.selectedSubtitleUrl,
                         selectedAudioTrackId = state.selectedAudioTrackId,
@@ -563,10 +610,19 @@ private fun PlayerContent(
                         autoPlayNextEpisode = state.autoPlayNextEpisode,
                         onNextEpisodeRequested = { onEvent(PlayerEvent.NextEpisodeRequested) },
                         onPlaybackEnded = onBackClicked,
-                        onIsPlayingChanged = { onEvent(PlayerEvent.IsPlayingChanged(it)) },
+                        onIsPlayingChanged = {
+                            if (!it) flushPosition()
+                            onEvent(PlayerEvent.IsPlayingChanged(it))
+                        },
                         onIsBufferingChanged = { onEvent(PlayerEvent.IsBufferingChanged(it)) },
                         onDurationProvided = { onEvent(PlayerEvent.DurationProvided(it)) },
-                        onCurrentPositionChanged = { onEvent(PlayerEvent.CurrentPositionChanged(it)) },
+                        onCurrentPositionChanged = { position ->
+                            positionHolder.longValue = position
+                            if (abs(position - lastPositionSentToState[0]) >= STATE_POSITION_INTERVAL_MS) {
+                                lastPositionSentToState[0] = position
+                                onEvent(PlayerEvent.CurrentPositionChanged(position))
+                            }
+                        },
                         onAudioTracksChanged = { onEvent(PlayerEvent.AudioTracksChanged(it)) },
                         onEmbeddedSubtitlesDiscovered = {
                             onEvent(
@@ -594,7 +650,7 @@ private fun PlayerContent(
                 isBufferingProvider = { state.isBuffering },
                 isLoaderVisibleProvider = { state.isBuffering || state.isSwitchingWatchMode },
                 durationProvider = { state.duration },
-                currentPositionProvider = { state.currentPositionMs },
+                currentPositionProvider = { positionHolder.longValue },
                 watchModeProvider = { state.currentWatchMode },
                 hasDubbingProvider = { state.hasDubbing },
                 onSelectWatchMode = { onEvent(PlayerEvent.SelectWatchMode(it)) },
@@ -604,7 +660,8 @@ private fun PlayerContent(
                 },
                 onNextEpisodeRequested = { onEvent(PlayerEvent.NextEpisodeRequested) },
                 onSettingsClicked = {
-                    onEvent(PlayerEvent.OpenSettingsMenu(state.currentPositionMs, it))
+                    flushPosition()
+                    onEvent(PlayerEvent.OpenSettingsMenu(positionHolder.longValue, it))
                 },
                 onBackClicked = onBackClicked,
                 nextEpisodeButtonUIState = state.nextEpisodeButtonUIState,

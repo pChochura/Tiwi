@@ -75,4 +75,41 @@ class SubtitleTimelineTest {
         assertFalse(timeline.hasSpokenDialogueAt(25_000))
         assertFalse(timeline.hasSpokenDialogueAt(35_000)) // metadata cue ignored as spoken dialogue
     }
+
+    private fun cue(index: Int, start: Long, end: Long) =
+        SubtitleCue(index = index, startMs = start, endMs = end, text = "Line $index")
+
+    @Test
+    fun `activeCuesAt matches a linear scan including overlaps and unsorted input`() {
+        val cues = listOf(
+            cue(1, 1_000, 3_000),
+            cue(2, 2_000, 2_500),
+            cue(3, 10_000, 20_000),
+            cue(4, 11_000, 12_000),
+            cue(0, 500, 600),
+        )
+        val timeline = SubtitleTimeline(cues = cues, offsetMs = 250, fpsScale = 1.0)
+        for (position in 0L..25_000L step 37L) {
+            val target = position - 250
+            val expected = cues.filter { target in it.startMs..it.endMs }.map { it.index }
+            assertEquals(
+                "position=$position",
+                expected.sorted(),
+                timeline.activeCuesAt(position).map { it.index }.sorted(),
+            )
+        }
+    }
+
+    @Test
+    fun `nextChangeAfter returns next cue boundary or null`() {
+        val timeline = SubtitleTimeline(cues = listOf(cue(1, 1_000, 2_000), cue(2, 5_000, 6_000)))
+        val firstStart = timeline.nextChangeAfter(0)!!
+        assertTrue(firstStart in 1_000L..1_010L)
+        assertEquals(1, timeline.activeCuesAt(firstStart).size)
+        val atStart = timeline.nextChangeAfter(1_000)!!
+        assertTrue(atStart in 2_001L..2_010L)
+        assertTrue(timeline.activeCuesAt(atStart).isEmpty())
+        val afterEnd = timeline.nextChangeAfter(6_002)
+        assertNull(afterEnd)
+    }
 }

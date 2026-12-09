@@ -7,6 +7,9 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import coil.intercept.Interceptor
+import coil.request.ImageResult
+import com.pointlessapps.filman.config.DevicePerformanceTier
 import com.pointlessapps.filman.data.api.extractors.OkHttpDownloader
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SessionManager
@@ -37,11 +40,20 @@ class TiwiApplication :
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val okHttpClient: OkHttpClient by inject()
 
-    override fun newImageLoader(): ImageLoader =
-        ImageLoader
+    override fun newImageLoader(): ImageLoader {
+        val isLowTier = DevicePerformanceTier.of(this).isLow
+        return ImageLoader
             .Builder(this)
             .okHttpClient { okHttpClient }
+            .apply {
+                if (isLowTier) {
+                    // Half the bitmap memory, and posters that are no larger than a 720p UI needs.
+                    allowRgb565(true)
+                    components { add(LowTierTmdbImageSizeInterceptor()) }
+                }
+            }
             .build()
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -61,8 +73,11 @@ class TiwiApplication :
 
         NewPipe.init(OkHttpDownloader(okHttpClient), Localization.DEFAULT)
 
-        setupTvRecommendations()
-        setupWorkManager()
+        // Nothing below is needed for the first frame, so it must not delay the cold start.
+        applicationScope.launch {
+            setupTvRecommendations()
+            setupWorkManager()
+        }
     }
 
     private fun setupWorkManager() {
@@ -103,3 +118,22 @@ class TiwiApplication :
 }
 
 typealias FilmanApplication = TiwiApplication
+
+/** Requests the smaller TMDB poster rendition; w342 is plenty for a poster card on a low-end TV. */
+private class LowTierTmdbImageSizeInterceptor : Interceptor {
+    override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+        val data = chain.request.data
+        if (data is String && data.contains(LARGE_POSTER_PATH)) {
+            val request = chain.request.newBuilder()
+                .data(data.replace(LARGE_POSTER_PATH, SMALL_POSTER_PATH))
+                .build()
+            return chain.proceed(request)
+        }
+        return chain.proceed(chain.request)
+    }
+
+    private companion object {
+        const val LARGE_POSTER_PATH = "image.tmdb.org/t/p/w500/"
+        const val SMALL_POSTER_PATH = "image.tmdb.org/t/p/w342/"
+    }
+}

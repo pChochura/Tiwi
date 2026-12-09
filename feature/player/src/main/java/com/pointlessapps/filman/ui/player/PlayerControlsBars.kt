@@ -466,5 +466,7 @@ internal fun PlayerControlsPlayPauseButton(
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
         showTooltip = areControlsVisible,
+        // The button keeps focus while the controls are hidden over the video.
+        animateFocusPulse = areControlsVisible,
     )
 }

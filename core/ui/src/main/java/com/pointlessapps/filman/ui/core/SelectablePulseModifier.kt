@@ -39,6 +39,9 @@ fun Modifier.selectablePulse(
     borderWidth: Dp? = 2.dp,
     focusedScale: Float = 1f,
     pressedScale: Float = 0.9f,
+    // Pass false while the element is hidden but keeps focus (e.g. player controls over video);
+    // an infinite pulse would otherwise force a new frame on every vsync.
+    animatePulse: Boolean = true,
 ): Modifier {
     var isFocused by remember { mutableStateOf(false) }
     var isPressed by remember { mutableStateOf(false) }
@@ -57,8 +60,8 @@ fun Modifier.selectablePulse(
     )
 
     val animationScale = getComposeAnimationScale()
-    LaunchedEffect(isFocusedFinal) {
-        if (isFocusedFinal) {
+    LaunchedEffect(isFocusedFinal, animatePulse) {
+        if (isFocusedFinal && animatePulse) {
             multiplierAnimatable.animateTo(
                 targetValue = 2f,
                 animationSpec =

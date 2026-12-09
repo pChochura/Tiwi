@@ -45,6 +45,7 @@ fun TiwiIconButton(
     focusedContentColor: Color = MaterialTheme.colorScheme.surface,
     tooltipPosition: TooltipPosition = TooltipPosition.Above,
     showTooltip: Boolean = true,
+    animateFocusPulse: Boolean = true,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val tooltipState = rememberTooltipState()
@@ -61,7 +62,7 @@ fun TiwiIconButton(
         IconButton(
             modifier =
                 modifier
-                    .selectablePulse(shape = CircleShape)
+                    .selectablePulse(shape = CircleShape, animatePulse = animateFocusPulse)
                     .onFocusChanged { isFocused = it.isFocused },
             onClick = onClick,
             scale = ButtonScale.None,

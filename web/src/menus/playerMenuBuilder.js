@@ -141,13 +141,11 @@ function buildQualityItems({ alternativeSources, videoUrl, onSelectSource, onClo
   const activeKey = sourceGroupKey(activeSource);
   const groupVideos = alternativeSources.filter((s) => sourceGroupKey(s) === activeKey);
 
-  const seenQualities = new Set();
+  const seenUrls = new Set();
   const distinct = [];
   for (const v of groupVideos) {
-    const res = parseQualityResolution(v.quality);
-    const q = res > 0 ? String(res) : (v.quality || '').trim().toLowerCase();
-    if (q && !seenQualities.has(q)) {
-      seenQualities.add(q);
+    if (v.quality && !seenUrls.has(v.url)) {
+      seenUrls.add(v.url);
       distinct.push(v);
     }
   }
@@ -171,20 +169,26 @@ function buildQualityItems({ alternativeSources, videoUrl, onSelectSource, onClo
     ];
   }
 
-  return distinct.map((v) => ({
-    id: `quality_${(v.quality || '').trim().toLowerCase()}`,
-    type: 'option',
-    label: v.quality,
-    isSelected:
-      v.url === videoUrl ||
-      (parseQualityResolution(v.quality) > 0
-        ? parseQualityResolution(v.quality) === parseQualityResolution(activeSource.quality)
-        : Boolean(activeSource.quality) && v.quality.toLowerCase() === activeSource.quality.toLowerCase()),
-    onClick: () => {
-      onClose?.();
-      onSelectSource?.(v);
-    },
-  }));
+  const totals = {};
+  for (const v of distinct) {
+    const k = v.quality.trim().toLowerCase();
+    totals[k] = (totals[k] || 0) + 1;
+  }
+  const seen = {};
+  return distinct.map((v) => {
+    const k = v.quality.trim().toLowerCase();
+    seen[k] = (seen[k] || 0) + 1;
+    return {
+      id: `quality_${k}_${seen[k]}`,
+      type: 'option',
+      label: totals[k] > 1 ? `${v.quality} (${seen[k]})` : v.quality,
+      isSelected: v.url === videoUrl,
+      onClick: () => {
+        onClose?.();
+        onSelectSource?.(v);
+      },
+    };
+  });
 }
 
 function buildSubtitleSyncMenu({

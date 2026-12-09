@@ -128,7 +128,7 @@ internal fun buildQualityMenu(
 
     val distinctQualities = groupVideos
         .filter { it.quality.isNotBlank() }
-        .distinctBy { SourceGrouping.resolution(it).takeIf { r -> r > 0 } ?: it.quality.lowercase().trim() }
+        .distinctBy { it.url }
         .sortedByDescending { VideoQualityUtils.parseQualityResolution(it.quality) }
 
     if (distinctQualities.isEmpty() && currentVideo?.quality.isNullOrBlank()) {
@@ -138,15 +138,17 @@ internal fun buildQualityMenu(
     val currentQuality = currentVideo?.quality?.takeIf { it.isNotBlank() }
 
     val qualityItems = if (distinctQualities.isNotEmpty()) {
+        val totals = distinctQualities.groupingBy { it.quality.lowercase().trim() }.eachCount()
+        val seen = mutableMapOf<String, Int>()
         distinctQualities.map { video ->
-            val isSelected = video.url == currentUrl ||
-                    (currentVideo != null && SourceGrouping.resolution(video) == SourceGrouping.resolution(currentVideo) &&
-                            SourceGrouping.resolution(video) > 0) ||
-                    video.quality.equals(currentQuality, ignoreCase = true)
+            val key = video.quality.lowercase().trim()
+            val index = (seen[key] ?: 0) + 1
+            seen[key] = index
+            val label = if ((totals[key] ?: 1) > 1) "${video.quality} ($index)" else video.quality
             TiwiOverlayMenuItem.Option(
-                id = "quality_${video.quality.lowercase().trim()}",
-                label = TextValue.DynamicString(video.quality),
-                isSelected = isSelected,
+                id = "quality_${key}_$index",
+                label = TextValue.DynamicString(label),
+                isSelected = video.url == currentUrl,
                 onClick = {
                     onEvent(BaseEvent.CloseContextMenu)
                     onEvent(PlayerEvent.ChangeVideoSource(video))

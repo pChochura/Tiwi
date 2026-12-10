@@ -8,7 +8,8 @@
     "build": "vite build && node scripts/compress-dist.js",
     "preview": "vite preview",
     "start": "node server.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "check:size": "node scripts/check-bundle-size.js"
   },
   "dependencies": {
     "hls.js": "^1.5.17",

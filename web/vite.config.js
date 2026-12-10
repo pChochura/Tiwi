@@ -52,6 +52,18 @@ export default defineConfig(({ mode }) => {
         },
       },
     ],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
+            if (/node_modules\/hls\.js\//.test(id)) return 'hls';
+            return undefined;
+          },
+        },
+      },
+    },
     server: {
       port: 3000,
       allowedHosts: true,

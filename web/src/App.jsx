@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from './i18n/index.js';
 import {
   TMDB_API_KEY,
@@ -11,26 +11,29 @@ import { useSession } from './data/local/sessionStore.js';
 import { checkForNewEpisodes } from './data/local/newEpisodesStore.js';
 import { parseMediaRef } from './data/models/mediaRef.js';
 import { triggerSync, useSyncStatus } from './data/sync/syncManager.js';
-import { buildAppSettingsMenu } from './menus/appSettingsMenu.js';
 import { getPolishSystemVoices } from './player/lektor/systemLektorSpeech.js';
 import { restoreSavedFocus } from './focus/focusRestoration.js';
 import { installTvFocusManager } from './focus/tvFocusManager.js';
 import TiwiNavigationBar from './components/TiwiNavigationBar.jsx';
 import TiwiOverlayMenu from './components/TiwiOverlayMenu.jsx';
 import TiwiToast from './components/TiwiToast.jsx';
+import TiwiFullscreenLoader from './components/TiwiFullscreenLoader.jsx';
+import {
+  ActorScreen,
+  FavoritesScreen,
+  LoginScreen,
+  MovieDetailsScreen,
+  PairDeviceScreen,
+  PlayerScreen,
+  ScreensaverOverlay,
+  SearchScreen,
+  WatchHistoryScreen,
+  loadAppSettingsMenu,
+} from './lazyScreens.js';
 import { subscribeAppToast } from './data/local/toaster.js';
 import { handleOverlayPopstate, resetOverlayHistory } from './components/overlayHistoryManager.js';
 import HomeScreen from './screens/HomeScreen.jsx';
 import { ForKidsScreen, MoviesScreen, TvShowsScreen } from './screens/CatalogScreen.jsx';
-import SearchScreen from './screens/SearchScreen.jsx';
-import MovieDetailsScreen from './screens/MovieDetailsScreen.jsx';
-import ActorScreen from './screens/ActorScreen.jsx';
-import FavoritesScreen from './screens/FavoritesScreen.jsx';
-import WatchHistoryScreen from './screens/WatchHistoryScreen.jsx';
-import LoginScreen from './screens/LoginScreen.jsx';
-import PairDeviceScreen from './screens/PairDeviceScreen.jsx';
-import PlayerScreen from './screens/PlayerScreen.jsx';
-import ScreensaverOverlay from './screens/ScreensaverOverlay.jsx';
 
 const TOP_LEVEL_TABS = new Set(['search', 'home', 'movies', 'tvshows', 'forkids']);
 const BACK_BAR_ROUTES = new Set(['details', 'theme', 'actor', 'favorites', 'watchhistory', 'login', 'pair']);
@@ -123,6 +126,7 @@ export default function App() {
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const [systemVoices, setSystemVoices] = useState(() => getPolishSystemVoices());
   const [envBannerDismissed, setEnvBannerDismissed] = useState(false);
+  const [buildAppSettingsMenu, setBuildAppSettingsMenu] = useState(null);
 
   const settings = useSettings();
   // Rebuilds the open settings menu when titles are hidden or restored
@@ -196,7 +200,13 @@ export default function App() {
 
   const openAppSettings = useCallback(() => {
     overlayDismissRef.current = null;
-    setOverlayState({ kind: 'app_settings' });
+    // Load the settings menu builder on first open, then show the overlay
+    loadAppSettingsMenu()
+      .then((mod) => {
+        setBuildAppSettingsMenu(() => mod.buildAppSettingsMenu);
+        setOverlayState({ kind: 'app_settings' });
+      })
+      .catch((error) => console.warn('[App] Failed to load settings menu', error));
   }, []);
 
   const navigate = useCallback((route) => {
@@ -335,6 +345,7 @@ export default function App() {
   const activeMenuData = useMemo(() => {
     if (!overlayState) return null;
     if (overlayState.kind === 'app_settings') {
+      if (!buildAppSettingsMenu) return null;
       return buildAppSettingsMenu({
         settings,
         session,
@@ -349,6 +360,7 @@ export default function App() {
     return overlayState.menuData;
   }, [
     overlayState,
+    buildAppSettingsMenu,
     settings,
     disliked,
     session,
@@ -481,6 +493,7 @@ export default function App() {
         inert={isOverlayOpen ? '' : undefined}
         aria-hidden={isOverlayOpen ? 'true' : undefined}
       >
+        <Suspense fallback={<TiwiFullscreenLoader />}>
         {current.name === 'home' && (
           <HomeScreen
             onNavigate={navigate}
@@ -601,6 +614,7 @@ export default function App() {
             onPlaybackChange={setIsVideoPlaying}
           />
         )}
+        </Suspense>
       </main>
 
       {missingEnvItems.length > 0 && !envBannerDismissed && current.name !== 'player' && (
@@ -651,6 +665,7 @@ export default function App() {
       />
 
       {screensaverActive && (
+        <Suspense fallback={null}>
         <ScreensaverOverlay
           slideDurationMs={settings.screensaverSlideDuration}
           onDismiss={() => {
@@ -660,15 +675,24 @@ export default function App() {
           onPlay={(item) => {
             setScreensaverActive(false);
             resetInactivity();
-            navigateTo('details', { mediaUrl: item.url, autoPlay: true });
+            navigate({
+              name: 'details',
+              request: { url: item.url, isTvShow: Boolean(item.isTvShow ?? parseMediaRef(item.url)?.isTvShow) },
+              autoPlay: true,
+            });
           }}
           onDetails={(item) => {
             setScreensaverActive(false);
             resetInactivity();
-            navigateTo('details', { mediaUrl: item.url });
+            navigate({
+              name: 'details',
+              request: { url: item.url, isTvShow: Boolean(item.isTvShow ?? parseMediaRef(item.url)?.isTvShow) },
+              autoPlay: false,
+            });
           }}
           onToast={showToast}
         />
+        </Suspense>
       )}
 
       <TiwiToast message={toastMessage} onDismiss={() => setToastMessage(null)} />

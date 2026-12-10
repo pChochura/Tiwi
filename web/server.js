@@ -2,8 +2,15 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
-import { loadServerConfig, sendJson } from './server/env.js';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  loadServerConfig,
+  sendJson,
+  enableServerConfigMemo,
+  pickEncoding,
+  compressBuffer,
+  shouldCompressApiPath,
+} from './server/env.js';
 import { handleStreamRequest } from './server/streamHandler.js';
 import { handleProxyRequest } from './server/proxyHandler.js';
 import { handleSyncRequest } from './server/syncHandler.js';
@@ -12,7 +19,7 @@ import { handleTtsRequest } from './server/ttsHandler.js';
 import { handleDevicesRequest } from './server/devicesHandler.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DIST_DIR = path.resolve(__dirname, 'dist');
+const DIST_DIR = path.resolve(process.env.TIWI_DIST_DIR || path.join(__dirname, 'dist'));
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -258,19 +265,160 @@ async function authenticateRequest(req, res, config) {
   return false;
 }
 
-function handleStatic(req, res, pathname) {
-  let safePath = path.normalize(pathname).replace(/^(\.\.[/\\])+/, '');
-  let filePath = path.join(DIST_DIR, safePath);
+// pathname -> entry. Built lazily, revalidated against mtime on each hit via one stat.
+const staticIndex = new Map();
+const COMPRESSIBLE_EXT = new Set(['.html', '.js', '.mjs', '.css', '.svg', '.json', '.txt', '.wasm']);
 
-  // If pointing to a directory, check for index.html
-  if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
-    filePath = path.join(filePath, 'index.html');
+function resolveInsideDist(pathname) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return null;
+  }
+  if (decoded.includes('\0')) return null;
+  const resolved = path.resolve(DIST_DIR, `.${path.posix.normalize(`/${decoded.replace(/\\/g, '/')}`)}`);
+  if (resolved !== DIST_DIR && !resolved.startsWith(DIST_DIR + path.sep)) return null;
+  return resolved;
+}
+
+function statFile(filePath) {
+  try {
+    const st = fs.statSync(filePath);
+    return st.isFile() ? st : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildEntry(filePath, st) {
+  const ext = path.extname(filePath).toLowerCase();
+  const compressible = COMPRESSIBLE_EXT.has(ext);
+  const mtimeMs = Math.floor(st.mtimeMs);
+  return {
+    filePath,
+    size: st.size,
+    mtimeMs,
+    lastModified: new Date(mtimeMs).toUTCString(),
+    etag: `W/"${st.size.toString(16)}-${mtimeMs.toString(16)}"`,
+    contentType: MIME_TYPES[ext] || 'application/octet-stream',
+    hasBr: compressible && Boolean(statFile(`${filePath}.br`)),
+    hasGz: compressible && Boolean(statFile(`${filePath}.gz`)),
+  };
+}
+
+function getStaticEntry(key, filePath) {
+  const st = statFile(filePath);
+  if (!st) {
+    staticIndex.delete(key);
+    return null;
+  }
+  const cached = staticIndex.get(key);
+  if (cached && cached.size === st.size && cached.mtimeMs === Math.floor(st.mtimeMs)) return cached;
+  const entry = buildEntry(filePath, st);
+  staticIndex.set(key, entry);
+  return entry;
+}
+
+function warmStaticIndex(dir = DIST_DIR) {
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const e of entries) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) warmStaticIndex(full);
+    else if (e.isFile() && !full.endsWith('.br') && !full.endsWith('.gz')) {
+      const key = `/${path.relative(DIST_DIR, full).split(path.sep).join('/')}`;
+      getStaticEntry(key, full);
+    }
+  }
+}
+
+function notModified(req, entry) {
+  const inm = req.headers['if-none-match'];
+  if (inm) {
+    return inm.split(',').some((t) => {
+      const tag = t.trim();
+      return tag === '*' || tag.replace(/^W\//, '') === entry.etag.replace(/^W\//, '');
+    });
+  }
+  const ims = req.headers['if-modified-since'];
+  if (ims) {
+    const t = Date.parse(ims);
+    return !Number.isNaN(t) && Math.floor(entry.mtimeMs / 1000) * 1000 <= t;
+  }
+  return false;
+}
+
+let indexTemplate = null; // { mtimeMs, size, html }
+
+function readIndexTemplate(entry) {
+  if (indexTemplate && indexTemplate.mtimeMs === entry.mtimeMs && indexTemplate.size === entry.size) {
+    return indexTemplate.html;
+  }
+  const html = fs.readFileSync(entry.filePath, 'utf8');
+  indexTemplate = { mtimeMs: entry.mtimeMs, size: entry.size, html };
+  return html;
+}
+
+function serveIndex(req, res, entry) {
+  const html = readIndexTemplate(entry);
+  const config = loadServerConfig(process.cwd());
+  const envPayload = {
+    VITE_TMDB_API_KEY: config.tmdbApiKey || '',
+    VITE_STREAM_API_CONFIGURED: config.streamApiBaseUrl ? 'true' : '',
+  };
+  const sessionPayload = req.userSession || null;
+  const envScript = `<script>window.__ENV__=${JSON.stringify(envPayload)};window.__INITIAL_SESSION__=${JSON.stringify(sessionPayload)};</script>`;
+  const outputHtml = html.includes('</head>')
+    ? html.replace('</head>', () => `${envScript}</head>`)
+    : `${envScript}${html}`;
+  let body = Buffer.from(outputHtml, 'utf8');
+
+  res.statusCode = 200;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Vary', 'Accept-Encoding');
+  const encoding = pickEncoding(req.headers['accept-encoding']);
+  if (encoding) {
+    body = compressBuffer(body, encoding);
+    res.setHeader('Content-Encoding', encoding);
+  }
+  res.setHeader('Content-Length', body.length);
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+
+export function handleStatic(req, res, pathname) {
+  let key = pathname;
+  let filePath = resolveInsideDist(pathname);
+  if (!filePath) {
+    res.statusCode = 400;
+    res.end('Bad Request');
+    return;
   }
 
-  // If file doesn't exist, fallback to SPA index.html for GET navigation
-  if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
-    if (req.method === 'GET' && !pathname.startsWith('/api/')) {
+  let entry = getStaticEntry(key, filePath);
+  if (!entry && fs.existsSync(filePath)) {
+    // Directory request: serve its index.html
+    key = `${key.replace(/\/+$/, '')}/index.html`;
+    filePath = path.join(filePath, 'index.html');
+    entry = getStaticEntry(key, filePath);
+  }
+
+  const isRead = req.method === 'GET' || req.method === 'HEAD';
+  if (!entry) {
+    if (isRead && !pathname.startsWith('/api/')) {
+      key = '/index.html';
       filePath = path.join(DIST_DIR, 'index.html');
+      entry = getStaticEntry(key, filePath);
+      if (!entry) {
+        res.statusCode = 500;
+        res.end('Build artifacts not found. Please run "npm run build" first.');
+        return;
+      }
     } else {
       res.statusCode = 404;
       res.end('Not Found');
@@ -278,55 +426,54 @@ function handleStatic(req, res, pathname) {
     }
   }
 
-  if (!fs.existsSync(filePath)) {
-    res.statusCode = 500;
-    res.end('Build artifacts not found. Please run "npm run build" first.');
+  if (path.basename(entry.filePath) === 'index.html') {
+    try {
+      serveIndex(req, res, entry);
+      return;
+    } catch {
+      // Fall through to plain file serving
+    }
+  }
+
+  const immutable = key.startsWith('/assets/');
+  res.setHeader('Cache-Control', immutable ? 'public, max-age=31536000, immutable' : 'no-cache');
+  res.setHeader('Vary', 'Accept-Encoding');
+  res.setHeader('ETag', entry.etag);
+  res.setHeader('Last-Modified', entry.lastModified);
+
+  if (notModified(req, entry)) {
+    res.statusCode = 304;
+    res.end();
     return;
   }
 
-  const ext = path.extname(filePath).toLowerCase();
-  const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-
-  // Serve SPA index.html with runtime environment and user session injected dynamically
-  if (path.basename(filePath) === 'index.html') {
-    try {
-      const html = fs.readFileSync(filePath, 'utf8');
-      const config = loadServerConfig(process.cwd());
-      const envPayload = {
-        VITE_TMDB_API_KEY: config.tmdbApiKey || '',
-        VITE_STREAM_API_CONFIGURED: config.streamApiBaseUrl ? 'true' : '',
-      };
-      const sessionPayload = req.userSession || null;
-      const envScript = `<script>window.__ENV__=${JSON.stringify(envPayload)};window.__INITIAL_SESSION__=${JSON.stringify(sessionPayload)};</script>`;
-      const outputHtml = html.includes('</head>')
-        ? html.replace('</head>', `${envScript}</head>`)
-        : `${envScript}${html}`;
-
-      res.statusCode = 200;
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Cache-Control', 'no-cache');
-      res.end(outputHtml);
-      return;
-    } catch {
-      // Fallback to streaming if reading fails
+  const encoding = pickEncoding(req.headers['accept-encoding'], { br: entry.hasBr, gzip: entry.hasGz });
+  let sendPath = entry.filePath;
+  let length = entry.size;
+  if (encoding) {
+    sendPath = `${entry.filePath}.${encoding === 'br' ? 'br' : 'gz'}`;
+    const cst = statFile(sendPath);
+    if (cst) {
+      length = cst.size;
+      res.setHeader('Content-Encoding', encoding);
+    } else {
+      sendPath = entry.filePath;
     }
   }
 
   res.statusCode = 200;
-  res.setHeader('Content-Type', contentType);
-
-  // Cache static assets aggressively, keep index.html fresh
-  if (filePath.includes('/assets/')) {
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-  } else {
-    res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Content-Type', entry.contentType);
+  res.setHeader('Content-Length', length);
+  if (req.method === 'HEAD') {
+    res.end();
+    return;
   }
-
-  const stream = fs.createReadStream(filePath);
+  const stream = fs.createReadStream(sendPath);
+  stream.on('error', () => res.destroy());
   stream.pipe(res);
 }
 
-async function handleRequest(req, res) {
+export async function handleRequest(req, res) {
   // Allow OPTIONS preflights immediately
   if (req.method === 'OPTIONS') {
     res.statusCode = 204;
@@ -414,7 +561,7 @@ async function handleRequest(req, res) {
   handleStatic(req, res, pathname);
 }
 
-const server = http.createServer((req, res) => {
+export const server = http.createServer((req, res) => {
   handleRequest(req, res).catch((err) => {
     console.error('[Tiwi Web] Unhandled request error:', err);
     if (!res.headersSent) {
@@ -429,37 +576,45 @@ process.on('unhandledRejection', (err) => {
   console.error('[Tiwi Web] Unhandled rejection:', err);
 });
 
-const PORT = parseInt(process.env.PORT || '3000', 10);
-const HOST = process.env.HOST || '0.0.0.0';
+function startServer() {
+  enableServerConfigMemo();
+  const PORT = parseInt(process.env.PORT || '3000', 10);
+  const HOST = process.env.HOST || '0.0.0.0';
 
-{
-  const startupConfig = loadServerConfig(process.cwd());
-  const hasAuth =
-    Boolean(startupConfig.routerAuthToken || process.env.ROUTER_AUTH_TOKEN) ||
-    Boolean(
-      (startupConfig.routerAuthUser || process.env.ROUTER_AUTH_USER) &&
-        (startupConfig.routerAuthPass || process.env.ROUTER_AUTH_PASS)
-    ) ||
-    Boolean(startupConfig.streamApiBaseUrl);
-  if (!hasAuth) {
-    console.error(
-      '[Tiwi Web] Refusing to start without authentication. Set ROUTER_AUTH_USER and ROUTER_AUTH_PASS, ROUTER_AUTH_TOKEN, or STREAM_API_BASE_URL.'
-    );
-    process.exit(1);
+  {
+    const startupConfig = loadServerConfig(process.cwd());
+    const hasAuth =
+      Boolean(startupConfig.routerAuthToken || process.env.ROUTER_AUTH_TOKEN) ||
+      Boolean(
+        (startupConfig.routerAuthUser || process.env.ROUTER_AUTH_USER) &&
+          (startupConfig.routerAuthPass || process.env.ROUTER_AUTH_PASS)
+      ) ||
+      Boolean(startupConfig.streamApiBaseUrl);
+    if (!hasAuth) {
+      console.error(
+        '[Tiwi Web] Refusing to start without authentication. Set ROUTER_AUTH_USER and ROUTER_AUTH_PASS, ROUTER_AUTH_TOKEN, or STREAM_API_BASE_URL.'
+      );
+      process.exit(1);
+    }
+    if (!startupConfig.sessionSecret) {
+      console.warn('[Tiwi Web] SESSION_SECRET is not set: sessions will reset on every restart.');
+    }
   }
-  if (!startupConfig.sessionSecret) {
-    console.warn('[Tiwi Web] SESSION_SECRET is not set: sessions will reset on every restart.');
-  }
+
+  server.listen(PORT, HOST, () => {
+    const config = loadServerConfig(process.cwd());
+    console.log(`[Tiwi Web] Authenticated router running on http://${HOST}:${PORT}`);
+    console.log(`[Tiwi Web] Stream API Target: ${config.streamApiBaseUrl || 'NOT CONFIGURED'}`);
+    if (process.env.ROUTER_AUTH_USER) {
+      console.log(`[Tiwi Web] Basic Auth: ENABLED (User: ${process.env.ROUTER_AUTH_USER})`);
+    }
+    if (process.env.ROUTER_AUTH_TOKEN) {
+      console.log(`[Tiwi Web] Token Auth: ENABLED`);
+    }
+  });
+  warmStaticIndex();
 }
 
-server.listen(PORT, HOST, () => {
-  const config = loadServerConfig(process.cwd());
-  console.log(`[Tiwi Web] Authenticated router running on http://${HOST}:${PORT}`);
-  console.log(`[Tiwi Web] Stream API Target: ${config.streamApiBaseUrl || 'NOT CONFIGURED'}`);
-  if (process.env.ROUTER_AUTH_USER) {
-    console.log(`[Tiwi Web] Basic Auth: ENABLED (User: ${process.env.ROUTER_AUTH_USER})`);
-  }
-  if (process.env.ROUTER_AUTH_TOKEN) {
-    console.log(`[Tiwi Web] Token Auth: ENABLED`);
-  }
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  startServer();
+}

@@ -128,13 +128,13 @@ fun MovieDetailsScreen(
                     listState.firstVisibleItemScrollOffset < 50
         }
     }
-    BackHandler(!isPosterSectionVisible) {
+    BackHandler(shouldInterceptBack(state.isLoading, isPosterSectionVisible)) {
         coroutineScope.launch {
             if (listState.firstVisibleItemIndex > 0) {
                 listState.scrollToItem(1)
             }
             listState.animateScrollToItem(0)
-            contentFocusRequester.requestFocus()
+            runCatching { contentFocusRequester.requestFocus() }
         }
     }
 

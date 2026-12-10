@@ -1,5 +1,6 @@
 package com.pointlessapps.filman.ui.player
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -33,7 +34,9 @@ import com.pointlessapps.filman.ui.components.TiwiSeekBar
 import com.pointlessapps.filman.ui.core.parseDuration
 import com.pointlessapps.filman.ui.theme.spacing
 import kotlinx.coroutines.delay
-import kotlin.math.abs
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
@@ -113,26 +116,30 @@ internal fun PlayerControlsProgressBar(
     onSeekCommited: (Long) -> Unit,
     onSeekDiscarded: () -> Unit,
     modifier: Modifier = Modifier,
+    isPlayingProvider: () -> Boolean = { true },
 ) {
     var scrubPosition by remember { mutableStateOf<Long?>(null) }
     var seekTargetPosition by remember { mutableStateOf<Long?>(null) }
-    var hasStartedBuffering by remember { mutableStateOf(false) }
+    val seekTracker = remember { SeekTargetTracker() }
+    val currentIsPlayingProvider by rememberUpdatedState(isPlayingProvider)
 
     // Observed through snapshotFlow only while a seek is pending, so the bar itself does not
-    // recompose when the position or the buffering flag changes.
+    // recompose when the position or the buffering flag changes. A ticker guarantees the
+    // timeout fires even when no observed state changes.
     LaunchedEffect(seekTargetPosition) {
-        val target = seekTargetPosition ?: return@LaunchedEffect
-        snapshotFlow { isBufferingProvider() to currentPositionProvider() }
-            .collect { (isBuffering, currentPosition) ->
-                if (isBuffering) {
-                    hasStartedBuffering = true
-                } else {
-                    val reachedTarget = abs(currentPosition - target) < 2000L
-                    if (hasStartedBuffering || reachedTarget) {
-                        seekTargetPosition = null
-                        hasStartedBuffering = false
-                    }
-                }
+        if (seekTargetPosition == null) return@LaunchedEffect
+        val updates = snapshotFlow {
+            isBufferingProvider() to currentPositionProvider()
+        }
+        merge(updates.map { Unit }, flow { while (true) { delay(250); emit(Unit) } })
+            .collect {
+                val cleared = seekTracker.onUpdate(
+                    positionMs = currentPositionProvider(),
+                    isBuffering = isBufferingProvider(),
+                    isPlaying = currentIsPlayingProvider(),
+                    now = SystemClock.elapsedRealtime(),
+                )
+                if (cleared) seekTargetPosition = null
             }
     }
 
@@ -182,8 +189,8 @@ internal fun PlayerControlsProgressBar(
             },
             onSeekCommited = {
                 scrubPosition?.let { pos ->
+                    seekTracker.onSeek(pos, SystemClock.elapsedRealtime())
                     seekTargetPosition = pos
-                    hasStartedBuffering = false
                     onSeekCommited(pos)
                     scrubPosition = null
                 }

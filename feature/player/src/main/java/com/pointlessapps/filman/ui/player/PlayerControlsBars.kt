@@ -241,6 +241,7 @@ internal fun PlayerControlsBottomBar(
                     currentPositionProvider = currentPositionProvider,
                     durationProvider = durationProvider,
                     isBufferingProvider = isBufferingProvider,
+                    isPlayingProvider = isPlayingProvider,
                     onSeekCommited = {
                         onSeekCommited(it)
                         playButtonFocusRequester.requestFocus()

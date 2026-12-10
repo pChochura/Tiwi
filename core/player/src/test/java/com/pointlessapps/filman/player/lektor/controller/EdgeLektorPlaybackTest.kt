@@ -13,6 +13,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -502,6 +503,90 @@ class EdgeLektorPlaybackTest {
             listener.captured.onPlaybackStateChanged(Player.STATE_ENDED)
             runCurrent()
             assertEquals(listOf(1, 2), prepared)
+        } finally {
+            playback.release()
+        }
+    }
+
+    @Test
+    fun `seek into the middle of a cue still voices it when synthesis finishes late`() = runTest {
+        val context = mockk<Context>()
+        every { context.applicationContext } returns context
+        val player = mockk<ExoPlayer>(relaxed = true)
+        var posMs = 0L
+        val prepared = mutableListOf<Int>()
+        val playback = EdgeLektorPlayback(
+            context = context,
+            onSpeechStart = {},
+            onSpeechEnd = {},
+            nativePosition = { posMs },
+            scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler)),
+            synthesize = { text, _ ->
+                // Slow synthesis: finishes after the next cue has nearly started.
+                delay(1_500)
+                byteArrayOf(if (text == "current") 1 else 2)
+            },
+            playerFactory = { player },
+            prepareAudio = { _, audio -> prepared.add(audio[0].toInt()) },
+        )
+        try {
+            playback.setCues(
+                listOf(
+                    SubtitleCue(0, 1_000, 4_000, "current"),
+                    SubtitleCue(1, 4_100, 6_000, "next"),
+                ),
+            )
+            playback.setEnabled(true)
+            posMs = 2_500L
+            playback.update(posMs, true)
+            playback.seek(posMs)
+            runCurrent()
+            advanceTimeBy(1_600)
+            posMs = 4_050L
+            runCurrent()
+            advanceTimeBy(100)
+            runCurrent()
+
+            assertEquals(1, prepared.firstOrNull())
+        } finally {
+            playback.release()
+        }
+    }
+
+    @Test
+    fun `seek into a gap voices the first upcoming cue`() = runTest {
+        val context = mockk<Context>()
+        every { context.applicationContext } returns context
+        val player = mockk<ExoPlayer>(relaxed = true)
+        var posMs = 0L
+        val prepared = mutableListOf<Int>()
+        val playback = EdgeLektorPlayback(
+            context = context,
+            onSpeechStart = {},
+            onSpeechEnd = {},
+            nativePosition = { posMs },
+            scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler)),
+            synthesize = { _, _ -> byteArrayOf(7) },
+            playerFactory = { player },
+            prepareAudio = { _, audio -> prepared.add(audio[0].toInt()) },
+        )
+        try {
+            playback.setCues(
+                listOf(
+                    SubtitleCue(0, 1_000, 2_000, "old"),
+                    SubtitleCue(1, 6_000, 8_000, "upcoming"),
+                ),
+            )
+            playback.setEnabled(true)
+            posMs = 3_000L
+            playback.update(posMs, true)
+            playback.seek(posMs)
+            runCurrent()
+            posMs = 6_050L
+            advanceTimeBy(100)
+            runCurrent()
+
+            assertEquals(listOf(7), prepared)
         } finally {
             playback.release()
         }

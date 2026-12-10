@@ -28,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -95,6 +96,8 @@ internal class EdgeLektorPlayback(
     private var pitch = LektorEdgeVoiceOptions.DEFAULT_PITCH
     private var volume = LektorEdgeVoiceOptions.DEFAULT_VOLUME
     private var lastSpoken = -1
+    private var postSeekCue: Int? = null
+    private var postSeekDeadlineElapsedMs = 0L
     private var activeCue: Int? = null
     private var isSpeechDucked = false
     private var naturalMsPerChar: Double? = null
@@ -176,7 +179,29 @@ internal class EdgeLektorPlayback(
         positionMs = position
         val adjustedPosition = LektorCueTiming.position(position, timingOffsetMs)
         lastSpoken = cues.lastOrNull { it.endMs < adjustedPosition }?.index ?: -1
+        // The cue in progress (or the first upcoming one) must be voiced even if synthesis
+        // finishes after its nominal deadline.
+        postSeekCue = cues.firstOrNull { it.index > lastSpoken }?.index
+        postSeekDeadlineElapsedMs = SystemClock.elapsedRealtime() + POST_SEEK_GRACE_MS
+        if (enabled) tick()
     }
+
+    private fun isPostSeekCue(cue: SubtitleCue): Boolean {
+        val index = postSeekCue ?: return false
+        if (cue.index != index) return false
+        if (SystemClock.elapsedRealtime() > postSeekDeadlineElapsedMs) {
+            postSeekCue = null
+            return false
+        }
+        return true
+    }
+
+    private fun effectiveDeadline(cue: SubtitleCue): Long =
+        if (isPostSeekCue(cue)) {
+            maxOf(cueDeadline(cue), cue.endMs + POST_SEEK_GRACE_MS)
+        } else {
+            cueDeadline(cue)
+        }
 
     private fun tick() {
         if (playing) {
@@ -184,7 +209,7 @@ internal class EdgeLektorPlayback(
         }
         val adjustedPosition = LektorCueTiming.position(positionMs, timingOffsetMs)
         val window = cues.asSequence()
-            .filter { it.index > lastSpoken && (cueDeadline(it) >= adjustedPosition || it.index in pendingJobs) }
+            .filter { it.index > lastSpoken && (effectiveDeadline(it) >= adjustedPosition || it.index in pendingJobs) }
             .take(PREFETCH_CUES)
             .toList()
         val wanted = window.mapTo(mutableSetOf()) { it.index }
@@ -195,13 +220,14 @@ internal class EdgeLektorPlayback(
         if (playing && due != null && activeCue == null) {
             if (due.text.isBlank()) {
                 lastSpoken = due.index
-            } else if (isStaleDueCue(due, adjustedPosition)) {
+            } else if (!isPostSeekCue(due) && isStaleDueCue(due, adjustedPosition)) {
                 cache.remove(due.index)
                 lastSpoken = due.index
             } else {
                 val result = cache.remove(due.index)
                 if (result != null) {
                     lastSpoken = due.index
+                    if (postSeekCue == due.index) postSeekCue = null
                     play(due, result)
                 }
             }
@@ -248,7 +274,7 @@ internal class EdgeLektorPlayback(
 
     private fun findDueCue(window: List<SubtitleCue>, adjustedPosition: Long): SubtitleCue? =
         window.firstOrNull { cue ->
-            adjustedPosition >= cue.startMs && adjustedPosition <= cueDeadline(cue)
+            adjustedPosition >= cue.startMs && adjustedPosition <= effectiveDeadline(cue)
         }
 
     private fun isStaleDueCue(cue: SubtitleCue, adjustedPosition: Long): Boolean {
@@ -308,7 +334,7 @@ internal class EdgeLektorPlayback(
                 reportError("Edge voice synthesis failed", e)
                 retryAfterElapsedMs = SystemClock.elapsedRealtime() + RETRY_DELAY_MS
             } finally {
-                pendingJobs.remove(cue.index)
+                pendingJobs.remove(cue.index, currentCoroutineContext()[Job])
             }
         }
     }
@@ -442,6 +468,7 @@ internal class EdgeLektorPlayback(
         private const val MIN_LATE_CUE_RUNWAY_MS = 600L
         private const val MAX_LATE_START_MS = 1_500L
         private const val STALE_NEXT_CUE_MARGIN_MS = 200L
+        private const val POST_SEEK_GRACE_MS = 4_000L
         private const val MIN_CHARS_FOR_EMA = 12
         private const val MIN_MS_PER_CHAR = 30.0
         private const val MAX_MS_PER_CHAR = 120.0

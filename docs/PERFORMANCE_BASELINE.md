@@ -120,10 +120,9 @@ window. Treat both as noise until the `baseline-2026-12` run repeats them on the
 | feature:movies | 8 | 8 | 1 (`MoviesViewModel`) |
 | feature:tvshows | 8 | 8 | 1 (`TvShowsViewModel`) |
 | feature:details | 5 | 4 | 1 (`MovieDetailsViewModel`) |
-| core:ui | 256 | 164 restartable-skippable of 243 restartable | 5 (`BaseViewModel`, `InfiniteRowsController`, `CatalogRandomization`, `TextValue.StringResource`, `TextValue.PluralResource`) |
+| core:ui | 96 listed in `ui-composables.txt` | 84 | 5 (`BaseViewModel`, `InfiniteRowsController`, `CatalogRandomization`, `TextValue.StringResource`, `TextValue.PluralResource`) |
 
-No restartable composable in the home, movies and tvshows modules is non-skippable. In `core:ui` every
-composable that starts with `restartable` is also `skippable`. The entries that are not skippable are
+No restartable composable in the home, movies and tvshows modules is non-skippable. In `core:ui` all 84 restartable composables are also `skippable`. The other 12 entries are
 non-restartable helpers (`rememberShimmerBrush`, `rememberTiwiOverlayClickScope`, `rememberFilmanOverlayClickScope`,
 `withFocusRestoration`, `sectionFocusRestorer`, `suppressInitialKeyUp`, `selectablePulse`, `rememberTvTextFieldKeyboard`,
 `getComposeAnimationScale`). One parameter is flagged unstable: `CollapsibleDescription(resetKey: Any?)`

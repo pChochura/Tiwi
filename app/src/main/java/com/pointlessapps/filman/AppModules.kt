@@ -32,6 +32,7 @@ import com.pointlessapps.filman.ui.actor.ActorViewModel
 import com.pointlessapps.filman.ui.details.MovieDetailsViewModel
 import com.pointlessapps.filman.ui.favorites.FavoritesViewModel
 import com.pointlessapps.filman.ui.forkids.ForKidsViewModel
+import com.pointlessapps.filman.ui.home.HomeSnapshotStore
 import com.pointlessapps.filman.ui.home.HomeViewModel
 import com.pointlessapps.filman.ui.login.LoginViewModel
 import com.pointlessapps.filman.ui.movies.MoviesViewModel
@@ -103,6 +104,7 @@ private val dataModule = module {
     singleOf(::VideoUrlResolver)
     singleOf(::YoutubeSearchService)
     singleOf(::RecommendationManager)
+    single { HomeSnapshotStore(File(androidContext().cacheDir, "home_snapshot.json")) }
 }
 
 private val playerModule = module {

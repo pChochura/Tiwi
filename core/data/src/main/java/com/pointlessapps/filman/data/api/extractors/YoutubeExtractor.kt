@@ -19,6 +19,7 @@ object YoutubeExtractor : EmbedExtractor {
 
     suspend fun extractYoutubeVideo(embedUrl: String): YoutubeExtractionResult =
         withContext(Dispatchers.IO) {
+            NewPipeInitializer.await()
             try {
                 val service = ServiceList.YouTube
                 val streamExtractor = service.getStreamExtractor(embedUrl)

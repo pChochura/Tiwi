@@ -140,7 +140,7 @@ private fun EpisodesRowSectionItem(
         onItemClicked = onItemClicked,
         onItemLongClicked = onItemLongClicked,
         modifier = modifier,
-        progress = item.progress,
+        progressProvider = { item.progress },
         isFinished = item.isFinished,
         width = itemWidth,
     )

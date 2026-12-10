@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,16 +49,38 @@ fun MediaCard(
     onItemClicked: () -> Unit,
     onItemLongClicked: () -> Unit,
     modifier: Modifier = Modifier,
-    progress: Float? = null,
+    progressProvider: () -> Float? = NO_PROGRESS,
     badgeText: String? = null,
     rating: Float? = null,
     width: Dp? = null,
     isFinished: Boolean = false,
     sourceLabelsContent: (@Composable () -> Unit)? = null,
 ) {
-    val showProgress = (progress ?: 0f) > 0f && !isFinished && (progress
-        ?: 0f) < MARK_AS_WATCHED_PROGRESS_THRESHOLD
-    val showWatched = isFinished || (progress ?: 0f) >= MARK_AS_WATCHED_PROGRESS_THRESHOLD
+    // The progress map changes often; only the discrete overlay state is read in composition,
+    // so a card recomposes only when its own overlay flips. The bar width is read in draw.
+    val progressState by remember(progressProvider, isFinished) {
+        derivedStateOf {
+            val progress = progressProvider() ?: 0f
+            when {
+                isFinished || progress >= MARK_AS_WATCHED_PROGRESS_THRESHOLD -> ProgressState.Watched
+                progress > 0f -> ProgressState.InProgress
+                else -> ProgressState.None
+            }
+        }
+    }
+    val showProgress = progressState == ProgressState.InProgress
+    val showWatched = progressState == ProgressState.Watched
+    val context = LocalContext.current
+    val imageRequest = remember(context, posterUrl) {
+        ImageRequest
+            .Builder(context)
+            .data(posterUrl)
+            .size(200)
+            .crossfade(false)
+            .build()
+    }
+    val ratingText = remember(rating) { rating?.let { "%.1f".format(it) } }
+    val badgeUppercase = remember(badgeText) { badgeText?.uppercase() }
 
     Surface(
         modifier =
@@ -80,13 +105,7 @@ fun MediaCard(
                     .fillMaxWidth()
                     .aspectRatio(aspectRatio)
                     .gradientForeground(),
-            model =
-                ImageRequest
-                    .Builder(LocalContext.current)
-                    .data(posterUrl)
-                    .size(200)
-                    .crossfade(false)
-                    .build(),
+            model = imageRequest,
             contentScale = ContentScale.Crop,
             contentDescription = null,
         )
@@ -125,7 +144,7 @@ fun MediaCard(
                     tint = MaterialTheme.colorScheme.inverseOnSurface,
                 )
                 Text(
-                    text = "%.1f".format(rating),
+                    text = ratingText.orEmpty(),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.inverseOnSurface,
                 )
@@ -139,9 +158,9 @@ fun MediaCard(
                     .align(Alignment.BottomStart),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
         ) {
-            if (badgeText != null) {
+            if (badgeUppercase != null) {
                 Text(
-                    text = badgeText.uppercase(),
+                    text = badgeUppercase,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     maxLines = 1,
@@ -163,7 +182,7 @@ fun MediaCard(
                     Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomStart),
-                progressProvider = { progress ?: 0f },
+                progressProvider = { progressProvider() ?: 0f },
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 progressColor = MaterialTheme.colorScheme.primary,
             )
@@ -188,3 +207,7 @@ fun MediaCard(
         }
     }
 }
+
+private val NO_PROGRESS: () -> Float? = { null }
+
+private enum class ProgressState { None, InProgress, Watched }

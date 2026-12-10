@@ -6,6 +6,8 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import coil.ImageLoader
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import coil.ImageLoaderFactory
 import coil.intercept.Interceptor
 import coil.request.ImageResult
@@ -45,6 +47,21 @@ class TiwiApplication :
         return ImageLoader
             .Builder(this)
             .okHttpClient { okHttpClient }
+            // Explicit caches: TMDB image URLs are immutable, so skip header revalidation.
+            .memoryCache {
+                MemoryCache
+                    .Builder(this)
+                    .maxSizePercent(if (isLowTier) 0.15 else 0.20)
+                    .build()
+            }
+            .diskCache {
+                DiskCache
+                    .Builder()
+                    .directory(cacheDir.resolve("image_cache"))
+                    .maxSizeBytes(if (isLowTier) 80L * 1024 * 1024 else 150L * 1024 * 1024)
+                    .build()
+            }
+            .respectCacheHeaders(false)
             .apply {
                 if (isLowTier) {
                     // Half the bitmap memory, and posters that are no larger than a 720p UI needs.

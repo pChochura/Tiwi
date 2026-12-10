@@ -36,6 +36,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
@@ -338,7 +339,7 @@ private fun FeaturedSectionItems(
                         movableContentOf { modifier: Modifier ->
                             FeaturedSectionItem(
                                 item = item,
-                                progress = progressProvider()[item.url],
+                                progressProvider = remember(progressProvider, item.url) { { progressProvider()[item.url] } },
                                 onFocused = { onItemFocused(index) },
                                 onClicked = { onItemClicked(index) },
                                 onLongClicked = { onItemLongClicked(index) },
@@ -375,13 +376,33 @@ private fun FeaturedSectionItems(
 @Composable
 private fun FeaturedSectionItem(
     item: MovieItem,
-    progress: Float?,
+    progressProvider: () -> Float?,
     onFocused: () -> Unit,
     onClicked: () -> Unit,
     onLongClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    // 0 = no overlay, 1 = in progress, 2 = watched. Only this discrete value is read in composition.
+    val overlayState by remember(progressProvider) {
+        derivedStateOf {
+            val progress = progressProvider()
+            when {
+                progress == null -> 0
+                progress < MARK_AS_WATCHED_PROGRESS_THRESHOLD -> 1
+                else -> 2
+            }
+        }
+    }
+    val context = LocalContext.current
+    val imageRequest = remember(context, item.posterUrl) {
+        ImageRequest
+            .Builder(context)
+            .data(item.posterUrl)
+            .size(200)
+            .crossfade(false)
+            .build()
+    }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
@@ -419,13 +440,7 @@ private fun FeaturedSectionItem(
                     .clip(MaterialTheme.shapes.medium),
         ) {
             AsyncImage(
-                model =
-                    ImageRequest
-                        .Builder(LocalContext.current)
-                        .data(item.posterUrl)
-                        .size(200)
-                        .crossfade(false)
-                        .build(),
+                model = imageRequest,
                 contentDescription = item.titlePl,
                 contentScale = ContentScale.Crop,
             )
@@ -460,19 +475,19 @@ private fun FeaturedSectionItem(
                 }
             }
 
-            if (progress != null && progress < MARK_AS_WATCHED_PROGRESS_THRESHOLD) {
+            if (overlayState == 1) {
                 TiwiProgressBar(
                     modifier =
                         Modifier
                             .fillMaxWidth()
                             .align(Alignment.BottomStart),
-                    progressProvider = { progress },
+                    progressProvider = { progressProvider() ?: 0f },
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     progressColor = MaterialTheme.colorScheme.primary,
                 )
             }
 
-            if (progress != null && progress >= MARK_AS_WATCHED_PROGRESS_THRESHOLD) {
+            if (overlayState == 2) {
                 Box(
                     modifier =
                         Modifier

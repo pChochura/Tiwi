@@ -24,6 +24,7 @@ import com.pointlessapps.filman.data.recommendation.RecommendationManager
 import com.pointlessapps.filman.data.sync.SyncManager
 import com.pointlessapps.filman.data.sync.api.SyncApiClient
 import com.pointlessapps.filman.data.tv.TvRecommendationManager
+import com.pointlessapps.filman.debug.RequestCounter
 import com.pointlessapps.filman.player.lektor.engine.LektorModelManager
 import com.pointlessapps.filman.player.lektor.engine.LektorVoiceTester
 import com.pointlessapps.filman.player.lektor.engine.SystemVoiceCatalog
@@ -46,7 +47,7 @@ import org.koin.dsl.module
 import java.io.File
 
 private val networkModule = module {
-    single { createOkHttpClient() }
+    single { createOkHttpClient().let { if (BuildConfig.DEBUG) it.newBuilder().eventListenerFactory(RequestCounter.instance.eventListenerFactory()).build() else it } }
     single { TmdbLocaleProvider { get<SettingsManager>().getEffectiveLocale() } }
     singleOf(::TmdbApiClient)
     single {

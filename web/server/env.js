@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -47,7 +48,23 @@ function getLocalFileVars(cwd = WEB_ROOT) {
   return cachedLocalFiles;
 }
 
+let memoizeConfig = false;
+const memoizedConfigs = new Map();
+
+// Production server opts in: env and local files do not change while it runs.
+export function enableServerConfigMemo() {
+  memoizeConfig = true;
+}
+
 export function loadServerConfig(cwd = WEB_ROOT, overrides = {}) {
+  const memoKey = memoizeConfig && Object.keys(overrides || {}).length === 0 ? cwd : null;
+  if (memoKey !== null && memoizedConfigs.has(memoKey)) return memoizedConfigs.get(memoKey);
+  const config = computeServerConfig(cwd, overrides);
+  if (memoKey !== null) memoizedConfigs.set(memoKey, config);
+  return config;
+}
+
+function computeServerConfig(cwd, overrides) {
   const local = getLocalFileVars(cwd);
   const pick = (...keys) => {
     for (const key of keys) {
@@ -96,9 +113,56 @@ export function readRequestBody(req) {
   });
 }
 
+const JSON_COMPRESS_MIN_BYTES = 1024;
+
+// Streaming/passthrough routes must never be buffered or compressed.
+export function shouldCompressApiPath(pathname) {
+  const p = String(pathname || '');
+  for (const prefix of ['/api/proxy', '/api/tts']) {
+    if (p === prefix || p.startsWith(`${prefix}/`)) return false;
+  }
+  return true;
+}
+
+export function pickEncoding(acceptEncoding, { br = true, gzip = true } = {}) {
+  const parts = String(acceptEncoding || '')
+    .split(',')
+    .map((x) => x.trim().toLowerCase());
+  const accepts = (name) =>
+    parts.some((x) => {
+      const [n, ...params] = x.split(';').map((y) => y.trim());
+      if (n !== name) return false;
+      const q = params.find((y) => y.startsWith('q='));
+      return !q || parseFloat(q.slice(2)) > 0;
+    });
+  if (br && accepts('br')) return 'br';
+  if (gzip && accepts('gzip')) return 'gzip';
+  return null;
+}
+
+export function compressBuffer(buf, encoding) {
+  if (encoding === 'br') {
+    return zlib.brotliCompressSync(buf, {
+      params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: buf.length },
+    });
+  }
+  return zlib.gzipSync(buf, { level: 6 });
+}
+
 export function sendJson(res, statusCode, payload) {
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.end(JSON.stringify(payload));
+  let body = Buffer.from(JSON.stringify(payload), 'utf8');
+  const req = res.req;
+  if (req && body.length >= JSON_COMPRESS_MIN_BYTES && shouldCompressApiPath((req.url || '').split('?')[0])) {
+    res.setHeader('Vary', 'Accept-Encoding');
+    const encoding = pickEncoding(req.headers?.['accept-encoding']);
+    if (encoding) {
+      body = compressBuffer(body, encoding);
+      res.setHeader('Content-Encoding', encoding);
+    }
+  }
+  res.setHeader('Content-Length', body.length);
+  res.end(body);
 }

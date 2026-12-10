@@ -13,13 +13,18 @@ import com.pointlessapps.filman.data.model.MediaRef
 import com.pointlessapps.filman.data.model.MediaType
 import com.pointlessapps.filman.data.model.TmdbFeed
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.jsonObject
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -33,8 +38,12 @@ class TmdbApiClient(
     private val imdbIdCache = ConcurrentHashMap<String, String>()
     private val sparseKidsCountries = ConcurrentHashMap.newKeySet<String>()
 
+    /** Language tag used for TMDB requests; part of cache keys because it can change at runtime. */
+    fun currentLanguageTag(): String = localeProvider.languageTag()
+
     private fun getApiKey(): String = BuildConfig.TMDB_API_KEY
 
+    @OptIn(ExperimentalSerializationApi::class)
     private suspend fun executeGet(url: String): JsonElement = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(url)
@@ -46,7 +55,8 @@ class TmdbApiClient(
                 val body = response.body.string()
                 throw IllegalStateException("TMDB request failed with code ${response.code}: $body")
             }
-            json.parseToJsonElement(response.body.string())
+            // Decode straight from the byte stream instead of materialising a String first.
+            response.body.byteStream().use { json.decodeFromStream<JsonElement>(it) }
         }
     }
 
@@ -213,9 +223,16 @@ class TmdbApiClient(
         return if (parts.size > 1) movie.copy(collectionParts = parts) else movie
     }
 
+    /**
+     * Loads a show and all its seasons. [prioritySeason] (the one the user opened) is requested
+     * first and holds a permit before any other season, and the remaining seasons are limited to
+     * [SEASON_PARALLELISM] concurrent requests so they cannot starve it. The returned show still
+     * contains every season.
+     */
     suspend fun getTvShowDetails(
         id: Int,
         language: String? = null,
+        prioritySeason: Int? = null,
         onMetadata: (TvShow) -> Unit = {},
     ): TvShow = coroutineScope {
         val resolvedLanguage = language ?: localeProvider.languageTag()
@@ -226,17 +243,22 @@ class TmdbApiClient(
         val rawShow = root.toFullTvShow(localeProvider.languageCode())
         onMetadata(rawShow)
 
-        val populatedSeasons = root.parseSeasonNumbers().map { sNum ->
-            async {
-                try {
-                    val seasonUrl =
-                        TmdbUrlBuilder.seasonDetailsUrl(apiKey, id, sNum, resolvedLanguage)
-                    executeGet(seasonUrl).jsonObject.parseSeason(sNum)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.e("TmdbApiClient", "Failed to fetch season $sNum for show $id", e)
-                    Season(name = "Season $sNum", seasonNumber = sNum, episodes = emptyList())
+        val permits = Semaphore(SEASON_PARALLELISM)
+        val seasonNumbers = root.parseSeasonNumbers()
+            .sortedByDescending { it == prioritySeason }
+        val populatedSeasons = seasonNumbers.map { sNum ->
+            async(start = CoroutineStart.UNDISPATCHED) {
+                permits.withPermit {
+                    try {
+                        val seasonUrl =
+                            TmdbUrlBuilder.seasonDetailsUrl(apiKey, id, sNum, resolvedLanguage)
+                        executeGet(seasonUrl).jsonObject.parseSeason(sNum)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e("TmdbApiClient", "Failed to fetch season $sNum for show $id", e)
+                        Season(name = "Season $sNum", seasonNumber = sNum, episodes = emptyList())
+                    }
                 }
             }
         }.awaitAll().sortedBy { it.seasonNumber }
@@ -278,6 +300,7 @@ class TmdbApiClient(
         listOf(localeProvider.languageCode(), "en", "null").distinct().joinToString(",")
 
     companion object {
+        const val SEASON_PARALLELISM = 4
         const val POSTER_BASE_URL = "https://image.tmdb.org/t/p/w500"
         const val BACKDROP_BASE_URL = "https://image.tmdb.org/t/p/w1280"
         const val PROFILE_BASE_URL = "https://image.tmdb.org/t/p/w342"

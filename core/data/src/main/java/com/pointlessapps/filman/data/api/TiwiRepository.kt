@@ -22,14 +22,23 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import java.util.concurrent.ConcurrentHashMap
+import com.pointlessapps.filman.data.cache.TtlLruCache
 
 class TiwiRepository(
     private val tmdbApiClient: TmdbApiClient,
     private val streamApiLinkSource: StreamApiLinkSource,
 ) {
-    private val tvShowCache = ConcurrentHashMap<Int, TvShow>()
-    private val movieCache = ConcurrentHashMap<Int, Movie>()
+    // Caches are bounded and keyed by language too, because the locale can change at runtime.
+    private val tvShowCache = TtlLruCache<Pair<Int, String>, TvShow>(DETAILS_MAX, DETAILS_TTL_MS)
+    private val movieCache = TtlLruCache<Pair<Int, String>, Movie>(DETAILS_MAX, DETAILS_TTL_MS)
+    private val feedCache = TtlLruCache<FeedKey, PageResult>(FEED_MAX, FEED_TTL_MS)
+    private val profileCache = TtlLruCache<Pair<String, String>, ProfileEntry>(SMALL_MAX, SMALL_TTL_MS)
+    private val heroCache = TtlLruCache<Pair<String, String>, HeroEnrichment>(SMALL_MAX, SMALL_TTL_MS)
+
+    private data class FeedKey(val feed: TmdbFeed, val page: Int, val language: String)
+
+    private fun language(): String =
+        runCatching { tmdbApiClient.currentLanguageTag() }.getOrDefault("")
 
     fun wakeUp(): Job = streamApiLinkSource.wakeUp()
 
@@ -39,7 +48,17 @@ class TiwiRepository(
         return streamApiLinkSource.getLinks(key)
     }
 
-    suspend fun getFeedPage(feed: TmdbFeed, page: Int = 1): PageResult {
+    /**
+     * Cached (10 min, 100 pages) and de-duplicated: concurrent callers for the same feed page
+     * share one request. Error and empty results are not cached.
+     */
+    suspend fun getFeedPage(feed: TmdbFeed, page: Int = 1): PageResult =
+        feedCache.getOrLoad(
+            key = FeedKey(feed, page, language()),
+            shouldCache = { it.errorMessage == null && it.movies.isNotEmpty() },
+        ) { loadFeedPage(feed, page) }
+
+    private suspend fun loadFeedPage(feed: TmdbFeed, page: Int): PageResult {
         return try {
             val res = tmdbApiClient.fetchFeed(feed, page)
             val movies = res.results
@@ -64,13 +83,11 @@ class TiwiRepository(
         }
     }
 
-    private val profileCache = ConcurrentHashMap<String, ProfileEntry>()
-    private val heroCache = ConcurrentHashMap<String, HeroEnrichment>()
-
     /** Loads (and caches) the taste profile data of one title with a single request. */
     suspend fun getProfileEntry(ref: MediaRef): ProfileEntry? {
         val parent = ref.parentRef
-        profileCache[parent.canonicalKey]?.let { return it }
+        val key = parent.canonicalKey to language()
+        profileCache[key]?.let { return it }
         return try {
             val details = tmdbApiClient.getProfileDetails(parent)
             val entry = ProfileEntry(
@@ -85,7 +102,7 @@ class TiwiRepository(
                 similar = details.similar
                     .filter { !it.posterPath.isNullOrBlank() }.map { it.toMovieItem() },
             )
-            profileCache[parent.canonicalKey] = entry
+            profileCache.put(key, entry)
             entry
         } catch (e: CancellationException) {
             throw e
@@ -97,13 +114,15 @@ class TiwiRepository(
 
     /** Adds a title logo and age rating to hero items. Items that fail are returned unchanged. */
     suspend fun enrichHeroItems(items: List<MovieItem>): List<MovieItem> = coroutineScope {
+        val lang = language()
         items.map { item ->
             async {
                 val ref = item.mediaRef ?: return@async item
-                val key = ref.parentRef.canonicalKey
+                val key = ref.parentRef.canonicalKey to lang
                 try {
-                    val extra = heroCache[key]
-                        ?: tmdbApiClient.getHeroEnrichment(ref.parentRef).also { heroCache[key] = it }
+                    val extra = heroCache.getOrLoad(key) {
+                        tmdbApiClient.getHeroEnrichment(ref.parentRef)
+                    }
                     item.copy(logoUrl = extra.logoUrl, certification = extra.certification)
                 } catch (e: CancellationException) {
                     throw e
@@ -160,14 +179,17 @@ class TiwiRepository(
                 }
             }
 
-            val cachedShow = tvShowCache[id]
+            val key = id to language()
+            val cachedShow = tvShowCache[key]
             val show = if (cachedShow != null) {
                 prewarm(cachedShow)
                 cachedShow
             } else {
-                tmdbApiClient.getTvShowDetails(id, onMetadata = ::prewarm).also {
-                    tvShowCache.putIfAbsent(id, it)
-                }
+                tmdbApiClient.getTvShowDetails(
+                    id,
+                    prioritySeason = season,
+                    onMetadata = ::prewarm,
+                ).also { tvShowCache.put(key, it) }
             }
 
             show.toDetailedMedia(ref)
@@ -181,7 +203,7 @@ class TiwiRepository(
 
     private suspend fun getMovieDetails(id: Int): DetailedMedia? {
         return try {
-            val movie = movieCache.getOrPut(id) { tmdbApiClient.getMovieDetails(id) }
+            val movie = movieCache.getOrLoad(id to language()) { tmdbApiClient.getMovieDetails(id) }
             streamApiLinkSource.startExtraction(
                 tmdbId = id,
                 isTvShow = false,
@@ -267,5 +289,12 @@ class TiwiRepository(
         }
     }
 }
+
+private const val FEED_MAX = 100
+private const val FEED_TTL_MS = 10 * 60_000L
+private const val DETAILS_MAX = 50
+private const val DETAILS_TTL_MS = 30 * 60_000L
+private const val SMALL_MAX = 200
+private const val SMALL_TTL_MS = 60 * 60_000L
 
 typealias FilmanRepository = TiwiRepository

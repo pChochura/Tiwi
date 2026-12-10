@@ -47,7 +47,7 @@ import org.koin.dsl.module
 import java.io.File
 
 private val networkModule = module {
-    single { createOkHttpClient().let { if (BuildConfig.DEBUG) it.newBuilder().eventListenerFactory(RequestCounter.instance.eventListenerFactory()).build() else it } }
+    single { createOkHttpClient(androidContext().cacheDir).let { if (BuildConfig.DEBUG) it.newBuilder().eventListenerFactory(RequestCounter.instance.eventListenerFactory()).build() else it } }
     single { TmdbLocaleProvider { get<SettingsManager>().getEffectiveLocale() } }
     singleOf(::TmdbApiClient)
     single {

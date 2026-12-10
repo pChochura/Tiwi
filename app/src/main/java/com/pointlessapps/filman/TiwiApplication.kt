@@ -10,6 +10,7 @@ import coil.ImageLoaderFactory
 import coil.intercept.Interceptor
 import coil.request.ImageResult
 import com.pointlessapps.filman.config.DevicePerformanceTier
+import com.pointlessapps.filman.data.api.NetworkClient
 import com.pointlessapps.filman.data.api.extractors.OkHttpDownloader
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SessionManager
@@ -44,7 +45,7 @@ class TiwiApplication :
         val isLowTier = DevicePerformanceTier.of(this).isLow
         return ImageLoader
             .Builder(this)
-            .okHttpClient { okHttpClient }
+            .okHttpClient { okHttpClient.newBuilder().cache(null).build() }
             .apply {
                 if (isLowTier) {
                     // Half the bitmap memory, and posters that are no larger than a 720p UI needs.
@@ -71,6 +72,7 @@ class TiwiApplication :
             modules(appModule)
         }
 
+        NetworkClient.init(okHttpClient)
         NewPipe.init(OkHttpDownloader(okHttpClient), Localization.DEFAULT)
 
         // Nothing below is needed for the first frame, so it must not delay the cold start.

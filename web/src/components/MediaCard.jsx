@@ -3,6 +3,7 @@ import { t } from '../i18n/index.js';
 import { MARK_AS_WATCHED_PROGRESS_THRESHOLD } from '../data/local/progressStore.js';
 import TiwiProgressBar from './TiwiProgressBar.jsx';
 import { IconStar } from './Icons.jsx';
+import { preloadDetails } from '../lazyScreens.js';
 
 export default function MediaCard({
   imageUrl,
@@ -67,8 +68,14 @@ export default function MediaCard({
       data-focus-wrap={focusWrap ? 'true' : undefined}
       data-focus-zone={focusZone}
       data-has-context-menu={onLongClick ? 'true' : undefined}
-      onFocus={onFocusCard}
-      onMouseEnter={onMouseEnter}
+      onFocus={(e) => {
+        preloadDetails();
+        onFocusCard?.(e);
+      }}
+      onMouseEnter={(e) => {
+        preloadDetails();
+        onMouseEnter?.(e);
+      }}
       onMouseLeave={onMouseLeave}
       onClick={() => {
         if (pointerLongFiredRef.current) {

@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Hls from 'hls.js';
 import { t } from '../i18n/index.js';
 import { getMediaDetails } from '../data/api/tmdbClient.js';
 import { createPlaybackHealthTracker, HealthVerdict } from '../data/api/playbackHealth.js';
@@ -294,6 +293,18 @@ function VideoPlayerCore({
 
   const [menuOpenTarget, setMenuOpenTarget] = useState(null);
   const [systemVoices, setSystemVoices] = useState(() => getPolishSystemVoices());
+  // hls.js is loaded on demand so it stays out of the initial bundle
+  const [Hls, setHls] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    import('hls.js')
+      .then((mod) => { if (alive) setHls(() => mod.default); })
+      .catch((error) => {
+        console.warn('[Player] Failed to load hls.js', error);
+        if (alive) setHls(false);
+      });
+    return () => { alive = false; };
+  }, []);
 
   const loadDevices = useCallback(async () => {
     if (!session?.isLoggedIn) return;
@@ -845,7 +856,8 @@ function VideoPlayerCore({
     const video = videoRef.current;
     if (!video || !activeSource || isEmbed) return undefined;
     video.volume = duckVolumeRef.current;
-    const supported = canNormalizeSource(activeSource, useProxyForSource, Hls.isSupported(), window.location.origin);
+    if (Hls === null && isHlsUrl(activeSource.url)) return undefined;
+    const supported = canNormalizeSource(activeSource, useProxyForSource, Hls ? Hls.isSupported() : false, window.location.origin);
     const controller = createLoudnessController(video, supported, (error) => {
       console.warn('[Player] Volume matching unavailable', error);
       onToastRef.current?.(t('player_volume_normalization_unavailable'));
@@ -862,7 +874,7 @@ function VideoPlayerCore({
       controller.dispose();
       if (loudnessRef.current === controller) loudnessRef.current = null;
     };
-  }, [videoKey, isEmbed, rebuildNativeAudio]);
+  }, [videoKey, isEmbed, rebuildNativeAudio, Hls]);
 
   useEffect(() => {
     if (isEmbed && settings.volumeNormalizationEnabled) {
@@ -896,6 +908,9 @@ function VideoPlayerCore({
       hlsRef.current.destroy();
       hlsRef.current = null;
     }
+
+    // Wait for the lazily loaded hls.js before attaching an HLS source
+    if (isHlsUrl(activeSource.url) && Hls === null) return undefined;
 
     const playbackUrl = useProxyForSource && !activeSource.directOnly
       ? buildProxiedUrl(activeSource.url, activeSource.headers)
@@ -936,7 +951,7 @@ function VideoPlayerCore({
       }
     };
 
-    if (isHlsUrl(activeSource.url) && Hls.isSupported()) {
+    if (isHlsUrl(activeSource.url) && Hls && Hls.isSupported()) {
       const targetResume =
         resumeMsRef.current > 0
           ? resumeMsRef.current
@@ -1075,7 +1090,7 @@ function VideoPlayerCore({
       videoEl.removeAttribute('src');
       videoEl.load();
     };
-  }, [activeSource, useProxyForSource, videoKey, handleSourcePlaybackFailure]);
+  }, [activeSource, useProxyForSource, videoKey, handleSourcePlaybackFailure, Hls]);
 
   // Apply playbackSpeed live
   useEffect(() => {

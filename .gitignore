@@ -28,3 +28,7 @@ scripts/play-store/credentials/
 
 # Macrobenchmark results are per machine and run
 benchmark/results/
+
+# Python bytecode
+__pycache__/
+*.py[cod]

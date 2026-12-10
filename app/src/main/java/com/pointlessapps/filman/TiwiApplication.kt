@@ -10,7 +10,7 @@ import coil.ImageLoaderFactory
 import coil.intercept.Interceptor
 import coil.request.ImageResult
 import com.pointlessapps.filman.config.DevicePerformanceTier
-import com.pointlessapps.filman.data.api.extractors.OkHttpDownloader
+import com.pointlessapps.filman.data.api.extractors.NewPipeInitializer
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SessionManager
 import com.pointlessapps.filman.data.local.distinctBySeries
@@ -29,8 +29,7 @@ import org.koin.android.ext.android.inject
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.startKoin
-import org.schabi.newpipe.extractor.NewPipe
-import org.schabi.newpipe.extractor.localization.Localization
+import org.koin.core.logger.Level
 import java.util.concurrent.TimeUnit
 
 class TiwiApplication :
@@ -66,12 +65,14 @@ class TiwiApplication :
         }
 
         startKoin {
-            androidLogger()
+            androidLogger(if (BuildConfig.DEBUG) Level.INFO else Level.ERROR)
             androidContext(this@TiwiApplication)
             modules(appModule)
         }
 
-        NewPipe.init(OkHttpDownloader(okHttpClient), Localization.DEFAULT)
+        // Only YouTube search needs NewPipe (it awaits this), and it forces the OkHttpClient to be
+        // built, so keep both off the main thread before the first frame.
+        NewPipeInitializer.start(applicationScope) { okHttpClient }
 
         // Nothing below is needed for the first frame, so it must not delay the cold start.
         applicationScope.launch {

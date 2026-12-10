@@ -40,6 +40,9 @@ class TiwiRepository(
     private fun language(): String =
         runCatching { tmdbApiClient.currentLanguageTag() }.getOrDefault("")
 
+    /** Language tag of the content currently served; callers key persisted snapshots by it. */
+    fun currentLanguageTag(): String = language()
+
     fun wakeUp(): Job = streamApiLinkSource.wakeUp()
 
     fun getCachedLinks(url: String): LinksResponse? {

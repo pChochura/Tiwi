@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,11 +72,16 @@ fun LazyGridScope.moviesGridSection(
             items
         }
 
-    itemsIndexed(
-        items = displayedItems,
-        key = { index, item -> "${title}_${item.movieItem.url}_$index" },
-        contentType = { _, _ -> "MovieItem" },
-    ) { index, item ->
+    // Index-free keys keep item state when the list grows or the "show more" tile toggles.
+    // Repeated urls get a numeric suffix so keys stay unique (duplicates crash LazyGrid).
+    val itemKeys = displayedItems.uniqueKeys(title)
+
+    items(
+        count = displayedItems.size,
+        key = { index -> itemKeys[index] },
+        contentType = { "MovieItem" },
+    ) { index ->
+        val item = displayedItems[index]
         if (index == displayedItems.lastIndex && !showLoadMoreButton) {
             LaunchedEffect(index) {
                 onLoadNextPageRequest()
@@ -103,9 +108,9 @@ fun LazyGridScope.moviesGridSection(
 
         MoviesGridSectionItem(
             item = item,
-            progress = progressProvider()[item.movieItem.url],
-            onItemClicked = { onItemClicked(item) },
-            onItemLongClicked = { onItemLongClicked(item) },
+            progressProvider = progressProvider,
+            onItemClicked = onItemClicked,
+            onItemLongClicked = onItemLongClicked,
             modifier =
                 focusModifier
                     .withFocusRestoration("${RECOMMENDED.prefix}${item.movieItem.url}")
@@ -157,11 +162,15 @@ fun LazyGridScope.moviesGridSection(
 @Composable
 private fun MoviesGridSectionItem(
     item: MoviesGridItem,
-    progress: Float?,
-    onItemClicked: () -> Unit,
-    onItemLongClicked: () -> Unit,
+    progressProvider: () -> Map<String, Float>,
+    onItemClicked: (MoviesGridItem) -> Unit,
+    onItemLongClicked: (MoviesGridItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val url = item.movieItem.url
+    val itemProgress = remember(progressProvider, url) { { progressProvider()[url] } }
+    val onClicked = remember(item, onItemClicked) { { onItemClicked(item) } }
+    val onLongClicked = remember(item, onItemLongClicked) { { onItemLongClicked(item) } }
     val isTvShow = item.movieItem.isTvShow
     val badgeText = if (isTvShow) stringResource(R.string.common_results_tv_shows) else null
 
@@ -170,10 +179,10 @@ private fun MoviesGridSectionItem(
         posterUrl = item.movieItem.posterUrl,
         aspectRatio = 0.75f,
         badgeText = badgeText,
-        onItemClicked = onItemClicked,
-        onItemLongClicked = onItemLongClicked,
+        onItemClicked = onClicked,
+        onItemLongClicked = onLongClicked,
         modifier = modifier,
-        progress = progress,
+        progressProvider = itemProgress,
         rating = (item.movieItem.tiwiRating ?: item.movieItem.filmanRating)?.normalizedScore,
     )
 }
@@ -252,6 +261,15 @@ fun MoviesSection.displayTitle(resources: Resources): String {
         resources.getString(title, *titleArgs.toTypedArray())
     }
     return titleSuffix?.let { "$base · ${resources.getString(it)}" } ?: base
+}
+
+private fun List<MoviesGridItem>.uniqueKeys(title: String?): List<String> {
+    val seen = HashMap<String, Int>(size)
+    return map {
+        val base = "${title}_${it.movieItem.url}"
+        val occurrence = seen.merge(base, 1, Int::plus)!!
+        if (occurrence == 1) base else "${base}_$occurrence"
+    }
 }
 
 private const val ITEM_COUNT_PER_ROW = 5

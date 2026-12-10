@@ -5,9 +5,16 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
 object NetworkClient {
+    @Volatile
+    private var base: OkHttpClient? = null
+
+    /** Shares the connection pool, dispatcher and cache of [base] with this client. Call before first use. */
+    fun init(base: OkHttpClient) {
+        this.base = base
+    }
+
     val okHttpClient: OkHttpClient by lazy {
-        OkHttpClient
-            .Builder()
+        (base?.newBuilder() ?: OkHttpClient.Builder())
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)

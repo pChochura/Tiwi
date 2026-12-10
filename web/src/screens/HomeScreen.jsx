@@ -1,5 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/index.js';
+import { useStableCallback } from '../hooks/useStableCallback.js';
+import { excludeSeen } from '../data/api/excludeSeen.js';
+import { loadHomeSnapshot, saveHomeSnapshot } from '../data/local/homeSnapshot.js';
 import { TmdbFeed, fetchFeedPage, getHeroEnrichment } from '../data/api/tmdbClient.js';
 import { createRng, getSessionSeed } from '../data/api/rowRandom.js';
 import { fetchRandomFeedPage, prepareRowItems } from '../data/api/randomFeedPage.js';
@@ -52,11 +55,46 @@ function appendUniqueMovies(existing, incoming) {
   return out;
 }
 
+const HomeGridSection = memo(function HomeGridSection({
+  sec,
+  progressMap,
+  isLoadingMore,
+  onOpen,
+  onMenu,
+  onLoadMore,
+}) {
+  const prefix = `home_${sec.titleKey}_`;
+  const handleClick = useCallback(
+    (m) => onOpen(m.detailsRequest || { url: m.url, isTvShow: m.isTvShow }, false, null, `${prefix}${m.url}`),
+    [onOpen, prefix],
+  );
+  const handleLong = useCallback((m) => onMenu(m, `${prefix}${m.url}`), [onMenu, prefix]);
+  const handleLoadNext = useCallback(() => onLoadMore(sec.titleKey), [onLoadMore, sec.titleKey]);
+  return (
+    <MoviesGridSection
+      title={t(sec.titleKey)}
+      items={sec.movies}
+      progressMap={progressMap}
+      hasMore={sec.hasMore}
+      isLoadingMore={isLoadingMore}
+      showLoadMoreButton={true}
+      focusPrefix={prefix}
+      onItemClick={handleClick}
+      onItemLongClick={handleLong}
+      onLoadNextPage={handleLoadNext}
+    />
+  );
+});
+
 export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, onToast }) {
-  const [isLoading, setIsLoading] = useState(true);
+  // Last successful catalog from this session: shown instantly while fresh data loads.
+  const [snapshot] = useState(() => loadHomeSnapshot());
+  const fromSnapshotRef = useRef(Boolean(snapshot));
+  const [isFromSnapshot, setIsFromSnapshot] = useState(Boolean(snapshot));
+  const [isLoading, setIsLoading] = useState(!snapshot);
   const [errorMessage, setErrorMessage] = useState(null);
-  const [rawFeaturedItems, setFeaturedItems] = useState([]);
-  const [rawSections, setSections] = useState([]);
+  const [rawFeaturedItems, setFeaturedItems] = useState(() => snapshot?.featuredItems || []);
+  const [rawSections, setSections] = useState(() => snapshot?.sections || []);
   const [loadingMoreKey, setLoadingMoreKey] = useState(null);
   const [initialShown, setInitialShown] = useState([]);
 
@@ -66,14 +104,19 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
     () => withoutDislikedItems(rawFeaturedItems, dislikedKeys),
     [rawFeaturedItems, dislikedKeys],
   );
-  const sections = useMemo(
-    () => withoutDislikedSections(rawSections, dislikedKeys),
-    [rawSections, dislikedKeys],
-  );
-
   const favorites = useFavorites();
   const watchlist = useWatchlist();
   const progressItems = useProgressItems();
+  const sections = useMemo(() => {
+    // Fresh rows are already stripped of known titles; do the same for a restored snapshot.
+    const base = isFromSnapshot
+      ? rawSections.map((sec) => ({
+          ...sec,
+          movies: excludeSeen(sec.movies, { favorites, watchlist, progress: progressItems }),
+        }))
+      : rawSections;
+    return withoutDislikedSections(base, dislikedKeys);
+  }, [rawSections, dislikedKeys, isFromSnapshot, favorites, watchlist, progressItems]);
   const newEpisodes = useNewEpisodes();
   const { buildContextMenuProps } = useDeviceCasting({ onToast, onCloseOverlay });
 
@@ -111,7 +154,7 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
 
   const loadHomeData = useCallback(async () => {
     const token = ++loadTokenRef.current;
-    setIsLoading(true);
+    if (!fromSnapshotRef.current) setIsLoading(true);
     setErrorMessage(null);
 
     try {
@@ -139,7 +182,7 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
       const allEmpty = tmdbFeeds.every((f) => f.movies.length === 0);
       const firstErr = tmdbFeeds.find((f) => f.errorMessage)?.errorMessage;
       if (allEmpty && firstErr) {
-        setErrorMessage(firstErr);
+        if (!fromSnapshotRef.current) setErrorMessage(firstErr);
         return;
       }
 
@@ -193,8 +236,11 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
         });
       }
       setSections(built);
+      fromSnapshotRef.current = false;
+      setIsFromSnapshot(false);
+      saveHomeSnapshot({ featuredItems: hero, sections: built });
     } catch (err) {
-      if (token === loadTokenRef.current) {
+      if (token === loadTokenRef.current && !fromSnapshotRef.current) {
         setErrorMessage(err?.message || t('common_couldnt_load_movies'));
       }
     } finally {
@@ -265,7 +311,7 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
     return () => clearTimeout(timer);
   }, [favKeySignature]);
 
-  const handleLoadMoreSection = async (titleKey) => {
+  const handleLoadMoreSection = useStableCallback(async (titleKey) => {
     if (loadingMoreKey) return;
     const sec = sections.find((s) => s.titleKey === titleKey);
     if (!sec || !sec.hasMore) return;
@@ -291,9 +337,9 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
     } finally {
       setLoadingMoreKey(null);
     }
-  };
+  });
 
-  const openDetails = (request, autoPlay = false, episodeUrl = null, focusKey = null) => {
+  const openDetails = useStableCallback((request, autoPlay = false, episodeUrl = null, focusKey = null) => {
     if (focusKey) pushFocusKey(focusKey);
     onNavigate?.({
       name: 'details',
@@ -301,9 +347,9 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
       autoPlay,
       episodeUrl,
     });
-  };
+  });
 
-  const handleContinueWatchingClick = (item, prefix) => {
+  const handleContinueWatchingClick = useStableCallback((item, prefix) => {
     const isEp = item.parentUrl && item.parentUrl !== item.url;
     const targetUrl = isEp ? item.parentUrl : item.url;
     const epUrl = isEp && item.kind !== 'NextEpisode' ? item.url : null;
@@ -313,18 +359,18 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
       epUrl,
       `${prefix}${item.url}`,
     );
-  };
+  });
 
-  const openStandardContextMenu = (movie, focusKey) => {
+  const openStandardContextMenu = useStableCallback((movie, focusKey) => {
     if (focusKey) pushFocusKey(focusKey);
     onOpenOverlay?.(
       buildMediaContextMenu(
         buildContextMenuProps(movie, RECOMMENDATION_CONTEXT_OPTIONS, { progressMap })
       ),
     );
-  };
+  });
 
-  const openContinueContextMenu = (item, prefix, itemsList) => {
+  const openContinueContextMenu = useStableCallback((item, prefix, itemsList) => {
     const isMovie = !item.parentUrl || item.parentUrl === item.url;
     const movie = {
       url: item.url,
@@ -379,7 +425,63 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
         }),
       ),
     );
-  };
+  });
+
+  const handleFeaturedClick = useStableCallback((item) =>
+    openDetails(
+      item.detailsRequest || { url: item.url, isTvShow: item.isTvShow },
+      false,
+      null,
+      `${SectionFocusPrefix.FEATURED}${item.url}`,
+    ),
+  );
+  const handleFeaturedLong = useStableCallback((item) =>
+    openStandardContextMenu(item, `${SectionFocusPrefix.FEATURED}${item.url}`),
+  );
+  const handleContinueClick = useStableCallback((item) =>
+    handleContinueWatchingClick(item, SectionFocusPrefix.CONTINUE_WATCHING),
+  );
+  const handleContinueLong = useStableCallback((item) =>
+    openContinueContextMenu(item, SectionFocusPrefix.CONTINUE_WATCHING, continueWatching),
+  );
+  const handleNewEpisodeClick = useStableCallback((item) => {
+    clearNewEpisode(item.url);
+    openDetails(
+      item.detailsRequest || { url: item.seriesUrl || item.url, isTvShow: true },
+      true,
+      item.url,
+    );
+  });
+  const handleNewEpisodeLong = useStableCallback((item) =>
+    openStandardContextMenu(
+      item,
+      `${SectionFocusPrefix.moviesRowPrefix(t('common_new_episodes'))}${item.url}`,
+    ),
+  );
+  const handleWatchlistClick = useStableCallback((item) =>
+    openDetails(
+      item.detailsRequest || { url: item.url, isTvShow: item.isTvShow },
+      false,
+      null,
+      `${SectionFocusPrefix.moviesRowPrefix(t('common_watchlist'))}${item.url}`,
+    ),
+  );
+  const handleWatchlistLong = useStableCallback((item) =>
+    openStandardContextMenu(
+      item,
+      `${SectionFocusPrefix.moviesRowPrefix(t('common_watchlist'))}${item.url}`,
+    ),
+  );
+  const handleJumpClick = useStableCallback((item) =>
+    handleContinueWatchingClick(item, SectionFocusPrefix.JUMP_BACK_IN),
+  );
+  const handleJumpLong = useStableCallback((item) =>
+    openContinueContextMenu(item, SectionFocusPrefix.JUMP_BACK_IN, jumpBackIn),
+  );
+  const handleGeneratedClick = useStableCallback((m, focusKey) =>
+    openDetails(m.detailsRequest || { url: m.url, isTvShow: m.isTvShow }, false, null, focusKey),
+  );
+  const handleGeneratedLong = useStableCallback((m, focusKey) => openStandardContextMenu(m, focusKey));
 
   if (isLoading) return <CatalogSkeleton />;
   if (errorMessage) {
@@ -397,17 +499,8 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
         <FeaturedSection
           items={featuredItems}
           progressMap={progressMap}
-          onItemClick={(item) =>
-            openDetails(
-              item.detailsRequest || { url: item.url, isTvShow: item.isTvShow },
-              false,
-              null,
-              `${SectionFocusPrefix.FEATURED}${item.url}`,
-            )
-          }
-          onItemLongClick={(item) =>
-            openStandardContextMenu(item, `${SectionFocusPrefix.FEATURED}${item.url}`)
-          }
+          onItemClick={handleFeaturedClick}
+          onItemLongClick={handleFeaturedLong}
         />
       ) : (
         <div className="screen-top-spacer" />
@@ -417,86 +510,43 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
         title={t('common_continue_watching')}
         items={continueWatching}
         sectionPrefix={SectionFocusPrefix.CONTINUE_WATCHING}
-        onItemClick={(item) =>
-          handleContinueWatchingClick(item, SectionFocusPrefix.CONTINUE_WATCHING)
-        }
-        onItemLongClick={(item) =>
-          openContinueContextMenu(item, SectionFocusPrefix.CONTINUE_WATCHING, continueWatching)
-        }
+        onItemClick={handleContinueClick}
+        onItemLongClick={handleContinueLong}
       />
 
       <MoviesRowSection
         title={t('common_new_episodes')}
         items={filteredNewEpisodes}
         progressMap={progressMap}
-        onItemClick={(item) => {
-          clearNewEpisode(item.url);
-          openDetails(
-            item.detailsRequest || { url: item.seriesUrl || item.url, isTvShow: true },
-            true,
-            item.url,
-          );
-        }}
-        onItemLongClick={(item) =>
-          openStandardContextMenu(
-            item,
-            `${SectionFocusPrefix.moviesRowPrefix(t('common_new_episodes'))}${item.url}`,
-          )
-        }
+        onItemClick={handleNewEpisodeClick}
+        onItemLongClick={handleNewEpisodeLong}
       />
 
       <MoviesRowSection
         title={t('common_watchlist')}
         items={filteredWatchlist}
         progressMap={progressMap}
-        onItemClick={(item) =>
-          openDetails(
-            item.detailsRequest || { url: item.url, isTvShow: item.isTvShow },
-            false,
-            null,
-            `${SectionFocusPrefix.moviesRowPrefix(t('common_watchlist'))}${item.url}`,
-          )
-        }
-        onItemLongClick={(item) =>
-          openStandardContextMenu(
-            item,
-            `${SectionFocusPrefix.moviesRowPrefix(t('common_watchlist'))}${item.url}`,
-          )
-        }
+        onItemClick={handleWatchlistClick}
+        onItemLongClick={handleWatchlistLong}
       />
 
       <ContinueWatchingSection
         title={t('common_jump_back_in')}
         items={jumpBackIn}
         sectionPrefix={SectionFocusPrefix.JUMP_BACK_IN}
-        onItemClick={(item) =>
-          handleContinueWatchingClick(item, SectionFocusPrefix.JUMP_BACK_IN)
-        }
-        onItemLongClick={(item) =>
-          openContinueContextMenu(item, SectionFocusPrefix.JUMP_BACK_IN, jumpBackIn)
-        }
+        onItemClick={handleJumpClick}
+        onItemLongClick={handleJumpLong}
       />
 
       {sections.map((sec) => (
-        <MoviesGridSection
+        <HomeGridSection
           key={sec.titleKey}
-          title={t(sec.titleKey)}
-          items={sec.movies}
+          sec={sec}
           progressMap={progressMap}
-          hasMore={sec.hasMore}
           isLoadingMore={loadingMoreKey === sec.titleKey}
-          showLoadMoreButton={true}
-          focusPrefix={`home_${sec.titleKey}_`}
-          onItemClick={(m) =>
-            openDetails(
-              m.detailsRequest || { url: m.url, isTvShow: m.isTvShow },
-              false,
-              null,
-              `home_${sec.titleKey}_${m.url}`,
-            )
-          }
-          onItemLongClick={(m) => openStandardContextMenu(m, `home_${sec.titleKey}_${m.url}`)}
-          onLoadNextPage={() => handleLoadMoreSection(sec.titleKey)}
+          onOpen={openDetails}
+          onMenu={openStandardContextMenu}
+          onLoadMore={handleLoadMoreSection}
         />
       ))}
 
@@ -508,10 +558,8 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
         mixedMedia
         focusScope="home_gen"
         progressMap={progressMap}
-        onItemClick={(m, focusKey) =>
-          openDetails(m.detailsRequest || { url: m.url, isTvShow: m.isTvShow }, false, null, focusKey)
-        }
-        onItemLongClick={(m, focusKey) => openStandardContextMenu(m, focusKey)}
+        onItemClick={handleGeneratedClick}
+        onItemLongClick={handleGeneratedLong}
         onLoadMoreInRow={infinite.loadMoreInRow}
       />
     </div>

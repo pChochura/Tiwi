@@ -83,3 +83,15 @@ export function createPersistedStore(
 export function useStore(store) {
   return useSyncExternalStore(store.subscribe, store.get, store.get);
 }
+
+/**
+ * Subscribes to a slice of a store. The component re-renders only when the selected value
+ * changes (compared with Object.is), so select primitives or already-stable references.
+ */
+export function useStoreSelector(store, selector) {
+  return useSyncExternalStore(
+    store.subscribe,
+    () => selector(store.get()),
+    () => selector(store.get()),
+  );
+}

@@ -1,3 +1,4 @@
+import { useStableCallback } from './useStableCallback.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchFeedPage } from '../data/api/tmdbClient.js';
 import { createRowGenerator } from '../data/api/rowGenerator.js';
@@ -124,7 +125,7 @@ export function useInfiniteRows({ scope, enabled, initialItems = [], resetToken 
     return () => observer.disconnect();
   }, [ready, done, isLoading, rows.length, loadNext]);
 
-  const loadMoreInRow = useCallback(async (rowId, loadingSetter) => {
+  const loadMoreInRow = useStableCallback(async (rowId, loadingSetter) => {
     const row = rows.find((r) => r.rowId === rowId);
     if (!row || !row.hasMore || !row.feed) return;
     loadingSetter?.(rowId);
@@ -141,7 +142,7 @@ export function useInfiniteRows({ scope, enabled, initialItems = [], resetToken 
     } finally {
       loadingSetter?.(null);
     }
-  }, [rows]);
+  });
 
   return { rows: visibleRows, isLoading, done, sentinelRef, loadMoreInRow };
 }

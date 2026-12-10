@@ -183,8 +183,8 @@ fun MovieDetailsScreen(
                             )
                         }
                     },
-                    onOpenContextMenu = { movie, options ->
-                        viewModel.onEvent(BaseEvent.OpenContextMenu(movie, options))
+                    onOpenContextMenu = { movie, options, useQuickActions ->
+                        viewModel.onEvent(BaseEvent.OpenContextMenu(movie, options, useQuickActions))
                     },
                     onWatchClicked = { sectionPrefix, url ->
                         lastFocusedItemIds = lastFocusedItemIds + "${sectionPrefix}watch_button"

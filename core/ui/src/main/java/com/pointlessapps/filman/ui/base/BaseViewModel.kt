@@ -223,6 +223,7 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
                         event.options
                     },
                     onEvent = ::onEvent,
+                    useQuickActions = event.useQuickActions,
                 )
                 updateSharedState { it.copy(overlayMenuData = menuData) }
             }

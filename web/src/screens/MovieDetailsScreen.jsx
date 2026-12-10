@@ -260,7 +260,7 @@ export default function MovieDetailsScreen({
     });
   };
 
-  const openStandardContextMenu = (movie, focusKey) => {
+  const openStandardContextMenu = (movie, focusKey, { useQuickActions = true } = {}) => {
     if (focusKey) pushFocusKey(focusKey);
     onOpenOverlay?.(
       buildMediaContextMenu(
@@ -273,7 +273,7 @@ export default function MovieDetailsScreen({
             ContextOption.FAVORITES,
             ContextOption.WATCHLIST,
           ],
-          { progressMap },
+          { progressMap, useQuickActions },
         ),
       ),
     );
@@ -354,6 +354,7 @@ export default function MovieDetailsScreen({
           openStandardContextMenu(
             detailedMedia.baseItem,
             `${SectionFocusPrefix.FEATURED}more`,
+            { useQuickActions: false },
           )
         }
       />

@@ -40,6 +40,8 @@ sealed interface BaseEvent : TiwiEvent {
                 ContextMenuOption.MARK_AS_NOT_WATCHED,
                 ContextMenuOption.DONT_RECOMMEND,
             ),
+        /** When false the full overlay menu opens straight away instead of the quick actions. */
+        val useQuickActions: Boolean = true,
     ) : BaseEvent
 
     data object CloseContextMenu : BaseEvent

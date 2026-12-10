@@ -100,7 +100,7 @@ test('withoutDislikedSections filters rows and drops emptied ones when asked', (
   assert.equal(same, sections);
 });
 
-test('context menu: every button has an icon and quick actions are ordered', () => {
+test('context menu: every button has an icon and quick actions are ordered and capped at three', () => {
   reset();
   const menu = buildMediaContextMenu({
     movie,
@@ -114,10 +114,20 @@ test('context menu: every button has an icon and quick actions are ordered', () 
   });
   assert.deepEqual(
     menu.quickActions.map((a) => a.id),
-    ['ctx_favorites', 'ctx_watchlist', 'ctx_mark_watched', 'ctx_dont_recommend', 'ctx_open_details'],
+    ['ctx_favorites', 'ctx_watchlist', 'ctx_mark_watched'],
   );
   assert.equal(menu.items.length, 5);
   assert.ok(menu.items.every((i) => i.icon));
+});
+
+test('context menu: quick actions can be disabled', () => {
+  const menu = buildMediaContextMenu({
+    movie,
+    options: [ContextOption.FAVORITES, ContextOption.WATCHLIST],
+    useQuickActions: false,
+  });
+  assert.deepEqual(menu.quickActions, []);
+  assert.equal(menu.items.length, 2);
 });
 
 test('context menu: a single action gets no quick row', () => {

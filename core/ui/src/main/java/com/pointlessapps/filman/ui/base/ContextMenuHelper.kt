@@ -68,6 +68,7 @@ fun createStandardContextMenu(
     handler: ContextMenuActionHandler,
     options: Set<ContextMenuOption> = setOf(ContextMenuOption.FAVORITES),
     isSearchingYoutube: Boolean = false,
+    useQuickActions: Boolean = true,
 ): OverlayMenuData {
     val actions = buildList {
         if (ContextMenuOption.REMOVE_FROM_CONTINUE_WATCHING in options) {
@@ -231,6 +232,6 @@ fun createStandardContextMenu(
             )
         },
         // A single icon is no shortcut: open the regular menu instead
-        quickActions = if (quickActions.size >= 2) quickActions else emptyList(),
+        quickActions = if (useQuickActions && quickActions.size >= 2) quickActions else emptyList(),
     )
 }

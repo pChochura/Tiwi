@@ -595,7 +595,7 @@ internal fun MovieDetailsContent(
     onPlayItem: (sectionPrefix: String, url: String) -> Unit,
     onActorClicked: (sectionPrefix: String, url: String) -> Unit,
     onThemeClicked: (FilterOption) -> Unit,
-    onOpenContextMenu: (MovieItem, Set<ContextMenuOption>) -> Unit,
+    onOpenContextMenu: (MovieItem, Set<ContextMenuOption>, Boolean) -> Unit,
     focusRestorationState: FocusRestorationState,
     onRefresh: () -> Unit,
 ) {
@@ -698,7 +698,8 @@ internal fun MovieDetailsContent(
                                 add(ContextMenuOption.WATCH_ON_YOUTUBE)
                             }
                         }
-                        onOpenContextMenu(item, options)
+                        // The more options button goes straight to the full menu
+                        onOpenContextMenu(item, options, false)
                     }
                 },
                 paddingValues = paddingValues,
@@ -721,6 +722,7 @@ internal fun MovieDetailsContent(
                         ContextMenuOption.FAVORITES,
                         ContextMenuOption.WATCHLIST,
                     ),
+                    true,
                 )
             }
 
@@ -775,6 +777,7 @@ internal fun MovieDetailsContent(
                                 nextEpisodeUrl = item.nextEpisodeUrl,
                             ),
                             watchOptions,
+                            true,
                         )
                     },
                 )

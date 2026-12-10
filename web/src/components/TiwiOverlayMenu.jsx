@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n/index.js';
 import TiwiButton from './TiwiButton.jsx';
@@ -11,6 +11,45 @@ import {
   popOverlayHistoryByUI,
   pushOverlayHistoryState,
 } from './overlayHistoryManager.js';
+
+// The element the user pressed last, so the quick actions can open right next to it
+let lastPressTarget = null;
+let lastPressAt = 0;
+if (typeof document !== 'undefined') {
+  const remember = (e) => {
+    lastPressTarget = e.target instanceof Element ? e.target : null;
+    lastPressAt = Date.now();
+  };
+  document.addEventListener('pointerdown', remember, true);
+  document.addEventListener('contextmenu', remember, true);
+}
+
+const QUICK_GAP = 16;
+const QUICK_MARGIN = 8;
+
+function findAnchorElement() {
+  const pressed = Date.now() - lastPressAt < 1500 ? lastPressTarget : null;
+  const candidate =
+    pressed?.closest?.('[data-focusable="true"], a, button, [role="button"]') ||
+    (document.activeElement !== document.body ? document.activeElement : null);
+  return candidate && candidate.isConnected ? candidate : null;
+}
+
+/** Places a box beside the anchor (right preferred), top aligned and kept inside the viewport. */
+function computeQuickPosition(anchor, width, height) {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  if (!anchor) return null;
+  const rect = anchor.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return null;
+  let left;
+  if (rect.right + QUICK_GAP + width <= vw - QUICK_MARGIN) left = rect.right + QUICK_GAP;
+  else if (rect.left - QUICK_GAP - width >= QUICK_MARGIN) left = rect.left - QUICK_GAP - width;
+  else left = rect.left + rect.width / 2 - width / 2;
+  left = Math.max(QUICK_MARGIN, Math.min(left, vw - width - QUICK_MARGIN));
+  const top = Math.max(QUICK_MARGIN, Math.min(rect.top, vh - height - QUICK_MARGIN));
+  return { left, top };
+}
 
 function findMenuPath(items, targetId) {
   if (!targetId || !Array.isArray(items)) return null;
@@ -58,6 +97,9 @@ export default function TiwiOverlayMenu({ menuData, onClose, onResetInactivity }
   const historyPushedCountRef = useRef(0);
   const popBackRef = useRef(null);
   const quickRef = useRef(null);
+  const quickPanelRef = useRef(null);
+  const anchorRef = useRef(null);
+  const [quickPos, setQuickPos] = useState(null);
 
   // With quick actions the menu opens as a compact icon row; "More" reveals the full list
   const quickActions = menuData?.quickActions || [];
@@ -66,6 +108,27 @@ export default function TiwiOverlayMenu({ menuData, onClose, onResetInactivity }
     setIsQuickDismissed(false);
   }, [menuData ? menuData.title || true : null]);
   const showQuick = quickActions.length > 0 && !isQuickDismissed;
+
+  // Remember what was pressed before the menu steals the focus
+  const menuKey = menuData ? menuData.title || true : null;
+  useLayoutEffect(() => {
+    anchorRef.current = menuData ? findAnchorElement() : null;
+  }, [menuKey]);
+
+  useLayoutEffect(() => {
+    if (!showQuick || !quickPanelRef.current) {
+      setQuickPos(null);
+      return undefined;
+    }
+    const place = () => {
+      const panel = quickPanelRef.current;
+      if (!panel) return;
+      setQuickPos(computeQuickPosition(anchorRef.current, panel.offsetWidth, panel.offsetHeight));
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [showQuick, menuKey, quickActions.length]);
 
   // Re-render if fullscreen mode changes so portal target syncs
   const [, setFullscreenTick] = useState(0);
@@ -237,9 +300,16 @@ export default function TiwiOverlayMenu({ menuData, onClose, onResetInactivity }
       }}
       onPointerMove={() => onResetInactivity?.()}
     >
-      <div className="overlay-quick" role="dialog" aria-modal="true" aria-label={currentLevel.title}>
+      <div
+        ref={quickPanelRef}
+        className="overlay-quick"
+        role="dialog"
+        aria-modal="true"
+        aria-label={currentLevel.title}
+        style={quickPos ? { position: 'fixed', left: quickPos.left, top: quickPos.top } : undefined}
+      >
         <h2 className="overlay-quick__title type-title-medium">{currentLevel.title}</h2>
-        <div ref={quickRef} className="overlay-quick__row">
+        <div ref={quickRef} className="overlay-quick__list">
           {quickActions.map((action) => (
             <button
               key={action.id}
@@ -247,25 +317,21 @@ export default function TiwiOverlayMenu({ menuData, onClose, onResetInactivity }
               data-focusable="true"
               data-focus-zone="overlay"
               className="overlay-quick__action selectable-pulse"
-              aria-label={action.label}
-              title={action.label}
               onClick={() => action.onClick?.()}
             >
               <span className="overlay-quick__icon">{renderMenuIcon(action.icon, 24)}</span>
-              <span className="overlay-quick__label type-label-small">{action.label}</span>
+              <span className="overlay-quick__label type-label-large">{action.label}</span>
             </button>
           ))}
           <button
             type="button"
             data-focusable="true"
             data-focus-zone="overlay"
-            className="overlay-quick__action selectable-pulse"
-            aria-label={t('common_more_options')}
-            title={t('common_more_options')}
+            className="overlay-quick__action overlay-quick__action--secondary selectable-pulse"
             onClick={() => setIsQuickDismissed(true)}
           >
             <span className="overlay-quick__icon">{renderMenuIcon('more', 24)}</span>
-            <span className="overlay-quick__label type-label-small">{t('common_more_options')}</span>
+            <span className="overlay-quick__label type-label-large">{t('common_more_options')}</span>
           </button>
         </div>
       </div>

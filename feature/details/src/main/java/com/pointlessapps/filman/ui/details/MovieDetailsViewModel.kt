@@ -63,6 +63,7 @@ class MovieDetailsViewModel(
                     options = event.options,
                     onEvent = ::onEvent,
                     isSearchingYoutube = currentState.isSearchingYoutube,
+                    useQuickActions = event.useQuickActions,
                 )
                 updateSharedState { it.copy(overlayMenuData = menuData) }
             }

@@ -36,6 +36,9 @@ export const RECOMMENDATION_CONTEXT_OPTIONS = [
   ContextOption.DONT_RECOMMEND,
 ];
 
+/** At most this many shortcuts are shown before the "More" button. */
+export const MAX_QUICK_ACTIONS = 3;
+
 export function buildMediaContextMenu({
   movie,
   progressMap = {},
@@ -43,6 +46,7 @@ export function buildMediaContextMenu({
   connectedDevices = [],
   isLoadingDevices = false,
   isLoggedIn = false,
+  useQuickActions = true,
   onCastToDevice,
   onOpenDetails,
   onMarkPreviousAsWatched,
@@ -63,7 +67,7 @@ export function buildMediaContextMenu({
       id: 'ctx_remove_continue',
       icon: 'visibility_off',
       label: t('common_remove_from_continue_watching'),
-      quickOrder: 3,
+      quickOrder: -1,
       run: () => {
         removeProgress(movie.url);
         showAppToast(t('toast_removed_from_continue_watching'));
@@ -198,13 +202,14 @@ export function buildMediaContextMenu({
   const quickActions = actions
     .filter((a) => a.quickOrder != null)
     .sort((a, b) => a.quickOrder - b.quickOrder)
+    .slice(0, MAX_QUICK_ACTIONS)
     .map((a) => ({ id: a.id, icon: a.icon, label: a.label, onClick: () => runAction(a) }));
 
   return {
     title: movie.titlePl || '',
     items,
     // A single icon is no shortcut: open the regular menu instead
-    quickActions: quickActions.length >= 2 ? quickActions : [],
+    quickActions: useQuickActions && quickActions.length >= 2 ? quickActions : [],
   };
 }
 

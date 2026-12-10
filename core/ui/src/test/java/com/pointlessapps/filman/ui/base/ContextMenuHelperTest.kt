@@ -105,4 +105,19 @@ class ContextMenuHelperTest {
         assertTrue(menu.quickActions.isEmpty())
         assertNotNull(menu.items.firstOrNull { it.id == "ctx_watch_on_youtube" })
     }
+
+    @Test
+    fun `quick actions can be disabled to open the full menu directly`() {
+        val menu = createStandardContextMenu(
+            movie = movie,
+            isFavorite = false,
+            isWatchlist = false,
+            handler = RecordingHandler(),
+            options = setOf(ContextMenuOption.FAVORITES, ContextMenuOption.WATCHLIST),
+            useQuickActions = false,
+        )
+
+        assertTrue(menu.quickActions.isEmpty())
+        assertEquals(2, menu.items.size)
+    }
 }

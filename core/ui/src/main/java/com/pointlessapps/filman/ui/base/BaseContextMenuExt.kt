@@ -14,6 +14,7 @@ fun buildStandardOverlayContextMenu(
     options: Set<ContextMenuOption>,
     onEvent: (TiwiEvent) -> Unit,
     isSearchingYoutube: Boolean = false,
+    useQuickActions: Boolean = true,
 ): OverlayMenuData {
     val progress = progressMap[movie.url] ?: 0f
     val isWatched = progress >= MARK_AS_WATCHED_PROGRESS_THRESHOLD
@@ -31,6 +32,7 @@ fun buildStandardOverlayContextMenu(
         isWatchlist = watchlistManager?.isInWatchlist(movie.url) ?: false,
         options = filteredOptions,
         isSearchingYoutube = isSearchingYoutube,
+        useQuickActions = useQuickActions,
         handler = object : ContextMenuActionHandler {
             override fun onRemoveFromFavorites(url: String) =
                 onEvent(BaseEvent.RemoveFromFavorites(url))

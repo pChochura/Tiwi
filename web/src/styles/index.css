@@ -1709,61 +1709,66 @@ body.has-overlay-open .tiwi-bottom-nav {
 .overlay-quick {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--spacing-md);
+  align-items: stretch;
+  gap: var(--spacing-sm);
+  width: 280px;
   max-width: calc(100vw - 2 * var(--spacing-md));
-  padding: var(--spacing-lg);
+  padding: var(--spacing-md);
   border-radius: var(--shape-large, 16px);
-  background: rgba(20, 20, 20, 0.95);
+  background: rgba(20, 20, 20, 0.97);
   color: var(--color-on-surface);
 }
 
 .overlay-quick__title {
   margin: 0;
   max-width: 100%;
+  padding: var(--spacing-sm);
+  text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.overlay-quick__row {
+.overlay-quick__list {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  flex-direction: column;
   gap: var(--spacing-sm);
 }
 
+/* Unfocused rows stay dark and muted; the focused row inverts to a bright pill */
 .overlay-quick__action {
-  width: 104px;
+  width: 100%;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-sm);
-  border-radius: var(--shape-small);
+  justify-content: flex-start;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-sm) var(--spacing-md);
+  border-radius: var(--shape-medium, 12px);
+  background: rgba(47, 47, 47, 0.85);
+  color: var(--color-on-surface-variant, inherit);
+  text-align: left;
+}
+
+.overlay-quick__action--secondary {
   background: transparent;
-  color: inherit;
 }
 
 .overlay-quick__icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(47, 47, 47, 0.85);
 }
 
 .overlay-quick__label {
-  text-align: center;
-  opacity: 0.8;
+  text-align: left;
   word-break: break-word;
 }
 
-.overlay-quick__action:hover .overlay-quick__icon,
-.overlay-quick__action:focus-visible .overlay-quick__icon,
-.overlay-quick__action.tv-focused .overlay-quick__icon {
+.overlay-quick__action:hover,
+.overlay-quick__action:focus-visible,
+.overlay-quick__action.tv-focused {
   background: var(--color-on-surface);
   color: var(--color-surface);
 }

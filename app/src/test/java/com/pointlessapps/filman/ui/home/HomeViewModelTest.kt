@@ -23,6 +23,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertTrue
+import com.pointlessapps.filman.core.ui.R
+import com.pointlessapps.filman.data.model.TmdbFeed
+import com.pointlessapps.filman.data.model.TrendingWindow
+import com.pointlessapps.filman.ui.components.sections.MoviesGridItem
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -41,6 +50,11 @@ class HomeViewModelTest {
         every { state } returns MutableStateFlow(DislikedState())
     }
 
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private lateinit var snapshotStore: HomeSnapshotStore
+
     private lateinit var favoritesFlow: MutableStateFlow<List<MovieItem>>
     private lateinit var progressFlow: MutableStateFlow<List<ProgressItem>>
     private lateinit var watchlistFlow: MutableStateFlow<List<MovieItem>>
@@ -52,6 +66,10 @@ class HomeViewModelTest {
         progressFlow = MutableStateFlow(emptyList())
         watchlistFlow = MutableStateFlow(emptyList())
         newEpisodesFlow = MutableStateFlow(emptyList())
+        snapshotStore = HomeSnapshotStore(
+            file = File(tempFolder.root, "home_snapshot.json"),
+            ioDispatcher = Dispatchers.Unconfined,
+        )
     }
 
     private fun createViewModel(): HomeViewModel {
@@ -61,6 +79,7 @@ class HomeViewModelTest {
         every { newEpisodesManager.newEpisodesFlow } returns newEpisodesFlow
         every { favoritesManager.getFavorites() } answers { favoritesFlow.value }
         every { watchlistManager.getWatchlist() } answers { watchlistFlow.value }
+        every { repository.currentLanguageTag() } returns "pl"
         coEvery { repository.getMovieCategories() } returns emptyList()
         coEvery { repository.getTvCategories() } returns emptyList()
         coEvery { repository.enrichHeroItems(any()) } answers { firstArg() }
@@ -69,6 +88,7 @@ class HomeViewModelTest {
             repository = repository,
             recommendationManager = recommendationManager,
             newEpisodesManager = newEpisodesManager,
+            snapshotStore = snapshotStore,
             favoritesManager = favoritesManager,
             progressManager = progressManager,
             watchlistManager = watchlistManager,
@@ -217,5 +237,171 @@ class HomeViewModelTest {
         val forYouSection =
             viewModel.state.value.moviesSections.find { it.title == com.pointlessapps.filman.core.ui.R.string.home_for_you }
         assertEquals(2, forYouSection?.movies?.size)
+    }
+
+    private fun item(url: String, isTv: Boolean = false) =
+        MovieItem(url = url, titlePl = url, posterUrl = "p_$url", isTvShow = isTv)
+
+    private fun page(feed: TmdbFeed, vararg urls: String, featured: List<MovieItem> = emptyList()) =
+        PageResult(
+            feed = feed,
+            featuredItems = featured,
+            movies = urls.map { item(it) },
+        )
+
+    private val trendingFeed = TmdbFeed.TrendingAll(TrendingWindow.DAY)
+    private val seriesFeed = TmdbFeed.TrendingTv(TrendingWindow.WEEK)
+
+    private fun List<com.pointlessapps.filman.ui.components.sections.MoviesSection>.titles() =
+        map { it.title }
+
+    @Test
+    fun `Rows are published progressively and end in fixed order`() = runTest {
+        val heroItem = item("hero")
+        val slowSeries = CompletableDeferred<PageResult>()
+        val slowToday = CompletableDeferred<PageResult>()
+        coEvery { repository.getFeedPage(any(), any()) } coAnswers {
+            val feed = firstArg<TmdbFeed>()
+            when {
+                feed == trendingFeed && secondArg<Int>() == 1 ->
+                    page(trendingFeed, "x", featured = listOf(heroItem))
+                feed == trendingFeed -> slowToday.await()
+                feed == TmdbFeed.MoviesPopular -> page(TmdbFeed.MoviesPopular, "pop1", "pop2")
+                else -> slowSeries.await()
+            }
+        }
+        coEvery { recommendationManager.getPersonalizedRecommendations() } returns
+            (listOf(item("rec1")) to false)
+
+        val viewModel = createViewModel()
+        viewModel.onEvent(HomeEvent.LoadHomeData)
+
+        // Hero and "For You" are visible while the slow feeds are still pending.
+        var state = viewModel.state.value
+        assertFalse(state.isLoading)
+        assertEquals(listOf("hero"), state.featuredItems.map { it.url })
+        assertEquals(listOf(R.string.home_for_you), state.moviesSections.titles())
+
+        slowSeries.complete(page(seriesFeed, "s1", "s2"))
+        assertEquals(listOf(R.string.home_for_you), viewModel.state.value.moviesSections.titles())
+
+        slowToday.complete(page(trendingFeed, "t1", "t2"))
+        testScheduler.advanceUntilIdle()
+
+        state = viewModel.state.value
+        assertEquals(
+            listOf(
+                R.string.home_for_you,
+                R.string.home_trending_today,
+                R.string.home_recommended,
+                R.string.home_trending_series,
+            ),
+            state.moviesSections.titles(),
+        )
+        assertFalse(state.isShowingStaleData)
+    }
+
+    @Test
+    fun `Fixed rows do not repeat titles across rows`() = runTest {
+        coEvery { repository.getFeedPage(any(), any()) } coAnswers {
+            when (firstArg<TmdbFeed>()) {
+                trendingFeed -> page(trendingFeed, "a", "b", "c", "d", "e", "f", "g")
+                TmdbFeed.MoviesPopular -> page(TmdbFeed.MoviesPopular, "a", "b", "h", "i", "j", "k", "l")
+                else -> page(seriesFeed, "c", "m", "n", "o", "p", "q", "r")
+            }
+        }
+        coEvery { recommendationManager.getPersonalizedRecommendations() } returns (emptyList<MovieItem>() to false)
+
+        val viewModel = createViewModel()
+        viewModel.onEvent(HomeEvent.LoadHomeData)
+        testScheduler.advanceUntilIdle()
+
+        val urls = viewModel.state.value.moviesSections.flatMap { s -> s.movies.map { it.movieItem.url } }
+        assertEquals(urls.size, urls.toSet().size)
+    }
+
+    @Test
+    fun `All feeds failing shows the error`() = runTest {
+        coEvery { repository.getFeedPage(any(), any()) } returns PageResult(featuredItems = emptyList(), movies = emptyList(), errorMessage = "boom")
+        coEvery { recommendationManager.getPersonalizedRecommendations() } returns (emptyList<MovieItem>() to false)
+
+        val viewModel = createViewModel()
+        viewModel.onEvent(HomeEvent.LoadHomeData)
+        testScheduler.advanceUntilIdle()
+
+        assertFalse(viewModel.state.value.isLoading)
+        assertTrue(viewModel.state.value.errorMessage != null)
+        assertTrue(viewModel.state.value.moviesSections.isEmpty())
+    }
+
+    private suspend fun seedSnapshot() {
+        snapshotStore.save(
+            language = "pl",
+            hero = listOf(item("hero_old")),
+            sections = listOf(
+                HomeSnapshotSection(
+                    slot = HomeSlot.TRENDING_TODAY,
+                    movies = listOf(item("old1"), item("old_disliked"), item("old_watched")),
+                    feed = trendingFeed,
+                ),
+                HomeSnapshotSection(
+                    slot = HomeSlot.TRENDING_SERIES,
+                    movies = listOf(item("old_watched")),
+                    feed = seriesFeed,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `Snapshot is shown first as stale, filtered, then replaced by fresh data`() = runTest {
+        seedSnapshot()
+        progressFlow.value = listOf(ProgressItem.Watched(url = "old_watched", parentUrl = null))
+        every { dislikedManager.state } returns MutableStateFlow(
+            DislikedState(items = listOf(item("old_disliked"))),
+        )
+        val gate = CompletableDeferred<Unit>()
+        coEvery { repository.getFeedPage(any(), any()) } coAnswers {
+            gate.await()
+            page(firstArg(), "n1", "n2", "n3", "n4", "n5", "n6", "n7", featured = listOf(item("hero_new")))
+        }
+        coEvery { recommendationManager.getPersonalizedRecommendations() } returns (emptyList<MovieItem>() to false)
+
+        val viewModel = createViewModel()
+        viewModel.onEvent(HomeEvent.LoadHomeData)
+
+        var state = viewModel.state.value
+        assertTrue(state.isShowingStaleData)
+        assertFalse(state.isLoading)
+        assertEquals(listOf("hero_old"), state.featuredItems.map { it.url })
+        assertEquals(listOf(R.string.home_trending_today), state.moviesSections.titles())
+        assertEquals(listOf("old1"), state.moviesSections.single().movies.map { it.movieItem.url })
+
+        gate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+
+        state = viewModel.state.value
+        assertFalse(state.isShowingStaleData)
+        assertEquals(listOf("hero_new"), state.featuredItems.map { it.url })
+        assertTrue(state.moviesSections.flatMap { it.movies }.none { it.movieItem.url.startsWith("old") })
+        // A successful load refreshes the persisted snapshot.
+        assertEquals("hero_new", snapshotStore.load("pl")?.hero?.single()?.url)
+    }
+
+    @Test
+    fun `Stale snapshot is kept when every feed fails`() = runTest {
+        seedSnapshot()
+        coEvery { repository.getFeedPage(any(), any()) } returns PageResult(featuredItems = emptyList(), movies = emptyList(), errorMessage = "offline")
+        coEvery { recommendationManager.getPersonalizedRecommendations() } returns (emptyList<MovieItem>() to false)
+
+        val viewModel = createViewModel()
+        viewModel.onEvent(HomeEvent.LoadHomeData)
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertTrue(state.isShowingStaleData)
+        assertFalse(state.isLoading)
+        assertEquals(null, state.errorMessage)
+        assertTrue(state.moviesSections.isNotEmpty())
     }
 }

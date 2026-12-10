@@ -25,6 +25,7 @@ import com.pointlessapps.filman.data.recommendation.RecommendationManager
 import com.pointlessapps.filman.data.rows.RowScope
 import com.pointlessapps.filman.data.rows.SessionSeed
 import com.pointlessapps.filman.data.rows.createRng
+import com.pointlessapps.filman.data.rows.excludeSeen
 import com.pointlessapps.filman.data.rows.getFeedPageWithFallback
 import com.pointlessapps.filman.data.rows.prepareRowItems
 import com.pointlessapps.filman.data.rows.randomPage
@@ -48,6 +49,7 @@ class HomeViewModel(
     private val repository: TiwiRepository,
     private val recommendationManager: RecommendationManager,
     private val newEpisodesManager: NewEpisodesManager,
+    private val snapshotStore: HomeSnapshotStore,
     favoritesManager: FavoritesManager,
     progressManager: ProgressManager,
     watchlistManager: WatchlistManager,
@@ -207,10 +209,28 @@ class HomeViewModel(
         }
     }
 
+    /**
+     * Loads the fixed Home rows.
+     *
+     * 1. A persisted snapshot (if any) is shown at once, flagged as stale and filtered like fresh
+     *    data (watched titles by [excludeSeen], disliked ones by the state write path).
+     * 2. All feeds are requested in parallel, but consumed in slot order (hero, For You, Trending
+     *    today, Recommended, Trending series). The `shown` de-duplication and the shared `rng`
+     *    make every row depend on the rows before it, so a row is prepared only after all earlier
+     *    slots have resolved. That keeps the final result identical to preparing everything at
+     *    once, while the hero and each row become visible as soon as their predecessors are done.
+     * 3. Without a snapshot every step is published immediately (skeleton hides on the hero or the
+     *    first row). With a snapshot the fresh rows replace it in one update, so the screen does
+     *    not shrink and grow while the user is looking at it.
+     */
     private fun loadData() {
-        if (currentState.moviesSections.isNotEmpty()) return
+        if (currentState.moviesSections.isNotEmpty() &&
+            !(currentState.isShowingStaleData && currentLoadJob?.isActive != true)
+        ) {
+            return
+        }
 
-        updateSharedState { it.copy(isLoading = true, errorMessage = null) }
+        updateSharedState { it.copy(isLoading = !it.isShowingStaleData, errorMessage = null) }
 
         currentLoadJob?.cancel()
         var thisJob: Job? = null
@@ -218,11 +238,15 @@ class HomeViewModel(
             onError = { t ->
                 if (thisJob?.isCancelled == true) return@launchHandled
                 updateSharedState {
-                    it.copy(
-                        isLoading = false,
-                        errorMessage = t.message?.let(TextValue::DynamicString)
-                            ?: TextValue.StringResource(R.string.error_unknown),
-                    )
+                    if (it.isShowingStaleData) {
+                        it.copy(isLoading = false)
+                    } else {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = t.message?.let(TextValue::DynamicString)
+                                ?: TextValue.StringResource(R.string.error_unknown),
+                        )
+                    }
                 }
                 handleError(t)
             },
@@ -254,78 +278,150 @@ class HomeViewModel(
             val personalizedDeferred =
                 async { recommendationManager.getPersonalizedRecommendations() }
 
+            val language = runCatching { repository.currentLanguageTag() }.getOrDefault("")
+            val showingSnapshot = showSnapshot(language)
+
+            // Without a snapshot, publish as results arrive. Rows are appended in slot order.
+            val progressive = !showingSnapshot
+            val published = mutableListOf<MoviesSection>()
+            var publishedHero: List<MovieItem> = emptyList()
+            fun publishPartial() {
+                if (!progressive) return
+                val hero = publishedHero
+                val sections = published.toList()
+                updateSharedState {
+                    it.copy(
+                        featuredItems = hero,
+                        moviesSections = sections,
+                        isLoading = hero.isEmpty() && sections.isEmpty(),
+                    )
+                }
+            }
+
             val heroFeed = heroDeferred.await()
-            val trendingToday = trendingTodayDeferred.await()
-            val popularMovies = popularMoviesDeferred.await()
-            val trendingSeries = trendingSeriesDeferred.await()
+            if (heroFeed.featuredItems.isNotEmpty()) {
+                publishedHero = heroFeed.featuredItems
+                publishPartial()
+            }
+            // The hero falls back to the popular feed, and every row's de-duplication depends on
+            // the final hero, so wait for it only in that case.
+            val popularEarly = if (heroFeed.featuredItems.isEmpty()) popularMoviesDeferred.await() else null
+            val hero = heroFeed.featuredItems.ifEmpty { popularEarly?.featuredItems.orEmpty() }
+            if (publishedHero != hero) {
+                publishedHero = hero
+                publishPartial()
+            }
+
             val (personalized, hasMorePersonalized) = personalizedDeferred.await()
+            val seen = currentSeenSet()
+            val shown = (hero.map { it.url } + personalized.map { it.url })
+                .map { it.canonicalUrl() }
+                .toMutableSet()
+
+            val slotSections = mutableListOf<Pair<HomeSlot, MoviesSection>>()
+            fun addSection(slot: HomeSlot, section: MoviesSection) {
+                slotSections += slot to section
+                published += section
+                publishPartial()
+            }
+            if (personalized.isNotEmpty()) {
+                addSection(
+                    HomeSlot.FOR_YOU,
+                    MoviesSection(
+                        title = R.string.home_for_you,
+                        movies = personalized.map(MoviesGridItem::Single),
+                        feed = TmdbFeed.PersonalizedForYou,
+                        page = 1,
+                        hasMore = hasMorePersonalized,
+                    ),
+                )
+            }
+
+            val trendingToday = trendingTodayDeferred.await()
+            fun PageResult.prepared() = copy(movies = movies.prepareRowItems(seen, shown, rng))
+            fun addRow(slot: HomeSlot, pageResult: PageResult) {
+                if (pageResult.movies.isEmpty()) return
+                addSection(
+                    slot,
+                    MoviesSection(
+                        title = slot.titleRes,
+                        movies = pageResult.movies.map(MoviesGridItem::Single),
+                        feed = pageResult.feed,
+                        page = pageResult.page,
+                        hasMore = pageResult.hasMore,
+                    ),
+                )
+            }
+            addRow(HomeSlot.TRENDING_TODAY, trendingToday.prepared())
+            val popularMovies = popularEarly ?: popularMoviesDeferred.await()
+            addRow(HomeSlot.RECOMMENDED, popularMovies.prepared())
+            val trendingSeries = trendingSeriesDeferred.await()
+            addRow(HomeSlot.TRENDING_SERIES, trendingSeries.prepared())
 
             val allFeeds = listOf(heroFeed, trendingToday, popularMovies, trendingSeries)
             if (allFeeds.all { it.movies.isEmpty() } && allFeeds.any { it.errorMessage != null }) {
                 val errorMsg = allFeeds.firstNotNullOfOrNull { it.errorMessage }
                 updateSharedState {
-                    it.copy(
-                        isLoading = false,
-                        errorMessage = errorMsg?.let(TextValue::DynamicString)
-                            ?: TextValue.StringResource(R.string.error_unknown),
-                    )
+                    if (it.isShowingStaleData) {
+                        // Keep the cached rows rather than replacing them with an error screen.
+                        it.copy(isLoading = false)
+                    } else {
+                        it.copy(
+                            featuredItems = emptyList(),
+                            moviesSections = emptyList(),
+                            isLoading = false,
+                            errorMessage = errorMsg?.let(TextValue::DynamicString)
+                                ?: TextValue.StringResource(R.string.error_unknown),
+                        )
+                    }
                 }
                 return@launchHandled
             }
 
-            val hero = heroFeed.featuredItems.ifEmpty { popularMovies.featuredItems }
-            val seen = currentSeenSet()
-            val shown = (hero.map { it.url } + personalized.map { it.url })
-                .map { it.canonicalUrl() }
-                .toMutableSet()
-            fun PageResult.prepared() = copy(movies = movies.prepareRowItems(seen, shown, rng))
-
-            val sections = buildList {
-                if (personalized.isNotEmpty()) {
-                    add(
-                        MoviesSection(
-                            title = R.string.home_for_you,
-                            movies = personalized.map(MoviesGridItem::Single),
-                            feed = TmdbFeed.PersonalizedForYou,
-                            page = 1,
-                            hasMore = hasMorePersonalized,
-                        ),
-                    )
-                }
-                listOf(
-                    R.string.home_trending_today to trendingToday.prepared(),
-                    R.string.home_recommended to popularMovies.prepared(),
-                    R.string.home_trending_series to trendingSeries.prepared(),
-                ).forEach { (titleRes, pageResult) ->
-                    if (pageResult.movies.isNotEmpty()) {
-                        add(
-                            MoviesSection(
-                                title = titleRes,
-                                movies = pageResult.movies.map(MoviesGridItem::Single),
-                                feed = pageResult.feed,
-                                page = pageResult.page,
-                                hasMore = pageResult.hasMore,
-                            ),
-                        )
-                    }
-                }
-            }
-
+            val sections = published.toList()
             updateSharedState {
                 it.copy(
                     featuredItems = hero,
                     moviesSections = sections,
                     isLoading = false,
+                    isShowingStaleData = false,
                 )
             }
-            sendEffect(HomeEffect.ScrollToTop)
+            if (!showingSnapshot) sendEffect(HomeEffect.ScrollToTop)
 
             infinite.start(
                 hero + personalized + sections.flatMap { section -> section.movies.map { it.movieItem } },
             )
             enrichHero(repository, hero)
+
+            snapshotStore.save(
+                language = language,
+                hero = hero,
+                sections = slotSections.map { (slot, section) -> section.toSnapshotSection(slot) },
+            )
         }
         currentLoadJob = thisJob
+    }
+
+    /** Publishes the persisted snapshot as stale content. Returns whether one was shown. */
+    private suspend fun showSnapshot(language: String): Boolean {
+        val snapshot = snapshotStore.load(language) ?: return false
+        val seen = currentSeenSet()
+        val sections = snapshot.sections
+            .sortedBy { it.slot.ordinal }
+            .map { it.copy(movies = it.movies.excludeSeen(seen)) }
+            .filter { it.movies.isNotEmpty() }
+            .map { it.toMoviesSection() }
+        if (snapshot.hero.isEmpty() && sections.isEmpty()) return false
+        updateSharedState {
+            it.copy(
+                featuredItems = snapshot.hero,
+                moviesSections = sections,
+                isLoading = false,
+                isShowingStaleData = true,
+            )
+        }
+        return true
     }
 
     private fun loadMoreForSection(sectionTitle: Int) {

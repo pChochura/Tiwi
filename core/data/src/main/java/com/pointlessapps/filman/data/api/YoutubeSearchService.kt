@@ -2,6 +2,7 @@ package com.pointlessapps.filman.data.api
 
 import android.util.Log
 import com.pointlessapps.filman.data.model.DetailedMedia
+import com.pointlessapps.filman.data.api.extractors.NewPipeInitializer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.ServiceList
@@ -112,6 +113,7 @@ class YoutubeSearchService {
 
     suspend fun searchFullMovie(detailedMedia: DetailedMedia): String? =
         withContext(Dispatchers.IO) {
+            NewPipeInitializer.await()
             val baseItem = detailedMedia.baseItem
             val titleEn = baseItem.titleEn?.trim()?.ifBlank { null }
             val titlePl = baseItem.titlePl.trim().ifBlank { null }
@@ -165,6 +167,7 @@ class YoutubeSearchService {
         year: Int?,
         language: String,
     ): String? = withContext(Dispatchers.IO) {
+        NewPipeInitializer.await()
         val queries = buildTrailerQueries(titleEn, titlePl, year, language)
         for (query in queries) {
             try {

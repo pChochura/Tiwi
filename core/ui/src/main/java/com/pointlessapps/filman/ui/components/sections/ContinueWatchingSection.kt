@@ -166,7 +166,7 @@ private fun ContinueWatchingSectionItem(
         onItemClicked = onItemClicked,
         onItemLongClicked = onItemLongClicked,
         modifier = modifier,
-        progress = item.progressPercentage,
+        progressProvider = { item.progressPercentage },
         badgeText = item.seasonEpisode,
         width = itemWidth,
     )

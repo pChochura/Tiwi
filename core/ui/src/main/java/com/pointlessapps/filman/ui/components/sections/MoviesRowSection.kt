@@ -112,7 +112,7 @@ private fun MoviesRowSectionContent(
                     val onLongClicked = remember(item) { { onItemLongClicked(item) } }
                     MoviesRowSectionItem(
                         item = item,
-                        progress = progressProvider()[item.url],
+                        progressProvider = remember(progressProvider, item.url) { { progressProvider()[item.url] } },
                         onItemClicked = onClicked,
                         onItemLongClicked = onLongClicked,
                         modifier =
@@ -149,7 +149,7 @@ private fun MoviesRowSectionContent(
 @Composable
 private fun MoviesRowSectionItem(
     item: MovieItem,
-    progress: Float?,
+    progressProvider: () -> Float?,
     onItemClicked: () -> Unit,
     onItemLongClicked: () -> Unit,
     modifier: Modifier = Modifier,
@@ -161,7 +161,7 @@ private fun MoviesRowSectionItem(
         onItemClicked = onItemClicked,
         onItemLongClicked = onItemLongClicked,
         modifier = modifier,
-        progress = progress,
+        progressProvider = progressProvider,
         width = itemWidth,
     )
 }

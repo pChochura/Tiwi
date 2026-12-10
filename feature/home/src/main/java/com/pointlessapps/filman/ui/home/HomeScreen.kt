@@ -15,17 +15,19 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
@@ -39,6 +41,7 @@ import com.pointlessapps.filman.ui.base.ContextMenuOption
 import com.pointlessapps.filman.ui.base.TiwiEvent
 import com.pointlessapps.filman.ui.components.CatalogSkeleton
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenu
+import com.pointlessapps.filman.ui.components.sections.MoviesSection
 import com.pointlessapps.filman.ui.components.sections.continueWatchingSection
 import com.pointlessapps.filman.ui.components.sections.errorSection
 import com.pointlessapps.filman.ui.components.sections.featuredSection
@@ -52,6 +55,7 @@ import com.pointlessapps.filman.ui.core.Event.ScrollToTopEvent
 import com.pointlessapps.filman.ui.core.FocusRestorationState
 import com.pointlessapps.filman.ui.core.LocalEventDispatcher
 import com.pointlessapps.filman.ui.core.LocalFocusRestorationState
+import com.pointlessapps.filman.ui.core.TextValue
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.CONTINUE_WATCHING
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.Companion.moviesRowPrefix
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.FEATURED
@@ -169,6 +173,11 @@ fun HomeScreen(
         }
     }
 
+    // Progress changes often; exposing it as a State keeps it out of HomeScreenContent's
+    // parameters so a progress tick does not recompose the whole grid.
+    val progressMapState = remember { derivedStateOf { state.shared.progressMap } }
+    val onEvent: (TiwiEvent) -> Unit = remember(viewModel) { viewModel::onEvent }
+
     Crossfade(
         targetState = state.isLoading,
     ) { isLoading ->
@@ -176,9 +185,20 @@ fun HomeScreen(
             CatalogSkeleton()
         } else {
             HomeScreenContent(
-                state = state,
+                errorMessage = state.errorMessage,
+                isShowingStaleData = state.isShowingStaleData,
+                featuredItems = state.featuredItems,
+                progressItems = state.progressItems,
+                newEpisodes = state.newEpisodes,
+                watchlist = state.watchlist,
+                jumpBackInItems = state.jumpBackInItems,
+                moviesSections = state.moviesSections,
+                generatedRows = state.generatedRows,
+                isGeneratingRow = state.isGeneratingRow,
+                generatorDone = state.generatorDone,
+                progressMapState = progressMapState,
                 listState = listState,
-                onEvent = viewModel::onEvent,
+                onEvent = onEvent,
                 contentFocusRequester = contentFocusRequester,
                 paddingValues = paddingValues,
                 onItemClicked = { sectionPrefix, url, autoplay, episodeUrl, request ->
@@ -221,7 +241,18 @@ fun HomeScreen(
 
 @Composable
 private fun HomeScreenContent(
-    state: HomeState,
+    errorMessage: TextValue?,
+    isShowingStaleData: Boolean,
+    featuredItems: List<MovieItem>,
+    progressItems: List<ProgressItem>,
+    newEpisodes: List<MovieItem>,
+    watchlist: List<MovieItem>,
+    jumpBackInItems: List<ProgressItem>,
+    moviesSections: List<MoviesSection>,
+    generatedRows: List<MoviesSection>,
+    isGeneratingRow: Boolean,
+    generatorDone: Boolean,
+    progressMapState: State<Map<String, Float>>,
     listState: LazyGridState,
     onEvent: (TiwiEvent) -> Unit,
     contentFocusRequester: FocusRequester,
@@ -236,11 +267,17 @@ private fun HomeScreenContent(
     watchlistFirstItemFocusRequester: FocusRequester,
 ) {
     val resources = LocalResources.current
-    val progressMapState = rememberUpdatedState(state.shared.progressMap)
+    val newEpisodesTitle = stringResource(R.string.common_new_episodes)
+    val watchlistTitle = stringResource(R.string.common_watchlist)
+    val jumpBackInTitle = stringResource(R.string.common_jump_back_in)
+    val newEpisodesPrefix = remember(newEpisodesTitle) { moviesRowPrefix(newEpisodesTitle) }
+    val watchlistPrefix = remember(watchlistTitle) { moviesRowPrefix(watchlistTitle) }
+    val sectionTitles =
+        remember(moviesSections, resources) { moviesSections.map { resources.getString(it.title) } }
 
     val leftItemFocusRequesters =
-        remember(state.moviesSections) {
-            state.moviesSections.associate { it.title to FocusRequester() }
+        remember(moviesSections) {
+            moviesSections.associate { it.title to FocusRequester() }
         }
     val generatedFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
 
@@ -258,15 +295,15 @@ private fun HomeScreenContent(
                     .focusRequester(contentFocusRequester),
         ) {
             errorSection(
-                errorMessage = state.errorMessage,
+                errorMessage = errorMessage,
                 paddingValues = paddingValues,
                 onRefresh = { onEvent(HomeEvent.LoadHomeData) },
             )
 
-            if (state.errorMessage != null) return@LazyVerticalGrid
+            if (errorMessage != null) return@LazyVerticalGrid
 
             featuredSection(
-                items = state.featuredItems,
+                items = featuredItems,
                 paddingValues = paddingValues,
                 onItemClicked = {
                     onItemClicked(
@@ -285,7 +322,7 @@ private fun HomeScreenContent(
                 progressProvider = { progressMapState.value },
             )
 
-            if (state.featuredItems.isEmpty()) {
+            if (featuredItems.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Spacer(
                         Modifier.padding(top = paddingValues.calculateTopPadding()),
@@ -293,10 +330,10 @@ private fun HomeScreenContent(
                 }
             }
 
-            staleBannerSection(isShowingStaleData = state.isShowingStaleData)
+            staleBannerSection(isShowingStaleData = isShowingStaleData)
 
             continueWatchingSection(
-                items = state.progressItems,
+                items = progressItems,
                 onItemClicked = { item ->
                     val parentUrl = item.parentUrl
                     if (parentUrl != null && parentUrl != item.url) {
@@ -345,12 +382,12 @@ private fun HomeScreenContent(
             )
 
             moviesRowSection(
-                title = resources.getString(R.string.common_new_episodes),
-                items = state.newEpisodes,
+                title = newEpisodesTitle,
+                items = newEpisodes,
                 onItemClicked = {
                     onEvent(HomeEvent.ClearNewEpisode(it.url))
                     onItemClicked(
-                        moviesRowPrefix(resources.getString(R.string.common_new_episodes)),
+                        newEpisodesPrefix,
                         it.url,
                         true,
                         it.url,
@@ -359,7 +396,7 @@ private fun HomeScreenContent(
                 },
                 onItemLongClicked = { item ->
                     onSetLastFocusedItemId(
-                        "${moviesRowPrefix(resources.getString(R.string.common_new_episodes))}${item.url}",
+                        "${newEpisodesPrefix}${item.url}",
                     )
                     onEvent(BaseEvent.OpenContextMenu(movie = item))
                 },
@@ -368,11 +405,11 @@ private fun HomeScreenContent(
             )
 
             moviesRowSection(
-                title = resources.getString(R.string.common_watchlist),
-                items = state.watchlist,
+                title = watchlistTitle,
+                items = watchlist,
                 onItemClicked = {
                     onItemClicked(
-                        moviesRowPrefix(resources.getString(R.string.common_watchlist)),
+                        watchlistPrefix,
                         it.url,
                         false,
                         null,
@@ -381,7 +418,7 @@ private fun HomeScreenContent(
                 },
                 onItemLongClicked = { item ->
                     onSetLastFocusedItemId(
-                        "${moviesRowPrefix(resources.getString(R.string.common_watchlist))}${item.url}",
+                        "${watchlistPrefix}${item.url}",
                     )
                     onEvent(BaseEvent.OpenContextMenu(movie = item))
                 },
@@ -390,8 +427,8 @@ private fun HomeScreenContent(
             )
 
             continueWatchingSection(
-                items = state.jumpBackInItems,
-                title = resources.getString(R.string.common_jump_back_in),
+                items = jumpBackInItems,
+                title = jumpBackInTitle,
                 sectionPrefix = JUMP_BACK_IN.prefix,
                 keyPrefix = "jump_back_in",
                 onItemClicked = { item ->
@@ -441,10 +478,10 @@ private fun HomeScreenContent(
                 firstItemFocusRequester = jumpBackInFirstItemFocusRequester,
             )
 
-            state.moviesSections.forEachIndexed { index, section ->
+            moviesSections.forEachIndexed { index, section ->
                 val leftItemFocusRequester = leftItemFocusRequesters[section.title]
                 moviesGridSection(
-                    title = resources.getString(section.title),
+                    title = sectionTitles[index],
                     items = section.movies,
                     isLoadingNextPage = false,
                     onItemClicked = { item ->
@@ -473,9 +510,9 @@ private fun HomeScreenContent(
             }
 
             generatedRowsSection(
-                rows = state.generatedRows,
-                isGenerating = state.isGeneratingRow,
-                isDone = state.generatorDone,
+                rows = generatedRows,
+                isGenerating = isGeneratingRow,
+                isDone = generatorDone,
                 resources = resources,
                 leftItemFocusRequesters = generatedFocusRequesters,
                 onItemClicked = { item ->

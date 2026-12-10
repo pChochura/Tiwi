@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { preloadPlayer } from '../lazyScreens.js';
 import { t } from '../i18n/index.js';
 import { getMediaDetails } from '../data/api/tmdbClient.js';
 import {
@@ -183,6 +184,11 @@ export default function MovieDetailsScreen({
       setIsLoading(false);
     }
   }, [request]);
+
+  // Warm the player chunk (incl. hls.js is fetched by the player itself)
+  useEffect(() => {
+    preloadPlayer();
+  }, []);
 
   useEffect(() => {
     loadDetails();

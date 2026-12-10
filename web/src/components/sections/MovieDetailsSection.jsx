@@ -29,6 +29,7 @@ function ActorRow({ title, actors, groupName, onActorClick }) {
                 alt={actor.name}
                 className="cast-card__avatar"
                 loading="lazy"
+                decoding="async"
               />
             ) : (
               <div className="cast-card__avatar cast-card__avatar--placeholder">

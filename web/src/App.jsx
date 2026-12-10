@@ -5,7 +5,7 @@ import {
   getTvSummaryForEpisodeCheck,
 } from './data/api/tmdbClient.js';
 import { isStreamApiConfigured, wakeUpStreamApi } from './data/api/streamApiClient.js';
-import { useSettings } from './data/local/settingsStore.js';
+import { useSetting, useSettings } from './data/local/settingsStore.js';
 import { useDisliked } from './data/local/dislikedStore.js';
 import { useSession } from './data/local/sessionStore.js';
 import { checkForNewEpisodes } from './data/local/newEpisodesStore.js';
@@ -118,6 +118,43 @@ function parseInitialStack() {
   return [{ name: 'home' }];
 }
 
+/**
+ * Owns the stores the settings menu depends on, so settings/session/sync/disliked changes
+ * rebuild only this menu instead of re-rendering the whole app.
+ */
+function AppSettingsOverlay({
+  buildMenu,
+  systemVoices,
+  onRefreshSystemVoices,
+  onNavigate,
+  onClose,
+  onToast,
+  onResetInactivity,
+}) {
+  const settings = useSettings();
+  // Rebuilds the open settings menu when titles are hidden or restored
+  const disliked = useDisliked();
+  const session = useSession();
+  const syncStatus = useSyncStatus();
+
+  const menuData = useMemo(
+    () =>
+      buildMenu({
+        settings,
+        session,
+        syncStatus,
+        systemVoices,
+        onRefreshSystemVoices,
+        onNavigate,
+        onClose,
+        onToast,
+      }),
+    [buildMenu, settings, disliked, session, syncStatus, systemVoices, onRefreshSystemVoices, onNavigate, onClose, onToast],
+  );
+
+  return <TiwiOverlayMenu menuData={menuData} onClose={onClose} onResetInactivity={onResetInactivity} />;
+}
+
 export default function App() {
   const [stack, setStack] = useState(parseInitialStack);
   const [overlayState, setOverlayState] = useState(null);
@@ -128,11 +165,11 @@ export default function App() {
   const [envBannerDismissed, setEnvBannerDismissed] = useState(false);
   const [buildAppSettingsMenu, setBuildAppSettingsMenu] = useState(null);
 
-  const settings = useSettings();
-  // Rebuilds the open settings menu when titles are hidden or restored
-  const disliked = useDisliked();
-  const session = useSession();
-  const syncStatus = useSyncStatus();
+  // Only the settings fields App itself needs; the full store is read by AppSettingsOverlay
+  const appLanguage = useSetting('appLanguage');
+  const screensaverEnabled = useSetting('screensaverEnabled');
+  const screensaverInactivityTime = useSetting('screensaverInactivityTime');
+  const screensaverSlideDuration = useSetting('screensaverSlideDuration');
 
   const overlayDismissRef = useRef(null);
   const inactivityTimerRef = useRef(null);
@@ -342,35 +379,9 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, [goBackInternal]);
 
-  const activeMenuData = useMemo(() => {
-    if (!overlayState) return null;
-    if (overlayState.kind === 'app_settings') {
-      if (!buildAppSettingsMenu) return null;
-      return buildAppSettingsMenu({
-        settings,
-        session,
-        syncStatus,
-        systemVoices,
-        onRefreshSystemVoices: refreshSystemVoices,
-        onNavigate: navigate,
-        onClose: closeOverlay,
-        onToast: showToast,
-      });
-    }
-    return overlayState.menuData;
-  }, [
-    overlayState,
-    buildAppSettingsMenu,
-    settings,
-    disliked,
-    session,
-    syncStatus,
-    systemVoices,
-    refreshSystemVoices,
-    navigate,
-    closeOverlay,
-    showToast,
-  ]);
+  const isAppSettingsOpen = overlayState?.kind === 'app_settings' && Boolean(buildAppSettingsMenu);
+  const customMenuData = overlayState?.kind === 'custom' ? overlayState.menuData : null;
+  const activeMenuData = isAppSettingsOpen || customMenuData;
 
   // Install D-pad spatial focus & startup background services
   useEffect(() => {
@@ -409,7 +420,7 @@ export default function App() {
 
   // Screensaver inactivity timer
   const screensaverSuppressed =
-    !settings.screensaverEnabled ||
+    !screensaverEnabled ||
     isVideoPlaying ||
     current.name === 'player' ||
     current.name === 'login' ||
@@ -418,11 +429,11 @@ export default function App() {
   const resetInactivity = useCallback(() => {
     clearTimeout(inactivityTimerRef.current);
     if (screensaverSuppressed || screensaverActive) return;
-    const delay = Math.max(30_000, settings.screensaverInactivityTime || 120_000);
+    const delay = Math.max(30_000, screensaverInactivityTime || 120_000);
     inactivityTimerRef.current = setTimeout(() => {
       setScreensaverActive(true);
     }, delay);
-  }, [screensaverSuppressed, screensaverActive, settings.screensaverInactivityTime]);
+  }, [screensaverSuppressed, screensaverActive, screensaverInactivityTime]);
 
   useEffect(() => {
     resetInactivity();
@@ -489,7 +500,7 @@ export default function App() {
       )}
 
       <main
-        key={settings.appLanguage || 'default'}
+        key={appLanguage || 'default'}
         inert={isOverlayOpen ? '' : undefined}
         aria-hidden={isOverlayOpen ? 'true' : undefined}
       >
@@ -658,16 +669,28 @@ export default function App() {
         </div>
       )}
 
-      <TiwiOverlayMenu
-        menuData={activeMenuData}
-        onClose={closeOverlay}
-        onResetInactivity={resetInactivity}
-      />
+      {isAppSettingsOpen ? (
+        <AppSettingsOverlay
+          buildMenu={buildAppSettingsMenu}
+          systemVoices={systemVoices}
+          onRefreshSystemVoices={refreshSystemVoices}
+          onNavigate={navigate}
+          onClose={closeOverlay}
+          onToast={showToast}
+          onResetInactivity={resetInactivity}
+        />
+      ) : (
+        <TiwiOverlayMenu
+          menuData={customMenuData}
+          onClose={closeOverlay}
+          onResetInactivity={resetInactivity}
+        />
+      )}
 
       {screensaverActive && (
         <Suspense fallback={null}>
         <ScreensaverOverlay
-          slideDurationMs={settings.screensaverSlideDuration}
+          slideDurationMs={screensaverSlideDuration}
           onDismiss={() => {
             setScreensaverActive(false);
             resetInactivity();

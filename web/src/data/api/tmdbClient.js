@@ -7,6 +7,7 @@ import {
 } from '../../i18n/locale.js';
 import { getSortOption, getDecadeOption } from '../models/filterState.js';
 import { formatDuration } from '../../i18n/index.js';
+import { createTtlCache } from './ttlCache.js';
 import { makeEpisodeKey, makeMovieKey, makeShowKey, parseMediaRef } from '../models/mediaRef.js';
 
 export let TMDB_API_KEY =
@@ -56,8 +57,16 @@ export const TmdbFeed = {
 };
 
 const sparseKidsCountries = new Set();
-let cachedMovieCategories = null;
-let cachedTvCategories = null;
+const categoriesCache = new Map();
+
+const feedPageCache = createTtlCache({ maxEntries: 100, ttlMs: 10 * 60 * 1000 });
+const searchCache = createTtlCache({ maxEntries: 50, ttlMs: 5 * 60 * 1000 });
+
+export function clearFeedCaches() {
+  feedPageCache.clear();
+  searchCache.clear();
+  categoriesCache.clear();
+}
 
 function todayIsoDate() {
   return new Date().toISOString().slice(0, 10);
@@ -344,7 +353,16 @@ async function fetchJson(url) {
   return res.json();
 }
 
-export async function fetchFeedPage(feedSpec, page = 1) {
+export function fetchFeedPage(feedSpec, page = 1) {
+  const key = JSON.stringify([feedSpec, page, languageTag(), countryCode()]);
+  return feedPageCache.getOrLoad(
+    key,
+    () => fetchFeedPageUncached(feedSpec, page),
+    (r) => !r.errorMessage && r.movies.length > 0,
+  );
+}
+
+async function fetchFeedPageUncached(feedSpec, page) {
   const feedType = typeof feedSpec === 'string' ? feedSpec : feedSpec.type;
   const lang = languageTag();
   const country = countryCode();
@@ -452,32 +470,36 @@ export async function loadFeedCatalog(specs) {
 }
 
 export async function getMovieCategories() {
-  if (cachedMovieCategories) return cachedMovieCategories;
   const lang = languageTag();
+  const cacheKey = 'movie:' + lang;
+  if (categoriesCache.has(cacheKey)) return categoriesCache.get(cacheKey);
   try {
     const data = await fetchJson(`${BASE_URL}/genre/movie/list?api_key=${TMDB_API_KEY}&language=${lang}`);
-    cachedMovieCategories = (data.genres || []).map((g) => ({
+    const cats = (data.genres || []).map((g) => ({
       id: g.id,
       name: g.name,
       url: String(g.id),
     }));
-    return cachedMovieCategories;
+    categoriesCache.set(cacheKey, cats);
+    return cats;
   } catch {
     return [];
   }
 }
 
 export async function getTvCategories() {
-  if (cachedTvCategories) return cachedTvCategories;
   const lang = languageTag();
+  const cacheKey = 'tv:' + lang;
+  if (categoriesCache.has(cacheKey)) return categoriesCache.get(cacheKey);
   try {
     const data = await fetchJson(`${BASE_URL}/genre/tv/list?api_key=${TMDB_API_KEY}&language=${lang}`);
-    cachedTvCategories = (data.genres || []).map((g) => ({
+    const cats = (data.genres || []).map((g) => ({
       id: g.id,
       name: g.name,
       url: String(g.id),
     }));
-    return cachedTvCategories;
+    categoriesCache.set(cacheKey, cats);
+    return cats;
   } catch {
     return [];
   }
@@ -496,9 +518,18 @@ export async function getMergedCategories() {
   return merged;
 }
 
-export async function searchMulti(query, page = 1) {
+export function searchMulti(query, page = 1) {
   const trimmed = String(query || '').trim();
-  if (!trimmed) return { movies: [], tvShows: [], errorMessage: null };
+  if (!trimmed) return Promise.resolve({ movies: [], tvShows: [], errorMessage: null });
+  const key = JSON.stringify([trimmed, page, languageTag()]);
+  return searchCache.getOrLoad(
+    key,
+    () => searchMultiUncached(trimmed, page),
+    (r) => !r.errorMessage && r.movies.length + r.tvShows.length > 0,
+  );
+}
+
+async function searchMultiUncached(trimmed, page) {
   const lang = languageTag();
   try {
     const data = await fetchJson(
@@ -619,6 +650,7 @@ export function getCachedMediaDetails(rawRequest) {
 }
 
 export function clearMediaDetailsCache() {
+  clearFeedCaches();
   mediaDetailsCache.clear();
   mediaDetailsInFlight.clear();
 }
@@ -937,6 +969,7 @@ function rememberLight(cache, key, value) {
 }
 
 export function clearLightDetailsCaches() {
+  clearFeedCaches();
   profileDetailsCache.clear();
   heroEnrichmentCache.clear();
 }

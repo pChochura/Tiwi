@@ -1,4 +1,4 @@
-import { createPersistedStore, useStore } from './createStore.js';
+import { createPersistedStore, useStore, useStoreSelector } from './createStore.js';
 import {
   DEFAULT_LEKTOR_VOICE_ID,
   LektorDucking,
@@ -74,6 +74,10 @@ export const settingsStore = createPersistedStore(
   sanitizeSettings,
   'filman_settings',
 );
+
+export function useSetting(key) {
+  return useStoreSelector(settingsStore, (s) => s[key]);
+}
 
 export function useSettings() {
   return useStore(settingsStore);

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { backdropImageProps } from '../../data/api/imageUrls.js';
 import { t } from '../../i18n/index.js';
 import { SectionFocusPrefix } from '../../focus/focusRestoration.js';
 import MediaCard from '../MediaCard.jsx';
@@ -91,6 +92,8 @@ export default function FeaturedSection({
         <img
           key={currentItem.url}
           src={currentItem.backgroundUrl}
+          {...backdropImageProps(currentItem.backgroundUrl)}
+          decoding="async"
           alt={currentItem.titlePl}
           className="hero-backdrop"
         />

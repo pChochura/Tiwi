@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { t } from '../../i18n/index.js';
 import {
   formatContinueWatchingTitle,
@@ -7,7 +7,27 @@ import {
 import SectionHeader from '../SectionHeader.jsx';
 import MediaCard from '../MediaCard.jsx';
 
-export default function ContinueWatchingSection({
+const ContinueCard = memo(function ContinueCard({ item, sectionPrefix, onItemClick, onItemLongClick }) {
+  const displayTitle = formatContinueWatchingTitle(item, (base) =>
+    t('common_next_episode_format', base),
+  );
+  return (
+    <MediaCard
+      rowVariant="landscape"
+      imageUrl={item.posterUrl}
+      title={displayTitle}
+      badgeText={formatSeasonEpisodeTag(item)}
+      progress={item.kind === 'NextEpisode' ? 0 : item.progressPercentage}
+      focusKey={`${sectionPrefix}${item.url}`}
+      focusGroup={`row_${sectionPrefix}`}
+      focusWrap={true}
+      onClick={() => onItemClick?.(item)}
+      onLongClick={() => onItemLongClick?.(item)}
+    />
+  );
+});
+
+function ContinueWatchingSection({
   title,
   items = [],
   sectionPrefix,
@@ -20,28 +40,18 @@ export default function ContinueWatchingSection({
     <section>
       <SectionHeader title={title} />
       <div className="cards-row horizontal-bleed">
-        {items.map((item) => {
-          const displayTitle = formatContinueWatchingTitle(item, (base) =>
-            t('common_next_episode_format', base),
-          );
-          const badgeText = formatSeasonEpisodeTag(item);
-          return (
-            <MediaCard
-              key={item.url}
-              rowVariant="landscape"
-              imageUrl={item.posterUrl}
-              title={displayTitle}
-              badgeText={badgeText}
-              progress={item.kind === 'NextEpisode' ? 0 : item.progressPercentage}
-              focusKey={`${sectionPrefix}${item.url}`}
-              focusGroup={`row_${sectionPrefix}`}
-              focusWrap={true}
-              onClick={() => onItemClick?.(item)}
-              onLongClick={() => onItemLongClick?.(item)}
-            />
-          );
-        })}
+        {items.map((item) => (
+          <ContinueCard
+            key={item.url}
+            item={item}
+            sectionPrefix={sectionPrefix}
+            onItemClick={onItemClick}
+            onItemLongClick={onItemLongClick}
+          />
+        ))}
       </div>
     </section>
   );
 }
+
+export default memo(ContinueWatchingSection);

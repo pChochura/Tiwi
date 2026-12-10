@@ -1,4 +1,5 @@
 import React from 'react';
+import { backdropImageProps } from '../../data/api/imageUrls.js';
 import { t, tp } from '../../i18n/index.js';
 import { SectionFocusPrefix } from '../../focus/focusRestoration.js';
 import CollapsibleDescription from '../CollapsibleDescription.jsx';
@@ -41,6 +42,8 @@ export default function PosterSection({
       {base.backgroundUrl ? (
         <img
           src={base.backgroundUrl}
+          {...backdropImageProps(base.backgroundUrl)}
+          decoding="async"
           alt={base.titlePl}
           className="hero-backdrop hero-backdrop--dim"
         />

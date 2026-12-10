@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
+import { useStableCallback } from '../../hooks/useStableCallback.js';
 import { t } from '../../i18n/index.js';
 import SectionHeader from '../SectionHeader.jsx';
 import MediaCard from '../MediaCard.jsx';
@@ -9,7 +10,38 @@ import { IconAdd } from '../Icons.jsx';
 
 export const GRID_HOVER_DELAY_MS = 380;
 
-export default function MoviesGridSection({
+const GridCard = memo(function GridCard({
+  item,
+  index,
+  progress,
+  focusKey,
+  itemRefs,
+  onCardClick,
+  onItemLongClick,
+  onCardEnter,
+  onCardLeave,
+}) {
+  return (
+    <MediaCard
+      cardRef={(node) => {
+        itemRefs.current[index] = node;
+      }}
+      aspect="portrait"
+      imageUrl={item.posterUrl}
+      title={item.titlePl}
+      badgeText={item.isTvShow ? t('common_tab_series') : null}
+      rating={item.tiwiRating ?? item.filmanRating}
+      progress={progress}
+      focusKey={focusKey}
+      onClick={() => onCardClick(item)}
+      onLongClick={() => onItemLongClick?.(item)}
+      onMouseEnter={(e) => onCardEnter(item, e.currentTarget)}
+      onMouseLeave={onCardLeave}
+    />
+  );
+});
+
+function MoviesGridSection({
   title = null,
   headerAction = null,
   items = [],
@@ -36,7 +68,7 @@ export default function MoviesGridSection({
     };
   }, []);
 
-  const handleMouseEnter = (item, node) => {
+  const handleMouseEnter = useStableCallback((item, node) => {
     if (isMobileDevice()) return;
     clearTimeout(leaveTimerRef.current);
     clearTimeout(hoverTimerRef.current);
@@ -49,14 +81,20 @@ export default function MoviesGridSection({
         });
       }
     }, delay);
-  };
+  });
 
-  const handleMouseLeave = () => {
+  const handleMouseLeave = useStableCallback(() => {
     clearTimeout(hoverTimerRef.current);
     leaveTimerRef.current = setTimeout(() => {
       setHoverPopupData(null);
     }, 200);
-  };
+  });
+
+  const handleCardClick = useStableCallback((item) => {
+    clearTimeout(hoverTimerRef.current);
+    setHoverPopupData(null);
+    onItemClick?.(item);
+  });
 
   const handlePopupMouseEnter = () => {
     clearTimeout(leaveTimerRef.current);
@@ -104,26 +142,17 @@ export default function MoviesGridSection({
       {(title || headerAction) && <SectionHeader title={title} action={headerAction} />}
       <div className="movies-grid">
         {displayedItems.map((item, idx) => (
-          <MediaCard
+          <GridCard
             key={item.url}
-            cardRef={(node) => {
-              itemRefs.current[idx] = node;
-            }}
-            aspect="portrait"
-            imageUrl={item.posterUrl}
-            title={item.titlePl}
-            badgeText={item.isTvShow ? t('common_tab_series') : null}
-            rating={item.tiwiRating ?? item.filmanRating}
+            item={item}
+            index={idx}
             progress={progressMap[item.url] ?? null}
             focusKey={`${focusPrefix}${item.url}`}
-            onClick={() => {
-              clearTimeout(hoverTimerRef.current);
-              setHoverPopupData(null);
-              onItemClick?.(item);
-            }}
-            onLongClick={() => onItemLongClick?.(item)}
-            onMouseEnter={(e) => handleMouseEnter(item, e.currentTarget)}
-            onMouseLeave={handleMouseLeave}
+            itemRefs={itemRefs}
+            onCardClick={handleCardClick}
+            onItemLongClick={onItemLongClick}
+            onCardEnter={handleMouseEnter}
+            onCardLeave={handleMouseLeave}
           />
         ))}
 
@@ -182,3 +211,5 @@ export default function MoviesGridSection({
     </section>
   );
 }
+
+export default memo(MoviesGridSection);

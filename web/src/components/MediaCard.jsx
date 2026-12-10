@@ -1,11 +1,12 @@
-import React, { useEffect, useRef } from 'react';
+import React, { memo, useEffect, useRef } from 'react';
+import { posterImageProps } from '../data/api/imageUrls.js';
 import { t } from '../i18n/index.js';
 import { MARK_AS_WATCHED_PROGRESS_THRESHOLD } from '../data/local/progressStore.js';
 import TiwiProgressBar from './TiwiProgressBar.jsx';
 import { IconStar } from './Icons.jsx';
 import { preloadDetails } from '../lazyScreens.js';
 
-export default function MediaCard({
+function MediaCard({
   imageUrl,
   title,
   badgeText = null,
@@ -110,7 +111,11 @@ export default function MediaCard({
     >
       <div className="media-card__poster-wrap gradient-foreground">
         {imageUrl ? (
-          <img src={imageUrl} alt={title || ''} className="media-card__img" loading="lazy" />
+          <img src={imageUrl} alt={title || ''} className="media-card__img"
+            {...posterImageProps(imageUrl)}
+            loading="lazy"
+            decoding="async"
+          />
         ) : (
           <div className="media-card__placeholder type-body-small">{title}</div>
         )}
@@ -148,3 +153,5 @@ export default function MediaCard({
     </button>
   );
 }
+
+export default memo(MediaCard);

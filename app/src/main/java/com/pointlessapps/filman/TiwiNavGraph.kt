@@ -30,6 +30,7 @@ import com.pointlessapps.filman.ui.player.PlayerScreen
 import com.pointlessapps.filman.ui.search.SearchScreen
 import com.pointlessapps.filman.ui.tvshows.TvShowsScreen
 import com.pointlessapps.filman.ui.watchhistory.WatchHistoryScreen
+import com.pointlessapps.filman.ui.xml.actor.XmlActorScreen
 import com.pointlessapps.filman.ui.xml.details.XmlMovieDetailsScreen
 import com.pointlessapps.filman.ui.xml.favorites.XmlFavoritesScreen
 import com.pointlessapps.filman.ui.xml.forkids.XmlForKidsScreen
@@ -250,12 +251,21 @@ internal fun AppContent(
                         }
                     }
                     entry<Route.Actor> { route ->
-                        ActorScreen(
-                            actorUrl = route.url,
-                            onNavigateTo = onNavigateTo,
-                            contentFocusRequester = contentFocusRequester,
-                            paddingValues = paddingValues,
-                        )
+                        if (UiVariant.useXml) {
+                            XmlActorScreen(
+                                actorUrl = route.url,
+                                onNavigateTo = onNavigateTo,
+                                contentFocusRequester = contentFocusRequester,
+                                paddingValues = paddingValues,
+                            )
+                        } else {
+                            ActorScreen(
+                                actorUrl = route.url,
+                                onNavigateTo = onNavigateTo,
+                                contentFocusRequester = contentFocusRequester,
+                                paddingValues = paddingValues,
+                            )
+                        }
                     }
                     entry<Route.Player> { route ->
                         PlayerScreen(

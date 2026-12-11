@@ -122,7 +122,10 @@ internal fun XmlScreenContent(
     contentFocusRequester: FocusRequester,
     scrollMemory: Bundle,
     @LayoutRes loadingLayout: Int = R.layout.item_skeleton,
+    /** Called when the list reaches or leaves its top (Compose screens use it for Back handling). */
+    onAtTopChanged: ((Boolean) -> Unit)? = null,
 ) {
+    val currentOnAtTopChanged by rememberUpdatedState(onAtTopChanged)
     Crossfade(targetState = isLoading) { loading ->
         if (loading) {
             AndroidView(
@@ -138,6 +141,19 @@ internal fun XmlScreenContent(
                     ScreenRecyclerView(it, callbacks, config).also { view ->
                         view.restoreState(scrollMemory)
                         handle.view = view
+                        view.addOnScrollListener(
+                            object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+                                private var atTop: Boolean? = null
+
+                                override fun onScrolled(recyclerView: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) {
+                                    val now = view.isAtTop()
+                                    if (now != atTop) {
+                                        atTop = now
+                                        currentOnAtTopChanged?.invoke(now)
+                                    }
+                                }
+                            },
+                        )
                     }
                 },
                 update = { it.submit(items) },

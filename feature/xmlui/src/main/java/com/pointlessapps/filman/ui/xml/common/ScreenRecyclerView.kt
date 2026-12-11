@@ -90,6 +90,12 @@ internal class ScreenRecyclerView(
     /** Moves focus into the content; the equivalent of `contentFocusRequester.requestFocus()`. */
     fun focusFirst(): Boolean = requestFocus()
 
+    /** Focuses the first item of the first focusable section, even when focus is already inside. */
+    fun focusFirstItem(): Boolean {
+        val first = screenAdapter.currentList.indices.firstOrNull { isFocusableItem(it) } ?: return false
+        return enterSection(first)
+    }
+
     fun focusHero(): Boolean {
         val holder = findViewHolderForAdapterPosition(0) as? HeroHolder ?: return false
         return holder.focusWatchButton()

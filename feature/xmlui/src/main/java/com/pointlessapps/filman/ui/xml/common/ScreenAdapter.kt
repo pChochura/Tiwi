@@ -20,6 +20,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.pointlessapps.filman.core.ui.R as UiR
 import com.pointlessapps.filman.ui.xml.R
+import com.pointlessapps.filman.ui.xml.databinding.ItemActorInfoBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemActorsRowBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemCardBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemEmptyBinding
@@ -63,6 +64,7 @@ internal class ScreenAdapter(
         is ScreenItem.LoadingFooter -> TYPE_LOADING_FOOTER
         is ScreenItem.Empty -> TYPE_EMPTY
         is ScreenItem.WatchSummary -> TYPE_WATCH_SUMMARY
+        is ScreenItem.ActorInfo -> TYPE_ACTOR_INFO
         is ScreenItem.Row -> TYPE_ROW
         is ScreenItem.GridCard -> TYPE_GRID_CARD
         is ScreenItem.ThemeCard -> TYPE_THEME_CARD
@@ -85,6 +87,7 @@ internal class ScreenAdapter(
                 TYPE_LOADING_FOOTER -> SimpleHolder(ItemLoadingFooterBinding.inflate(inflater, parent, false).root)
                 TYPE_EMPTY -> EmptyHolder(ItemEmptyBinding.inflate(inflater, parent, false), callbacks)
                 TYPE_WATCH_SUMMARY -> WatchSummaryHolder(ItemWatchSummaryBinding.inflate(inflater, parent, false), callbacks)
+                TYPE_ACTOR_INFO -> ActorInfoHolder(ItemActorInfoBinding.inflate(inflater, parent, false), callbacks)
                 TYPE_ROW -> RowHolder(
                     inflater.inflate(R.layout.item_row, parent, false) as RecyclerView,
                     callbacks,
@@ -120,6 +123,7 @@ internal class ScreenAdapter(
             is ScreenItem.LoadingFooter -> Unit
             is ScreenItem.Empty -> (holder as EmptyHolder).bind(item)
             is ScreenItem.WatchSummary -> (holder as WatchSummaryHolder).bind(item)
+            is ScreenItem.ActorInfo -> (holder as ActorInfoHolder).bind(item)
             is ScreenItem.Row -> (holder as RowHolder).bind(item)
             is ScreenItem.GridCard -> {
                 (holder as GridCardHolder).bind(item.card, callbacks)
@@ -190,6 +194,7 @@ internal class ScreenAdapter(
         private const val TYPE_LOADING_FOOTER = 14
         private const val TYPE_EMPTY = 15
         private const val TYPE_WATCH_SUMMARY = 16
+        private const val TYPE_ACTOR_INFO = 17
     }
 }
 
@@ -496,6 +501,88 @@ private class WatchSummaryHolder(
     override fun itemCount(line: Int) = 1
     override fun locate(focused: View) = if (focused === b.clearButton) 0 to 0 else null
     override fun focus(line: Int, index: Int) = b.clearButton.requestFocus()
+}
+
+/** Actor header; the expandable description is its only focusable view. */
+private class ActorInfoHolder(
+    private val b: ItemActorInfoBinding,
+    private val callbacks: ScreenCallbacks,
+) : RecyclerView.ViewHolder(b.root), FocusSection {
+    private val context = b.root.context
+    private var hasDescription = false
+    private var avatarUrl: String? = null
+
+    init {
+        b.avatar.aspectRatio = 0.75f
+        b.avatar.clipToRoundRect(b.root.dp(12).toFloat())
+        b.ratingStar.setImageResource(UiR.drawable.ic_star)
+    }
+
+    fun bind(item: ScreenItem.ActorInfo) {
+        if (avatarUrl != item.avatarUrl || b.avatar.drawable == null) {
+            avatarUrl = item.avatarUrl
+            if (item.avatarUrl.isNullOrEmpty()) b.avatar.setImageResource(UiR.drawable.ic_person) else b.avatar.loadImage(item.avatarUrl, size = 200)
+        }
+        b.ratingBox.visibility = if (item.rating == null) View.GONE else View.VISIBLE
+        item.rating?.let { b.ratingValue.text = "%.1f".format(it) }
+        b.name.text = item.name
+        bindFacts(item.facts)
+
+        val description = item.description?.takeIf { it.isNotEmpty() }
+        hasDescription = description != null
+        b.descriptionBox.visibility = if (hasDescription) View.VISIBLE else View.GONE
+        b.description.text = description
+        b.description.maxLines = if (item.descriptionExpanded) Int.MAX_VALUE else 3
+        b.descriptionToggle.text = context.getString(
+            if (item.descriptionExpanded) UiR.string.common_show_less else UiR.string.common_read_more,
+        )
+        b.descriptionBox.setOnClickListener { callbacks.onDescriptionToggle(!item.descriptionExpanded) }
+    }
+
+    private fun bindFacts(facts: List<ActorFact>) {
+        val row = b.facts
+        row.removeAllViews()
+        row.visibility = if (facts.isEmpty()) View.GONE else View.VISIBLE
+        val variant = ContextCompat.getColor(context, R.color.tiwi_on_surface_variant)
+        facts.forEachIndexed { index, fact ->
+            if (index > 0) {
+                row.addView(
+                    TextView(context).apply {
+                        TextViewCompat.setTextAppearance(this, R.style.TiwiText_BodySmall)
+                        setTextColor(ContextCompat.getColor(context, R.color.tiwi_on_background))
+                        text = "•"
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        ).apply { marginEnd = b.root.dp(8) }
+                    },
+                )
+            }
+            row.addView(
+                ImageView(context).apply {
+                    setImageResource(fact.iconRes)
+                    setColorFilter(variant)
+                    layoutParams = LinearLayout.LayoutParams(b.root.dp(16), b.root.dp(16)).apply { marginEnd = b.root.dp(4) }
+                },
+            )
+            row.addView(
+                TextView(context).apply {
+                    TextViewCompat.setTextAppearance(this, R.style.TiwiText_BodySmall)
+                    setTextColor(variant)
+                    text = fact.label
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ).apply { marginEnd = b.root.dp(8) }
+                },
+            )
+        }
+    }
+
+    override val lineCount get() = if (hasDescription) 1 else 0
+    override fun itemCount(line: Int) = 1
+    override fun locate(focused: View) = if (focused === b.descriptionBox) 0 to 0 else null
+    override fun focus(line: Int, index: Int) = hasDescription && b.descriptionBox.requestFocus()
 }
 
 private class LoaderHolder(private val b: ItemLoaderBinding) : RecyclerView.ViewHolder(b.root) {

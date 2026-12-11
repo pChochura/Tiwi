@@ -79,6 +79,9 @@ data class HeaderAction(
     val highlighted: Boolean = false,
 )
 
+/** A line of the actor facts row: birth date, birth place or height, with its icon. */
+data class ActorFact(@DrawableRes val iconRes: Int, val label: String)
+
 sealed interface ScreenItem {
     val key: String
 
@@ -132,6 +135,18 @@ sealed interface ScreenItem {
 
     data class Loader(val isGenerating: Boolean, val rowCount: Int) : ScreenItem {
         override val key: String get() = "loader"
+    }
+
+    /** Actor header (Compose `actorInfoSection`); its description expands like the Compose one. */
+    data class ActorInfo(
+        val name: String,
+        val avatarUrl: String?,
+        val rating: Float?,
+        val facts: List<ActorFact>,
+        val description: String?,
+        val descriptionExpanded: Boolean,
+    ) : ScreenItem {
+        override val key: String get() = "actor_info_section"
     }
 
     /** Watch history totals with the clear-history button (Compose `summarySection`). */

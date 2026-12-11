@@ -42,6 +42,7 @@ dependencies {
     api(project(":feature:details"))
     api(project(":feature:movies"))
     api(project(":feature:tvshows"))
+    api(project(":feature:forkids"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.core.ktx)

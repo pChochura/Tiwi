@@ -31,6 +31,7 @@ import com.pointlessapps.filman.ui.search.SearchScreen
 import com.pointlessapps.filman.ui.tvshows.TvShowsScreen
 import com.pointlessapps.filman.ui.watchhistory.WatchHistoryScreen
 import com.pointlessapps.filman.ui.xml.details.XmlMovieDetailsScreen
+import com.pointlessapps.filman.ui.xml.forkids.XmlForKidsScreen
 import com.pointlessapps.filman.ui.xml.home.XmlHomeScreen
 import com.pointlessapps.filman.ui.xml.movies.XmlMoviesScreen
 import com.pointlessapps.filman.ui.xml.tvshows.XmlTvShowsScreen
@@ -181,11 +182,19 @@ internal fun AppContent(
                         }
                     }
                     entry<Route.ForKids> {
-                        ForKidsScreen(
-                            onNavigateTo = onNavigateTo,
-                            contentFocusRequester = contentFocusRequester,
-                            paddingValues = paddingValues,
-                        )
+                        if (UiVariant.useXml) {
+                            XmlForKidsScreen(
+                                onNavigateTo = onNavigateTo,
+                                contentFocusRequester = contentFocusRequester,
+                                paddingValues = paddingValues,
+                            )
+                        } else {
+                            ForKidsScreen(
+                                onNavigateTo = onNavigateTo,
+                                contentFocusRequester = contentFocusRequester,
+                                paddingValues = paddingValues,
+                            )
+                        }
                     }
                     entry<Route.WatchHistory> {
                         WatchHistoryScreen(

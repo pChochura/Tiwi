@@ -56,7 +56,7 @@ import com.pointlessapps.filman.ui.xml.common.CardUi
 import com.pointlessapps.filman.ui.xml.common.ScreenCallbacks
 import com.pointlessapps.filman.ui.xml.common.ScreenConfig
 import com.pointlessapps.filman.ui.xml.common.ScreenRecyclerView
-import com.pointlessapps.filman.ui.xml.home.ScreenHandle
+import com.pointlessapps.filman.ui.xml.common.ScreenHandle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel

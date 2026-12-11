@@ -133,6 +133,14 @@ class TiwiButtonView @JvmOverloads constructor(
             focusedContent = ContextCompat.getColor(context, R.color.tiwi_surface),
         )
 
+        /** `TiwiButton` with surfaceVariant / onSurface, focused primary / onPrimary. */
+        fun surfaceVariantColors(context: Context) = Colors(
+            container = ContextCompat.getColor(context, R.color.tiwi_surface_variant),
+            focusedContainer = ContextCompat.getColor(context, R.color.tiwi_primary),
+            content = ContextCompat.getColor(context, R.color.tiwi_on_surface),
+            focusedContent = ContextCompat.getColor(context, R.color.tiwi_on_primary),
+        )
+
         fun surfaceColors(context: Context) = Colors(
             container = ContextCompat.getColor(context, R.color.tiwi_surface),
             focusedContainer = ContextCompat.getColor(context, R.color.tiwi_primary),

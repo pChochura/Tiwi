@@ -7,18 +7,18 @@ import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.CONTINUE_WATCH
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.Companion.moviesRowPrefix
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.FEATURED
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.JUMP_BACK_IN
-import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.RECOMMENDED
 import com.pointlessapps.filman.ui.xml.common.CardSource
 import com.pointlessapps.filman.ui.xml.common.CardUi
 import com.pointlessapps.filman.ui.xml.common.FeaturedPoster
+import com.pointlessapps.filman.ui.xml.common.GridSectionSpec
+import com.pointlessapps.filman.ui.xml.common.addGeneratedRows
+import com.pointlessapps.filman.ui.xml.common.addGridSection
 import com.pointlessapps.filman.ui.xml.common.Overlay
 import com.pointlessapps.filman.ui.xml.common.RowKind
 import com.pointlessapps.filman.ui.xml.common.ScreenItem
-import com.pointlessapps.filman.ui.xml.common.gridCard
 import com.pointlessapps.filman.ui.xml.common.movieCard
 import com.pointlessapps.filman.ui.xml.common.overlayFor
 import com.pointlessapps.filman.ui.xml.common.progressCard
-import com.pointlessapps.filman.ui.xml.common.uniqueKeys
 
 internal data class HomeInput(
     val hasError: Boolean,
@@ -47,8 +47,6 @@ internal data class HomeTexts(
     val sectionTitles: List<String>,
     val generatedTitles: List<String>,
 )
-
-private const val ITEM_COUNT_PER_ROW = 5
 
 /** Same section order and rules as `HomeScreenContent`'s `LazyVerticalGrid` body. */
 internal fun buildHomeItems(input: HomeInput, texts: HomeTexts): List<ScreenItem> {
@@ -91,30 +89,27 @@ internal fun buildHomeItems(input: HomeInput, texts: HomeTexts): List<ScreenItem
     )
 
     input.moviesSections.forEachIndexed { index, section ->
-        gridSection(
-            items = items,
-            title = texts.sectionTitles[index],
-            section = section,
-            showMoreByTitleRes = true,
-            progressMap = input.progressMap,
-            tvShowBadge = texts.tvShowsBadge,
+        items.addGridSection(
+            GridSectionSpec(
+                title = texts.sectionTitles[index],
+                movies = section.movies,
+                keyId = section.rowId,
+                showLoadMore = section.hasMore,
+                showMoreTitleRes = section.title,
+            ),
+            input.progressMap,
+            texts.tvShowsBadge,
         )
     }
 
-    input.generatedRows.forEachIndexed { index, section ->
-        gridSection(
-            items = items,
-            title = texts.generatedTitles[index],
-            section = section,
-            showMoreByTitleRes = false,
-            progressMap = input.progressMap,
-            tvShowBadge = texts.tvShowsBadge,
-        )
-    }
-
-    if (input.generatedRows.isNotEmpty() && !input.generatorDone) {
-        items += ScreenItem.Loader(input.isGeneratingRow, input.generatedRows.size)
-    }
+    items.addGeneratedRows(
+        rows = input.generatedRows,
+        titles = texts.generatedTitles,
+        isGenerating = input.isGeneratingRow,
+        isDone = input.generatorDone,
+        progressMap = input.progressMap,
+        tvShowBadge = texts.tvShowsBadge,
+    )
 
     return items
 }
@@ -183,40 +178,4 @@ private fun moviesRow(
             movieCard(item, index, source, prefix, progressMap[item.url])
         },
     )
-}
-
-private fun gridSection(
-    items: MutableList<ScreenItem>,
-    title: String,
-    section: MoviesSection,
-    showMoreByTitleRes: Boolean,
-    progressMap: Map<String, Float>,
-    tvShowBadge: String,
-) {
-    val showLoadMore = section.hasMore
-    if (section.movies.isEmpty() && !showLoadMore) return
-
-    items += ScreenItem.Header("movies_grid_section_header_${title}_${section.rowId}", title)
-
-    // A full last row is dropped so the "show more" tile completes it instead of starting a new row.
-    val displayed = if (showLoadMore && section.movies.size % ITEM_COUNT_PER_ROW == 0 && section.movies.isNotEmpty()) {
-        section.movies.dropLast(1)
-    } else {
-        section.movies
-    }
-    val keys = displayed.uniqueKeys(title)
-    displayed.forEachIndexed { index, item ->
-        items += ScreenItem.GridCard(
-            gridCard(item, keys[index], RECOMMENDED.prefix, progressMap[item.movieItem.url], tvShowBadge),
-        )
-    }
-
-    if (showLoadMore) {
-        items += ScreenItem.ShowMore(
-            key = "movies_grid_section_show_more_${title}_${section.rowId}",
-            sectionTitleRes = if (showMoreByTitleRes) section.title else null,
-            rowId = if (showMoreByTitleRes) null else section.rowId,
-            lastCardFocusKey = displayed.lastOrNull()?.let { "${RECOMMENDED.prefix}${it.movieItem.url}" },
-        )
-    }
 }

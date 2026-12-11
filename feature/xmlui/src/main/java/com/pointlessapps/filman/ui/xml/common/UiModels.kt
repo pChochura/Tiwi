@@ -1,5 +1,6 @@
 package com.pointlessapps.filman.ui.xml.common
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 
 /** Where a card came from; the host screens map it to the same actions the Compose rows trigger. */
@@ -68,14 +69,35 @@ data class HeroUi(
     val watchEnabled: Boolean,
 )
 
+/** An icon button at the end of a section header (the catalog filter / reset buttons). */
+data class HeaderAction(
+    /** Also the focus restoration key (Compose `withFocusRestoration` id). */
+    val id: String,
+    @DrawableRes val iconRes: Int,
+    val contentDescription: String,
+    /** Tinted with the primary color, like the filter button while filters are active. */
+    val highlighted: Boolean = false,
+)
+
 sealed interface ScreenItem {
     val key: String
 
-    data class Header(override val key: String, val title: String) : ScreenItem
+    data class Header(
+        override val key: String,
+        val title: String,
+        val actions: List<HeaderAction> = emptyList(),
+    ) : ScreenItem
 
     data class Row(override val key: String, val kind: RowKind, val cards: List<CardUi>) : ScreenItem
 
-    data class GridCard(val card: CardUi) : ScreenItem {
+    data class GridCard(
+        val card: CardUi,
+        /**
+         * Set on the last card of a section that pages automatically (no "show more" tile): binding
+         * it asks for the next page of that section, like the Compose `onLoadNextPageRequest`.
+         */
+        @StringRes val loadsNextPageOf: Int? = null,
+    ) : ScreenItem {
         override val key: String get() = "grid_${card.key}"
     }
 
@@ -112,6 +134,17 @@ sealed interface ScreenItem {
         override val key: String get() = "loader"
     }
 
+    /** "Loading more…" with a spinner (Compose `LoadingMoreFooter`). */
+    data class LoadingFooter(override val key: String) : ScreenItem
+
+    /** Centered message with an optional button (Compose `emptySection` / `emptyFilterResultsSection`). */
+    data class Empty(
+        override val key: String,
+        val message: String,
+        val actionText: String? = null,
+        @DrawableRes val actionIconRes: Int? = null,
+    ) : ScreenItem
+
     /** Pushes content below the navigation bar when the screen has no featured section. */
     data class TopSpacer(val heightPx: Int) : ScreenItem {
         override val key: String get() = "top_spacer"
@@ -129,6 +162,9 @@ class ScreenCallbacks(
     val onTrailerClick: () -> Unit = {},
     val onMoreOptionsClick: () -> Unit = {},
     val onDescriptionToggle: (expanded: Boolean) -> Unit = {},
+    val onHeaderAction: (HeaderAction) -> Unit = {},
+    val onEmptyAction: (ScreenItem.Empty) -> Unit = {},
+    val onLoadNextPage: (sectionTitleRes: Int) -> Unit = {},
 )
 
 /** Window insets the Compose version receives as `paddingValues`, in pixels. */

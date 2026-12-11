@@ -1,27 +1,18 @@
 package com.pointlessapps.filman.ui.xml.home
 
 import android.os.Bundle
-import android.view.LayoutInflater
 import androidx.activity.compose.ReportDrawnWhen
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pointlessapps.filman.Route
 import com.pointlessapps.filman.core.ui.R as UiR
@@ -39,15 +30,16 @@ import com.pointlessapps.filman.ui.core.LocalEventDispatcher
 import com.pointlessapps.filman.ui.home.HomeEffect
 import com.pointlessapps.filman.ui.home.HomeEvent
 import com.pointlessapps.filman.ui.home.HomeViewModel
-import com.pointlessapps.filman.ui.xml.R
 import com.pointlessapps.filman.ui.xml.common.CardSource
 import com.pointlessapps.filman.ui.xml.common.CardUi
+import com.pointlessapps.filman.ui.xml.common.FocusReturnEffects
 import com.pointlessapps.filman.ui.xml.common.ScreenCallbacks
-import com.pointlessapps.filman.ui.xml.common.ScreenConfig
+import com.pointlessapps.filman.ui.xml.common.ScreenHandle
+import com.pointlessapps.filman.ui.xml.common.XmlScreenContent
+import com.pointlessapps.filman.ui.xml.common.rememberFocusStack
+import com.pointlessapps.filman.ui.xml.common.rememberScreenConfig
 import com.pointlessapps.filman.ui.xml.common.ScreenItem
-import com.pointlessapps.filman.ui.xml.common.ScreenRecyclerView
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -67,9 +59,9 @@ fun XmlHomeScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Marks the app as fully drawn once real content replaces the skeleton (TTFD in startup metrics).
     ReportDrawnWhen { !state.isLoading }
-    var lastFocusedItemIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val focusStack = rememberFocusStack()
+    var lastFocusedItemIds by focusStack
     var focusOnContentWhenLoaded by rememberSaveable { mutableStateOf(false) }
-    val coroutineScope = rememberCoroutineScope()
     val handle = remember { ScreenHandle() }
     // Vertical and row scroll positions, kept while the screen is in the back stack so returning
     // to it opens at the same place instead of loading at the top and jumping to the focused item.
@@ -93,36 +85,18 @@ fun XmlHomeScreen(
         }
     }
 
-    LifecycleResumeEffect(state.isLoading) {
-        if (!state.isLoading) {
-            coroutineScope.launch {
+    FocusReturnEffects(
+        isLoading = state.isLoading,
+        isMenuOpen = state.overlayMenuData != null,
+        focusStack = focusStack,
+        handle = handle,
+        onNothingToRestore = {
+            if (focusOnContentWhenLoaded) {
                 delay(100.milliseconds)
-                if (lastFocusedItemIds.isNotEmpty()) {
-                    val restored = handle.view?.restoreFocus(lastFocusedItemIds.last()) == true
-                    if (!restored) handle.view?.focusFirst()
-                    lastFocusedItemIds = lastFocusedItemIds.dropLast(1)
-                } else if (focusOnContentWhenLoaded) {
-                    delay(100.milliseconds)
-                    handle.view?.focusFirst()
-                }
+                handle.view?.focusFirst()
             }
-        }
-        onPauseOrDispose { }
-    }
-
-    var wasMenuOpen by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(state.overlayMenuData) {
-        if (state.overlayMenuData != null) {
-            wasMenuOpen = true
-        } else if (wasMenuOpen) {
-            wasMenuOpen = false
-            delay(100.milliseconds)
-            if (lastFocusedItemIds.isNotEmpty()) {
-                handle.view?.restoreFocus(lastFocusedItemIds.last())
-                lastFocusedItemIds = lastFocusedItemIds.dropLast(1)
-            }
-        }
-    }
+        },
+    )
 
     CollectEffect(viewModel.effect) { effect ->
         when (effect) {
@@ -147,17 +121,8 @@ fun XmlHomeScreen(
         }
     }
 
+    val config = rememberScreenConfig(paddingValues)
     val context = LocalContext.current
-    val density = LocalDensity.current
-    val config = remember(paddingValues, density) {
-        with(density) {
-            ScreenConfig(
-                topPaddingPx = paddingValues.calculateTopPadding().roundToPx(),
-                bottomPaddingPx = paddingValues.calculateBottomPadding().roundToPx(),
-                screenHeightPx = context.resources.displayMetrics.heightPixels,
-            )
-        }
-    }
 
     val resources = context.resources
     val texts = remember(state.moviesSections, state.generatedRows, resources) {
@@ -221,31 +186,15 @@ fun XmlHomeScreen(
         )
     }
 
-    Crossfade(targetState = state.isLoading) { isLoading ->
-        if (isLoading) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { LayoutInflater.from(it).inflate(R.layout.item_skeleton, null) },
-            )
-        } else {
-            AndroidView(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .focusRequester(contentFocusRequester),
-                factory = {
-                    ScreenRecyclerView(it, callbacks, config).also { view ->
-                        view.restoreState(scrollMemory)
-                        handle.view = view
-                    }
-                },
-                update = { it.submit(items) },
-                onRelease = {
-                    it.saveState(scrollMemory)
-                    if (handle.view === it) handle.view = null
-                },
-            )
-        }
-    }
+    XmlScreenContent(
+        isLoading = state.isLoading,
+        items = items,
+        callbacks = callbacks,
+        config = config,
+        handle = handle,
+        contentFocusRequester = contentFocusRequester,
+        scrollMemory = scrollMemory,
+    )
 
     state.overlayMenuData?.let { data ->
         TiwiOverlayMenu(
@@ -255,10 +204,6 @@ fun XmlHomeScreen(
             onDismissRequest = { viewModel.onEvent(BaseEvent.CloseContextMenu) },
         )
     }
-}
-
-internal class ScreenHandle {
-    var view: ScreenRecyclerView? = null
 }
 
 private fun handleCardClick(card: CardUi, onEvent: (com.pointlessapps.filman.ui.base.TiwiEvent) -> Unit) {

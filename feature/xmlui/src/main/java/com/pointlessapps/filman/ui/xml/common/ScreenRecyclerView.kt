@@ -124,6 +124,7 @@ internal class ScreenRecyclerView(
         is RowHolder -> holder.focusCard(focusKey)
         is ActorsHolder -> holder.focusCard(focusKey)
         is FeaturedHolder -> holder.focusCard(focusKey)
+        is HeaderActionsHolder -> holder.focusAction(focusKey)
         else -> holder.itemView.requestFocus()
     }
 
@@ -276,10 +277,7 @@ internal class ScreenRecyclerView(
         else -> false
     }
 
-    private fun isFocusableItem(position: Int): Boolean = when (screenAdapter.currentList.getOrNull(position)) {
-        is ScreenItem.Header, is ScreenItem.Loader, is ScreenItem.TopSpacer, null -> false
-        else -> true
-    }
+    private fun isFocusableItem(position: Int): Boolean = screenAdapter.currentList.getOrNull(position).isFocusable()
 
     /** First and last position of the run of grid cells that contains [position]. */
     private fun gridRun(position: Int): Pair<Int, Int> {

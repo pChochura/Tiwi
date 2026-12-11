@@ -22,6 +22,9 @@ import com.pointlessapps.filman.core.ui.R as UiR
 import com.pointlessapps.filman.ui.xml.R
 import com.pointlessapps.filman.ui.xml.databinding.ItemActorsRowBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemCardBinding
+import com.pointlessapps.filman.ui.xml.databinding.ItemEmptyBinding
+import com.pointlessapps.filman.ui.xml.databinding.ItemHeaderActionsBinding
+import com.pointlessapps.filman.ui.xml.databinding.ItemLoadingFooterBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemErrorBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemFeaturedBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemHeaderBinding
@@ -54,8 +57,10 @@ internal class ScreenAdapter(
         setHasStableIds(false)
     }
 
-    override fun getItemViewType(position: Int): Int = when (getItem(position)) {
-        is ScreenItem.Header -> TYPE_HEADER
+    override fun getItemViewType(position: Int): Int = when (val item = getItem(position)) {
+        is ScreenItem.Header -> if (item.actions.isEmpty()) TYPE_HEADER else TYPE_HEADER_ACTIONS
+        is ScreenItem.LoadingFooter -> TYPE_LOADING_FOOTER
+        is ScreenItem.Empty -> TYPE_EMPTY
         is ScreenItem.Row -> TYPE_ROW
         is ScreenItem.GridCard -> TYPE_GRID_CARD
         is ScreenItem.ThemeCard -> TYPE_THEME_CARD
@@ -74,6 +79,9 @@ internal class ScreenAdapter(
             val inflater = LayoutInflater.from(parent.context)
             when (viewType) {
                 TYPE_HEADER -> SimpleHolder(ItemHeaderBinding.inflate(inflater, parent, false).root)
+                TYPE_HEADER_ACTIONS -> HeaderActionsHolder(ItemHeaderActionsBinding.inflate(inflater, parent, false), callbacks)
+                TYPE_LOADING_FOOTER -> SimpleHolder(ItemLoadingFooterBinding.inflate(inflater, parent, false).root)
+                TYPE_EMPTY -> EmptyHolder(ItemEmptyBinding.inflate(inflater, parent, false), callbacks)
                 TYPE_ROW -> RowHolder(
                     inflater.inflate(R.layout.item_row, parent, false) as RecyclerView,
                     callbacks,
@@ -100,11 +108,20 @@ internal class ScreenAdapter(
             }
         }
 
-    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) = traced(TRACE_BIND) {
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int): Unit = traced(TRACE_BIND) {
         when (val item = getItem(position)) {
-            is ScreenItem.Header -> (holder.itemView as TextView).text = item.title
+            is ScreenItem.Header -> {
+                if (holder is HeaderActionsHolder) holder.bind(item) else (holder.itemView as TextView).text = item.title
+            }
+
+            is ScreenItem.LoadingFooter -> Unit
+            is ScreenItem.Empty -> (holder as EmptyHolder).bind(item)
             is ScreenItem.Row -> (holder as RowHolder).bind(item)
-            is ScreenItem.GridCard -> (holder as GridCardHolder).bind(item.card, callbacks)
+            is ScreenItem.GridCard -> {
+                (holder as GridCardHolder).bind(item.card, callbacks)
+                // The last card of an auto-paging section asks for the next page when it shows up.
+                item.loadsNextPageOf?.let { holder.itemView.post { callbacks.onLoadNextPage(it) } }
+            }
             is ScreenItem.ThemeCard -> (holder as ThemeHolder).bind(item, callbacks)
             is ScreenItem.ShowMore -> (holder as ShowMoreHolder).bind(item, callbacks)
             is ScreenItem.Featured -> (holder as FeaturedHolder).bind(item)
@@ -165,6 +182,9 @@ internal class ScreenAdapter(
         private const val TYPE_ERROR = 10
         private const val TYPE_LOADER = 11
         private const val TYPE_SPACER = 12
+        private const val TYPE_HEADER_ACTIONS = 13
+        private const val TYPE_LOADING_FOOTER = 14
+        private const val TYPE_EMPTY = 15
     }
 }
 
@@ -174,7 +194,16 @@ internal fun ScreenItem.containsFocusKey(focusKey: String): Boolean = when (this
     is ScreenItem.GridCard -> card.focusKey == focusKey
     is ScreenItem.ThemeCard -> card.focusKey == focusKey
     is ScreenItem.Featured -> posters.any { it.card.focusKey == focusKey }
+    is ScreenItem.Header -> actions.any { it.id == focusKey }
     else -> false
+}
+
+/** Whether D-pad focus can land in [this] item. */
+internal fun ScreenItem?.isFocusable(): Boolean = when (this) {
+    null, is ScreenItem.Loader, is ScreenItem.TopSpacer, is ScreenItem.LoadingFooter -> false
+    is ScreenItem.Header -> actions.isNotEmpty()
+    is ScreenItem.Empty -> actionText != null
+    else -> true
 }
 
 private class SimpleHolder(view: View) : RecyclerView.ViewHolder(view)
@@ -350,6 +379,85 @@ private class ErrorHolder(
         b.retry.setOnClickListener { callbacks.onRetry() }
         b.retry.post { b.retry.requestFocus() }
     }
+}
+
+/** Section title with icon buttons (filter, reset) as a single line of focusable items. */
+internal class HeaderActionsHolder(
+    private val b: ItemHeaderActionsBinding,
+    private val callbacks: ScreenCallbacks,
+) : RecyclerView.ViewHolder(b.root), FocusSection {
+    private var actions: List<HeaderAction> = emptyList()
+    private val buttons = mutableListOf<TiwiButtonView>()
+
+    fun bind(item: ScreenItem.Header) {
+        b.title.text = item.title
+        actions = item.actions
+        val context = b.root.context
+        while (buttons.size < actions.size) {
+            buttons += TiwiButtonView(context).also { button ->
+                button.layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { marginStart = b.root.dp(16) }
+                b.actions.addView(button)
+            }
+        }
+        buttons.forEachIndexed { index, button ->
+            val action = actions.getOrNull(index)
+            button.visibility = if (action == null) View.GONE else View.VISIBLE
+            if (action == null) return@forEachIndexed
+            val content = ContextCompat.getColor(context, if (action.highlighted) R.color.tiwi_primary else R.color.tiwi_on_surface)
+            val surface = ContextCompat.getColor(context, R.color.tiwi_surface)
+            button.bind(
+                text = null,
+                iconRes = action.iconRes,
+                newColors = TiwiButtonView.Colors(surface, surface, content, content),
+                circle = false,
+                iconOnly = true,
+            )
+            // Compose uses `ButtonScale.None` with a pulsing border for these buttons.
+            button.focusedScale = 1f
+            button.contentDescription = action.contentDescription
+            button.setOnClickListener { callbacks.onHeaderAction(action) }
+        }
+    }
+
+    override val lineCount get() = if (actions.isEmpty()) 0 else 1
+    override fun itemCount(line: Int) = actions.size
+    override fun locate(focused: View) = buttons.indexOf(focused).takeIf { it in actions.indices }?.let { 0 to it }
+    override fun focus(line: Int, index: Int) = buttons.getOrNull(index)?.takeIf { index in actions.indices }?.requestFocus() == true
+
+    fun focusAction(id: String): Boolean {
+        val index = actions.indexOfFirst { it.id == id }
+        return index >= 0 && focus(0, index)
+    }
+}
+
+/** Empty state, focusable through its button when it has one. */
+private class EmptyHolder(
+    private val b: ItemEmptyBinding,
+    private val callbacks: ScreenCallbacks,
+) : RecyclerView.ViewHolder(b.root), FocusSection {
+    private var hasAction = false
+
+    fun bind(item: ScreenItem.Empty) {
+        b.message.text = item.message
+        hasAction = item.actionText != null
+        b.action.visibility = if (hasAction) View.VISIBLE else View.GONE
+        if (hasAction) {
+            b.action.bind(
+                text = item.actionText,
+                iconRes = item.actionIconRes,
+                newColors = TiwiButtonView.surfaceVariantColors(b.root.context),
+            )
+            b.action.setOnClickListener { callbacks.onEmptyAction(item) }
+        }
+    }
+
+    override val lineCount get() = if (hasAction) 1 else 0
+    override fun itemCount(line: Int) = 1
+    override fun locate(focused: View) = if (focused === b.action) 0 to 0 else null
+    override fun focus(line: Int, index: Int) = hasAction && b.action.requestFocus()
 }
 
 private class LoaderHolder(private val b: ItemLoaderBinding) : RecyclerView.ViewHolder(b.root) {

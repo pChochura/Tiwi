@@ -257,14 +257,17 @@ class HomeViewModelTest {
 
     @Test
     fun `Rows are published progressively and end in fixed order`() = runTest {
-        val heroItem = item("hero")
+        val heroItem = item("hero").copy(backgroundUrl = "backdrop_hero")
         val slowSeries = CompletableDeferred<PageResult>()
         val slowToday = CompletableDeferred<PageResult>()
+        // The first trending request is the hero; the row's page is random (can also be 1), so
+        // every later trending request is the slow row.
+        var trendingCalls = 0
         coEvery { repository.getFeedPage(any(), any()) } coAnswers {
             val feed = firstArg<TmdbFeed>()
             when {
-                feed == trendingFeed && secondArg<Int>() == 1 ->
-                    page(trendingFeed, "x", featured = listOf(heroItem))
+                feed == trendingFeed && trendingCalls++ == 0 ->
+                    page(trendingFeed, "x", featured = listOf(heroItem)).let { it.copy(movies = listOf(heroItem) + it.movies) }
                 feed == trendingFeed -> slowToday.await()
                 feed == TmdbFeed.MoviesPopular -> page(TmdbFeed.MoviesPopular, "pop1", "pop2")
                 else -> slowSeries.await()

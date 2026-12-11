@@ -77,3 +77,5 @@ internal fun ViewGroup.MarginLayoutParams.setMargins(start: Int = this.marginSta
     marginEnd = end
     bottomMargin = bottom
 }
+
+internal fun android.content.Context.dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

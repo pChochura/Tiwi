@@ -31,6 +31,7 @@ import com.pointlessapps.filman.ui.search.SearchScreen
 import com.pointlessapps.filman.ui.tvshows.TvShowsScreen
 import com.pointlessapps.filman.ui.watchhistory.WatchHistoryScreen
 import com.pointlessapps.filman.ui.xml.details.XmlMovieDetailsScreen
+import com.pointlessapps.filman.ui.xml.favorites.XmlFavoritesScreen
 import com.pointlessapps.filman.ui.xml.forkids.XmlForKidsScreen
 import com.pointlessapps.filman.ui.xml.home.XmlHomeScreen
 import com.pointlessapps.filman.ui.xml.movies.XmlMoviesScreen
@@ -204,11 +205,19 @@ internal fun AppContent(
                         )
                     }
                     entry<Route.Favorites> {
-                        FavoritesScreen(
-                            onNavigateTo = onNavigateTo,
-                            contentFocusRequester = contentFocusRequester,
-                            paddingValues = paddingValues,
-                        )
+                        if (UiVariant.useXml) {
+                            XmlFavoritesScreen(
+                                onNavigateTo = onNavigateTo,
+                                contentFocusRequester = contentFocusRequester,
+                                paddingValues = paddingValues,
+                            )
+                        } else {
+                            FavoritesScreen(
+                                onNavigateTo = onNavigateTo,
+                                contentFocusRequester = contentFocusRequester,
+                                paddingValues = paddingValues,
+                            )
+                        }
                     }
                     entry<Route.Details> { route ->
                         if (UiVariant.useXml) {

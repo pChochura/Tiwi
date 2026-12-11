@@ -252,7 +252,7 @@ private fun MoviesScreenContent(
                 }
             }
 
-            staleBannerSection(isShowingStaleData = state.isShowingStaleData)
+            staleBannerSection(isShowingStaleData = state.showStaleBanner)
 
             val filterActionContent: @Composable () -> Unit = {
                 FilterActionRow(

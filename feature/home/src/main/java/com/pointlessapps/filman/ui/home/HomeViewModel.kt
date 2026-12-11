@@ -230,7 +230,13 @@ class HomeViewModel(
             return
         }
 
-        updateSharedState { it.copy(isLoading = !it.isShowingStaleData, errorMessage = null) }
+        updateSharedState {
+            it.copy(
+                isLoading = !it.isShowingStaleData,
+                isRefreshingStaleData = it.isShowingStaleData,
+                errorMessage = null,
+            )
+        }
 
         currentLoadJob?.cancel()
         var thisJob: Job? = null
@@ -239,7 +245,7 @@ class HomeViewModel(
                 if (thisJob?.isCancelled == true) return@launchHandled
                 updateSharedState {
                     if (it.isShowingStaleData) {
-                        it.copy(isLoading = false)
+                        it.copy(isLoading = false, isRefreshingStaleData = false)
                     } else {
                         it.copy(
                             isLoading = false,
@@ -364,7 +370,7 @@ class HomeViewModel(
                 updateSharedState {
                     if (it.isShowingStaleData) {
                         // Keep the cached rows rather than replacing them with an error screen.
-                        it.copy(isLoading = false)
+                        it.copy(isLoading = false, isRefreshingStaleData = false)
                     } else {
                         it.copy(
                             featuredItems = emptyList(),
@@ -385,6 +391,7 @@ class HomeViewModel(
                     moviesSections = sections,
                     isLoading = false,
                     isShowingStaleData = false,
+                    isRefreshingStaleData = false,
                 )
             }
             if (!showingSnapshot) sendEffect(HomeEffect.ScrollToTop)
@@ -419,6 +426,7 @@ class HomeViewModel(
                 moviesSections = sections,
                 isLoading = false,
                 isShowingStaleData = true,
+                isRefreshingStaleData = true,
             )
         }
         return true

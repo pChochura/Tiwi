@@ -207,7 +207,7 @@ private fun ForKidsScreenContent(
                 }
             }
 
-            staleBannerSection(isShowingStaleData = state.isShowingStaleData)
+            staleBannerSection(isShowingStaleData = state.showStaleBanner)
 
             state.moviesSections.forEach { section ->
                 moviesGridSection(

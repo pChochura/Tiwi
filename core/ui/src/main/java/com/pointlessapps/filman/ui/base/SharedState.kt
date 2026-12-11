@@ -18,6 +18,8 @@ data class SharedState(
     val isGeneratingRow: Boolean = false,
     val generatorDone: Boolean = false,
     val isShowingStaleData: Boolean = false,
+    /** A refresh is running over the stale data; the stale banner waits for its outcome. */
+    val isRefreshingStaleData: Boolean = false,
     val progressMap: Map<String, Float> = emptyMap(),
     val showAuthError: Boolean = false,
 )
@@ -37,6 +39,9 @@ interface StateWithShared<S> {
     val isGeneratingRow: Boolean get() = shared.isGeneratingRow
     val generatorDone: Boolean get() = shared.generatorDone
     val isShowingStaleData: Boolean get() = shared.isShowingStaleData
+
+    /** Cached data is on screen and the refresh failed (not while it is still running). */
+    val showStaleBanner: Boolean get() = shared.isShowingStaleData && !shared.isRefreshingStaleData
     val progressMap: Map<String, Float> get() = shared.progressMap
     val showAuthError: Boolean get() = shared.showAuthError
 }

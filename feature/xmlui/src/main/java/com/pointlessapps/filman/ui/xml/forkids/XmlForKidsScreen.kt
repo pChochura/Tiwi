@@ -55,7 +55,7 @@ fun XmlForKidsScreen(
         state = CatalogHostState(
             isLoading = state.isLoading,
             hasError = state.errorMessage != null,
-            isShowingStaleData = state.isShowingStaleData,
+            isShowingStaleData = state.showStaleBanner,
             featuredItems = state.featuredItems,
             moviesSections = state.moviesSections,
             generatedRows = state.generatedRows,

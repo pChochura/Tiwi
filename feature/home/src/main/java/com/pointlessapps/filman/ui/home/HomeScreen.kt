@@ -189,7 +189,7 @@ fun HomeScreen(
         } else {
             HomeScreenContent(
                 errorMessage = state.errorMessage,
-                isShowingStaleData = state.isShowingStaleData,
+                isShowingStaleData = state.showStaleBanner,
                 featuredItems = state.featuredItems,
                 progressItems = state.progressItems,
                 newEpisodes = state.newEpisodes,

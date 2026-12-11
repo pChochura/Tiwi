@@ -142,7 +142,7 @@ fun XmlHomeScreen(
         buildHomeItems(
             HomeInput(
                 hasError = state.errorMessage != null,
-                isShowingStaleData = state.isShowingStaleData,
+                isShowingStaleData = state.showStaleBanner,
                 featuredItems = state.featuredItems,
                 progressItems = state.progressItems,
                 newEpisodes = state.newEpisodes,

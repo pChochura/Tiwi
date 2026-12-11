@@ -5,41 +5,28 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * Selects the UI implementation used for the Home and Details screens: Compose (the default) or
- * the XML (View) one.
+ * Selects the UI implementation of the browsing screens. XML (Android views) is the only one users
+ * get: the former settings option is gone and any choice stored by it is ignored.
  *
- * The user picks it in Settings > Advanced; the app stores that choice locally and feeds it in
- * through [setSaved]. The `ui_variant` intent extra (`adb shell am start ... --es ui_variant xml`)
- * overrides it for the current session without changing the saved choice; the benchmarks use it to
- * compare both implementations from a single build. An absent or unknown extra keeps the current
- * choice, so a deep-link intent without it never flips the screen mid-session.
- *
- * Both values are snapshot state, so screens reading [useXml] in composition switch immediately.
+ * The Compose implementation is deprecated and kept only for development: the `ui_variant` intent
+ * extra (`adb shell am start ... --es ui_variant compose`) switches to it for the current session,
+ * which the benchmarks use to compare both implementations. An absent or unknown extra keeps the
+ * current variant, so a deep-link intent never flips the screen mid-session.
  */
 object UiVariant {
     const val EXTRA = "ui_variant"
     const val VALUE_XML = "xml"
+
+    /** Deprecated Compose screens; development and benchmarks only. */
     const val VALUE_COMPOSE = "compose"
 
-    private var savedChoice by mutableStateOf(false)
     private var sessionOverride by mutableStateOf<Boolean?>(null)
 
-    val useXml: Boolean get() = sessionOverride ?: savedChoice
+    val useXml: Boolean get() = sessionOverride ?: true
 
     /** Applies the intent extra as a session override. */
     fun update(extraValue: String?) {
         parseExtra(extraValue)?.let { sessionOverride = it }
-    }
-
-    /** The choice stored in settings. */
-    fun setSaved(useXml: Boolean) {
-        savedChoice = useXml
-    }
-
-    /** The user picked a variant in settings: it applies now and replaces any session override. */
-    fun select(useXml: Boolean) {
-        sessionOverride = null
-        savedChoice = useXml
     }
 
     internal fun parseExtra(extraValue: String?): Boolean? = when (extraValue) {
@@ -49,7 +36,6 @@ object UiVariant {
     }
 
     internal fun reset() {
-        savedChoice = false
         sessionOverride = null
     }
 }

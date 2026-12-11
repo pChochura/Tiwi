@@ -14,7 +14,7 @@ class UiVariantTest {
     fun reset() = UiVariant.reset()
 
     @Test
-    fun `default is compose`() = assertFalse(UiVariant.useXml)
+    fun `default is xml`() = assertTrue(UiVariant.useXml)
 
     @Test
     fun `extra values map to variants`() {
@@ -25,33 +25,18 @@ class UiVariantTest {
     }
 
     @Test
-    fun `saved choice applies`() {
-        UiVariant.setSaved(true)
-        assertTrue(UiVariant.useXml)
-    }
-
-    @Test
-    fun `extra overrides the saved choice`() {
-        UiVariant.setSaved(true)
+    fun `extra switches the session to compose and back`() {
         UiVariant.update("compose")
         assertFalse(UiVariant.useXml)
-        UiVariant.setSaved(false)
         UiVariant.update("xml")
         assertTrue(UiVariant.useXml)
     }
 
     @Test
-    fun `missing or unknown extra keeps the current choice`() {
-        UiVariant.update("xml")
+    fun `missing or unknown extra keeps the current variant`() {
+        UiVariant.update("compose")
         UiVariant.update(null)
         UiVariant.update("other")
-        assertTrue(UiVariant.useXml)
-    }
-
-    @Test
-    fun `selecting in settings replaces the session override`() {
-        UiVariant.update("xml")
-        UiVariant.select(false)
         assertFalse(UiVariant.useXml)
     }
 }

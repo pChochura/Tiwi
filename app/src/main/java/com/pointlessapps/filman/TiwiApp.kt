@@ -23,7 +23,6 @@ import com.pointlessapps.filman.ui.core.EventDispatcher
 import com.pointlessapps.filman.ui.core.LocalEventDispatcher
 import com.pointlessapps.filman.ui.core.LocalInteractionReset
 import com.pointlessapps.filman.ui.core.LocalIsPlaying
-import com.pointlessapps.filman.ui.core.UiVariant
 import com.pointlessapps.filman.ui.screensaver.ScreensaverScreen
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
@@ -211,7 +210,6 @@ internal fun TiwiApp(
             secondaryTimerAmount = secondaryTimerAmount,
             isScreensaverEnabled = isScreensaverEnabled,
             isVolumeNormalizationEnabled = isVolumeNormalizationEnabled,
-            useXmlLayouts = UiVariant.useXml,
             screensaverInactivityTime = screensaverInactivityTime,
             screensaverSlideDuration = screensaverSlideDuration,
             isLektorEnabled = isLektorEnabled,
@@ -239,7 +237,6 @@ internal fun TiwiApp(
             onDismissRequest = { viewModel.setShowSettingsOverlay(false) },
             onScreensaverEnabledToggled = viewModel::onScreensaverEnabledToggled,
             onVolumeNormalizationToggled = viewModel::onVolumeNormalizationToggled,
-            onUseXmlLayoutsSelected = viewModel::onUseXmlLayoutsSelected,
             onScreensaverInactivityTimeChanged = viewModel::onScreensaverInactivityTimeChanged,
             onScreensaverSlideDurationChanged = viewModel::onScreensaverSlideDurationChanged,
             onInitialAppearanceTypeToggled = viewModel::setInitialAppearanceType,

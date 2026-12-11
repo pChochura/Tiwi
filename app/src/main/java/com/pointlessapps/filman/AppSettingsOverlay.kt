@@ -30,7 +30,6 @@ internal fun AppOverlayMenu(
     secondaryTimerAmount: Long,
     isScreensaverEnabled: Boolean,
     isVolumeNormalizationEnabled: Boolean,
-    useXmlLayouts: Boolean = false,
     screensaverInactivityTime: Long,
     screensaverSlideDuration: Long,
     isLektorEnabled: Boolean,
@@ -60,7 +59,6 @@ internal fun AppOverlayMenu(
     onSecondaryTimerAmountToggled: (Long) -> Unit,
     onScreensaverEnabledToggled: (Boolean) -> Unit,
     onVolumeNormalizationToggled: (Boolean) -> Unit,
-    onUseXmlLayoutsSelected: (Boolean) -> Unit = {},
     onScreensaverInactivityTimeChanged: (Long) -> Unit,
     onScreensaverSlideDurationChanged: (Long) -> Unit,
     onToggleLektor: (Boolean) -> Unit,
@@ -214,10 +212,6 @@ internal fun AppOverlayMenu(
             onScreensaverEnabledToggled = onScreensaverEnabledToggled,
             onScreensaverInactivityTimeChanged = onScreensaverInactivityTimeChanged,
             onScreensaverSlideDurationChanged = onScreensaverSlideDurationChanged,
-        )
-        buildUiVariantSettings(
-            useXml = useXmlLayouts,
-            onSelected = onUseXmlLayoutsSelected,
         )
     }
 

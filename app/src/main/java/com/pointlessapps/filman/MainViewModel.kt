@@ -141,7 +141,6 @@ internal class MainViewModel(
 
     val isVolumeNormalizationEnabled = eagerState(settingsManager.volumeNormalizationEnabled, true)
     val isScreensaverEnabled = eagerState(settingsManager.isScreensaverEnabled, true)
-    val useXmlLayouts = settingsManager.useXmlLayoutsFlow
     val screensaverInactivityTime = eagerState(settingsManager.screensaverInactivityTime, 120_000L)
     val screensaverSlideDuration = eagerState(settingsManager.screensaverSlideDuration, 10_000L)
     val appLanguage = settingsManager.appLanguageFlow
@@ -326,11 +325,6 @@ internal class MainViewModel(
     fun clearSearchHistory() = searchHistoryManager.clearAll()
     fun onVolumeNormalizationToggled(enabled: Boolean) =
         settingsManager.setVolumeNormalizationEnabled(enabled)
-
-    fun onUseXmlLayoutsSelected(enabled: Boolean) {
-        com.pointlessapps.filman.ui.core.UiVariant.select(enabled)
-        settingsManager.setUseXmlLayouts(enabled)
-    }
 
     fun onScreensaverEnabledToggled(enabled: Boolean) =
         settingsManager.setScreensaverEnabled(enabled)

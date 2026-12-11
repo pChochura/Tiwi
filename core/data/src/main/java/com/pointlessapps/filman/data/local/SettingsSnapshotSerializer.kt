@@ -37,6 +37,7 @@ internal object SettingsPreferenceKeys {
     val appLanguageKey = stringPreferencesKey("app_language")
 
     // Device-local: deliberately not part of the synced settings snapshot (Android-only option).
+    /** No longer read: the UI is always XML. Kept so stored settings keep their known keys. */
     val useXmlLayoutsKey = booleanPreferencesKey("use_xml_layouts")
 }
 

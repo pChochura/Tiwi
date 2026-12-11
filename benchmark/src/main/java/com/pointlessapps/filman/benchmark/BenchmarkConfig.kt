@@ -13,7 +13,7 @@ internal const val TARGET_PACKAGE = "com.pointlessapps.filman"
 
 /** UI implementation under test, passed as `-e variant compose|xml` instrumentation argument. */
 internal val UI_VARIANT: String =
-    InstrumentationRegistry.getArguments().getString("variant") ?: "compose"
+    InstrumentationRegistry.getArguments().getString("variant") ?: "xml"
 
 /** Intent extra that overrides the UI-variant setting for one session (see UiVariant.kt). */
 internal const val UI_VARIANT_EXTRA = "ui_variant"

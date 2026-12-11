@@ -1,59 +1,232 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Static placeholder for the loading state (the Compose skeleton additionally shimmers). -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Shimmering loading placeholder for Home and the catalog screens. Bones follow the real
+     featured hero (title, certification, description, poster row) and the first row below it. -->
+<com.pointlessapps.filman.ui.xml.views.ShimmerFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:paddingStart="@dimen/spacing_xl"
-        android:paddingEnd="@dimen/spacing_xl"
-    android:paddingTop="@dimen/spacing_huge">
+    android:layout_height="match_parent">
 
     <View
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginBottom="@dimen/spacing_l"
-        android:layout_weight="1"
-        android:background="@drawable/bg_skeleton" />
+        android:layout_height="480dp"
+        android:background="@drawable/bg_skeleton_backdrop" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="160dp"
-        android:layout_marginBottom="@dimen/spacing_xl"
-        android:orientation="horizontal"
-        android:weightSum="5">
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/spacing_xl"
+        android:paddingTop="184dp"
+        android:paddingEnd="@dimen/spacing_xl">
+
+        <!-- Title -->
+        <View
+            style="@style/SkeletonBone.Line"
+            android:layout_width="340dp"
+            android:layout_height="36dp"
+            android:background="@drawable/bg_skeleton_line" />
+
+        <!-- Certification -->
+        <View
+            style="@style/SkeletonBone.Line"
+            android:layout_width="52dp"
+            android:layout_height="18dp"
+            android:layout_marginTop="@dimen/spacing_s" />
+
+        <!-- Description -->
+        <View
+            style="@style/SkeletonBone.Line"
+            android:layout_width="520dp"
+            android:layout_marginTop="12dp" />
 
         <View
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="@dimen/spacing_l"
-            android:layout_weight="1"
-            android:background="@drawable/bg_skeleton" />
+            style="@style/SkeletonBone.Line"
+            android:layout_width="490dp"
+            android:layout_marginTop="10dp" />
 
         <View
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="@dimen/spacing_l"
-            android:layout_weight="1"
-            android:background="@drawable/bg_skeleton" />
+            style="@style/SkeletonBone.Line"
+            android:layout_width="360dp"
+            android:layout_marginTop="10dp" />
 
-        <View
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="@dimen/spacing_l"
-            android:layout_weight="1"
-            android:background="@drawable/bg_skeleton" />
+        <!-- Featured posters -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_m"
+            android:orientation="horizontal">
 
-        <View
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="@dimen/spacing_l"
-            android:layout_weight="1"
-            android:background="@drawable/bg_skeleton" />
+            <LinearLayout
+                android:layout_width="@dimen/featured_item_width"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="@dimen/spacing_l"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
 
+                <View
+                    style="@style/SkeletonBone"
+                    android:layout_width="match_parent"
+                    android:layout_height="133dp" />
+
+                <View
+                    style="@style/SkeletonBone.Line"
+                    android:layout_width="72dp"
+                    android:layout_height="12dp"
+                    android:layout_marginTop="@dimen/spacing_m" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="@dimen/featured_item_width"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="@dimen/spacing_l"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <View
+                    style="@style/SkeletonBone"
+                    android:layout_width="match_parent"
+                    android:layout_height="133dp" />
+
+                <View
+                    style="@style/SkeletonBone.Line"
+                    android:layout_width="72dp"
+                    android:layout_height="12dp"
+                    android:layout_marginTop="@dimen/spacing_m" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="@dimen/featured_item_width"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="@dimen/spacing_l"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <View
+                    style="@style/SkeletonBone"
+                    android:layout_width="match_parent"
+                    android:layout_height="133dp" />
+
+                <View
+                    style="@style/SkeletonBone.Line"
+                    android:layout_width="72dp"
+                    android:layout_height="12dp"
+                    android:layout_marginTop="@dimen/spacing_m" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="@dimen/featured_item_width"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="@dimen/spacing_l"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <View
+                    style="@style/SkeletonBone"
+                    android:layout_width="match_parent"
+                    android:layout_height="133dp" />
+
+                <View
+                    style="@style/SkeletonBone.Line"
+                    android:layout_width="72dp"
+                    android:layout_height="12dp"
+                    android:layout_marginTop="@dimen/spacing_m" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="@dimen/featured_item_width"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="@dimen/spacing_l"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <View
+                    style="@style/SkeletonBone"
+                    android:layout_width="match_parent"
+                    android:layout_height="133dp" />
+
+                <View
+                    style="@style/SkeletonBone.Line"
+                    android:layout_width="72dp"
+                    android:layout_height="12dp"
+                    android:layout_marginTop="@dimen/spacing_m" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="@dimen/featured_item_width"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="@dimen/spacing_l"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <View
+                    style="@style/SkeletonBone"
+                    android:layout_width="match_parent"
+                    android:layout_height="133dp" />
+
+                <View
+                    style="@style/SkeletonBone.Line"
+                    android:layout_width="72dp"
+                    android:layout_height="12dp"
+                    android:layout_marginTop="@dimen/spacing_m" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="@dimen/featured_item_width"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="@dimen/spacing_l"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <View
+                    style="@style/SkeletonBone"
+                    android:layout_width="match_parent"
+                    android:layout_height="133dp" />
+
+                <View
+                    style="@style/SkeletonBone.Line"
+                    android:layout_width="72dp"
+                    android:layout_height="12dp"
+                    android:layout_marginTop="@dimen/spacing_m" />
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- First row below the hero -->
         <View
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="@drawable/bg_skeleton" />
+            style="@style/SkeletonBone.Line"
+            android:layout_width="180dp"
+            android:layout_height="20dp"
+            android:layout_marginTop="40dp" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_m"
+            android:orientation="horizontal">
+
+            <View
+                style="@style/SkeletonBone"
+                android:layout_width="@dimen/card_width_landscape"
+                android:layout_height="169dp"
+                android:layout_marginEnd="@dimen/spacing_l" />
+
+            <View
+                style="@style/SkeletonBone"
+                android:layout_width="@dimen/card_width_landscape"
+                android:layout_height="169dp"
+                android:layout_marginEnd="@dimen/spacing_l" />
+
+            <View
+                style="@style/SkeletonBone"
+                android:layout_width="@dimen/card_width_landscape"
+                android:layout_height="169dp"
+                android:layout_marginEnd="@dimen/spacing_l" />
+
+            <View
+                style="@style/SkeletonBone"
+                android:layout_width="@dimen/card_width_landscape"
+                android:layout_height="169dp"
+                android:layout_marginEnd="@dimen/spacing_l" />
+
+        </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+</com.pointlessapps.filman.ui.xml.views.ShimmerFrameLayout>

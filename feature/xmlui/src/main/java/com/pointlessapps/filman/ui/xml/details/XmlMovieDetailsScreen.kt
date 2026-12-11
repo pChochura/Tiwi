@@ -306,7 +306,7 @@ fun XmlMovieDetailsScreen(
             if (isLoading) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
-                    factory = { LayoutInflater.from(it).inflate(R.layout.item_skeleton, null) },
+                    factory = { LayoutInflater.from(it).inflate(R.layout.item_skeleton_details, null) },
                 )
             } else {
                 AndroidView(

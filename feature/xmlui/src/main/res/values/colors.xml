@@ -25,4 +25,6 @@
     <color name="tiwi_imdb">#FFDBA506</color>
     <color name="tiwi_background_70">#B3000000</color>
     <color name="tiwi_skeleton">#FF2A2A2A</color>
+    <color name="tiwi_skeleton_highlight">#26FFFFFF</color>
+    <color name="tiwi_skeleton_backdrop">#FF161616</color>
 </resources>

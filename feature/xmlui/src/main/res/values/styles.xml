@@ -94,4 +94,18 @@
         <attr name="pulseBorderColor" format="color" />
         <attr name="pulseClipToShape" format="boolean" />
     </declare-styleable>
+
+    <!-- Skeleton bones (drawn inside ShimmerFrameLayout). -->
+    <style name="SkeletonBone">
+        <item name="android:background">@drawable/bg_skeleton</item>
+    </style>
+
+    <style name="SkeletonBone.Line">
+        <item name="android:layout_height">14dp</item>
+        <item name="android:background">@drawable/bg_skeleton_line</item>
+    </style>
+
+    <style name="SkeletonBone.Pill">
+        <item name="android:background">@drawable/bg_skeleton_pill</item>
+    </style>
 </resources>

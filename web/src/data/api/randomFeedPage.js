@@ -1,4 +1,5 @@
 import { fetchFeedPage } from './tmdbClient.js';
+import { HERO_LIMIT, loadHero } from './heroPlanner.js';
 import { excludeSeen } from './excludeSeen.js';
 import { randomPage, seededShuffle } from './rowRandom.js';
 
@@ -38,7 +39,9 @@ export function prepareRowItems(items, { library, shown, rng, minItems = MIN_ROW
  * session seed). The hero is always built from page 1 of the `includeInFeatured` feeds so its
  * quality does not depend on the random page.
  */
-export async function loadRandomizedFeedCatalog(specs, { rng, library, fetchPage = fetchFeedPage }) {
+export async function loadRandomizedFeedCatalog(specs, { rng, library, fetchPage = fetchFeedPage, heroScreen = null }) {
+  // The screen's own hero (heroPlanner.js); the specs' includeInFeatured is only its fallback.
+  const heroPromise = heroScreen ? loadHero(heroScreen, fetchPage).catch(() => []) : Promise.resolve([]);
   const plans = specs.map((spec) => ({
     spec,
     page: spec.randomPageMax && spec.randomPageMax > 1 ? randomPage(rng, spec.randomPageMax) : 1,
@@ -58,18 +61,19 @@ export async function loadRandomizedFeedCatalog(specs, { rng, library, fetchPage
     }),
   );
 
-  const featuredSeen = new Set();
-  const featuredItems = [];
-  for (const { spec, heroSource } of loaded) {
+  const planned = await heroPromise;
+  const featuredSeen = new Set(planned.map((m) => m.url));
+  const featuredItems = [...planned];
+  for (const { spec, heroSource } of planned.length > 0 ? [] : loaded) {
     if (!spec.includeInFeatured) continue;
     for (const item of heroSource.featuredItems || []) {
       if (!featuredSeen.has(item.url)) {
         featuredSeen.add(item.url);
         featuredItems.push(item);
       }
-      if (featuredItems.length >= 5) break;
+      if (featuredItems.length >= HERO_LIMIT) break;
     }
-    if (featuredItems.length >= 5) break;
+    if (featuredItems.length >= HERO_LIMIT) break;
   }
 
   const shown = new Set(featuredSeen);

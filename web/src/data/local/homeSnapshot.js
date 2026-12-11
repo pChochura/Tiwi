@@ -6,7 +6,7 @@ import { languageTag } from '../../i18n/locale.js';
 export const HOME_SNAPSHOT_KEY = 'tiwi_home_snapshot';
 export const HOME_SNAPSHOT_VERSION = 1;
 export const HOME_SNAPSHOT_MAX_CHARS = 200_000;
-const MAX_FEATURED = 5;
+const MAX_FEATURED = 10;
 
 const KEPT_ITEM_FIELDS = [
   'url',

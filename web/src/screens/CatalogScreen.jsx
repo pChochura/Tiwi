@@ -20,6 +20,7 @@ import { pushFocusKey } from '../focus/focusRestoration.js';
 import { createRng, getSessionSeed } from '../data/api/rowRandom.js';
 import { loadRandomizedFeedCatalog } from '../data/api/randomFeedPage.js';
 import { RowScope } from '../data/api/rowRecipes.js';
+import { HeroScreen } from '../data/api/heroPlanner.js';
 import { useInfiniteRows } from '../hooks/useInfiniteRows.js';
 import GeneratedRowsSection from '../components/sections/GeneratedRowsSection.jsx';
 import { favoritesStore } from '../data/local/favoritesStore.js';
@@ -83,6 +84,7 @@ export function CatalogScreen({
   scope = RowScope.MOVIES,
   hasFilters = false,
   showLoadMoreButton = true,
+  heroScreen = null,
   onNavigate,
   onOpenOverlay,
   onCloseOverlay,
@@ -136,6 +138,7 @@ export function CatalogScreen({
     try {
       const [catalog, genres] = await Promise.all([
         loadRandomizedFeedCatalog(specs, {
+          heroScreen,
           rng: createRng(getSessionSeed(), scope, 'fixed-rows'),
           library: {
             favorites: favoritesStore.get(),
@@ -179,7 +182,7 @@ export function CatalogScreen({
         setIsLoading(false);
       }
     }
-  }, [specs, hasFilters, mediaType, scope]);
+  }, [specs, hasFilters, mediaType, scope, heroScreen]);
 
   useEffect(() => {
     loadInitial();
@@ -434,6 +437,7 @@ export function MoviesScreen(props) {
     <CatalogScreen
       {...props}
       specs={MOVIES_SPECS}
+      heroScreen={HeroScreen.MOVIES}
       mediaType="MOVIE"
       scope={RowScope.MOVIES}
       hasFilters={true}
@@ -447,6 +451,7 @@ export function TvShowsScreen(props) {
     <CatalogScreen
       {...props}
       specs={TV_SPECS}
+      heroScreen={HeroScreen.TV_SHOWS}
       mediaType="TV"
       scope={RowScope.TV}
       hasFilters={true}
@@ -460,6 +465,7 @@ export function ForKidsScreen(props) {
     <CatalogScreen
       {...props}
       specs={KIDS_SPECS}
+      heroScreen={HeroScreen.KIDS}
       mediaType={null}
       scope={RowScope.KIDS}
       hasFilters={false}

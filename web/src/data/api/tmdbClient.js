@@ -40,6 +40,7 @@ export const TmdbFeed = {
   MOVIES_NEW_RELEASES: 'MOVIES_NEW_RELEASES',
   TRENDING_TV_WEEK: 'TRENDING_TV_WEEK',
   TV_ON_THE_AIR: 'TV_ON_THE_AIR',
+  TV_AIRING_TODAY: 'TV_AIRING_TODAY',
   TV_POPULAR: 'TV_POPULAR',
   TV_TOP_RATED: 'TV_TOP_RATED',
   TV_NEW_RELEASES: 'TV_NEW_RELEASES',
@@ -282,6 +283,11 @@ function buildFeedUrl(feedSpec, page, lang, country) {
     case TmdbFeed.TV_ON_THE_AIR:
       return {
         url: `${BASE_URL}/tv/on_the_air?api_key=${TMDB_API_KEY}&page=${page}&language=${lang}`,
+        defaultType: 'TV_SHOW',
+      };
+    case TmdbFeed.TV_AIRING_TODAY:
+      return {
+        url: `${BASE_URL}/tv/airing_today?api_key=${TMDB_API_KEY}&page=${page}&language=${lang}`,
         defaultType: 'TV_SHOW',
       };
     case TmdbFeed.TV_POPULAR:

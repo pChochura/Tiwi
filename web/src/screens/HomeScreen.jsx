@@ -37,6 +37,7 @@ import { useDislikedKeys, withoutDislikedItems, withoutDislikedSections } from '
 import { prefetchStreamsForMediaUrl } from '../data/api/videoUrlResolver.js';
 import TiwiFullscreenLoader from '../components/TiwiFullscreenLoader.jsx';
 import { CatalogSkeleton } from '../components/TiwiSkeletonLoader.jsx';
+import { HeroScreen, planHeroes } from '../data/api/heroPlanner.js';
 import FeaturedSection from '../components/sections/FeaturedSection.jsx';
 import ContinueWatchingSection from '../components/sections/ContinueWatchingSection.jsx';
 import MoviesRowSection from '../components/sections/MoviesRowSection.jsx';
@@ -186,10 +187,9 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
         return;
       }
 
-      const hero =
-        trendingToday.featuredItems.length > 0
-          ? trendingToday.featuredItems
-          : popularMovies.featuredItems;
+      // Same pick as loadHero(HOME): Home claims first, so the other screens skip these.
+      const heroItems = planHeroes({ [HeroScreen.HOME]: [trendingToday.movies || []] })[HeroScreen.HOME];
+      const hero = heroItems.length > 0 ? heroItems : popularMovies.featuredItems;
       setFeaturedItems(hero);
 
       const shown = new Set([...hero.map((m) => m.url), ...forYou.movies.map((m) => m.url)]);

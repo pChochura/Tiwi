@@ -33,6 +33,7 @@ import com.pointlessapps.filman.ui.watchhistory.WatchHistoryScreen
 import com.pointlessapps.filman.ui.xml.details.XmlMovieDetailsScreen
 import com.pointlessapps.filman.ui.xml.home.XmlHomeScreen
 import com.pointlessapps.filman.ui.xml.movies.XmlMoviesScreen
+import com.pointlessapps.filman.ui.xml.tvshows.XmlTvShowsScreen
 
 @Composable
 internal fun AppNavigationBar(
@@ -165,11 +166,19 @@ internal fun AppContent(
                         }
                     }
                     entry<Route.TvShows> {
-                        TvShowsScreen(
-                            onNavigateTo = onNavigateTo,
-                            contentFocusRequester = contentFocusRequester,
-                            paddingValues = paddingValues,
-                        )
+                        if (UiVariant.useXml) {
+                            XmlTvShowsScreen(
+                                onNavigateTo = onNavigateTo,
+                                contentFocusRequester = contentFocusRequester,
+                                paddingValues = paddingValues,
+                            )
+                        } else {
+                            TvShowsScreen(
+                                onNavigateTo = onNavigateTo,
+                                contentFocusRequester = contentFocusRequester,
+                                paddingValues = paddingValues,
+                            )
+                        }
                     }
                     entry<Route.ForKids> {
                         ForKidsScreen(

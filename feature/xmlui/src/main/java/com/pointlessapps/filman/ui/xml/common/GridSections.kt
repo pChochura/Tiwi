@@ -15,11 +15,11 @@ internal data class GridSectionSpec(
     val keyId: String = "",
     val showLoadMore: Boolean = false,
     val isLoadingNextPage: Boolean = false,
-    /** \"Show more\" loads more of this static section (`LoadMoreForSection`). */
+    /** "Show more" loads more of this static section (`LoadMoreForSection`). */
     @StringRes val showMoreTitleRes: Int? = null,
-    /** \"Show more\" loads more of this generated row (`LoadMoreForGeneratedRow`). */
+    /** "Show more" loads more of this generated row (`LoadMoreForGeneratedRow`). */
     val showMoreRowId: String? = null,
-    /** Without a \"show more\" tile, binding the last card asks for the next page of this section. */
+    /** Without a "show more" tile, binding the last card asks for the next page of this section. */
     @StringRes val autoPageTitleRes: Int? = null,
     val headerActions: List<HeaderAction> = emptyList(),
 )
@@ -37,7 +37,7 @@ internal fun MutableList<ScreenItem>.addGridSection(
         add(ScreenItem.Header("movies_grid_section_header_${title}_${spec.keyId}", title, spec.headerActions))
     }
 
-    // A full last row is dropped so the \"show more\" tile completes it instead of starting a new row.
+    // A full last row is dropped so the "show more" tile completes it instead of starting a new row.
     val displayed = if (spec.showLoadMore && spec.movies.size % ITEM_COUNT_PER_ROW == 0 && spec.movies.isNotEmpty()) {
         spec.movies.dropLast(1)
     } else {

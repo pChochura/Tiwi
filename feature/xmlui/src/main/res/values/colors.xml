@@ -17,6 +17,7 @@
     <color name="tiwi_inverse_surface_80">#CCE6E1E5</color>
     <color name="tiwi_inverse_on_surface">#FF313033</color>
     <color name="tiwi_error">#FFF2B8B5</color>
+    <color name="tiwi_on_error">#FF601410</color>
     <color name="tiwi_error_container_80">#CC8C1D18</color>
     <color name="tiwi_error_container">#FF8C1D18</color>
     <color name="tiwi_on_error_container">#FFF9DEDC</color>

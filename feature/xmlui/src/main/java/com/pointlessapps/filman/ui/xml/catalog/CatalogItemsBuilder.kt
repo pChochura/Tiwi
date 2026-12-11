@@ -33,7 +33,7 @@ internal data class CatalogInput(
     val topPaddingPx: Int,
     /** Null: no filter button (For Kids). */
     val filter: CatalogFilter?,
-    /** Static sections show a \"show more\" tile while they have more (Movies / TV Shows); otherwise they page automatically. */
+    /** Static sections show a "show more" tile while they have more (Movies / TV Shows); otherwise they page automatically. */
     val showMoreTiles: Boolean,
 )
 

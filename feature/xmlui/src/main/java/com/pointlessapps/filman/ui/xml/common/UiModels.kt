@@ -134,6 +134,11 @@ sealed interface ScreenItem {
         override val key: String get() = "loader"
     }
 
+    /** Watch history totals with the clear-history button (Compose `summarySection`). */
+    data class WatchSummary(val totalTime: String, val moviesCount: Int, val episodesCount: Int) : ScreenItem {
+        override val key: String get() = "watch_history_summary_header"
+    }
+
     /** "Loading more…" with a spinner (Compose `LoadingMoreFooter`). */
     data class LoadingFooter(override val key: String) : ScreenItem
 
@@ -165,6 +170,7 @@ class ScreenCallbacks(
     val onHeaderAction: (HeaderAction) -> Unit = {},
     val onEmptyAction: (ScreenItem.Empty) -> Unit = {},
     val onLoadNextPage: (sectionTitleRes: Int) -> Unit = {},
+    val onClearHistory: () -> Unit = {},
 )
 
 /** Window insets the Compose version receives as `paddingValues`, in pixels. */

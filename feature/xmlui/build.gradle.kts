@@ -44,6 +44,7 @@ dependencies {
     api(project(":feature:tvshows"))
     api(project(":feature:forkids"))
     api(project(":feature:favorites"))
+    api(project(":feature:watchhistory"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.core.ktx)

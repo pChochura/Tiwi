@@ -34,6 +34,7 @@ import com.pointlessapps.filman.ui.xml.databinding.ItemShowMoreBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemSpacerBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemStaleBannerBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemThemeCardBinding
+import com.pointlessapps.filman.ui.xml.databinding.ItemWatchSummaryBinding
 import com.pointlessapps.filman.ui.xml.views.TiwiButtonView
 
 /**
@@ -61,6 +62,7 @@ internal class ScreenAdapter(
         is ScreenItem.Header -> if (item.actions.isEmpty()) TYPE_HEADER else TYPE_HEADER_ACTIONS
         is ScreenItem.LoadingFooter -> TYPE_LOADING_FOOTER
         is ScreenItem.Empty -> TYPE_EMPTY
+        is ScreenItem.WatchSummary -> TYPE_WATCH_SUMMARY
         is ScreenItem.Row -> TYPE_ROW
         is ScreenItem.GridCard -> TYPE_GRID_CARD
         is ScreenItem.ThemeCard -> TYPE_THEME_CARD
@@ -82,6 +84,7 @@ internal class ScreenAdapter(
                 TYPE_HEADER_ACTIONS -> HeaderActionsHolder(ItemHeaderActionsBinding.inflate(inflater, parent, false), callbacks)
                 TYPE_LOADING_FOOTER -> SimpleHolder(ItemLoadingFooterBinding.inflate(inflater, parent, false).root)
                 TYPE_EMPTY -> EmptyHolder(ItemEmptyBinding.inflate(inflater, parent, false), callbacks)
+                TYPE_WATCH_SUMMARY -> WatchSummaryHolder(ItemWatchSummaryBinding.inflate(inflater, parent, false), callbacks)
                 TYPE_ROW -> RowHolder(
                     inflater.inflate(R.layout.item_row, parent, false) as RecyclerView,
                     callbacks,
@@ -116,6 +119,7 @@ internal class ScreenAdapter(
 
             is ScreenItem.LoadingFooter -> Unit
             is ScreenItem.Empty -> (holder as EmptyHolder).bind(item)
+            is ScreenItem.WatchSummary -> (holder as WatchSummaryHolder).bind(item)
             is ScreenItem.Row -> (holder as RowHolder).bind(item)
             is ScreenItem.GridCard -> {
                 (holder as GridCardHolder).bind(item.card, callbacks)
@@ -185,6 +189,7 @@ internal class ScreenAdapter(
         private const val TYPE_HEADER_ACTIONS = 13
         private const val TYPE_LOADING_FOOTER = 14
         private const val TYPE_EMPTY = 15
+        private const val TYPE_WATCH_SUMMARY = 16
     }
 }
 
@@ -458,6 +463,39 @@ private class EmptyHolder(
     override fun itemCount(line: Int) = 1
     override fun locate(focused: View) = if (focused === b.action) 0 to 0 else null
     override fun focus(line: Int, index: Int) = hasAction && b.action.requestFocus()
+}
+
+/** Totals of the watch history; its only focusable view is the clear-history button. */
+private class WatchSummaryHolder(
+    private val b: ItemWatchSummaryBinding,
+    private val callbacks: ScreenCallbacks,
+) : RecyclerView.ViewHolder(b.root), FocusSection {
+    init {
+        val context = b.root.context
+        b.clearButton.bind(
+            text = null,
+            iconRes = UiR.drawable.ic_delete,
+            newColors = TiwiButtonView.Colors(
+                container = ContextCompat.getColor(context, R.color.tiwi_surface_variant),
+                focusedContainer = ContextCompat.getColor(context, R.color.tiwi_error),
+                content = ContextCompat.getColor(context, R.color.tiwi_on_surface),
+                focusedContent = ContextCompat.getColor(context, R.color.tiwi_on_error),
+            ),
+            iconOnly = true,
+        )
+        b.clearButton.setOnClickListener { callbacks.onClearHistory() }
+    }
+
+    fun bind(item: ScreenItem.WatchSummary) {
+        b.totalTime.text = item.totalTime
+        b.moviesCount.text = item.moviesCount.toString()
+        b.episodesCount.text = item.episodesCount.toString()
+    }
+
+    override val lineCount = 1
+    override fun itemCount(line: Int) = 1
+    override fun locate(focused: View) = if (focused === b.clearButton) 0 to 0 else null
+    override fun focus(line: Int, index: Int) = b.clearButton.requestFocus()
 }
 
 private class LoaderHolder(private val b: ItemLoaderBinding) : RecyclerView.ViewHolder(b.root) {

@@ -47,15 +47,41 @@ export function sourceResolution(video) {
   return parseQualityResolution(video?.quality);
 }
 
+export function sourceSizeGb(video) {
+  const m = /(\d+(?:\.\d+)?)\s?(gb|mb)/i.exec(String(video?.filename || ''));
+  if (!m) return null;
+  const value = parseFloat(m[1]);
+  return m[2].toLowerCase() === 'mb' ? value / 1024 : value;
+}
+
+export const HEAVY_FILE_GB = 12;
+
+// In auto mode a 2160p file above HEAVY_FILE_GB is ranked just below every 1080p source: it starts slowly,
+// rebuffers on typical connections and often cannot be decoded. Mirrors SourceGrouping.autoResolution.
+export function autoResolution(video) {
+  const res = sourceResolution(video);
+  const gb = sourceSizeGb(video);
+  if (res >= 2160 && gb !== null && gb > HEAVY_FILE_GB) return 1079;
+  return res;
+}
+
+function autoRank(video, preferred) {
+  const pref = String(preferred || 'auto').toLowerCase().trim();
+  if (pref === 'auto' || !pref) {
+    const res = autoResolution(video);
+    return res > 0 ? -res : 0;
+  }
+  return qualityRank(video.quality, video.version, preferred);
+}
+
 // Lower is better. Within one provider and resolution, avoid very large files:
 // they start slowly and rebuffer on typical connections.
 export function mirrorPenalty(video) {
   const text = `${video?.filename || ''} ${video?.serverName || ''}`.toLowerCase();
   let penalty = 0;
   if (text.includes('remux')) penalty += 3;
-  const m = /(\d+(?:\.\d+)?)\s?(gb|mb)/i.exec(String(video?.filename || ''));
-  if (m) {
-    const gb = m[2].toLowerCase() === 'mb' ? parseFloat(m[1]) / 1024 : parseFloat(m[1]);
+  const gb = sourceSizeGb(video);
+  if (gb !== null) {
     if (gb > 12) penalty += 2;
     else if (gb > 6) penalty += 1;
   }
@@ -63,8 +89,17 @@ export function mirrorPenalty(video) {
 }
 
 // Next untried source: same provider and resolution, then same provider, then anything.
+// Inside the first two tiers, hosts that already failed go last and smaller files go first.
 // With sameGroupOnly, only same-provider sources at or below the current resolution qualify
 // (used for silent switches, which must never change language or upgrade resolution).
+function hostOf(url) {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 export function pickNextSource(sources, current, failedUrls, { sameGroupOnly = false } = {}) {
   let untried = (sources || []).filter((s) => !failedUrls.has(s.url) && s.url !== current?.url);
   if (!current) return sameGroupOnly ? null : untried[0] || null;
@@ -73,9 +108,22 @@ export function pickNextSource(sources, current, failedUrls, { sameGroupOnly = f
   if (sameGroupOnly) {
     untried = untried.filter((s) => sourceGroupKey(s) === key && sourceResolution(s) <= res);
   }
+  const badHosts = new Set([...failedUrls, current.url].map(hostOf).filter(Boolean));
+  const preferFreshHostAndSmaller = (list) => {
+    if (list.length === 0) return null;
+    // Array.prototype.sort is stable, so equal candidates keep their best-first order.
+    return [...list].sort((a, b) => {
+      const badA = badHosts.has(hostOf(a.url)) ? 1 : 0;
+      const badB = badHosts.has(hostOf(b.url)) ? 1 : 0;
+      if (badA !== badB) return badA - badB;
+      const sizeA = sourceSizeGb(a) ?? Number.MAX_VALUE;
+      const sizeB = sourceSizeGb(b) ?? Number.MAX_VALUE;
+      return sizeA === sizeB ? 0 : sizeA < sizeB ? -1 : 1;
+    })[0];
+  };
   return (
-    untried.find((s) => sourceGroupKey(s) === key && sourceResolution(s) === res) ||
-    untried.find((s) => sourceGroupKey(s) === key) ||
+    preferFreshHostAndSmaller(untried.filter((s) => sourceGroupKey(s) === key && sourceResolution(s) === res)) ||
+    preferFreshHostAndSmaller(untried.filter((s) => sourceGroupKey(s) === key)) ||
     untried[0] ||
     null
   );
@@ -200,9 +248,7 @@ export function sortVideos(
     if (polishA !== polishB) {
       return polishB - polishA;
     }
-    const rankDiff =
-      qualityRank(a.quality, a.version, preferredQuality) -
-      qualityRank(b.quality, b.version, preferredQuality);
+    const rankDiff = autoRank(a, preferredQuality) - autoRank(b, preferredQuality);
     if (rankDiff !== 0) return rankDiff;
     return mirrorPenalty(a) - mirrorPenalty(b);
   });

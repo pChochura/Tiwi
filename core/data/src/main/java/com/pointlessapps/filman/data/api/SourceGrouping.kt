@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.data.api
 
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
+import com.pointlessapps.filman.data.local.SettingsConstants
 
 /**
  * Source grouping shared by the sources menu, quality menu and silent failover.
@@ -47,6 +48,36 @@ object SourceGrouping {
     fun isSameGroupAndResolution(a: ExtractedVideo, b: ExtractedVideo): Boolean =
         groupKey(a) == groupKey(b) && resolution(a) == resolution(b)
 
+    /** File size in GB parsed from the title text (the API puts it there, e.g. "19.27 GB"), or null. */
+    fun sizeGb(video: ExtractedVideo): Double? {
+        val m = sizeInTitle.find(video.filename) ?: return null
+        val value = m.groupValues[1].toDoubleOrNull() ?: return null
+        return if (m.groupValues[2].equals("mb", ignoreCase = true)) value / 1024.0 else value
+    }
+
+    const val HEAVY_FILE_GB = 12.0
+
+    /**
+     * Resolution used for auto ordering. A 2160p file above [HEAVY_FILE_GB] is ranked just below every 1080p
+     * source: it starts slowly, rebuffers on typical connections and often cannot be decoded.
+     * Mirrors `autoResolution` in web/src/data/api/videoUrlResolver.js.
+     */
+    fun autoResolution(video: ExtractedVideo): Int {
+        val res = resolution(video)
+        val gb = sizeGb(video)
+        return if (res >= 2160 && gb != null && gb > HEAVY_FILE_GB) 1079 else res
+    }
+
+    /** Rank for sorting (lower is better), honouring the auto-mode size rule. */
+    fun autoRank(video: ExtractedVideo, preferred: String): Int {
+        val pref = preferred.lowercase().trim()
+        if (pref == SettingsConstants.Quality.AUTO || pref.isBlank()) {
+            val res = autoResolution(video)
+            return if (res > 0) -res else 0
+        }
+        return VideoQualityUtils.qualityRank(video.quality, video.version, preferred)
+    }
+
     /**
      * Lower is better. Within one provider and resolution, avoid REMUX and very large files because they
      * start slowly and rebuffer on typical connections.
@@ -55,10 +86,7 @@ object SourceGrouping {
         val text = "${video.filename} ${video.serverName}".lowercase()
         var penalty = 0
         if (text.contains("remux")) penalty += 3
-        val sizeGb = sizeInTitle.find(video.filename)?.let { m ->
-            val value = m.groupValues[1].toDoubleOrNull() ?: return@let null
-            if (m.groupValues[2].equals("mb", ignoreCase = true)) value / 1024.0 else value
-        }
+        val sizeGb = sizeGb(video)
         if (sizeGb != null) {
             if (sizeGb > 12) penalty += 2 else if (sizeGb > 6) penalty += 1
         }
@@ -67,7 +95,9 @@ object SourceGrouping {
 
     /**
      * Next source to try after [current] stops working. Order: same provider and resolution, same provider,
-     * then everything else. [candidates] must already be sorted best-first.
+     * then everything else. [candidates] must already be sorted best-first. Inside the first two tiers,
+     * mirrors on a host that already failed (or is failing now) go last and smaller files go first, so a
+     * retry does not hit the same slow host with the same huge file again.
      */
     fun pickFallback(
         candidates: List<ExtractedVideo>,
@@ -76,8 +106,16 @@ object SourceGrouping {
     ): ExtractedVideo? {
         val untried = candidates.filter { it.url !in failedUrls && it.url != current?.url }
         if (current == null) return untried.firstOrNull()
-        return untried.firstOrNull { isSameGroupAndResolution(it, current) }
-            ?: untried.firstOrNull { groupKey(it) == groupKey(current) }
+        val badHosts = (failedUrls + current.url).mapNotNull { hostOf(it) }.toSet()
+        fun List<ExtractedVideo>.preferFreshHostAndSmaller(): ExtractedVideo? = sortedWith(
+            compareBy<ExtractedVideo> { hostOf(it.url) in badHosts }
+                .thenBy { sizeGb(it) ?: Double.MAX_VALUE },
+        ).firstOrNull()
+        return untried.filter { isSameGroupAndResolution(it, current) }.preferFreshHostAndSmaller()
+            ?: untried.filter { groupKey(it) == groupKey(current) }.preferFreshHostAndSmaller()
             ?: untried.firstOrNull()
     }
+
+    private fun hostOf(url: String): String? =
+        runCatching { java.net.URI(url).host?.lowercase() }.getOrNull()
 }

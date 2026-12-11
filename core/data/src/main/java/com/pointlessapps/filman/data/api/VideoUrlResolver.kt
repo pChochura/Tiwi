@@ -151,7 +151,7 @@ class VideoUrlResolver(
             }.thenByDescending { video ->
                 isPolishSource(video)
             }.thenBy { video ->
-                VideoQualityUtils.qualityRank(video.quality, video.version, preferredQuality)
+                SourceGrouping.autoRank(video, preferredQuality)
             }.thenBy { video ->
                 SourceGrouping.mirrorPenalty(video)
             },

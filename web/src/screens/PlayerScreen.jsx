@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/index.js';
 import { getMediaDetails } from '../data/api/tmdbClient.js';
-import { createPlaybackHealthTracker, HealthVerdict } from '../data/api/playbackHealth.js';
+import { createPlaybackHealthTracker, HealthVerdict, loadTimeoutFor } from '../data/api/playbackHealth.js';
 import {
   extractYoutubeVideoId,
   findBestSource,
@@ -818,10 +818,12 @@ function VideoPlayerCore({
     const video = videoRef.current;
     if (!video || !activeSource || isEmbed) return undefined;
     const now = () => performance.now();
-    const tracker = createPlaybackHealthTracker(now());
+    const tracker = createPlaybackHealthTracker(now(), loadTimeoutFor(activeSource.url));
+    const onLoadStart = () => tracker.onLoadStart(now());
     const onReady = () => tracker.onReady();
     const onWaiting = () => tracker.onBuffering(now(), !video.paused);
     const onSeeking = () => tracker.onSeek(now());
+    video.addEventListener('loadstart', onLoadStart);
     video.addEventListener('playing', onReady);
     video.addEventListener('canplay', onReady);
     video.addEventListener('waiting', onWaiting);
@@ -833,6 +835,7 @@ function VideoPlayerCore({
     }, 500);
     return () => {
       clearInterval(timer);
+      video.removeEventListener('loadstart', onLoadStart);
       video.removeEventListener('playing', onReady);
       video.removeEventListener('canplay', onReady);
       video.removeEventListener('waiting', onWaiting);

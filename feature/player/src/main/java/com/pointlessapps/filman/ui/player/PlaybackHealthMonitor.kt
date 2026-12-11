@@ -10,6 +10,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
 
 internal const val LOAD_TIMEOUT_MS = 10_000L
+internal const val SLOW_HOST_LOAD_TIMEOUT_MS = 40_000L
 internal const val STALL_TIMEOUT_MS = 12_000L
 internal const val REBUFFER_WINDOW_MS = 60_000L
 internal const val REBUFFER_LIMIT = 3
@@ -17,14 +18,37 @@ private const val SEEK_GRACE_MS = 3_000L
 private const val POLL_MS = 500L
 private const val COOLDOWN_MS = 30_000L
 
+private val SLOW_START_HOSTS = listOf(
+    "googleusercontent.com",
+    "pixeldrain.",
+    "cloudflarestorage.com",
+    "r2.dev",
+)
+
+/**
+ * Direct multi-gigabyte files (4KHDHub, Pixeldrain, R2) need much longer than HLS to reach the first frame,
+ * so they get a longer load window. Mirrors `loadTimeoutFor` in web/src/data/api/playbackHealth.js.
+ */
+internal fun loadTimeoutFor(url: String): Long {
+    val lower = url.lowercase()
+    val host = runCatching { java.net.URI(lower).host }.getOrNull().orEmpty()
+    val slow = SLOW_START_HOSTS.any { host.contains(it) } || lower.substringBefore('?').endsWith(".mkv")
+    return if (slow) SLOW_HOST_LOAD_TIMEOUT_MS else LOAD_TIMEOUT_MS
+}
+
 internal enum class PlaybackHealthVerdict { OK, LOAD_TIMEOUT, UNHEALTHY }
 
 /**
  * Decides when the active source is too slow to keep. Pure logic, driven by timestamps so it is testable.
  * Seeks are ignored because the buffering they cause is not the source's fault.
+ * The load clock restarts at the first BUFFERING state, when the player actually begins loading.
  */
-internal class PlaybackHealthTracker(private val startedAt: Long) {
+internal class PlaybackHealthTracker(
+    private val startedAt: Long,
+    private val loadTimeoutMs: Long = LOAD_TIMEOUT_MS,
+) {
     private var hasPlayed = false
+    private var loadStartedAt: Long? = null
     private var bufferingSince: Long? = null
     private var lastSeekAt = Long.MIN_VALUE / 2
     private val rebuffers = ArrayDeque<Long>()
@@ -42,11 +66,14 @@ internal class PlaybackHealthTracker(private val startedAt: Long) {
                 bufferingSince = null
             }
 
-            Player.STATE_BUFFERING -> if (hasPlayed && playWhenReady && bufferingSince == null &&
-                now - lastSeekAt > SEEK_GRACE_MS
-            ) {
-                bufferingSince = now
-                rebuffers.addLast(now)
+            Player.STATE_BUFFERING -> {
+                if (!hasPlayed && loadStartedAt == null) loadStartedAt = now
+                if (hasPlayed && playWhenReady && bufferingSince == null &&
+                    now - lastSeekAt > SEEK_GRACE_MS
+                ) {
+                    bufferingSince = now
+                    rebuffers.addLast(now)
+                }
             }
 
             else -> bufferingSince = null
@@ -56,7 +83,7 @@ internal class PlaybackHealthTracker(private val startedAt: Long) {
     fun evaluate(now: Long): PlaybackHealthVerdict {
         if (now < quietUntil) return PlaybackHealthVerdict.OK
         if (!hasPlayed) {
-            return if (now - startedAt > LOAD_TIMEOUT_MS) {
+            return if (now - (loadStartedAt ?: startedAt) > loadTimeoutMs) {
                 quietUntil = now + COOLDOWN_MS
                 PlaybackHealthVerdict.LOAD_TIMEOUT
             } else {
@@ -89,7 +116,7 @@ internal fun PlaybackHealthEffect(
 
     LaunchedEffect(player, videoUrl) {
         val exo = player ?: return@LaunchedEffect
-        val tracker = PlaybackHealthTracker(SystemClock.elapsedRealtime())
+        val tracker = PlaybackHealthTracker(SystemClock.elapsedRealtime(), loadTimeoutFor(videoUrl))
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 tracker.onState(playbackState, exo.playWhenReady, SystemClock.elapsedRealtime())

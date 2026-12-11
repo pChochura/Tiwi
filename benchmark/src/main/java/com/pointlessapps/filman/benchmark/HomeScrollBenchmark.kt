@@ -1,3 +1,5 @@
+@file:OptIn(androidx.benchmark.macro.ExperimentalMetricApi::class)
+
 package com.pointlessapps.filman.benchmark
 
 import androidx.benchmark.macro.FrameTimingMetric
@@ -19,13 +21,13 @@ class HomeScrollBenchmark {
     @Test
     fun scrollHomeRows() = rule.measureRepeated(
         packageName = TARGET_PACKAGE,
-        metrics = listOf(FrameTimingMetric()),
+        metrics = listOf(FrameTimingMetric()) + traceMetrics(),
         compilationMode = COMPILATION_MODES.last(),
         startupMode = StartupMode.WARM,
         iterations = 5,
         setupBlock = {
             pressHome()
-            startActivityAndWait()
+            launchWithVariant()
             device.wait(Until.hasObject(By.focusable(true)), 15_000)
             Thread.sleep(2_000)
         },

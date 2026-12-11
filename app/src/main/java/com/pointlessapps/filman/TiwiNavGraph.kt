@@ -22,6 +22,7 @@ import com.pointlessapps.filman.ui.components.TiwiNavigationItem
 import com.pointlessapps.filman.ui.details.MovieDetailsScreen
 import com.pointlessapps.filman.ui.favorites.FavoritesScreen
 import com.pointlessapps.filman.ui.forkids.ForKidsScreen
+import com.pointlessapps.filman.ui.core.UiVariant
 import com.pointlessapps.filman.ui.home.HomeScreen
 import com.pointlessapps.filman.ui.login.LoginScreen
 import com.pointlessapps.filman.ui.movies.MoviesScreen
@@ -29,6 +30,8 @@ import com.pointlessapps.filman.ui.player.PlayerScreen
 import com.pointlessapps.filman.ui.search.SearchScreen
 import com.pointlessapps.filman.ui.tvshows.TvShowsScreen
 import com.pointlessapps.filman.ui.watchhistory.WatchHistoryScreen
+import com.pointlessapps.filman.ui.xml.details.XmlMovieDetailsScreen
+import com.pointlessapps.filman.ui.xml.home.XmlHomeScreen
 
 @Composable
 internal fun AppNavigationBar(
@@ -113,11 +116,19 @@ internal fun AppContent(
                         )
                     }
                     entry<Route.Home> {
-                        HomeScreen(
-                            onNavigateTo = onNavigateTo,
-                            contentFocusRequester = contentFocusRequester,
-                            paddingValues = paddingValues,
-                        )
+                        if (UiVariant.useXml) {
+                            XmlHomeScreen(
+                                onNavigateTo = onNavigateTo,
+                                contentFocusRequester = contentFocusRequester,
+                                paddingValues = paddingValues,
+                            )
+                        } else {
+                            HomeScreen(
+                                onNavigateTo = onNavigateTo,
+                                contentFocusRequester = contentFocusRequester,
+                                paddingValues = paddingValues,
+                            )
+                        }
                     }
                     entry<Route.Search> {
                         SearchScreen(
@@ -173,14 +184,25 @@ internal fun AppContent(
                         )
                     }
                     entry<Route.Details> { route ->
-                        MovieDetailsScreen(
-                            request = route.request,
-                            autoPlay = route.autoPlay,
-                            episodeUrl = route.episodeUrl,
-                            onNavigateTo = onNavigateTo,
-                            contentFocusRequester = contentFocusRequester,
-                            paddingValues = paddingValues,
-                        )
+                        if (UiVariant.useXml) {
+                            XmlMovieDetailsScreen(
+                                request = route.request,
+                                autoPlay = route.autoPlay,
+                                episodeUrl = route.episodeUrl,
+                                onNavigateTo = onNavigateTo,
+                                contentFocusRequester = contentFocusRequester,
+                                paddingValues = paddingValues,
+                            )
+                        } else {
+                            MovieDetailsScreen(
+                                request = route.request,
+                                autoPlay = route.autoPlay,
+                                episodeUrl = route.episodeUrl,
+                                onNavigateTo = onNavigateTo,
+                                contentFocusRequester = contentFocusRequester,
+                                paddingValues = paddingValues,
+                            )
+                        }
                     }
                     entry<Route.Actor> { route ->
                         ActorScreen(

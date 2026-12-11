@@ -437,6 +437,10 @@
     <string name="player_lektor_advanced_settings">Advanced settings</string>
     <string name="player_lektor_other_voices">Other voices…</string>
     <string name="overlay_menu_advanced">Advanced</string>
+    <string name="overlay_menu_ui_variant">Screen implementation</string>
+    <string name="overlay_menu_ui_variant_description">Used for the home and details screens. Saved on this device only.</string>
+    <string name="overlay_menu_ui_variant_compose">Compose (default)</string>
+    <string name="overlay_menu_ui_variant_xml">XML (Android views)</string>
     <string name="overlay_menu_foreign_preference">Foreign movies &amp; shows</string>
     <string name="overlay_menu_per_category_rules">Per-category audio rules</string>
     <string name="overlay_menu_autoplay_timing">Next episode popup timing</string>

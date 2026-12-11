@@ -28,6 +28,7 @@
             <option value="$PROJECT_DIR$/feature/search" />
             <option value="$PROJECT_DIR$/feature/tvshows" />
             <option value="$PROJECT_DIR$/feature/watchhistory" />
+            <option value="$PROJECT_DIR$/feature/xmlui" />
           </set>
         </option>
       </GradleProjectSettings>

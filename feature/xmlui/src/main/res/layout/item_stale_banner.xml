@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:paddingTop="@dimen/spacing_m"
+        android:paddingBottom="@dimen/spacing_m">
+
+    <com.pointlessapps.filman.ui.xml.views.PulseFrameLayout
+        xmlns:app="http://schemas.android.com/apk/res-auto"
+        android:id="@+id/banner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:pulseBorderWidth="2dp"
+        app:pulseCornerRadius="@dimen/radius_medium"
+        app:pulseFocusedScale="1.02">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:padding="@dimen/spacing_m">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_movie"
+                android:tint="@color/tiwi_on_error_container" />
+
+            <TextView
+                style="@style/TiwiText.BodyMedium"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/spacing_s"
+                android:text="@string/common_stale_data_banner"
+                android:textColor="@color/tiwi_on_error_container" />
+        </LinearLayout>
+    </com.pointlessapps.filman.ui.xml.views.PulseFrameLayout>
+</FrameLayout>

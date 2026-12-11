@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.WindowManager
@@ -23,17 +24,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.splashscreen.SplashScreen
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import com.pointlessapps.filman.data.api.StreamApiLinkSource
 import com.pointlessapps.filman.ui.components.TiwiToast
 import com.pointlessapps.filman.ui.core.AppToaster
 import com.pointlessapps.filman.ui.core.TextValue
+import com.pointlessapps.filman.ui.core.UiVariant
 import com.pointlessapps.filman.ui.theme.TiwiTheme
 import com.pointlessapps.filman.ui.theme.spacing
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import java.util.Locale
@@ -47,11 +53,13 @@ class MainActivity : ComponentActivity() {
     val lastInteractionTime = _lastInteractionTime.asStateFlow()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         streamApiLinkSource.wakeUp()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
+        observeUiVariant(splashScreen)
+        UiVariant.update(intent?.getStringExtra(UiVariant.EXTRA))
         viewModel.initBackStack(Route.Home)
         viewModel.handleIntent(intent)
 
@@ -129,9 +137,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Feeds the stored UI variant into [UiVariant]. The splash screen stays up until it has been
+     * read (at most [UI_VARIANT_WAIT_MS]), so a user who chose XML never sees the Compose Home first.
+     */
+    private fun observeUiVariant(splashScreen: SplashScreen) {
+        var loaded = false
+        val start = SystemClock.uptimeMillis()
+        splashScreen.setKeepOnScreenCondition {
+            !loaded && SystemClock.uptimeMillis() - start < UI_VARIANT_WAIT_MS
+        }
+        lifecycleScope.launch {
+            viewModel.useXmlLayouts.filterNotNull().collect {
+                UiVariant.setSaved(it)
+                loaded = true
+            }
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        UiVariant.update(intent.getStringExtra(UiVariant.EXTRA))
         viewModel.handleIntent(intent)
     }
 
@@ -162,3 +189,5 @@ class MainActivity : ComponentActivity() {
         return super.dispatchGenericMotionEvent(ev)
     }
 }
+
+private const val UI_VARIANT_WAIT_MS = 1_000L

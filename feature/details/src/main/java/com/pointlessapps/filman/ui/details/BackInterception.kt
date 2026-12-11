@@ -5,5 +5,5 @@ package com.pointlessapps.filman.ui.details
  * While loading, the skeleton is shown and the saved list state may hold a stale scroll position,
  * so intercepting would swallow Back with nothing to scroll.
  */
-internal fun shouldInterceptBack(isLoading: Boolean, isPosterSectionVisible: Boolean): Boolean =
+fun shouldInterceptBack(isLoading: Boolean, isPosterSectionVisible: Boolean): Boolean =
     !isLoading && !isPosterSectionVisible

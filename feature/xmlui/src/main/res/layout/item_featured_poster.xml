@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.pointlessapps.filman.ui.xml.views.PulseFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/card"
+    android:layout_width="@dimen/featured_item_width"
+    android:layout_height="match_parent"
+    app:pulseBorderWidth="2dp"
+    app:pulseClipToShape="false"
+    app:pulseCornerRadius="@dimen/radius_medium"
+    app:pulseFocusedScale="1.1">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <FrameLayout
+            android:id="@+id/imageBox"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_card">
+
+            <ImageView
+                android:id="@+id/poster"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:scaleType="centerCrop" />
+
+            <LinearLayout
+                android:id="@+id/ratingChip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|end"
+                android:layout_margin="@dimen/spacing_s"
+                android:background="@drawable/bg_rating_chip"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/spacing_xs"
+        android:paddingEnd="@dimen/spacing_xs"
+                android:paddingTop="@dimen/spacing_xxs"
+        android:paddingBottom="@dimen/spacing_xxs"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_star"
+                    android:tint="@color/tiwi_inverse_on_surface" />
+
+                <TextView
+                    android:id="@+id/ratingText"
+                    style="@style/TiwiText.LabelSmall"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/spacing_xxs"
+                    android:textColor="@color/tiwi_inverse_on_surface" />
+            </LinearLayout>
+
+            <com.pointlessapps.filman.ui.xml.views.ProgressBarView
+                android:id="@+id/progress"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/progress_bar_height"
+                android:layout_gravity="bottom"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/watched"
+                style="@style/TiwiText.BodyLarge"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@color/tiwi_background_70"
+                android:gravity="center"
+                android:text="@string/common_watched"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/title"
+            style="@style/TiwiText.BodyMedium"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_s"
+            android:ellipsize="end"
+            android:gravity="center_horizontal"
+            android:maxLines="1" />
+    </LinearLayout>
+</com.pointlessapps.filman.ui.xml.views.PulseFrameLayout>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.pointlessapps.filman.ui.xml.views.PulseFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/card"
+    android:layout_width="@dimen/actor_button_width"
+    android:layout_height="wrap_content"
+    app:pulseBorderWidth="2dp"
+    app:pulseCornerRadius="@dimen/radius_small"
+    app:pulseFocusedScale="1">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/spacing_m"
+        android:paddingEnd="@dimen/spacing_m"
+        android:paddingTop="@dimen/spacing_s"
+        android:paddingBottom="@dimen/spacing_s">
+
+        <ImageView
+            android:id="@+id/avatar"
+            android:layout_width="@dimen/actor_avatar_size"
+            android:layout_height="@dimen/actor_avatar_size"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop" />
+
+        <TextView
+            android:id="@+id/name"
+            style="@style/TiwiText.TitleMedium"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/spacing_m"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="@color/tiwi_on_background" />
+    </LinearLayout>
+</com.pointlessapps.filman.ui.xml.views.PulseFrameLayout>

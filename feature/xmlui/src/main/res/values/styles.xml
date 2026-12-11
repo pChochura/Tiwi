@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Text styles mirror theme/Type.kt (sp sizes, line heights, letter spacing in em = sp / size). -->
+<resources>
+    <style name="TiwiText">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textColor">@color/tiwi_on_surface</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <style name="TiwiText.DisplayMedium">
+        <item name="android:textSize">45sp</item>
+        <item name="android:lineHeight">52sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TiwiText.TitleLarge">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">22sp</item>
+        <item name="android:lineHeight">28sp</item>
+        <item name="android:textColor">@color/tiwi_on_background</item>
+    </style>
+
+    <style name="TiwiText.TitleMedium">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:lineHeight">24sp</item>
+        <item name="android:letterSpacing">0.009375</item>
+    </style>
+
+    <style name="TiwiText.BodyLarge">
+        <item name="android:textSize">16sp</item>
+        <item name="android:lineHeight">24sp</item>
+        <item name="android:letterSpacing">0.03125</item>
+    </style>
+
+    <style name="TiwiText.BodyMedium">
+        <item name="android:textSize">14sp</item>
+        <item name="android:lineHeight">20sp</item>
+        <item name="android:letterSpacing">0.017857</item>
+    </style>
+
+    <style name="TiwiText.BodySmall">
+        <item name="android:textSize">12sp</item>
+        <item name="android:lineHeight">16sp</item>
+        <item name="android:letterSpacing">0.033333</item>
+    </style>
+
+    <style name="TiwiText.LabelLarge">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:lineHeight">20sp</item>
+        <item name="android:letterSpacing">0.007143</item>
+    </style>
+
+    <style name="TiwiText.LabelMedium">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:lineHeight">16sp</item>
+        <item name="android:letterSpacing">0.041667</item>
+    </style>
+
+    <style name="TiwiText.LabelSmall">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:lineHeight">16sp</item>
+        <item name="android:letterSpacing">0.045455</item>
+    </style>
+
+    <declare-styleable name="PulseFrameLayout">
+        <attr name="pulseCornerRadius" format="dimension" />
+        <attr name="pulseFocusedScale" format="float" />
+        <attr name="pulsePressedScale" format="float" />
+        <attr name="pulseBorderWidth" format="dimension" />
+        <attr name="pulseBorderColor" format="color" />
+        <attr name="pulseClipToShape" format="boolean" />
+    </declare-styleable>
+</resources>

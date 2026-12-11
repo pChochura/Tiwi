@@ -1,0 +1,314 @@
+package com.pointlessapps.filman.ui.xml.common
+
+import android.content.Context
+import android.graphics.Rect
+import android.os.Bundle
+import android.os.Parcelable
+import android.view.KeyEvent
+import android.view.View
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+
+/**
+ * The XML counterpart of the Home / Details `LazyVerticalGrid`: a 5 column grid with 32dp content
+ * padding and 24dp gaps, whose items span the whole row unless they are grid cards.
+ *
+ * D-pad focus is moved by [navigate], not by Android's geometric focus search:
+ * - left / right move within the focused line (rows wrap around, grid lines and buttons stop at
+ *   their ends);
+ * - up / down move between the lines of a section (grid lines keep the column);
+ * - leaving a section focuses the first item of the next focusable section;
+ * - up from the topmost section is left to the system, so focus moves to the navigation bar.
+ * The focused item is scrolled to the vertical center ([CenteringGridLayoutManager]) and, inside a
+ * row, to the horizontal center ([CenteringLinearLayoutManager]).
+ */
+internal class ScreenRecyclerView(
+    context: Context,
+    callbacks: ScreenCallbacks,
+    config: ScreenConfig,
+) : RecyclerView(context) {
+
+    val screenAdapter = ScreenAdapter(callbacks, config)
+
+    /** Details: the watch button, not the first focusable view, is the content's default focus. */
+    var preferHeroFocus = false
+
+    private val gridManager = CenteringGridLayoutManager(context, ScreenAdapter.SPAN_COUNT).apply {
+        spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int) = screenAdapter.spanSizeAt(position)
+        }
+    }
+
+    init {
+        layoutManager = gridManager
+        adapter = screenAdapter
+        itemAnimator = null
+        clipChildren = false
+        clipToPadding = false
+        overScrollMode = OVER_SCROLL_NEVER
+        val side = dp(32)
+        setPadding(side, 0, side, side)
+        setItemViewCacheSize(4)
+        addItemDecoration(GridDecoration(gapPx = dp(24), bottomPx = dp(32)))
+    }
+
+    fun submit(items: List<ScreenItem>, onCommitted: (() -> Unit)? = null) {
+        screenAdapter.submitList(items, onCommitted)
+    }
+
+    // region Scroll memory
+
+    /** Saves the vertical position and every row's horizontal position into [bundle]. */
+    fun saveState(bundle: Bundle) {
+        bundle.clear()
+        for (i in 0 until childCount) {
+            (getChildViewHolder(getChildAt(i)) as? RowStateHolder)?.let(screenAdapter.rowStates::save)
+        }
+        screenAdapter.rowStates.writeTo(bundle)
+        bundle.putParcelable(KEY_SCREEN, gridManager.onSaveInstanceState())
+    }
+
+    /** Restores [saveState]; call before the first layout so the screen opens at the saved position. */
+    @Suppress("DEPRECATION")
+    fun restoreState(bundle: Bundle) {
+        screenAdapter.rowStates.readFrom(bundle)
+        bundle.getParcelable<Parcelable>(KEY_SCREEN)?.let(gridManager::onRestoreInstanceState)
+    }
+
+    // endregion
+
+    fun isAtTop(): Boolean {
+        if (gridManager.findFirstVisibleItemPosition() != 0) return false
+        return (findViewHolderForAdapterPosition(0)?.itemView?.top ?: 0) > -50
+    }
+
+    fun scrollToTop() {
+        if (gridManager.findFirstVisibleItemPosition() > 0) scrollToPosition(1)
+        smoothScrollToPosition(0)
+    }
+
+    /** Moves focus into the content; the equivalent of `contentFocusRequester.requestFocus()`. */
+    fun focusFirst(): Boolean = requestFocus()
+
+    fun focusHero(): Boolean {
+        val holder = findViewHolderForAdapterPosition(0) as? HeroHolder ?: return false
+        return holder.focusWatchButton()
+    }
+
+    override fun requestFocus(direction: Int, previouslyFocusedRect: Rect?): Boolean {
+        if (preferHeroFocus && focusHero()) return true
+        if (!hasFocus()) {
+            // Entering the list (from the navigation bar or on load): the first item of the first
+            // focusable section, like moving into a new section.
+            val first = screenAdapter.currentList.indices.firstOrNull { isFocusableItem(it) }
+            if (first != null && enterSection(first)) return true
+        }
+        return super.requestFocus(direction, previouslyFocusedRect)
+    }
+
+    fun focusFirstGridCard(): Boolean {
+        val position = screenAdapter.currentList.indexOfFirst { it is ScreenItem.GridCard }
+        if (position < 0) return false
+        withHolder(position) { it.itemView.requestFocus() }
+        return true
+    }
+
+    fun restoreFocus(focusKey: String): Boolean {
+        val position = screenAdapter.positionOfFocusKey(focusKey)
+        if (position < 0) return false
+        withHolder(position) { holder -> focusInHolder(holder, focusKey) }
+        return true
+    }
+
+    private fun focusInHolder(holder: ViewHolder, focusKey: String): Boolean = when (holder) {
+        is RowHolder -> holder.focusCard(focusKey)
+        is ActorsHolder -> holder.focusCard(focusKey)
+        is FeaturedHolder -> holder.focusCard(focusKey)
+        else -> holder.itemView.requestFocus()
+    }
+
+    /**
+     * Runs [action] on the holder at [position]. A laid out holder is used directly (no jump; the
+     * layout manager scrolls the focused item to the center smoothly); otherwise the list first
+     * scrolls to the item.
+     */
+    private fun withHolder(position: Int, action: (ViewHolder) -> Boolean): Boolean {
+        findViewHolderForAdapterPosition(position)?.let { return action(it) }
+        scrollToPosition(position)
+        post { findViewHolderForAdapterPosition(position)?.let(action) }
+        return true
+    }
+
+    // region D-pad navigation
+
+    override fun dispatchKeyEvent(event: KeyEvent?): Boolean {
+        event ?: return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            val direction = when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP
+                KeyEvent.KEYCODE_DPAD_DOWN -> View.FOCUS_DOWN
+                KeyEvent.KEYCODE_DPAD_LEFT -> View.FOCUS_LEFT
+                KeyEvent.KEYCODE_DPAD_RIGHT -> View.FOCUS_RIGHT
+                else -> null
+            }
+            if (direction != null && navigate(direction)) return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** Returns true when the key was handled; false lets focus leave the list (up at the top). */
+    private fun navigate(direction: Int): Boolean {
+        val focused = findFocus() ?: return false
+        val itemView = findContainingItemView(focused) ?: return false
+        val position = getChildAdapterPosition(itemView)
+        if (position == NO_POSITION) return true
+        if (isGridCell(position)) return navigateGrid(position, direction)
+
+        val section = getChildViewHolder(itemView) as? FocusSection ?: return direction != View.FOCUS_UP
+        val (line, index) = section.locate(focused) ?: return direction != View.FOCUS_UP
+        return when (direction) {
+            View.FOCUS_LEFT, View.FOCUS_RIGHT -> {
+                val count = section.itemCount(line)
+                var target = index + if (direction == View.FOCUS_RIGHT) 1 else -1
+                if (target !in 0 until count) {
+                    if (!section.wrapsHorizontally || count < 2) return true
+                    target = (target + count) % count
+                }
+                section.focus(line, target)
+                true
+            }
+
+            View.FOCUS_UP ->
+                if (line > 0) {
+                    section.focus(line - 1, 0)
+                    true
+                } else {
+                    section.onLeave(line, index)
+                    moveToSection(position, step = -1)
+                }
+
+            else ->
+                if (line < section.lineCount - 1) {
+                    section.focus(line + 1, 0)
+                    true
+                } else {
+                    section.onLeave(line, index)
+                    moveToSection(position, step = 1)
+                }
+        }
+    }
+
+    /** Grid cells move in 2D inside their grid; the first/last line leaves the grid. */
+    private fun navigateGrid(position: Int, direction: Int): Boolean {
+        val (start, end) = gridRun(position)
+        val index = position - start
+        val column = index % ScreenAdapter.SPAN_COUNT
+        val lineStart = index - column
+        val lastIndex = end - start
+        return when (direction) {
+            View.FOCUS_LEFT -> {
+                if (column > 0) focusCell(position - 1)
+                true
+            }
+
+            View.FOCUS_RIGHT -> {
+                if (column < ScreenAdapter.SPAN_COUNT - 1 && position < end) focusCell(position + 1)
+                true
+            }
+
+            View.FOCUS_DOWN ->
+                if (lineStart + ScreenAdapter.SPAN_COUNT <= lastIndex) {
+                    // Same column on the next line, or the last cell when that line is shorter.
+                    focusCell(start + minOf(index + ScreenAdapter.SPAN_COUNT, lastIndex))
+                    true
+                } else {
+                    moveToSection(end, step = 1)
+                }
+
+            else ->
+                if (lineStart > 0) {
+                    focusCell(position - ScreenAdapter.SPAN_COUNT)
+                    true
+                } else {
+                    moveToSection(start, step = -1)
+                }
+        }
+    }
+
+    /** Focuses the first item of the nearest focusable section after/before [from]. */
+    private fun moveToSection(from: Int, step: Int): Boolean {
+        val items = screenAdapter.currentList
+        var position = from + step
+        while (position in items.indices) {
+            if (isFocusableItem(position)) {
+                val entry = if (isGridCell(position)) gridRun(position).first else position
+                if (enterSection(entry)) return true
+                if (isGridCell(position)) position = if (step > 0) gridRun(position).second else gridRun(position).first
+            }
+            position += step
+        }
+        // Nothing below: stay. Nothing above: let the navigation bar take focus.
+        return step > 0
+    }
+
+    private fun enterSection(position: Int): Boolean {
+        if (isGridCell(position)) return focusCell(position)
+        val holder = findViewHolderForAdapterPosition(position)
+        if (holder == null) {
+            withHolder(position) { (it as? FocusSection)?.let(::focusEntry) ?: false }
+            return true
+        }
+        return (holder as? FocusSection)?.let(::focusEntry) ?: false
+    }
+
+    /** Enters [section] on the item it was left on (first item when never visited or gone). */
+    private fun focusEntry(section: FocusSection): Boolean {
+        if (section.lineCount == 0) return false
+        val line = section.entryLine.coerceIn(0, section.lineCount - 1)
+        val index = section.entryIndex(line)
+        return section.focus(line, index) || index != 0 && section.focus(line, 0)
+    }
+
+    private fun focusCell(position: Int): Boolean = withHolder(position) { it.itemView.requestFocus() }
+
+    private fun isGridCell(position: Int): Boolean = when (screenAdapter.currentList.getOrNull(position)) {
+        is ScreenItem.GridCard, is ScreenItem.ThemeCard, is ScreenItem.ShowMore -> true
+        else -> false
+    }
+
+    private fun isFocusableItem(position: Int): Boolean = when (screenAdapter.currentList.getOrNull(position)) {
+        is ScreenItem.Header, is ScreenItem.Loader, is ScreenItem.TopSpacer, null -> false
+        else -> true
+    }
+
+    /** First and last position of the run of grid cells that contains [position]. */
+    private fun gridRun(position: Int): Pair<Int, Int> {
+        var start = position
+        while (isGridCell(start - 1)) start--
+        var end = position
+        while (isGridCell(end + 1)) end++
+        return start to end
+    }
+
+    // endregion
+
+    private class GridDecoration(
+        private val gapPx: Int,
+        private val bottomPx: Int,
+    ) : ItemDecoration() {
+        override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: State) {
+            val lp = view.layoutParams as? GridLayoutManager.LayoutParams ?: return
+            if (lp.spanSize != 1) return
+            val columns = ScreenAdapter.SPAN_COUNT
+            outRect.left = lp.spanIndex * gapPx / columns
+            outRect.right = gapPx - (lp.spanIndex + 1) * gapPx / columns
+            outRect.bottom = bottomPx
+        }
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    private companion object {
+        const val KEY_SCREEN = "screen"
+    }
+}

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.benchmark.macro.ExperimentalMetricApi::class)
+
 package com.pointlessapps.filman.benchmark
 
 import androidx.benchmark.macro.CompilationMode
@@ -25,13 +27,13 @@ class StartupBenchmark {
 
     private fun coldStart(compilationMode: CompilationMode) = rule.measureRepeated(
         packageName = TARGET_PACKAGE,
-        metrics = listOf(StartupTimingMetric()),
+        metrics = listOf(StartupTimingMetric()) + traceMetrics(),
         compilationMode = compilationMode,
         startupMode = StartupMode.COLD,
         iterations = 8,
         setupBlock = { pressHome() },
     ) {
-        startActivityAndWait()
+        launchWithVariant()
         // Counts as fully drawn only once real content can take focus.
         device.wait(Until.hasObject(By.focusable(true)), 15_000)
     }

@@ -30,6 +30,7 @@ import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.secondaryAppea
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.secondaryAppearanceTypeKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.secondaryTimerAmountKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.subtitleStyleKey
+import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.useXmlLayoutsKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.volumeNormalizationKey
 import com.pointlessapps.filman.data.model.ContentCategory
 import com.pointlessapps.filman.data.model.ContentRule
@@ -144,6 +145,9 @@ class SettingsManager(
     }
     val appLanguageFlow: StateFlow<String?> = stateFlow(null) { it[appLanguageKey] }
 
+    /** Home and Details use the XML implementation. Null until the stored value has been read. */
+    val useXmlLayoutsFlow: StateFlow<Boolean?> = stateFlow(null) { it[useXmlLayoutsKey] ?: false }
+
     private fun <T> stateFlow(initialValue: T, mapper: (Preferences) -> T): StateFlow<T> =
         context.settingsDataStore.data
             .map(mapper)
@@ -213,6 +217,7 @@ class SettingsManager(
     fun setScreensaverSlideDuration(durationMs: Long) =
         setPref(screensaverSlideDurationKey, durationMs.toString())
 
+    fun setUseXmlLayouts(enabled: Boolean) = setPref(useXmlLayoutsKey, enabled)
     fun setLektorEnabled(enabled: Boolean) = setPref(lektorEnabledKey, enabled)
     fun setVolumeNormalizationEnabled(enabled: Boolean) = setPref(volumeNormalizationKey, enabled)
     fun setLektorHideSubtitles(hide: Boolean) = setPref(lektorHideSubtitlesKey, hide)

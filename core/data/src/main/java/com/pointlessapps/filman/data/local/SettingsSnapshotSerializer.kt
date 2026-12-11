@@ -35,6 +35,9 @@ internal object SettingsPreferenceKeys {
     val contentRulesKey = stringPreferencesKey("content_rules")
     val notificationsEnabledKey = stringPreferencesKey("notifications_enabled")
     val appLanguageKey = stringPreferencesKey("app_language")
+
+    // Device-local: deliberately not part of the synced settings snapshot (Android-only option).
+    val useXmlLayoutsKey = booleanPreferencesKey("use_xml_layouts")
 }
 
 internal fun Preferences.toSettingsSnapshotMap(): Map<String, String> = buildMap {

@@ -123,6 +123,7 @@ dependencies {
     implementation(project(":feature:forkids"))
     implementation(project(":feature:details"))
     implementation(project(":feature:actor"))
+    implementation(project(":feature:xmlui"))
     implementation(project(":core:player"))
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.android)

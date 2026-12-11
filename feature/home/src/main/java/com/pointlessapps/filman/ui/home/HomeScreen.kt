@@ -1,5 +1,6 @@
 package com.pointlessapps.filman.ui.home
 
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -76,6 +77,8 @@ fun HomeScreen(
 ) {
     var initiallyLoaded by rememberSaveable { mutableStateOf(false) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Marks the app as fully drawn once real content replaces the skeleton (TTFD in startup metrics).
+    ReportDrawnWhen { !state.isLoading }
     val searchResultsFocusRequester = remember { FocusRequester() }
     val returnFocusRequester = remember { FocusRequester() }
     val featuredFirstItemFocusRequester = remember { FocusRequester() }

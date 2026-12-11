@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.pointlessapps.filman.ui.xml.views.PulseFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/card"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    app:pulseBorderWidth="2dp"
+    app:pulseCornerRadius="@dimen/radius_medium"
+    app:pulseFocusedScale="1.1">
+
+    <com.pointlessapps.filman.ui.xml.views.AspectRatioImageView
+        android:id="@+id/placeholder"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:contentDescription="@null" />
+
+    <TextView
+        android:id="@+id/label"
+        style="@style/TiwiText.TitleMedium"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:text="@string/common_show_more" />
+</com.pointlessapps.filman.ui.xml.views.PulseFrameLayout>

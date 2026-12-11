@@ -445,6 +445,10 @@
     <string name="player_lektor_advanced_settings">Ustawienia zaawansowane</string>
     <string name="player_lektor_other_voices">Inne głosy…</string>
     <string name="overlay_menu_advanced">Zaawansowane</string>
+    <string name="overlay_menu_ui_variant">Implementacja ekranów</string>
+    <string name="overlay_menu_ui_variant_description">Dotyczy ekranu głównego i ekranu szczegółów. Zapisywane tylko na tym urządzeniu.</string>
+    <string name="overlay_menu_ui_variant_compose">Compose (domyślnie)</string>
+    <string name="overlay_menu_ui_variant_xml">XML (widoki Androida)</string>
     <string name="overlay_menu_foreign_preference">Filmy i seriale zagraniczne</string>
     <string name="overlay_menu_per_category_rules">Reguły według kategorii</string>
     <string name="overlay_menu_autoplay_timing">Czas komunikatu następnego odcinka</string>

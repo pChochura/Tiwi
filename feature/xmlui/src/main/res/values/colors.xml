@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mirrors core/ui theme/Color.kt and the androidx.tv.material3 dark color scheme defaults. -->
+<resources>
+    <color name="tiwi_background">#FF000000</color>
+    <color name="tiwi_surface">#FF141414</color>
+    <color name="tiwi_surface_variant">#FF2F2F2F</color>
+    <color name="tiwi_primary">#FFE50914</color>
+    <color name="tiwi_on_primary">#FFFFFFFF</color>
+    <color name="tiwi_on_background">#FFFFFFFF</color>
+    <color name="tiwi_on_surface">#FFFFFFFF</color>
+    <color name="tiwi_on_surface_variant">#FFB3B3B3</color>
+    <color name="tiwi_on_surface_variant_30">#4DB3B3B3</color>
+    <color name="tiwi_on_surface_70">#B3FFFFFF</color>
+    <color name="tiwi_on_surface_20">#33FFFFFF</color>
+    <color name="tiwi_on_surface_10">#1AFFFFFF</color>
+    <color name="tiwi_on_surface_50">#80FFFFFF</color>
+    <color name="tiwi_inverse_surface_80">#CCE6E1E5</color>
+    <color name="tiwi_inverse_on_surface">#FF313033</color>
+    <color name="tiwi_error">#FFF2B8B5</color>
+    <color name="tiwi_error_container_80">#CC8C1D18</color>
+    <color name="tiwi_error_container">#FF8C1D18</color>
+    <color name="tiwi_on_error_container">#FFF9DEDC</color>
+    <color name="tiwi_imdb">#FFDBA506</color>
+    <color name="tiwi_background_70">#B3000000</color>
+    <color name="tiwi_skeleton">#FF2A2A2A</color>
+</resources>

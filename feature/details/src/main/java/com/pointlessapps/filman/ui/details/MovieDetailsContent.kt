@@ -570,7 +570,7 @@ private fun sentenceCaseKeywordName(name: String): String {
     return Regex("\\b3d\\b", RegexOption.IGNORE_CASE).replace(result, "3D")
 }
 
-private fun localizeKeywordName(id: Int, name: String): String {
+fun localizeKeywordName(id: Int, name: String): String {
     val isPolish = Locale.getDefault().language.startsWith("pl")
     val label =
         if (isPolish) {

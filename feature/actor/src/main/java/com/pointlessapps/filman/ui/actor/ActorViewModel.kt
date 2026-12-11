@@ -72,6 +72,10 @@ class ActorViewModel(
     }
 
     private fun loadDetails(url: String) {
+        // Coming back to the screen re-sends LoadDetails. Keep the loaded actor (and the pages
+        // already fetched) so the list doesn't empty and refill under the restored scroll/focus.
+        if (url == currentUrl && currentState.actorDetails != null && currentState.errorMessage == null) return
+
         currentPage = 1
         currentUrl = url
         canLoadMore = true

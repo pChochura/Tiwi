@@ -51,7 +51,9 @@ fun XmlActorScreen(
     val focusStack = rememberFocusStack()
     val scrollMemory = rememberSaveable(actorUrl) { Bundle() }
     val config = rememberScreenConfig(paddingValues)
-    var descriptionExpanded by rememberSaveable(state.actorDetails?.name) { mutableStateOf(false) }
+    // Keyed by the URL, not the loaded name: the remembered callbacks below write to this state, and
+    // a key that changes once the details load would leave them writing to a discarded one.
+    var descriptionExpanded by rememberSaveable(actorUrl) { mutableStateOf(false) }
     var isAtTop by remember { mutableStateOf(true) }
 
     LaunchedEffect(actorUrl) {

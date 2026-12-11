@@ -27,6 +27,7 @@ class PolishTextNormalizerTest {
             "On poci\u0105\u0142\u0142 go, a ona zeszna jutro.",
             PolishTextNormalizer.normalize("On poci\u0105\u0142 go, a ona zezna jutro.", neural),
         )
+        assertEquals("Czemu wzio\u0142e\u015B to?", PolishTextNormalizer.normalize("Czemu wzi\u0105\u0142e\u015B to?", neural))
         assertEquals("Mutand!", PolishTextNormalizer.normalize("MUTANT!", neural))
         assertEquals("Mutanty i poci\u0119li.", PolishTextNormalizer.normalize("Mutanty i poci\u0119li.", neural))
         assertEquals("Mutant.", PolishTextNormalizer.normalize("Mutant.", PolishNormalizationOptions()))

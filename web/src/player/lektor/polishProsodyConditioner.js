@@ -260,6 +260,7 @@ const EDGE_PRONUNCIATION_FIXES = {
   mutant: 'mutand',
   pociął: 'pociąłł',
   zezna: 'zeszna',
+  wziąłeś: 'wziołeś',
 };
 const EDGE_PRONUNCIATION_REGEX = new RegExp(
   `(?<!\\p{L})(?:${Object.keys(EDGE_PRONUNCIATION_FIXES).join('|')})(?!\\p{L})`,

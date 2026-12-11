@@ -234,6 +234,7 @@ internal object PolishProsodyConditioner {
         "mutant" to "mutand",
         "pociął" to "pociąłł",
         "zezna" to "zeszna",
+        "wziąłeś" to "wziołeś",
     )
     private val EDGE_PRONUNCIATION_REGEX = Regex(
         EDGE_PRONUNCIATION_FIXES.keys.joinToString("|", "(?<!\\p{L})(?:", ")(?!\\p{L})") {

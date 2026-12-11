@@ -225,6 +225,7 @@ test('NEURAL normalization respells words Edge mispronounces and keeps capitaliz
   const opts = { mode: PolishNormalizationMode.NEURAL };
   assert.equal(normalizePolishText('Mutant.', opts), 'Mutand.');
   assert.equal(normalizePolishText('On pociął go, a ona zezna jutro.', opts), 'On pociąłł go, a ona zeszna jutro.');
+  assert.equal(normalizePolishText('Czemu wziąłeś to?', opts), 'Czemu wziołeś to?');
   assert.equal(normalizePolishText('MUTANT!', opts), 'Mutand!');
   assert.equal(normalizePolishText('Mutanty i pocięli.', opts), 'Mutanty i pocięli.');
   assert.equal(normalizePolishText('Mutant.', { mode: PolishNormalizationMode.OFFLINE }), 'Mutant.');

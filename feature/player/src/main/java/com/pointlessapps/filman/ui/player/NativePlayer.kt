@@ -24,6 +24,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -202,6 +204,11 @@ fun Player(
         if (!isPlaying) currentPlayer.pause() else currentPlayer.play()
     }
 
+    // Leaving the app (another app opened, Home pressed, screen off) must stop playback.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        player?.pause()
+    }
+
     DisposableEffect(player, selectedSubtitleUrl, selectedAudioTrackId, subtitleTimeline != null) {
         val currentPlayer = player
         val listener = object : Player.Listener {
@@ -304,7 +311,8 @@ fun Player(
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { viewContext ->
-            PlayerView(viewContext).apply {
+            (android.view.LayoutInflater.from(viewContext)
+                .inflate(R.layout.tiwi_player_view, null) as PlayerView).apply {
                 playerViewRef = this
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,

@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalConfiguration
@@ -80,7 +81,7 @@ fun HeroSkeleton(
 ) {
     val brush = rememberShimmerBrush()
     val configuration = LocalConfiguration.current
-    val heroHeight = (configuration.screenHeightDp * 0.85f).dp
+    val heroHeight = (configuration.screenHeightDp * 0.7f).dp
 
     Box(
         modifier = modifier
@@ -200,6 +201,7 @@ fun CatalogSkeleton(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .clipToBounds()
             .background(MaterialTheme.colorScheme.background),
     ) {
         HeroSkeleton()
@@ -219,6 +221,7 @@ fun DetailsSkeleton(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .clipToBounds()
             .background(MaterialTheme.colorScheme.background),
     ) {
         Box(

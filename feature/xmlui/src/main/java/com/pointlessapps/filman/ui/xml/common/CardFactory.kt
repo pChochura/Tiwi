@@ -5,6 +5,7 @@ import com.pointlessapps.filman.data.model.EpisodeItem
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
 import com.pointlessapps.filman.ui.components.sections.MoviesGridItem
+import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.FEATURED
 
 /**
  * Overlay rules of `MediaCard`: finished or at/over the threshold shows "watched", any other
@@ -122,4 +123,32 @@ internal fun List<MoviesGridItem>.uniqueKeys(title: String?): List<String> {
         val occurrence = seen.merge(base, 1, Int::plus)!!
         if (occurrence == 1) base else "${base}_$occurrence"
     }
+}
+
+/** A poster of the featured carousel (Compose `featuredSection`). */
+internal fun featuredPoster(item: MovieItem, progress: Float?): FeaturedPoster {
+    // Featured posters treat any known progress below the threshold as "in progress", even 0.
+    val overlayAndValue = if (progress == null) Overlay.NONE to 0f else overlayFor(progress).let {
+        if (it.first == Overlay.NONE) Overlay.PROGRESS to progress else it
+    }
+    return FeaturedPoster(
+        card = CardUi(
+            key = item.url,
+            focusKey = "${FEATURED.prefix}${item.url}",
+            title = item.titlePl,
+            imageUrl = item.posterUrl,
+            aspect = 0.75f,
+            source = CardSource.FEATURED,
+            payload = item,
+            overlay = overlayAndValue.first,
+            progress = overlayAndValue.second,
+            rating = (item.tiwiRating ?: item.filmanRating)?.normalizedScore,
+            sectionPrefix = FEATURED.prefix,
+        ),
+        backdropUrl = item.backgroundUrl,
+        logoUrl = item.logoUrl,
+        title = item.titlePl,
+        certification = item.certification?.takeIf { it.isNotBlank() },
+        description = item.description,
+    )
 }

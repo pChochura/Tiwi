@@ -5,15 +5,13 @@ import com.pointlessapps.filman.data.model.ProgressItem
 import com.pointlessapps.filman.ui.components.sections.MoviesSection
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.CONTINUE_WATCHING
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.Companion.moviesRowPrefix
-import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.FEATURED
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.JUMP_BACK_IN
 import com.pointlessapps.filman.ui.xml.common.CardSource
 import com.pointlessapps.filman.ui.xml.common.CardUi
-import com.pointlessapps.filman.ui.xml.common.FeaturedPoster
+import com.pointlessapps.filman.ui.xml.common.featuredPoster
 import com.pointlessapps.filman.ui.xml.common.GridSectionSpec
 import com.pointlessapps.filman.ui.xml.common.addGeneratedRows
 import com.pointlessapps.filman.ui.xml.common.addGridSection
-import com.pointlessapps.filman.ui.xml.common.Overlay
 import com.pointlessapps.filman.ui.xml.common.RowKind
 import com.pointlessapps.filman.ui.xml.common.ScreenItem
 import com.pointlessapps.filman.ui.xml.common.movieCard
@@ -112,33 +110,6 @@ internal fun buildHomeItems(input: HomeInput, texts: HomeTexts): List<ScreenItem
     )
 
     return items
-}
-
-private fun featuredPoster(item: MovieItem, progress: Float?): FeaturedPoster {
-    // Featured posters treat any known progress below the threshold as "in progress", even 0.
-    val overlayAndValue = if (progress == null) Overlay.NONE to 0f else overlayFor(progress).let {
-        if (it.first == Overlay.NONE) Overlay.PROGRESS to progress else it
-    }
-    return FeaturedPoster(
-        card = CardUi(
-            key = item.url,
-            focusKey = "${FEATURED.prefix}${item.url}",
-            title = item.titlePl,
-            imageUrl = item.posterUrl,
-            aspect = 0.75f,
-            source = CardSource.FEATURED,
-            payload = item,
-            overlay = overlayAndValue.first,
-            progress = overlayAndValue.second,
-            rating = (item.tiwiRating ?: item.filmanRating)?.normalizedScore,
-            sectionPrefix = FEATURED.prefix,
-        ),
-        backdropUrl = item.backgroundUrl,
-        logoUrl = item.logoUrl,
-        title = item.titlePl,
-        certification = item.certification?.takeIf { it.isNotBlank() },
-        description = item.description,
-    )
 }
 
 private fun progressSection(

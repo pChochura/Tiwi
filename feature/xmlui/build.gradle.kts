@@ -40,6 +40,7 @@ dependencies {
     api(project(":core:data"))
     api(project(":feature:home"))
     api(project(":feature:details"))
+    api(project(":feature:movies"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.core.ktx)

@@ -34,7 +34,10 @@ import com.pointlessapps.filman.ui.xml.databinding.ItemPosterHeroBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemShowMoreBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemSpacerBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemStaleBannerBinding
+import com.pointlessapps.filman.ui.xml.databinding.ItemSearchBarBinding
+import com.pointlessapps.filman.ui.xml.databinding.ItemSearchHistoryBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemThemeCardBinding
+import com.pointlessapps.filman.ui.xml.databinding.ItemTileSkeletonRowBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemWatchSummaryBinding
 import com.pointlessapps.filman.ui.xml.views.TiwiButtonView
 
@@ -65,6 +68,9 @@ internal class ScreenAdapter(
         is ScreenItem.Empty -> TYPE_EMPTY
         is ScreenItem.WatchSummary -> TYPE_WATCH_SUMMARY
         is ScreenItem.ActorInfo -> TYPE_ACTOR_INFO
+        is ScreenItem.SearchBar -> TYPE_SEARCH_BAR
+        is ScreenItem.SearchHistory -> TYPE_SEARCH_HISTORY
+        is ScreenItem.TileSkeletonRow -> TYPE_TILE_SKELETON
         is ScreenItem.Row -> TYPE_ROW
         is ScreenItem.GridCard -> TYPE_GRID_CARD
         is ScreenItem.ThemeCard -> TYPE_THEME_CARD
@@ -88,6 +94,9 @@ internal class ScreenAdapter(
                 TYPE_EMPTY -> EmptyHolder(ItemEmptyBinding.inflate(inflater, parent, false), callbacks)
                 TYPE_WATCH_SUMMARY -> WatchSummaryHolder(ItemWatchSummaryBinding.inflate(inflater, parent, false), callbacks)
                 TYPE_ACTOR_INFO -> ActorInfoHolder(ItemActorInfoBinding.inflate(inflater, parent, false), callbacks)
+                TYPE_SEARCH_BAR -> SearchBarHolder(ItemSearchBarBinding.inflate(inflater, parent, false), callbacks.search, config)
+                TYPE_SEARCH_HISTORY -> SearchHistoryHolder(ItemSearchHistoryBinding.inflate(inflater, parent, false), callbacks.search, rowStates)
+                TYPE_TILE_SKELETON -> TileSkeletonRowHolder(ItemTileSkeletonRowBinding.inflate(inflater, parent, false))
                 TYPE_ROW -> RowHolder(
                     inflater.inflate(R.layout.item_row, parent, false) as RecyclerView,
                     callbacks,
@@ -124,6 +133,9 @@ internal class ScreenAdapter(
             is ScreenItem.Empty -> (holder as EmptyHolder).bind(item)
             is ScreenItem.WatchSummary -> (holder as WatchSummaryHolder).bind(item)
             is ScreenItem.ActorInfo -> (holder as ActorInfoHolder).bind(item)
+            is ScreenItem.SearchBar -> (holder as SearchBarHolder).bind(item)
+            is ScreenItem.SearchHistory -> (holder as SearchHistoryHolder).bind(item)
+            is ScreenItem.TileSkeletonRow -> (holder as TileSkeletonRowHolder).bind(item)
             is ScreenItem.Row -> (holder as RowHolder).bind(item)
             is ScreenItem.GridCard -> {
                 (holder as GridCardHolder).bind(item.card, callbacks)
@@ -195,6 +207,9 @@ internal class ScreenAdapter(
         private const val TYPE_EMPTY = 15
         private const val TYPE_WATCH_SUMMARY = 16
         private const val TYPE_ACTOR_INFO = 17
+        private const val TYPE_SEARCH_BAR = 18
+        private const val TYPE_SEARCH_HISTORY = 19
+        private const val TYPE_TILE_SKELETON = 20
     }
 }
 
@@ -205,12 +220,14 @@ internal fun ScreenItem.containsFocusKey(focusKey: String): Boolean = when (this
     is ScreenItem.ThemeCard -> card.focusKey == focusKey
     is ScreenItem.Featured -> posters.any { it.card.focusKey == focusKey }
     is ScreenItem.Header -> actions.any { it.id == focusKey }
+    is ScreenItem.SearchBar -> focusKey == SearchFocusKeys.FIELD || focusKey == SearchFocusKeys.CLEAR || focusKey == SearchFocusKeys.FILTER
+    is ScreenItem.SearchHistory -> queries.any { SearchFocusKeys.history(it) == focusKey }
     else -> false
 }
 
 /** Whether D-pad focus can land in [this] item. */
 internal fun ScreenItem?.isFocusable(): Boolean = when (this) {
-    null, is ScreenItem.Loader, is ScreenItem.TopSpacer, is ScreenItem.LoadingFooter -> false
+    null, is ScreenItem.Loader, is ScreenItem.TopSpacer, is ScreenItem.LoadingFooter, is ScreenItem.TileSkeletonRow -> false
     is ScreenItem.Header -> actions.isNotEmpty()
     is ScreenItem.Empty -> actionText != null
     else -> true

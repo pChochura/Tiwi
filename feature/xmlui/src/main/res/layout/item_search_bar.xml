@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingBottom="@dimen/spacing_s">
+
+    <com.pointlessapps.filman.ui.xml.views.SearchEditText
+        android:id="@+id/field"
+        style="@style/TiwiText.BodyLarge"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_search_field"
+        android:hint="@string/common_search_placeholder"
+        android:imeOptions="actionSearch|flagNoExtractUi"
+        android:importantForAutofill="no"
+        android:inputType="textCapSentences|textAutoCorrect"
+        android:maxLines="1"
+        android:paddingStart="@dimen/spacing_m"
+        android:paddingEnd="@dimen/spacing_m"
+        android:textColor="@color/tiwi_on_surface"
+        android:textColorHint="@color/tiwi_on_surface_variant" />
+
+    <com.pointlessapps.filman.ui.xml.views.TiwiButtonView
+        android:id="@+id/clearButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/spacing_l"
+        android:contentDescription="@string/common_clear" />
+
+    <com.pointlessapps.filman.ui.xml.views.TiwiButtonView
+        android:id="@+id/filterButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/spacing_l"
+        android:contentDescription="@string/filter_button_label" />
+</LinearLayout>

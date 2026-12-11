@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TextField on surface with the focus border of selectablePulse. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/radius_medium" />
+            <solid android:color="@color/tiwi_surface" />
+            <stroke android:width="2dp" android:color="@color/tiwi_on_surface_variant" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/radius_medium" />
+            <solid android:color="@color/tiwi_surface" />
+        </shape>
+    </item>
+</selector>

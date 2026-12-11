@@ -131,6 +131,8 @@ internal class ScreenRecyclerView(
         is ActorsHolder -> holder.focusCard(focusKey)
         is FeaturedHolder -> holder.focusCard(focusKey)
         is HeaderActionsHolder -> holder.focusAction(focusKey)
+        is SearchBarHolder -> holder.focusKey(focusKey)
+        is SearchHistoryHolder -> holder.focusQuery(focusKey)
         else -> holder.itemView.requestFocus()
     }
 
@@ -158,9 +160,24 @@ internal class ScreenRecyclerView(
                 KeyEvent.KEYCODE_DPAD_RIGHT -> View.FOCUS_RIGHT
                 else -> null
             }
-            if (direction != null && navigate(direction)) return true
+            if (direction != null && !movesCursor(direction) && navigate(direction)) return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** Left / right inside a text field move its cursor until it reaches the end of the text. */
+    private fun movesCursor(direction: Int): Boolean {
+        val field = findFocus() as? android.widget.EditText ?: return false
+        return when (direction) {
+            View.FOCUS_LEFT -> field.selectionStart > 0
+            View.FOCUS_RIGHT -> field.selectionEnd < field.length()
+            else -> false
+        }
+    }
+
+    /** Hides the keyboard of a focused search field (when results take focus). */
+    fun hideKeyboard() {
+        for (i in 0 until childCount) (getChildViewHolder(getChildAt(i)) as? SearchBarHolder)?.hideKeyboard()
     }
 
     /** Returns true when the key was handled; false lets focus leave the list (up at the top). */

@@ -36,6 +36,7 @@ import com.pointlessapps.filman.ui.xml.favorites.XmlFavoritesScreen
 import com.pointlessapps.filman.ui.xml.forkids.XmlForKidsScreen
 import com.pointlessapps.filman.ui.xml.home.XmlHomeScreen
 import com.pointlessapps.filman.ui.xml.movies.XmlMoviesScreen
+import com.pointlessapps.filman.ui.xml.search.XmlSearchScreen
 import com.pointlessapps.filman.ui.xml.tvshows.XmlTvShowsScreen
 import com.pointlessapps.filman.ui.xml.watchhistory.XmlWatchHistoryScreen
 
@@ -137,22 +138,42 @@ internal fun AppContent(
                         }
                     }
                     entry<Route.Search> {
-                        SearchScreen(
-                            onNavigateTo = onNavigateTo,
-                            contentFocusRequester = contentFocusRequester,
-                            paddingValues = paddingValues,
-                        )
+                        if (UiVariant.useXml) {
+                            XmlSearchScreen(
+                                onNavigateTo = onNavigateTo,
+                                contentFocusRequester = contentFocusRequester,
+                                paddingValues = paddingValues,
+                            )
+                        } else {
+                            SearchScreen(
+                                onNavigateTo = onNavigateTo,
+                                contentFocusRequester = contentFocusRequester,
+                                paddingValues = paddingValues,
+                            )
+                        }
                     }
                     entry<Route.Theme> { route ->
-                        SearchScreen(
-                            initialThemeKeywordId = route.keywordId,
-                            initialThemeLabel = route.label,
-                            initialThemeExcludeUrl = route.excludeUrl,
-                            initialThemeIsTvShow = route.isTvShow,
-                            onNavigateTo = onNavigateTo,
-                            contentFocusRequester = contentFocusRequester,
-                            paddingValues = paddingValues,
-                        )
+                        if (UiVariant.useXml) {
+                            XmlSearchScreen(
+                                initialThemeKeywordId = route.keywordId,
+                                initialThemeLabel = route.label,
+                                initialThemeExcludeUrl = route.excludeUrl,
+                                initialThemeIsTvShow = route.isTvShow,
+                                onNavigateTo = onNavigateTo,
+                                contentFocusRequester = contentFocusRequester,
+                                paddingValues = paddingValues,
+                            )
+                        } else {
+                            SearchScreen(
+                                initialThemeKeywordId = route.keywordId,
+                                initialThemeLabel = route.label,
+                                initialThemeExcludeUrl = route.excludeUrl,
+                                initialThemeIsTvShow = route.isTvShow,
+                                onNavigateTo = onNavigateTo,
+                                contentFocusRequester = contentFocusRequester,
+                                paddingValues = paddingValues,
+                            )
+                        }
                     }
                     entry<Route.Movies> {
                         if (UiVariant.useXml) {

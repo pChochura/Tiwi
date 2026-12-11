@@ -26,6 +26,13 @@
         <item name="android:textStyle">bold</item>
     </style>
 
+    <style name="TiwiText.TitleSmall">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:lineHeight">20sp</item>
+        <item name="android:letterSpacing">0.007</item>
+    </style>
+
     <style name="TiwiText.TitleLarge">
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textSize">22sp</item>

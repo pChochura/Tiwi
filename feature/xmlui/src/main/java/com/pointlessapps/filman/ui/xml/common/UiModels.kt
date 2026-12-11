@@ -166,8 +166,28 @@ sealed interface ScreenItem {
     ) : ScreenItem
 
     /** Pushes content below the navigation bar when the screen has no featured section. */
-    data class TopSpacer(val heightPx: Int) : ScreenItem {
-        override val key: String get() = "top_spacer"
+    data class TopSpacer(val heightPx: Int, override val key: String = "top_spacer") : ScreenItem
+
+    /**
+     * Search field with its clear and filter buttons (Compose `searchBarSection`). [text] is only
+     * written into the field when [textVersion] changes, so typing is never overwritten by a rebind.
+     */
+    data class SearchBar(
+        val text: String,
+        val textVersion: Int,
+        val hasActiveFilters: Boolean,
+    ) : ScreenItem {
+        override val key: String get() = "search_bar_section_header"
+    }
+
+    /** "Recently searched" chips with the clear-all chip (Compose `SearchHistorySection`). */
+    data class SearchHistory(val title: String, val queries: List<String>, val clearAll: String) : ScreenItem {
+        override val key: String get() = "search_history_section"
+    }
+
+    /** A placeholder row of category tiles while the categories load. */
+    data class TileSkeletonRow(val index: Int, val rowCount: Int) : ScreenItem {
+        override val key: String get() = "categories_grid_section_skeleton_$index"
     }
 }
 
@@ -186,6 +206,18 @@ class ScreenCallbacks(
     val onEmptyAction: (ScreenItem.Empty) -> Unit = {},
     val onLoadNextPage: (sectionTitleRes: Int) -> Unit = {},
     val onClearHistory: () -> Unit = {},
+    val search: SearchCallbacks = SearchCallbacks(),
+)
+
+/** Search bar and search history actions. */
+class SearchCallbacks(
+    val onTextChanged: (String) -> Unit = {},
+    val onSubmit: (String) -> Unit = {},
+    val onClear: () -> Unit = {},
+    val onOpenFilters: () -> Unit = {},
+    val onHistoryClick: (String) -> Unit = {},
+    val onHistoryLongClick: (String) -> Unit = {},
+    val onClearAllHistory: () -> Unit = {},
 )
 
 /** Window insets the Compose version receives as `paddingValues`, in pixels. */

@@ -195,6 +195,8 @@ export function cleanPolishSubtitle(rawText) {
     .replace(ASS_TAG_REGEX, '');
   result = unescapeHtmlEntities(result);
   result = result.replace(/\u00A0/g, ' ').replace(INVISIBLE_UNICODE_REGEX, '');
+  // Some subtitle sources store Polish letters decomposed (a + U+0328); Edge TTS drops the combining mark.
+  result = result.normalize('NFC');
   const cleanedLines = result.split('\n').map(cleanLine).filter((x) => x !== null);
   return cleanedLines.join('\n');
 }

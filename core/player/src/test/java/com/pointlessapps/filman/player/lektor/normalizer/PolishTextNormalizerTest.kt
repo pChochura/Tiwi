@@ -13,6 +13,26 @@ class PolishTextNormalizerTest {
     }
 
     @Test
+    fun testDecomposedPolishLettersAreComposed() {
+        val decomposed = "Poci\u0061\u0328\u0142 go, \u007A\u0307\u00F3\u0142tek."
+        val output = PolishTextNormalizer.normalize(decomposed)
+        assertEquals("Poci\u0105\u0142 go, \u017C\u00F3\u0142tek.", output)
+    }
+
+    @Test
+    fun testNeuralRespellsWordsEdgeMispronounces() {
+        val neural = PolishNormalizationOptions(mode = PolishNormalizationMode.NEURAL)
+        assertEquals("Mutand.", PolishTextNormalizer.normalize("Mutant.", neural))
+        assertEquals(
+            "On poci\u0105\u0142\u0142 go, a ona zeszna jutro.",
+            PolishTextNormalizer.normalize("On poci\u0105\u0142 go, a ona zezna jutro.", neural),
+        )
+        assertEquals("Mutand!", PolishTextNormalizer.normalize("MUTANT!", neural))
+        assertEquals("Mutanty i poci\u0119li.", PolishTextNormalizer.normalize("Mutanty i poci\u0119li.", neural))
+        assertEquals("Mutant.", PolishTextNormalizer.normalize("Mutant.", PolishNormalizationOptions()))
+    }
+
+    @Test
     fun testStripSoundEffectsAndNoise() {
         val input = "[muzyka dramatyczna] Co to było? (westchnienie) *śmiech*"
         val output = PolishTextNormalizer.normalize(input)

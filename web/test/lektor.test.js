@@ -215,3 +215,17 @@ test('diagnoseSubtitle & isLowQualityPolishSubtitle flag unreadable and unaccent
   ).join('\n');
   assert.equal(isLowQualityPolishSubtitle(noDiacritics), true);
 });
+
+test('cleanPolishSubtitle composes decomposed Polish letters (NFC)', () => {
+  const decomposed = 'Poci\u0061\u0328\u0142 go, \u007A\u0307\u00F3\u0142tek.';
+  assert.equal(cleanPolishSubtitle(decomposed), 'Poci\u0105\u0142 go, \u017C\u00F3\u0142tek.');
+});
+
+test('NEURAL normalization respells words Edge mispronounces and keeps capitalization', () => {
+  const opts = { mode: PolishNormalizationMode.NEURAL };
+  assert.equal(normalizePolishText('Mutant.', opts), 'Mutand.');
+  assert.equal(normalizePolishText('On pociął go, a ona zezna jutro.', opts), 'On pociąłł go, a ona zeszna jutro.');
+  assert.equal(normalizePolishText('MUTANT!', opts), 'Mutand!');
+  assert.equal(normalizePolishText('Mutanty i pocięli.', opts), 'Mutanty i pocięli.');
+  assert.equal(normalizePolishText('Mutant.', { mode: PolishNormalizationMode.OFFLINE }), 'Mutant.');
+});

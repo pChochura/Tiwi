@@ -256,6 +256,29 @@ function expandContextualRomanNumerals(text) {
   });
 }
 
+const EDGE_PRONUNCIATION_FIXES = {
+  mutant: 'mutand',
+  pociął: 'pociąłł',
+  zezna: 'zeszna',
+};
+const EDGE_PRONUNCIATION_REGEX = new RegExp(
+  `(?<!\\p{L})(?:${Object.keys(EDGE_PRONUNCIATION_FIXES).join('|')})(?!\\p{L})`,
+  'giu',
+);
+
+function applyPronunciationFixes(text) {
+  return text.replace(EDGE_PRONUNCIATION_REGEX, (match) => {
+    const fix = EDGE_PRONUNCIATION_FIXES[match.toLocaleLowerCase('pl-PL')];
+    if (match.length > 1 && match === match.toLocaleUpperCase('pl-PL')) {
+      return fix.toLocaleUpperCase('pl-PL');
+    }
+    if (match[0] !== match[0].toLocaleLowerCase('pl-PL')) {
+      return fix[0].toLocaleUpperCase('pl-PL') + fix.slice(1);
+    }
+    return fix;
+  });
+}
+
 export function applyEdgePhonetics(text) {
   let result = text.replace(EDGE_OK_REGEX, (match, offset) => {
     const atStart = isAtSentenceStart(text, offset);
@@ -277,7 +300,7 @@ export function applyEdgePhonetics(text) {
   result = result.replace(EDGE_AMPERSAND_REGEX, ' i ');
   result = expandContextualRomanNumerals(result);
   result = stripFillerVocalizations(result);
-  return result;
+  return applyPronunciationFixes(result);
 }
 
 export function cleanPunctuation(text) {

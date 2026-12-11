@@ -230,6 +230,30 @@ internal object PolishProsodyConditioner {
         }
     }
 
+    private val EDGE_PRONUNCIATION_FIXES = mapOf(
+        "mutant" to "mutand",
+        "pociął" to "pociąłł",
+        "zezna" to "zeszna",
+    )
+    private val EDGE_PRONUNCIATION_REGEX = Regex(
+        EDGE_PRONUNCIATION_FIXES.keys.joinToString("|", "(?<!\\p{L})(?:", ")(?!\\p{L})") {
+            Regex.escape(it)
+        },
+        RegexOption.IGNORE_CASE,
+    )
+
+    private fun applyPronunciationFixes(text: String): String =
+        EDGE_PRONUNCIATION_REGEX.replace(text) { m ->
+            val fix = EDGE_PRONUNCIATION_FIXES.getValue(m.value.lowercase(POLISH_LOCALE))
+            when {
+                m.value.length > 1 && m.value.all { !it.isLetter() || it.isUpperCase() } ->
+                    fix.uppercase(POLISH_LOCALE)
+
+                m.value.first().isUpperCase() -> fix.replaceFirstChar { it.titlecase(POLISH_LOCALE) }
+                else -> fix
+            }
+        }
+
     fun applyEdgePhonetics(text: String): String {
         var result = EDGE_OK_REGEX.replace(text) { m ->
             val atStart = isAtSentenceStart(text, m.range.first)
@@ -251,7 +275,7 @@ internal object PolishProsodyConditioner {
         result = EDGE_AMPERSAND_REGEX.replace(result, " i ")
         result = expandContextualRomanNumerals(result)
         result = stripFillerVocalizations(result)
-        return result
+        return applyPronunciationFixes(result)
     }
 
     private fun stripFillerVocalizations(text: String): String {

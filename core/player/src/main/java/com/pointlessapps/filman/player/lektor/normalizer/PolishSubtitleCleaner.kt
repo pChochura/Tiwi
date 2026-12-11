@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.player.lektor.normalizer
 
 import org.jsoup.parser.Parser
+import java.text.Normalizer
 import java.util.Locale
 import java.util.regex.Pattern
 
@@ -80,6 +81,8 @@ internal object PolishSubtitleCleaner {
         result = Parser.unescapeEntities(result, false)
         result = result.replace('\u00A0', ' ')
         result = INVISIBLE_UNICODE_REGEX.matcherReplace(result)
+        // Some subtitle sources store Polish letters decomposed (a + U+0328); Edge TTS drops the combining mark.
+        result = Normalizer.normalize(result, Normalizer.Form.NFC)
 
         val cleanedLines = result.lines().mapNotNull { cleanLine(it) }
         return cleanedLines.joinToString("\n")

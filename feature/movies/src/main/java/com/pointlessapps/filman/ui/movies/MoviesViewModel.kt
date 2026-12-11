@@ -19,6 +19,7 @@ import com.pointlessapps.filman.data.rows.RowScope
 import com.pointlessapps.filman.data.rows.SessionSeed
 import com.pointlessapps.filman.data.rows.createRng
 import com.pointlessapps.filman.ui.base.CatalogRandomization
+import com.pointlessapps.filman.ui.base.HeroScreen
 import com.pointlessapps.filman.ui.base.loadFeedCatalog
 import com.pointlessapps.filman.ui.base.loadMoreMoviesForSection
 import com.pointlessapps.filman.ui.components.FilterMenuBuilder
@@ -96,7 +97,7 @@ class MoviesViewModel(
                 handleError(t)
             },
         ) {
-            val catalogDeferred = async { repository.loadFeedCatalog(FEED_SPECS, randomization = catalogRandomization()) }
+            val catalogDeferred = async { repository.loadFeedCatalog(FEED_SPECS, randomization = catalogRandomization(), heroScreen = HeroScreen.MOVIES) }
             val genresDeferred = async { repository.getMovieCategories() }
 
             val catalog = catalogDeferred.await()

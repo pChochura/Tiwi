@@ -1,5 +1,7 @@
 package com.pointlessapps.filman.ui.home
 
+import com.pointlessapps.filman.ui.base.HeroScreen
+import com.pointlessapps.filman.ui.base.planHeroes
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.local.DislikedManager
@@ -265,7 +267,7 @@ class HomeViewModel(
             val trendingTvPage = rng.randomPage(5)
 
             val heroDeferred =
-                async { repository.getFeedPage(TmdbFeed.TrendingAll(TrendingWindow.DAY)) }
+                async { repository.getFeedPage(HeroScreen.HOME.sources.single()) }
             val trendingTodayDeferred = async {
                 repository.getFeedPageWithFallback(
                     TmdbFeed.TrendingAll(TrendingWindow.DAY),
@@ -305,14 +307,16 @@ class HomeViewModel(
             }
 
             val heroFeed = heroDeferred.await()
-            if (heroFeed.featuredItems.isNotEmpty()) {
-                publishedHero = heroFeed.featuredItems
+            // Same pick as loadHero(HOME): Home claims first, so the other screens skip these.
+            val heroItems = planHeroes(mapOf(HeroScreen.HOME to listOf(heroFeed.movies))).getValue(HeroScreen.HOME)
+            if (heroItems.isNotEmpty()) {
+                publishedHero = heroItems
                 publishPartial()
             }
             // The hero falls back to the popular feed, and every row's de-duplication depends on
             // the final hero, so wait for it only in that case.
-            val popularEarly = if (heroFeed.featuredItems.isEmpty()) popularMoviesDeferred.await() else null
-            val hero = heroFeed.featuredItems.ifEmpty { popularEarly?.featuredItems.orEmpty() }
+            val popularEarly = if (heroItems.isEmpty()) popularMoviesDeferred.await() else null
+            val hero = heroItems.ifEmpty { popularEarly?.featuredItems.orEmpty() }
             if (publishedHero != hero) {
                 publishedHero = hero
                 publishPartial()

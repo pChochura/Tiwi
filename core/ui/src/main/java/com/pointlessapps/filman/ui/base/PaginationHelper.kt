@@ -41,9 +41,12 @@ data class LoadedFeedCatalog(
 
 suspend fun TiwiRepository.loadFeedCatalog(
     specs: List<FeedSectionSpec>,
-    featuredLimit: Int = 5,
+    featuredLimit: Int = HERO_LIMIT,
     randomization: CatalogRandomization? = null,
+    /** The screen's own hero ([loadHero]); the specs' includeInFeatured is only its fallback. */
+    heroScreen: HeroScreen? = null,
 ): LoadedFeedCatalog = coroutineScope {
+    val heroDeferred = heroScreen?.let { screen -> async { loadHero(screen) } }
     // Pages are chosen up front, in spec order, so the choice only depends on the seed.
     val plannedPages = specs.map { spec ->
         if (randomization != null && spec.randomPageMax > 1) {
@@ -78,11 +81,13 @@ suspend fun TiwiRepository.loadFeedCatalog(
         )
     }
 
-    val featured = results
-        .filter { (spec, _, _) -> spec.includeInFeatured }
-        .flatMap { (_, _, heroSource) -> heroSource.featuredItems }
-        .distinctBy { it.url }
-        .take(featuredLimit)
+    val featured = heroDeferred?.await().orEmpty().take(featuredLimit).ifEmpty {
+        results
+            .filter { (spec, _, _) -> spec.includeInFeatured }
+            .flatMap { (_, _, heroSource) -> heroSource.featuredItems }
+            .distinctBy { it.url }
+            .take(featuredLimit)
+    }
 
     val shown = featured.map { it.url.canonicalUrl() }.toMutableSet()
     val sections = results.mapNotNull { (spec, pageResult, _) ->

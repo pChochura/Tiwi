@@ -520,7 +520,10 @@ private class WatchSummaryHolder(
     override fun focus(line: Int, index: Int) = b.clearButton.requestFocus()
 }
 
-/** Actor header; the expandable description is its only focusable view. */
+/**
+ * Actor header. Focus goes to the expandable description; without one the whole header takes focus
+ * (no visible highlight), like the focusable Compose box, so moving up still reveals it.
+ */
 private class ActorInfoHolder(
     private val b: ItemActorInfoBinding,
     private val callbacks: ScreenCallbacks,
@@ -533,6 +536,7 @@ private class ActorInfoHolder(
         b.avatar.aspectRatio = 0.75f
         b.avatar.clipToRoundRect(b.root.dp(12).toFloat())
         b.ratingStar.setImageResource(UiR.drawable.ic_star)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) b.root.defaultFocusHighlightEnabled = false
     }
 
     fun bind(item: ScreenItem.ActorInfo) {
@@ -554,6 +558,7 @@ private class ActorInfoHolder(
             if (item.descriptionExpanded) UiR.string.common_show_less else UiR.string.common_read_more,
         )
         b.descriptionBox.setOnClickListener { callbacks.onDescriptionToggle(!item.descriptionExpanded) }
+        b.root.isFocusable = !hasDescription
     }
 
     private fun bindFacts(facts: List<ActorFact>) {
@@ -596,10 +601,11 @@ private class ActorInfoHolder(
         }
     }
 
-    override val lineCount get() = if (hasDescription) 1 else 0
+    override val lineCount = 1
     override fun itemCount(line: Int) = 1
-    override fun locate(focused: View) = if (focused === b.descriptionBox) 0 to 0 else null
-    override fun focus(line: Int, index: Int) = hasDescription && b.descriptionBox.requestFocus()
+    override fun locate(focused: View) = if (focused === b.descriptionBox || focused === b.root) 0 to 0 else null
+    override fun focus(line: Int, index: Int) =
+        if (hasDescription) b.descriptionBox.requestFocus() else b.root.requestFocus()
 }
 
 private class LoaderHolder(private val b: ItemLoaderBinding) : RecyclerView.ViewHolder(b.root) {
@@ -755,7 +761,8 @@ internal class HeroHolder(
             iconOnly = true,
         )
         b.moreButton.setOnClickListener { callbacks.onMoreOptionsClick() }
-        if (previous == null) b.watchButton.post { b.watchButton.requestFocus() }
+        // No focus request here: a holder recreated on return would pull the list up to the hero.
+        // The first focus goes to the watch button through ScreenRecyclerView.preferHeroFocus.
     }
 
     fun focusWatchButton(): Boolean =

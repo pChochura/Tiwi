@@ -16,6 +16,14 @@ internal object QuickActionsAnchor {
     var bounds: Rect? = null
 }
 
+/**
+ * Sets the anchor from outside Compose (the XML screens), in window pixels, right before they open
+ * a context menu for the item at these bounds.
+ */
+fun setQuickActionsAnchor(left: Float, top: Float, right: Float, bottom: Float) {
+    QuickActionsAnchor.bounds = Rect(left, top, right, bottom)
+}
+
 /** Marks an item as a possible anchor of the quick actions menu. Apply it to focusable items. */
 fun Modifier.quickActionsAnchor(): Modifier = composed {
     val state = remember { AnchorState() }

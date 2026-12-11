@@ -17,7 +17,8 @@ import androidx.recyclerview.widget.RecyclerView
  * - left / right move within the focused line (rows wrap around, grid lines and buttons stop at
  *   their ends);
  * - up / down move between the lines of a section (grid lines keep the column);
- * - leaving a section focuses the first item of the next focusable section;
+ * - leaving a section focuses the next focusable section: a row on the card it was left on (or its
+ *   first card), a grid on its nearest line in the column under the previous focus;
  * - up from the topmost section is left to the system, so focus moves to the navigation bar.
  * The focused item is scrolled to the vertical center ([CenteringGridLayoutManager]) and, inside a
  * row, to the horizontal center ([CenteringLinearLayoutManager]).
@@ -32,6 +33,11 @@ internal class ScreenRecyclerView(
 
     /** Details: the watch button, not the first focusable view, is the content's default focus. */
     var preferHeroFocus = false
+
+    /** Where focus was in the list: the item's key and, inside a section, its line and index. */
+    private data class FocusSpot(val itemKey: String, val line: Int, val index: Int)
+
+    private var lastFocus: FocusSpot? = null
 
     private val gridManager = CenteringGridLayoutManager(context, ScreenAdapter.SPAN_COUNT).apply {
         spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
@@ -66,6 +72,11 @@ internal class ScreenRecyclerView(
         }
         screenAdapter.rowStates.writeTo(bundle)
         bundle.putParcelable(KEY_SCREEN, gridManager.onSaveInstanceState())
+        lastFocus?.let {
+            bundle.putString(KEY_FOCUS_ITEM, it.itemKey)
+            bundle.putInt(KEY_FOCUS_LINE, it.line)
+            bundle.putInt(KEY_FOCUS_INDEX, it.index)
+        }
     }
 
     /** Restores [saveState]; call before the first layout so the screen opens at the saved position. */
@@ -73,6 +84,35 @@ internal class ScreenRecyclerView(
     fun restoreState(bundle: Bundle) {
         screenAdapter.rowStates.readFrom(bundle)
         bundle.getParcelable<Parcelable>(KEY_SCREEN)?.let(gridManager::onRestoreInstanceState)
+        lastFocus = bundle.getString(KEY_FOCUS_ITEM)?.let {
+            FocusSpot(it, bundle.getInt(KEY_FOCUS_LINE), bundle.getInt(KEY_FOCUS_INDEX))
+        }
+    }
+
+    override fun requestChildFocus(child: View?, focused: View?) {
+        super.requestChildFocus(child, focused)
+        if (child == null || focused == null) return
+        val position = getChildAdapterPosition(child)
+        val item = screenAdapter.currentList.getOrNull(position) ?: return
+        lastFocus = if (isGridCell(position)) {
+            FocusSpot(item.key, 0, 0)
+        } else {
+            val (line, index) = (getChildViewHolder(child) as? FocusSection)?.locate(focused) ?: return
+            FocusSpot(item.key, line, index)
+        }
+    }
+
+    /** Focuses the item that had focus last, when it is laid out (no scrolling needed). */
+    private fun focusLastSpot(): Boolean {
+        val spot = lastFocus ?: return false
+        val position = screenAdapter.currentList.indexOfFirst { it.key == spot.itemKey }
+        if (position < 0) return false
+        val holder = findViewHolderForAdapterPosition(position) ?: return false
+        return if (isGridCell(position)) {
+            holder.itemView.requestFocus()
+        } else {
+            (holder as? FocusSection)?.focus(spot.line, spot.index) == true
+        }
     }
 
     // endregion
@@ -102,14 +142,38 @@ internal class ScreenRecyclerView(
     }
 
     override fun requestFocus(direction: Int, previouslyFocusedRect: Rect?): Boolean {
+        if (!hasFocus() && lastFocus != null) {
+            // Coming back (from another screen, a menu or the navigation bar): the item that had
+            // focus, where the restored scroll position already shows it, so nothing jumps.
+            if (focusLastSpot()) return true
+            if (childCount == 0 && screenAdapter.itemCount > 0) {
+                // Just recreated and not laid out yet: retry once the restored position is laid out.
+                post { if (!hasFocus()) requestFocus() }
+                return true
+            }
+        }
         if (preferHeroFocus && focusHero()) return true
         if (!hasFocus()) {
-            // Entering the list (from the navigation bar or on load): the first item of the first
-            // focusable section, like moving into a new section.
+            // Entering the list (on load or from the navigation bar): the first item of the first
+            // focusable section, or the first one on screen when the top is scrolled away.
             val first = screenAdapter.currentList.indices.firstOrNull { isFocusableItem(it) }
-            if (first != null && enterSection(first)) return true
+            val target = if (first != null && findViewHolderForAdapterPosition(first) == null) {
+                firstFocusableOnScreen() ?: first
+            } else {
+                first
+            }
+            if (target != null && enterSection(target)) return true
         }
         return super.requestFocus(direction, previouslyFocusedRect)
+    }
+
+    private fun firstFocusableOnScreen(): Int? {
+        val from = gridManager.findFirstVisibleItemPosition()
+        val to = gridManager.findLastVisibleItemPosition()
+        if (from == NO_POSITION || to == NO_POSITION) return null
+        return (from..to).firstOrNull { position ->
+            isFocusableItem(position) && (findViewHolderForAdapterPosition(position)?.itemView?.top ?: -1) >= 0
+        } ?: (from..to).firstOrNull { isFocusableItem(it) }
     }
 
     fun focusFirstGridCard(): Boolean {
@@ -259,13 +323,14 @@ internal class ScreenRecyclerView(
         }
     }
 
-    /** Focuses the first item of the nearest focusable section after/before [from]. */
+    /** Focuses the nearest focusable section after/before [from]. */
     private fun moveToSection(from: Int, step: Int): Boolean {
         val items = screenAdapter.currentList
+        val column = focusedColumn()
         var position = from + step
         while (position in items.indices) {
             if (isFocusableItem(position)) {
-                val entry = if (isGridCell(position)) gridRun(position).first else position
+                val entry = if (isGridCell(position)) gridEntry(gridRun(position), step, column) else position
                 if (enterSection(entry)) return true
                 if (isGridCell(position)) position = if (step > 0) gridRun(position).second else gridRun(position).first
             }
@@ -291,6 +356,31 @@ internal class ScreenRecyclerView(
         val line = section.entryLine.coerceIn(0, section.lineCount - 1)
         val index = section.entryIndex(line)
         return section.focus(line, index) || index != 0 && section.focus(line, 0)
+    }
+
+    /**
+     * A grid is entered on its nearest line (the first one from above, the last one from below), in
+     * the column under the item focus comes from, so focus flows through the grid in 2D. Shorter
+     * lines fall back to their last cell.
+     */
+    private fun gridEntry(run: Pair<Int, Int>, step: Int, column: Int): Int {
+        val (start, end) = run
+        val columns = ScreenAdapter.SPAN_COUNT
+        val lineStart = if (step > 0) start else start + (end - start) / columns * columns
+        val lineEnd = minOf(lineStart + columns - 1, end)
+        return minOf(lineStart + column, lineEnd)
+    }
+
+    /** Grid column under the center of the focused view. */
+    private fun focusedColumn(): Int {
+        val focused = findFocus() ?: return 0
+        val rect = Rect()
+        focused.getDrawingRect(rect)
+        offsetDescendantRectToMyCoords(focused, rect)
+        val contentWidth = width - paddingLeft - paddingRight
+        if (contentWidth <= 0) return 0
+        val column = (rect.centerX() - paddingLeft) * ScreenAdapter.SPAN_COUNT / contentWidth
+        return column.coerceIn(0, ScreenAdapter.SPAN_COUNT - 1)
     }
 
     private fun focusCell(position: Int): Boolean = withHolder(position) { it.itemView.requestFocus() }
@@ -331,5 +421,8 @@ internal class ScreenRecyclerView(
 
     private companion object {
         const val KEY_SCREEN = "screen"
+        const val KEY_FOCUS_ITEM = "last_focus_item"
+        const val KEY_FOCUS_LINE = "last_focus_line"
+        const val KEY_FOCUS_INDEX = "last_focus_index"
     }
 }

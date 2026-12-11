@@ -28,7 +28,11 @@ internal fun ItemCardBinding.bindCard(card: CardUi, callbacks: ScreenCallbacks) 
     ratingText.text = card.rating?.let { "%.1f".format(it) }
     bindOverlay(card.overlay, card.progress)
     this.card.setOnClickListener { callbacks.onCardClick(card) }
-    this.card.setOnLongClickListener { callbacks.onCardLongClick(card); true }
+    this.card.setOnLongClickListener {
+        it.anchorQuickActions()
+        callbacks.onCardLongClick(card)
+        true
+    }
 }
 
 private fun ItemCardBinding.bindOverlay(overlay: Overlay, value: Float) {
@@ -145,7 +149,11 @@ internal class FeaturedPosterAdapter(
         b.progress.progress = card.progress
         b.watched.visibility = if (card.overlay == Overlay.WATCHED) View.VISIBLE else View.GONE
         b.card.setOnClickListener { callbacks.onCardClick(card) }
-        b.card.setOnLongClickListener { callbacks.onCardLongClick(card); true }
+        b.card.setOnLongClickListener {
+            it.anchorQuickActions()
+            callbacks.onCardLongClick(card)
+            true
+        }
     }
 
     fun focusPoster(index: Int) {

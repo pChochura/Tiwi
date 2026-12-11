@@ -79,3 +79,22 @@ internal fun ViewGroup.MarginLayoutParams.setMargins(start: Int = this.marginSta
 }
 
 internal fun android.content.Context.dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+/**
+ * Makes this view the anchor of the next quick actions menu (Compose `quickActionsAnchor`): its
+ * window bounds, including the focus scale, so the menu opens right beside it.
+ */
+internal fun View.anchorQuickActions() {
+    val location = IntArray(2)
+    getLocationInWindow(location)
+    // getLocationInWindow includes the scale around the pivot; derive the scaled size the same way.
+    val width = width * scaleX
+    val height = height * scaleY
+    com.pointlessapps.filman.ui.components.setQuickActionsAnchor(
+        left = location[0].toFloat(),
+        top = location[1].toFloat(),
+        right = location[0] + width,
+        bottom = location[1] + height,
+    )
+}
+

@@ -199,7 +199,11 @@ internal class SearchHistoryHolder(
                         circle = false,
                     )
                     holder.button.setOnClickListener { callbacks.onHistoryClick(chip.query) }
-                    holder.button.setOnLongClickListener { callbacks.onHistoryLongClick(chip.query); true }
+                    holder.button.setOnLongClickListener {
+                        it.anchorQuickActions()
+                        callbacks.onHistoryLongClick(chip.query)
+                        true
+                    }
                 }
 
                 is Chip.ClearAll -> {

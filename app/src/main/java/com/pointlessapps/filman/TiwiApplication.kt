@@ -112,6 +112,12 @@ class TiwiApplication :
                 event.request = null
                 event
             }
+            options.logs.isEnabled = true
+            options.logs.setBeforeSend { log ->
+                if (!diagnostics.enabled.value) return@setBeforeSend null
+                log.body = scrubUrls(log.body)
+                log
+            }
             options.setBeforeBreadcrumb { crumb, _ ->
                 if (!diagnostics.enabled.value) return@setBeforeBreadcrumb null
                 crumb.message = crumb.message?.let(::scrubUrls)

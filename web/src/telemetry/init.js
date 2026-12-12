@@ -1,6 +1,7 @@
 import {
   createTelemetry,
   buildEnvelope,
+  buildLogEnvelope,
   envelopeUrl,
   setTelemetryInstance,
   telemetry,
@@ -14,7 +15,7 @@ import { getInstallId, isDiagnosticsEnabled, setDiagnosticsEnabled } from './dia
 const DEFAULT_DSN =
   'https://45df68d3b6da409a8383b152bc750de5@pipistrelus-glitchtip-a927ea-89-168-108-145.sslip.io/1';
 
-export const APP_VERSION = '2.108';
+export const APP_VERSION = '2.109';
 
 let started = false;
 
@@ -30,6 +31,16 @@ function sendEvent(dsn, event) {
   }
 }
 
+function sendLogs(dsn, items) {
+  const url = envelopeUrl(dsn);
+  if (!url || typeof fetch !== 'function') return;
+  try {
+    originalFetch(url, { method: 'POST', body: buildLogEnvelope(items, dsn), keepalive: true, mode: 'cors', headers: { 'Content-Type': 'text/plain;charset=UTF-8' } }).catch(() => {});
+  } catch {
+    // never let diagnostics break the app
+  }
+}
+
 let originalFetch = (...a) => globalThis.fetch(...a);
 
 export function initTelemetry({ dsn = import.meta.env?.VITE_GLITCHTIP_DSN || DEFAULT_DSN } = {}) {
@@ -39,6 +50,7 @@ export function initTelemetry({ dsn = import.meta.env?.VITE_GLITCHTIP_DSN || DEF
 
   const instance = createTelemetry({
     send: (event) => sendEvent(dsn, event),
+    sendLogs: (items) => sendLogs(dsn, items),
     isEnabled: isDiagnosticsEnabled,
     release: `tiwi-web@${APP_VERSION}`,
     environment: import.meta.env?.MODE === 'production' ? 'release' : 'debug',
@@ -63,8 +75,10 @@ export function initTelemetry({ dsn = import.meta.env?.VITE_GLITCHTIP_DSN || DEF
   window.addEventListener('unhandledrejection', (e) => {
     telemetry.error(e.reason instanceof Error ? e.reason : new Error(String(e.reason)), { source: 'unhandledrejection' });
   });
+  setInterval(() => telemetry.flush(), 5000);
   document.addEventListener('visibilitychange', () => {
     telemetry.breadcrumb('lifecycle', document.visibilityState === 'visible' ? 'foreground' : 'background');
+    if (document.visibilityState === 'hidden') telemetry.flush();
   });
   telemetry.breadcrumb('lifecycle', 'app_start', { version: APP_VERSION });
   return telemetry;

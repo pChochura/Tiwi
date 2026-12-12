@@ -157,3 +157,33 @@ test('diagnostics switch defaults to on, persists and notifies; install id is st
   assert.ok(id.length > 8);
   assert.equal(diagnostics.getInstallId(), id);
 });
+
+test('breadcrumbs, events and errors are batched as scrubbed log items', async () => {
+  const { createTelemetry, buildLogEnvelope } = await import('../src/telemetry/telemetry.js');
+  const batches = [];
+  const t = createTelemetry({ send: () => {}, sendLogs: (items) => batches.push(items), release: 'r', environment: 'e' });
+  t.breadcrumb('navigation', 'push Home https://x.com/a.mp4?wsSecret=abc', { tmdbId: 5 });
+  t.event('boom', 'warning', { host: 'h' });
+  t.error(new Error('bad'));
+  assert.equal(batches.length, 0);
+  t.flush();
+  assert.equal(batches.length, 1);
+  const [nav, ev, err] = batches[0];
+  assert.equal(nav.level, 'info');
+  assert.ok(!nav.body.includes('wsSecret'));
+  assert.equal(nav.attributes.tmdbId.type, 'integer');
+  assert.equal(ev.level, 'warn');
+  assert.equal(err.level, 'error');
+  const lines = buildLogEnvelope(batches[0], 'https://k@h/1').split('\n');
+  assert.equal(JSON.parse(lines[1]).type, 'log');
+  assert.equal(JSON.parse(lines[1]).item_count, 3);
+});
+
+test('nothing is logged while disabled', async () => {
+  const { createTelemetry } = await import('../src/telemetry/telemetry.js');
+  const batches = [];
+  const t = createTelemetry({ send: () => {}, sendLogs: (i) => batches.push(i), isEnabled: () => false });
+  t.breadcrumb('a', 'b');
+  t.flush();
+  assert.equal(batches.length, 0);
+});

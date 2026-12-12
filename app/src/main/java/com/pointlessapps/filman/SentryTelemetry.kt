@@ -9,11 +9,15 @@ import com.pointlessapps.filman.data.telemetry.scrubUrls
 import io.sentry.Breadcrumb
 import io.sentry.IScope
 import io.sentry.Sentry
+import io.sentry.SentryAttributes
 import io.sentry.SentryLevel
+import io.sentry.SentryLogLevel
+import io.sentry.logger.SentryLogParameters
 
 /**
- * Sends diagnostics to GlitchTip through the Sentry SDK. Only breadcrumbs, messages, tags and extras are
- * used (GlitchTip does not support Sentry Logs or tracing). Nothing is sent while [isEnabled] is false.
+ * Sends diagnostics to GlitchTip through the Sentry SDK: breadcrumbs, messages, tags, extras and structured
+ * logs (GlitchTip 6.1+ Logs tab). Every breadcrumb, event and error is also written as a log line so the
+ * whole stream can be searched. Tracing is not used. Nothing is sent while [isEnabled] is false.
  */
 class SentryTelemetry(
     private val isEnabled: () -> Boolean = { true },
@@ -29,6 +33,7 @@ class SentryTelemetry(
             data.forEach { (key, value) -> if (value != null) setData(key, scrubUrls(value)) }
         }
         Sentry.addBreadcrumb(crumb)
+        log(SentryLogLevel.INFO, "$category: $message", data + ("category" to category))
     }
 
     override fun event(
@@ -37,7 +42,9 @@ class SentryTelemetry(
         tags: Map<String, String?>,
         extras: Map<String, String?>,
     ) {
-        if (!isEnabled() || !throttle.allow("event:$name")) return
+        if (!isEnabled()) return
+        log(level.toLog(), name, tags + extras + ("event_name" to name))
+        if (!throttle.allow("event:$name")) return
         Sentry.captureMessage(name) { scope ->
             scope.level = level.toSentry()
             scope.setTag("event_name", name)
@@ -47,6 +54,11 @@ class SentryTelemetry(
 
     override fun error(throwable: Throwable, tags: Map<String, String?>, extras: Map<String, String?>) {
         if (!isEnabled()) return
+        log(
+            SentryLogLevel.ERROR,
+            "${throwable.javaClass.simpleName}: ${throwable.message.orEmpty().take(200)}",
+            tags + extras + ("exception" to throwable.javaClass.name),
+        )
         val key = "error:${throwable.javaClass.name}:${throwable.message?.take(80)}"
         if (!throttle.allow(key)) return
         Sentry.captureException(throwable) { scope ->
@@ -67,6 +79,7 @@ class SentryTelemetry(
 
     override fun captureAttempt(outcome: String, data: Map<String, String?>) {
         if (!isEnabled()) return
+        log(levelFor(outcome).let { if (it == SentryLevel.INFO) SentryLogLevel.INFO else if (it == SentryLevel.WARNING) SentryLogLevel.WARN else SentryLogLevel.ERROR }, "Subtitle alignment: $outcome", data + ("outcome" to outcome))
         Sentry.captureMessage("Subtitle alignment: $outcome") { scope ->
             scope.level = levelFor(outcome)
             scope.setTag("outcome", outcome)
@@ -81,6 +94,21 @@ class SentryTelemetry(
             tags = mapOf("feature" to "subtitle_alignment") + data.filterKeys { it in TAG_KEYS },
             extras = data.filterKeys { it !in TAG_KEYS },
         )
+    }
+
+    private fun log(level: SentryLogLevel, message: String, data: Map<String, String?>) {
+        val attributes = HashMap<String, Any>()
+        data.forEach { (key, value) -> if (value != null) attributes[key] = scrubUrls(value) }
+        val params = SentryLogParameters.create(SentryAttributes.fromMap(attributes)).apply {
+            isMessageAlreadyFormatted = true
+        }
+        Sentry.logger().log(level, params, scrubUrls(message))
+    }
+
+    private fun TelemetryLevel.toLog() = when (this) {
+        TelemetryLevel.INFO -> SentryLogLevel.INFO
+        TelemetryLevel.WARNING -> SentryLogLevel.WARN
+        TelemetryLevel.ERROR -> SentryLogLevel.ERROR
     }
 
     private fun applyData(scope: IScope, tags: Map<String, String?>, extras: Map<String, String?>) {

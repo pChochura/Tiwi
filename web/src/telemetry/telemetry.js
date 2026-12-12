@@ -1,6 +1,7 @@
 // Diagnostics for GlitchTip (Sentry-compatible ingestion). Mirrors the Android `Telemetry` facade:
 // breadcrumb / event / error / setContext. GlitchTip handles errors, messages, breadcrumbs, tags and
-// extras; it does not support Sentry Logs or tracing, so those are not used. A small hand-written client
+// extras and (6.1+) structured logs; every breadcrumb, event and error is also written as a log line for the
+// Logs tab. Tracing is not used. A small hand-written client
 // keeps the entry bundle small (the Sentry browser SDK is ~25 kB gzip).
 
 const URL_REGEX = /https?:\/\/[^\s"'<>)\]]+/gi;
@@ -79,6 +80,25 @@ export function buildEnvelope(event, dsn, sentAt = new Date().toISOString()) {
   ].join('\n');
 }
 
+/** Envelope carrying a batch of structured log items (shown in GlitchTip's Logs tab). */
+export function buildLogEnvelope(items, dsn, sentAt = new Date().toISOString()) {
+  return [
+    JSON.stringify({ sent_at: sentAt, dsn }),
+    JSON.stringify({ type: 'log', item_count: items.length, content_type: 'application/vnd.sentry.items.log+json' }),
+    JSON.stringify({ items }),
+  ].join('\n');
+}
+
+function logAttributes(map) {
+  const out = {};
+  for (const [k, v] of Object.entries(map || {})) {
+    if (v === null || v === undefined) continue;
+    if (typeof v === 'number') out[k] = { value: v, type: Number.isInteger(v) ? 'integer' : 'double' };
+    else out[k] = { value: scrubUrls(String(v)), type: 'string' };
+  }
+  return out;
+}
+
 function randomId() {
   const bytes = new Uint8Array(16);
   (globalThis.crypto || { getRandomValues: (a) => a.map(() => Math.floor(Math.random() * 256)) }).getRandomValues(bytes);
@@ -109,8 +129,34 @@ export function createTelemetry({
   release,
   environment,
   userId,
+  sendLogs = () => {},
+  maxLogBatch = 20,
 } = {}) {
   const breadcrumbs = [];
+  let logBuffer = [];
+  const traceId = randomId();
+
+  function log(level, body, data) {
+    logBuffer.push({
+      timestamp: now() / 1000,
+      trace_id: traceId,
+      level,
+      body: scrubUrls(String(body)).slice(0, 1000),
+      attributes: {
+        ...logAttributes({ ...baseTags, ...context, ...data }),
+        'sentry.release': { value: release || '', type: 'string' },
+        'sentry.environment': { value: environment || '', type: 'string' },
+      },
+    });
+    if (logBuffer.length >= maxLogBatch) flush();
+  }
+
+  function flush() {
+    if (!logBuffer.length) return;
+    const items = logBuffer;
+    logBuffer = [];
+    if (isEnabled()) sendLogs(items);
+  }
   const context = {};
 
   function snapshotBreadcrumbs() {
@@ -144,10 +190,13 @@ export function createTelemetry({
         data: scrubMap(data),
       });
       if (breadcrumbs.length > maxBreadcrumbs) breadcrumbs.shift();
+      log('info', `${category}: ${message}`, { ...data, category });
     },
 
     event(name, level = 'info', tags = {}, extras = {}) {
-      if (!isEnabled() || !throttle.allow(`event:${name}`)) return;
+      if (!isEnabled()) return;
+      log(level === 'warning' ? 'warn' : level, name, { ...tags, ...extras, event_name: name });
+      if (!throttle.allow(`event:${name}`)) return;
       send(
         build(level, {
           message: { formatted: scrubUrls(name) },
@@ -160,6 +209,7 @@ export function createTelemetry({
     error(err, tags = {}, extras = {}) {
       if (!isEnabled()) return;
       const error = err instanceof Error ? err : new Error(String(err));
+      log('error', `${error.name}: ${String(error.message).slice(0, 200)}`, { ...tags, ...extras });
       const key = `error:${error.name}:${String(error.message).slice(0, 80)}`;
       if (!throttle.allow(key)) return;
       send(
@@ -176,6 +226,7 @@ export function createTelemetry({
       else context[key] = String(value);
     },
 
+    flush,
     getBreadcrumbs: snapshotBreadcrumbs,
   };
 }
@@ -231,6 +282,7 @@ const NOOP = {
   event() {},
   error() {},
   setContext() {},
+  flush() {},
   getBreadcrumbs: () => [],
 };
 
@@ -242,6 +294,7 @@ export const telemetry = {
   event: (...a) => current.event(...a),
   error: (...a) => current.error(...a),
   setContext: (...a) => current.setContext(...a),
+  flush: () => current.flush(),
   getBreadcrumbs: () => current.getBreadcrumbs(),
 };
 

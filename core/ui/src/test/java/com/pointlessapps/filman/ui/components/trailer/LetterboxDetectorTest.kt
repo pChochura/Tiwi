@@ -1,4 +1,4 @@
-package com.pointlessapps.filman.ui.screensaver
+package com.pointlessapps.filman.ui.components.trailer
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

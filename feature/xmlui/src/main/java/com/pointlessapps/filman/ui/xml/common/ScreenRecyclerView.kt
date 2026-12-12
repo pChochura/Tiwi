@@ -141,6 +141,19 @@ internal class ScreenRecyclerView(
         return holder.focusWatchButton()
     }
 
+    /** The details hero when it is laid out. */
+    fun heroHolder(): HeroHolder? = findViewHolderForAdapterPosition(0) as? HeroHolder
+
+    /** Whether focus is inside the details hero. */
+    fun isHeroFocused(): Boolean = heroHolder()?.itemView?.hasFocus() == true
+
+    /**
+     * Called first with every key press while focus is in the list. Returning true consumes the
+     * press (and its release).
+     */
+    var onKeyDown: ((KeyEvent) -> Boolean)? = null
+    private var swallowedKeyCode: Int? = null
+
     override fun requestFocus(direction: Int, previouslyFocusedRect: Rect?): Boolean {
         if (!hasFocus() && lastFocus != null) {
             // Coming back (from another screen, a menu or the navigation bar): the item that had
@@ -216,6 +229,14 @@ internal class ScreenRecyclerView(
 
     override fun dispatchKeyEvent(event: KeyEvent?): Boolean {
         event ?: return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_UP && swallowedKeyCode == event.keyCode) {
+            swallowedKeyCode = null
+            return true
+        }
+        if (event.action == KeyEvent.ACTION_DOWN && onKeyDown?.invoke(event) == true) {
+            swallowedKeyCode = event.keyCode
+            return true
+        }
         if (event.action == KeyEvent.ACTION_DOWN) {
             val direction = when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP

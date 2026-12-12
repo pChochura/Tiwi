@@ -27,6 +27,7 @@ import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.screensaverEna
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.screensaverInactivityTimeKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.screensaverSlideDurationKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.screensaverTrailersEnabledKey
+import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.detailsTrailerAutoplayKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.secondaryAppearanceOffsetKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.secondaryAppearanceTypeKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.secondaryTimerAmountKey
@@ -101,6 +102,11 @@ class SettingsManager(
     /** Whether the screensaver plays trailers of some titles. */
     val isScreensaverTrailersEnabled: StateFlow<Boolean> = stateFlow(true) {
         it[screensaverTrailersEnabledKey]?.toBooleanStrictOrNull() ?: true
+    }
+
+    /** Whether the details screen plays the trailer behind the hero after a few idle seconds. */
+    val isDetailsTrailerAutoplayEnabled: StateFlow<Boolean> = stateFlow(true) {
+        it[detailsTrailerAutoplayKey]?.toBooleanStrictOrNull() ?: true
     }
     val subtitleStylePreferencesFlow: StateFlow<SubtitleStylePreferences> =
         stateFlow(SubtitleStylePreferences()) { prefs ->
@@ -217,6 +223,8 @@ class SettingsManager(
     fun setScreensaverEnabled(enabled: Boolean) = setPref(screensaverEnabledKey, enabled.toString())
     fun setScreensaverTrailersEnabled(enabled: Boolean) =
         setPref(screensaverTrailersEnabledKey, enabled.toString())
+    fun setDetailsTrailerAutoplayEnabled(enabled: Boolean) =
+        setPref(detailsTrailerAutoplayKey, enabled.toString())
     fun setScreensaverInactivityTime(durationMs: Long) =
         setPref(screensaverInactivityTimeKey, durationMs.toString())
 

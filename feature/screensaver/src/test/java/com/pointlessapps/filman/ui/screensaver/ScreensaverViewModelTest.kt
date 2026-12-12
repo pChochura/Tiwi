@@ -11,6 +11,7 @@ import com.pointlessapps.filman.data.local.WatchlistManager
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.PageResult
 import com.pointlessapps.filman.data.model.ProgressItem
+import com.pointlessapps.filman.ui.components.trailer.ResolvedTrailer
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk

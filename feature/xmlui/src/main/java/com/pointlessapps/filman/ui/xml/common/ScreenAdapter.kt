@@ -768,6 +768,31 @@ internal class HeroHolder(
     fun focusWatchButton(): Boolean =
         b.watchButton.requestFocus() || b.trailerButton.requestFocus()
 
+    private var videoShown = false
+    private var chromeHidden = false
+
+    /**
+     * Shows the trailer drawn behind the list through the hero: the backdrop fades out once the
+     * video has frames, and while [hidden] everything but the title fades too. Only the alpha
+     * changes, so the buttons stay in place and keep the focus.
+     */
+    fun setTrailerMode(shown: Boolean, hidden: Boolean) {
+        val targetHidden = shown && hidden
+        if (shown == videoShown && targetHidden == chromeHidden) return
+        videoShown = shown
+        chromeHidden = targetHidden
+        b.backdrop.animate().alpha(if (shown) 0f else BACKDROP_ALPHA).setDuration(800).start()
+        b.scrim.animate().alpha(if (shown) TRAILER_SCRIM_ALPHA else 1f).setDuration(800).start()
+        val chromeAlpha = if (chromeHidden) 0f else 1f
+        listOf(b.metaRow, b.categoryRow, b.descriptionBox, b.buttonsRow).forEach {
+            it.animate().alpha(chromeAlpha).setDuration(700).start()
+        }
+        // The title moves down to where the buttons end, the bottom of the video. Only drawn
+        // there: the layout stays, so the hidden buttons keep their place and the focus.
+        val titleShift = if (chromeHidden) (b.buttonsRow.bottom - b.titleText.bottom).toFloat() else 0f
+        b.titleText.animate().translationY(titleShift.coerceAtLeast(0f)).setDuration(700).start()
+    }
+
     /** Line 0: the description (when shown), last line: the buttons. */
     private fun lines(): List<List<View>> = buildList {
         if (b.descriptionBox.visibility == View.VISIBLE) add(listOf(b.descriptionBox))
@@ -882,6 +907,19 @@ internal class HeroHolder(
     }
 
     private fun dp(value: Int) = b.root.dp(value)
+
+    private companion object {
+        /** Alpha of the backdrop in item_poster_hero.xml. */
+        const val BACKDROP_ALPHA = 0.5f
+
+        /** The bottom gradient stays, lighter, so the title is readable over the video. */
+        /**
+         * The hero's top-to-bottom gradient over the video is kept light; the video fades to
+         * black at the bottom on its own (see the details screen), so the edge to the next
+         * section is not visible.
+         */
+        const val TRAILER_SCRIM_ALPHA = 0.35f
+    }
 }
 
 /** A holder with a horizontal list whose scroll position survives recycling and screen recreation. */

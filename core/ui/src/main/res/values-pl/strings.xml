@@ -67,6 +67,8 @@
     <string name="screensaver_toast_removed_from_watchlist">Usunięto z Obejrzyj później</string>
     <string name="screensaver_starring">W rolach głównych</string>
     <string name="screensaver_trailers">Odtwarzaj zwiastuny</string>
+    <string name="details_trailer_autoplay">Zwiastun na ekranie szczegółów</string>
+    <string name="details_trailer_autoplay_description">Odtwarza zwiastun bez dźwięku za tytułem po 5 sekundach bez naciskania klawiszy.</string>
     <string name="player_unknown_source">Nieznane</string>
     <string name="player_source_stream_api">Stream API</string>
 

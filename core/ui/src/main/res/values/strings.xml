@@ -67,6 +67,8 @@
     <string name="screensaver_toast_removed_from_watchlist">Removed from Watchlist</string>
     <string name="screensaver_starring">Starring</string>
     <string name="screensaver_trailers">Play trailers</string>
+    <string name="details_trailer_autoplay">Trailer on the details screen</string>
+    <string name="details_trailer_autoplay_description">Plays the trailer muted behind the title after 5 seconds without pressing a key.</string>
     <string name="player_unknown_source">Unknown</string>
     <string name="player_source_stream_api" translatable="false">Stream API</string>
 

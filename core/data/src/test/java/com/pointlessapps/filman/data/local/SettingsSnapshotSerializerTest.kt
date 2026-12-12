@@ -90,4 +90,16 @@ class SettingsSnapshotSerializerTest {
         invalid.applySettingsSnapshotMap(mapOf("screensaver_trailers_enabled" to "maybe"))
         assertEquals(null, invalid[SettingsPreferenceKeys.screensaverTrailersEnabledKey])
     }
+
+    @Test
+    fun `snapshot map round-trips the details trailer autoplay setting`() {
+        val mutablePrefs = emptyPreferences().toMutablePreferences()
+        mutablePrefs.applySettingsSnapshotMap(mapOf("details_trailer_autoplay" to "false"))
+        assertEquals("false", mutablePrefs[SettingsPreferenceKeys.detailsTrailerAutoplayKey])
+        assertEquals("false", mutablePrefs.toSettingsSnapshotMap()["details_trailer_autoplay"])
+
+        val invalid = emptyPreferences().toMutablePreferences()
+        invalid.applySettingsSnapshotMap(mapOf("details_trailer_autoplay" to "1"))
+        assertEquals(null, invalid[SettingsPreferenceKeys.detailsTrailerAutoplayKey])
+    }
 }

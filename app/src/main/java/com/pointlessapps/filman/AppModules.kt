@@ -30,6 +30,7 @@ import com.pointlessapps.filman.player.lektor.engine.LektorVoiceTester
 import com.pointlessapps.filman.player.lektor.engine.SystemVoiceCatalog
 import com.pointlessapps.filman.ui.actor.ActorViewModel
 import com.pointlessapps.filman.ui.details.MovieDetailsViewModel
+import com.pointlessapps.filman.ui.components.trailer.YoutubeTrailerResolver
 import com.pointlessapps.filman.ui.favorites.FavoritesViewModel
 import com.pointlessapps.filman.ui.forkids.ForKidsViewModel
 import com.pointlessapps.filman.ui.home.HomeSnapshotStore
@@ -121,7 +122,21 @@ private val viewModelModule = module {
     viewModelOf(::MoviesViewModel)
     viewModelOf(::TvShowsViewModel)
     viewModelOf(::ForKidsViewModel)
-    viewModelOf(::MovieDetailsViewModel)
+    viewModel {
+        MovieDetailsViewModel(
+            repository = get(),
+            videoUrlResolver = get(),
+            youtubeSearchService = get(),
+            favoritesManager = get(),
+            watchlistManager = get(),
+            progressManager = get(),
+            heroTrailerResolver = YoutubeTrailerResolver(
+                language = { get<TiwiRepository>().currentLanguageTag().substringBefore('-') },
+                searchService = get(),
+            ),
+            heroTrailerEnabled = { get<SettingsManager>().isDetailsTrailerAutoplayEnabled.value },
+        )
+    }
     viewModelOf(::PlayerViewModel)
     viewModelOf(::ActorViewModel)
     viewModelOf(::MainViewModel)

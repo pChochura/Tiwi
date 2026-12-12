@@ -21,6 +21,9 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 kotlin {
@@ -55,6 +58,9 @@ dependencies {
 
     implementation(libs.coil.compose)
     implementation(libs.zxing.core)
+    // Muted trailers behind the screensaver and the details hero.
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.datasource.okhttp)
 
     testImplementation(libs.junit)
 }

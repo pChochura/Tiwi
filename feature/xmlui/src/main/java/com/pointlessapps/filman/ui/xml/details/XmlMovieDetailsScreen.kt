@@ -1,16 +1,25 @@
 package com.pointlessapps.filman.ui.xml.details
 
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.LayoutInflater
+import android.view.ViewTreeObserver
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -19,10 +28,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,6 +52,12 @@ import com.pointlessapps.filman.ui.base.BaseEvent
 import com.pointlessapps.filman.ui.base.ContextMenuOption
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenu
 import com.pointlessapps.filman.ui.components.TiwiToast
+import com.pointlessapps.filman.ui.components.trailer.HIDDEN_TRAILER_ALPHA
+import com.pointlessapps.filman.ui.components.trailer.HeroTrailer
+import com.pointlessapps.filman.ui.components.trailer.HeroTrailerEvent
+import com.pointlessapps.filman.ui.components.trailer.HeroTrailerState
+import com.pointlessapps.filman.ui.components.trailer.TrailerLayer
+import com.pointlessapps.filman.ui.components.trailer.fadeToBlackAtBottom
 import com.pointlessapps.filman.ui.core.CollectEffect
 import com.pointlessapps.filman.ui.core.Event
 import com.pointlessapps.filman.ui.core.LocalEventDispatcher
@@ -192,6 +210,45 @@ fun XmlMovieDetailsScreen(
         buildDetailsItems(state, texts, descriptionExpanded)
     }
 
+    // Muted trailer drawn behind the list, lined up with the hero. It starts after a few seconds
+    // without a key press while the hero has the focus; see HeroTrailer for the rules.
+    val heroTrailer = state.heroTrailer
+    val trailerKey = state.mediaDetails?.baseItem?.url to heroTrailer?.streamUrl
+    var trailer by remember(trailerKey) { mutableStateOf(HeroTrailerState()) }
+    var trailerRendered by remember(trailerKey) { mutableStateOf(false) }
+    var lastKeyAt by remember(trailerKey) { mutableLongStateOf(0L) }
+    var heroFocused by remember { mutableStateOf(false) }
+    var heroBounds by remember { mutableStateOf<IntRect?>(null) }
+    LaunchedEffect(heroTrailer, heroFocused, descriptionExpanded, lastKeyAt) {
+        if (heroTrailer == null || !heroFocused || descriptionExpanded) return@LaunchedEffect
+        delay(HeroTrailer.IDLE_MS)
+        trailer = HeroTrailer.reduce(trailer, HeroTrailerEvent.Idle)
+    }
+    val showTrailer = heroTrailer != null && trailer.isActive && heroBounds != null
+    val videoShown = showTrailer && trailerRendered
+    LaunchedEffect(videoShown, trailer.chromeHidden) {
+        handle.view?.heroHolder()?.setTrailerMode(videoShown, trailer.chromeHidden)
+    }
+    val onHeroFocus by rememberUpdatedState<(Boolean) -> Unit> { focused ->
+        if (focused != heroFocused) {
+            if (!focused) trailer = HeroTrailer.reduce(trailer, HeroTrailerEvent.FocusLost)
+            heroFocused = focused
+        }
+    }
+    val onListKey by rememberUpdatedState<(KeyEvent) -> Boolean> { event ->
+        val hidden = videoShown && trailer.chromeHidden
+        lastKeyAt = SystemClock.elapsedRealtime()
+        trailer = HeroTrailer.reduce(trailer, HeroTrailerEvent.KeyPressed)
+        // The buttons are invisible, so a confirm press only brings them back.
+        hidden && event.keyCode in CONFIRM_KEY_CODES
+    }
+    val onHeroLayout by rememberUpdatedState<(ScreenRecyclerView) -> Unit> { view ->
+        val holder = view.heroHolder()
+        heroBounds = holder?.itemView?.let { IntRect(it.left, it.top, it.right, it.bottom) }
+        // A recreated holder starts with the backdrop shown.
+        holder?.setTrailerMode(videoShown, trailer.chromeHidden)
+    }
+
     val watchPrefix = "${FEATURED.prefix}watch_button"
     val currentOnCardClick by rememberUpdatedState<(CardUi) -> Unit> { card ->
         lastFocusedItemIds = lastFocusedItemIds + card.focusKey
@@ -302,6 +359,35 @@ fun XmlMovieDetailsScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        val bounds = heroBounds
+        if (showTrailer && heroTrailer != null && bounds != null && !state.isLoading) {
+            key(heroTrailer.streamUrl) {
+                val trailerAlpha by animateFloatAsState(
+                    targetValue = when {
+                        !trailerRendered -> HIDDEN_TRAILER_ALPHA
+                        trailer.chromeHidden -> 1f
+                        else -> 0.6f
+                    },
+                    animationSpec = tween(800),
+                    label = "Hero trailer alpha",
+                )
+                TrailerLayer(
+                    streamUrl = heroTrailer.streamUrl,
+                    playing = trailer.phase == HeroTrailerState.Phase.Playing,
+                    onFirstFrame = { trailerRendered = true },
+                    onEnded = { trailer = HeroTrailer.reduce(trailer, HeroTrailerEvent.Ended) },
+                    modifier = Modifier
+                        .offset { IntOffset(bounds.left, bounds.top) }
+                        .size(
+                            width = with(density) { bounds.width.toDp() },
+                            height = with(density) { bounds.height.toDp() },
+                        )
+                        .alpha(trailerAlpha)
+                        .fadeToBlackAtBottom(),
+                )
+            }
+        }
+
         Crossfade(targetState = state.isLoading) { isLoading ->
             if (isLoading) {
                 AndroidView(
@@ -321,15 +407,33 @@ fun XmlMovieDetailsScreen(
                                 object : RecyclerView.OnScrollListener() {
                                     override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
                                         isPosterSectionVisible = view.isAtTop()
+                                        onHeroLayout(view)
                                     }
                                 },
                             )
+                            view.onKeyDown = { onListKey(it) }
+                            val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
+                                onHeroFocus(view.isHeroFocused())
+                            }
+                            val layoutListener = ViewTreeObserver.OnGlobalLayoutListener {
+                                onHeroLayout(view)
+                            }
+                            view.viewTreeObserver.addOnGlobalFocusChangeListener(focusListener)
+                            view.viewTreeObserver.addOnGlobalLayoutListener(layoutListener)
+                            view.tag = focusListener to layoutListener
                             handle.view = view
                         }
                     },
                     update = { it.submit(items) },
                     onRelease = {
                         it.saveState(scrollMemory)
+                        @Suppress("UNCHECKED_CAST")
+                        (it.tag as? Pair<ViewTreeObserver.OnGlobalFocusChangeListener, ViewTreeObserver.OnGlobalLayoutListener>)
+                            ?.let { (focus, layout) ->
+                                it.viewTreeObserver.removeOnGlobalFocusChangeListener(focus)
+                                it.viewTreeObserver.removeOnGlobalLayoutListener(layout)
+                            }
+                        it.onKeyDown = null
                         if (handle.view === it) handle.view = null
                     },
                 )
@@ -357,3 +461,9 @@ fun XmlMovieDetailsScreen(
     }
 }
 
+
+private val CONFIRM_KEY_CODES = setOf(
+    KeyEvent.KEYCODE_DPAD_CENTER,
+    KeyEvent.KEYCODE_ENTER,
+    KeyEvent.KEYCODE_NUMPAD_ENTER,
+)

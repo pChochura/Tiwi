@@ -11,11 +11,13 @@ import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.WatchlistManager
 import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.MediaRef
+import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.TmdbFeed
 import com.pointlessapps.filman.ui.base.BaseEvent
 import com.pointlessapps.filman.ui.base.BaseViewModel
 import com.pointlessapps.filman.ui.base.buildStandardOverlayContextMenu
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem
+import com.pointlessapps.filman.ui.components.trailer.TrailerResolver
 import com.pointlessapps.filman.ui.core.TextValue
 import com.pointlessapps.filman.ui.details.MovieDetailsEffect.NavigateToActor
 import com.pointlessapps.filman.ui.details.MovieDetailsEffect.NavigateToPlayer
@@ -27,6 +29,10 @@ class MovieDetailsViewModel(
     favoritesManager: FavoritesManager,
     watchlistManager: WatchlistManager,
     progressManager: ProgressManager,
+    // Finds the trailer that plays behind the hero. Null turns the feature off.
+    private val heroTrailerResolver: TrailerResolver? = null,
+    // The "Trailer on the details screen" setting, read when details load.
+    private val heroTrailerEnabled: () -> Boolean = { false },
 ) : BaseViewModel<MovieDetailsState, MovieDetailsEvent, MovieDetailsEffect>(
     initialState = MovieDetailsState(),
     favoritesManager = favoritesManager,
@@ -239,6 +245,7 @@ class MovieDetailsViewModel(
                 mediaDetails = null,
                 isFavorite = false,
                 trailerUrl = null,
+                heroTrailer = null,
                 tmdbRecommendations = emptyList(),
                 tmdbRecommendationsPage = 1,
                 tmdbRecommendationsHasMore = false,
@@ -284,12 +291,29 @@ class MovieDetailsViewModel(
                     trailerUrl = details.trailerUrl,
                 )
             }
+            loadHeroTrailer(details.baseItem, details.trailerUrl)
 
             val isTvShow = details.baseItem.isTvShow || details.seasonsNumber != null
             if (!isTvShow) {
                 startMovieStreamPolling(canonicalKey)
             } else {
                 startTvEpisodePrefetch(currentState)
+            }
+        }
+    }
+
+    /**
+     * Resolves the trailer behind the hero in the background, so it is ready when the hero turns
+     * idle. A failure leaves the hero as it is.
+     */
+    private fun loadHeroTrailer(item: MovieItem, pageUrl: String?) {
+        val resolver = heroTrailerResolver ?: return
+        if (!heroTrailerEnabled()) return
+        launchHandled(onError = {}) {
+            val trailer = resolver.resolve(item, pageUrl) ?: return@launchHandled
+            updateState {
+                // The user may have opened another title in the meantime.
+                if (it.mediaDetails?.baseItem?.url == item.url) it.copy(heroTrailer = trailer) else it
             }
         }
     }

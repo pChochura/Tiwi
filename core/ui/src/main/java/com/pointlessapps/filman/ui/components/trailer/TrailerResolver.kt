@@ -1,4 +1,4 @@
-package com.pointlessapps.filman.ui.screensaver
+package com.pointlessapps.filman.ui.components.trailer
 
 import android.util.Log
 import com.pointlessapps.filman.data.api.YoutubeSearchService
@@ -7,8 +7,9 @@ import com.pointlessapps.filman.data.api.extractors.YoutubeExtractor
 import com.pointlessapps.filman.data.model.MovieItem
 
 /**
- * A trailer stream the screensaver can play, and its length when known. [audioUrl] is set when
- * the video stream has no sound of its own (YouTube serves those separately).
+ * A trailer stream that can play muted behind a backdrop, and its length when known.
+ * [audioUrl] is set when the video stream has no sound of its own (YouTube serves those
+ * separately).
  */
 data class ResolvedTrailer(
     val streamUrl: String,
@@ -24,7 +25,13 @@ fun interface TrailerResolver {
     suspend fun resolve(movie: MovieItem, pageUrl: String?): ResolvedTrailer?
 }
 
-internal class YoutubeTrailerResolver(
+/**
+ * Resolves trailers like the "Watch trailer" player does: the TMDB link first, a YouTube search
+ * when it is missing or cannot be played.
+ *
+ * @param language two-letter code of the app language, used to search for a local trailer
+ */
+class YoutubeTrailerResolver(
     private val language: () -> String,
     private val searchService: YoutubeSearchService = YoutubeSearchService(),
 ) : TrailerResolver {
@@ -32,8 +39,6 @@ internal class YoutubeTrailerResolver(
     override suspend fun resolve(movie: MovieItem, pageUrl: String?): ResolvedTrailer? {
         if (pageUrl != null) extract(pageUrl)?.let { return it }
 
-        // TMDB has no trailer, or its link cannot be played: look one up on YouTube, like the
-        // "Watch trailer" player does.
         val found = runCatching {
             searchService.searchTrailer(
                 titleEn = movie.titleEn ?: movie.titlePl,
@@ -63,7 +68,7 @@ internal class YoutubeTrailerResolver(
     }
 
     companion object {
-        private const val TAG = "ScreensaverTrailer"
+        private const val TAG = "Trailer"
         private const val PREFERRED_HEIGHT = 720
         private const val MIN_HEIGHT = 360
 

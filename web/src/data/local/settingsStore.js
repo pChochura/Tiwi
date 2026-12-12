@@ -31,6 +31,8 @@ export const DEFAULT_SETTINGS = {
   screensaverSlideDuration: 10_000,
   // Android only (the web screensaver plays no trailers); kept so sync does not drop it.
   screensaverTrailersEnabled: true,
+  // Android only (the web details screen has no trailer autoplay); kept so sync does not drop it.
+  detailsTrailerAutoplay: true,
   lektorEnabled: false,
   volumeNormalizationEnabled: true,
   lektorHideSubtitles: true,
@@ -53,6 +55,7 @@ function sanitizeSettings(raw) {
   s.autoPlayNext = Boolean(s.autoPlayNext);
   s.screensaverEnabled = Boolean(s.screensaverEnabled);
   s.screensaverTrailersEnabled = s.screensaverTrailersEnabled !== false;
+  s.detailsTrailerAutoplay = s.detailsTrailerAutoplay !== false;
   s.lektorEnabled = Boolean(s.lektorEnabled);
   s.volumeNormalizationEnabled = s.volumeNormalizationEnabled !== false;
   s.lektorHideSubtitles = Boolean(s.lektorHideSubtitles);
@@ -121,6 +124,7 @@ export function toSettingsSnapshotMap(settings = settingsStore.get()) {
     screensaver_inactivity_time: String(settings.screensaverInactivityTime),
     screensaver_slide_duration: String(settings.screensaverSlideDuration),
     screensaver_trailers_enabled: String(settings.screensaverTrailersEnabled),
+    details_trailer_autoplay: String(settings.detailsTrailerAutoplay),
     lektor_enabled: String(settings.lektorEnabled),
     lektor_hide_subtitles: String(settings.lektorHideSubtitles),
     lektor_voice: String(settings.lektorVoice),
@@ -191,6 +195,9 @@ export function applySettingsSnapshotMap(map) {
 
     const ssTrailers = parseBoolStrict(map.screensaver_trailers_enabled);
     if (ssTrailers !== null) next.screensaverTrailersEnabled = ssTrailers;
+
+    const detailsTrailer = parseBoolStrict(map.details_trailer_autoplay);
+    if (detailsTrailer !== null) next.detailsTrailerAutoplay = detailsTrailer;
 
     const lekEnabled = parseBoolStrict(map.lektor_enabled);
     if (lekEnabled !== null) next.lektorEnabled = lekEnabled;

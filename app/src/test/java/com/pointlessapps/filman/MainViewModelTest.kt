@@ -51,6 +51,7 @@ class MainViewModelTest {
             every { screensaverInactivityTime } returns MutableStateFlow(120_000L)
             every { screensaverSlideDuration } returns MutableStateFlow(10_000L)
             every { isScreensaverTrailersEnabled } returns MutableStateFlow(true)
+            every { isDetailsTrailerAutoplayEnabled } returns MutableStateFlow(true)
             every { isLektorEnabled } returns MutableStateFlow(false)
             every { lektorHideSubtitles } returns MutableStateFlow(false)
             every { lektorVoiceId } returns MutableStateFlow("meski")

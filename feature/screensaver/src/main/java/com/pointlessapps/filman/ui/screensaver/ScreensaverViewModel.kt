@@ -11,6 +11,9 @@ import com.pointlessapps.filman.data.local.WatchlistManager
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.TmdbFeed
 import com.pointlessapps.filman.data.model.TrendingWindow
+import com.pointlessapps.filman.ui.components.trailer.ResolvedTrailer
+import com.pointlessapps.filman.ui.components.trailer.TrailerResolver
+import com.pointlessapps.filman.ui.components.trailer.YoutubeTrailerResolver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow

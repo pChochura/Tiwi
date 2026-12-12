@@ -8,6 +8,7 @@ import com.pointlessapps.filman.data.model.ProgressItem
 import com.pointlessapps.filman.ui.base.SharedState
 import com.pointlessapps.filman.ui.base.StateWithShared
 import com.pointlessapps.filman.ui.base.TiwiEvent
+import com.pointlessapps.filman.ui.components.trailer.ResolvedTrailer
 import com.pointlessapps.filman.ui.core.TextValue
 
 sealed interface MovieDetailsEvent : TiwiEvent {
@@ -39,6 +40,8 @@ data class MovieDetailsState(
     val isInWatchlist: Boolean = false,
     val progressList: List<ProgressItem> = emptyList(),
     val trailerUrl: String? = null,
+    /** Stream of the trailer that plays muted behind the hero, once it was found. */
+    val heroTrailer: ResolvedTrailer? = null,
     val tmdbRecommendations: List<MovieItem> = emptyList(),
     val tmdbRecommendationsPage: Int = 1,
     val tmdbRecommendationsHasMore: Boolean = false,

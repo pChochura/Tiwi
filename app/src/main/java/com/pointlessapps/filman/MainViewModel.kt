@@ -145,6 +145,8 @@ internal class MainViewModel(
     val screensaverSlideDuration = eagerState(settingsManager.screensaverSlideDuration, 10_000L)
     val isScreensaverTrailersEnabled =
         eagerState(settingsManager.isScreensaverTrailersEnabled, true)
+    val isDetailsTrailerAutoplayEnabled =
+        eagerState(settingsManager.isDetailsTrailerAutoplayEnabled, true)
     val appLanguage = settingsManager.appLanguageFlow
 
     val isLoggedIn = eagerState(
@@ -339,6 +341,9 @@ internal class MainViewModel(
 
     fun onScreensaverTrailersToggled(enabled: Boolean) =
         settingsManager.setScreensaverTrailersEnabled(enabled)
+
+    fun onDetailsTrailerAutoplayToggled(enabled: Boolean) =
+        settingsManager.setDetailsTrailerAutoplayEnabled(enabled)
 
     override fun onCleared() {
         super.onCleared()

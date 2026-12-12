@@ -1,4 +1,4 @@
-package com.pointlessapps.filman.ui.screensaver
+package com.pointlessapps.filman.ui.components.trailer
 
 import android.util.Log
 import android.view.TextureView
@@ -18,12 +18,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -43,19 +47,25 @@ import kotlinx.coroutines.delay
  * caller keeps the image visible until [onFirstFrame] reports that a frame reached the screen.
  * Nothing is drawn, and [onFirstFrame] never fires, when the stream cannot be played.
  *
+ * The video pauses while [playing] is false, while the app is in the background and while
+ * another window (a dialog, the screensaver, a menu) has the focus.
+ *
  * The network setup matches the "Watch trailer" player (OkHttp over HTTP/1.1 with the app user
  * agent), because YouTube's stream servers reject some clients.
  */
 @OptIn(UnstableApi::class)
 @Composable
-internal fun TrailerLayer(
+fun TrailerLayer(
     streamUrl: String,
     onFirstFrame: () -> Unit,
     modifier: Modifier = Modifier,
+    playing: Boolean = true,
+    onEnded: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnFirstFrame by rememberUpdatedState(onFirstFrame)
+    val currentOnEnded by rememberUpdatedState(onEnded)
     var videoSize by remember(streamUrl) { mutableStateOf(VideoSize.UNKNOWN) }
     var failed by remember(streamUrl) { mutableStateOf(false) }
     var rendered by remember(streamUrl) { mutableStateOf(false) }
@@ -80,9 +90,16 @@ internal fun TrailerLayer(
                 volume = 0f
                 repeatMode = Player.REPEAT_MODE_OFF
                 setMediaItem(MediaItem.fromUri(streamUrl))
-                playWhenReady = true
+                playWhenReady = false
                 prepare()
             }
+    }
+
+    val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    val shouldPlay = playing && windowFocused && lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    LaunchedEffect(player, shouldPlay) {
+        player.playWhenReady = shouldPlay
     }
 
     DisposableEffect(player) {
@@ -97,23 +114,18 @@ internal fun TrailerLayer(
                 videoSize = size
             }
 
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) currentOnEnded()
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 Log.w(TAG, "Trailer playback failed (${error.errorCodeName})", error)
                 failed = true
                 player.stop()
             }
         }
-        val lifecycleObserver = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_STOP -> player.pause()
-                Lifecycle.Event.ON_START -> player.play()
-                else -> Unit
-            }
-        }
         player.addListener(listener)
-        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
         onDispose {
-            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
             player.removeListener(listener)
             player.release()
         }
@@ -186,9 +198,32 @@ private fun TextureView.sampleLetterbox(): Letterbox? {
     }
 }
 
+/**
+ * Alpha of a trailer layer that is not shown yet. Never zero: a TextureView that is not drawn
+ * gets no surface, so the player would never render the first frame.
+ */
+const val HIDDEN_TRAILER_ALPHA = 0.01f
+
+/**
+ * Fades the content into solid black over its bottom [share], so a video placed above a black
+ * section ends without a visible edge.
+ */
+fun Modifier.fadeToBlackAtBottom(share: Float = 0.35f): Modifier = drawWithCache {
+    val brush = Brush.verticalGradient(
+        0f to Color.Transparent,
+        1f - share to Color.Transparent,
+        1f - share / 3f to Color.Black.copy(alpha = 0.7f),
+        1f to Color.Black,
+    )
+    onDrawWithContent {
+        drawContent()
+        drawRect(brush)
+    }
+}
+
 private val LETTERBOX_SAMPLE_DELAYS_MS = listOf(1_200L, 2_500L, 4_000L, 7_000L)
 private const val SAMPLE_WIDTH = 160
 private const val SAMPLE_HEIGHT = 90
 
-private const val TAG = "ScreensaverTrailer"
+private const val TAG = "Trailer"
 private const val DEFAULT_RATIO = 16f / 9f

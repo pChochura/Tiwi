@@ -64,6 +64,9 @@ import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.ui.components.TiwiButton
 import com.pointlessapps.filman.ui.components.TiwiToast
+import com.pointlessapps.filman.ui.components.trailer.HIDDEN_TRAILER_ALPHA
+import com.pointlessapps.filman.ui.components.trailer.ResolvedTrailer
+import com.pointlessapps.filman.ui.components.trailer.TrailerLayer
 import com.pointlessapps.filman.ui.core.gradientForeground
 import com.pointlessapps.filman.ui.theme.spacing
 import kotlinx.coroutines.delay
@@ -461,7 +464,6 @@ private fun WatchlistButton(
 
 private val BLUR_RADIUS = 32.dp
 private const val PRELOAD_AHEAD = 2
-private const val HIDDEN_TRAILER_ALPHA = 0.01f
 
 /** How long the full slide stays visible after a key press during a trailer. */
 private const val REVEAL_MS = 5_000L

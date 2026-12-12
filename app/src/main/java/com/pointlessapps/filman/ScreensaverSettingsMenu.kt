@@ -14,9 +14,11 @@ internal fun MutableList<TiwiOverlayMenuItem>.buildScreensaverSettings(
     isScreensaverEnabled: Boolean,
     screensaverInactivityTime: Long,
     screensaverSlideDuration: Long,
+    isScreensaverTrailersEnabled: Boolean,
     onScreensaverEnabledToggled: (Boolean) -> Unit,
     onScreensaverInactivityTimeChanged: (Long) -> Unit,
     onScreensaverSlideDurationChanged: (Long) -> Unit,
+    onScreensaverTrailersToggled: (Boolean) -> Unit,
 ) {
     val enabledItems = listOf(
         TiwiOverlayMenuItem.Option(
@@ -97,6 +99,29 @@ internal fun MutableList<TiwiOverlayMenuItem>.buildScreensaverSettings(
                         screensaverSlideDuration / 1000L,
                     ),
                     items = slideDurationItems,
+                ),
+            )
+            add(
+                TiwiOverlayMenuItem.NestedMenu(
+                    id = "screensaver_trailers",
+                    label = TextValue.StringResource(R.string.screensaver_trailers),
+                    value = stringResource(
+                        if (isScreensaverTrailersEnabled) R.string.common_enabled_true else R.string.common_enabled_false,
+                    ),
+                    items = listOf(
+                        TiwiOverlayMenuItem.Option(
+                            id = "screensaver_trailers_true",
+                            label = TextValue.StringResource(R.string.common_enabled_true),
+                            isSelected = isScreensaverTrailersEnabled,
+                            onClick = { onScreensaverTrailersToggled(true) },
+                        ),
+                        TiwiOverlayMenuItem.Option(
+                            id = "screensaver_trailers_false",
+                            label = TextValue.StringResource(R.string.common_enabled_false),
+                            isSelected = !isScreensaverTrailersEnabled,
+                            onClick = { onScreensaverTrailersToggled(false) },
+                        ),
+                    ),
                 ),
             )
         }

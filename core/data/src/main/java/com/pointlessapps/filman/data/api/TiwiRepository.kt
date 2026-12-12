@@ -136,6 +136,23 @@ class TiwiRepository(
         }.awaitAll()
     }
 
+    /**
+     * Logo, age rating, trailer and billed cast of one title. Shares the cache with
+     * [enrichHeroItems], so a title that was enriched before costs no extra request.
+     */
+    suspend fun getHeroEnrichment(item: MovieItem): HeroEnrichment? {
+        val ref = item.mediaRef ?: return null
+        val key = ref.parentRef.canonicalKey to language()
+        return try {
+            heroCache.getOrLoad(key) { tmdbApiClient.getHeroEnrichment(ref.parentRef) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("TiwiRepository", "Error loading hero enrichment for ${item.url}", e)
+            null
+        }
+    }
+
     fun searchMovies(query: String): Flow<SearchResults> =
         flow {
             try {

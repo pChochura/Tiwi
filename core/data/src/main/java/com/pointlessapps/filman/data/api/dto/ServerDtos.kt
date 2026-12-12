@@ -25,6 +25,7 @@ data class MediaSummary(
     val genreIds: List<Int> = emptyList(),
     val voteCount: Int? = null,
     val originalLanguage: String? = null,
+    val popularity: Double? = null,
 )
 
 @Serializable

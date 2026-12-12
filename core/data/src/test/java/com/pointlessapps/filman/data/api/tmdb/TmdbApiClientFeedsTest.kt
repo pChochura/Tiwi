@@ -141,7 +141,8 @@ class TmdbApiClientFeedsTest {
                       "overview": "Overview",
                       "poster_path": "/p.jpg",
                       "genre_ids": [28, 878],
-                      "vote_count": 512
+                      "vote_count": 512,
+                      "popularity": 321.5
                     }
                   ]
                 }
@@ -174,6 +175,7 @@ class TmdbApiClientFeedsTest {
                 assertEquals("2", url.queryParameter("page"))
                 assertEquals(listOf(28, 878), response.results.single().genreIds)
                 assertEquals(512, response.results.single().voteCount)
+                assertEquals(321.5, response.results.single().popularity!!, 0.0)
             }
         }
 

@@ -35,6 +35,7 @@ data class ScreensaverSettingsPreferences(
     val isEnabled: Boolean = true,
     val inactivityTimeMs: Long = 120_000L,
     val slideDurationMs: Long = 10_000L,
+    val trailersEnabled: Boolean = true,
 )
 
 fun SettingsManager.lektorPreferencesFlow(): Flow<LektorSettingsPreferences> {
@@ -90,10 +91,12 @@ fun SettingsManager.screensaverPreferencesFlow(): Flow<ScreensaverSettingsPrefer
     isScreensaverEnabled,
     screensaverInactivityTime,
     screensaverSlideDuration,
-) { enabled, inactivity, slide ->
+    isScreensaverTrailersEnabled,
+) { enabled, inactivity, slide, trailers ->
     ScreensaverSettingsPreferences(
         isEnabled = enabled,
         inactivityTimeMs = inactivity,
         slideDurationMs = slide,
+        trailersEnabled = trailers,
     )
 }

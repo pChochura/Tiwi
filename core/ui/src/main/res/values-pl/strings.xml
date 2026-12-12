@@ -65,6 +65,8 @@
     <string name="watch_history_time_format_m">%1$dm</string>
     <string name="screensaver_toast_added_to_watchlist">Dodano do listy życzeń</string>
     <string name="screensaver_toast_removed_from_watchlist">Usunięto z Obejrzyj później</string>
+    <string name="screensaver_starring">W rolach głównych</string>
+    <string name="screensaver_trailers">Odtwarzaj zwiastuny</string>
     <string name="player_unknown_source">Nieznane</string>
     <string name="player_source_stream_api">Stream API</string>
 

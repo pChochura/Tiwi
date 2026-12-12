@@ -43,6 +43,7 @@ import com.pointlessapps.filman.ui.tvshows.TvShowsViewModel
 import com.pointlessapps.filman.ui.watchhistory.WatchHistoryViewModel
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.singleOf
+import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 import java.io.File
@@ -124,7 +125,16 @@ private val viewModelModule = module {
     viewModelOf(::PlayerViewModel)
     viewModelOf(::ActorViewModel)
     viewModelOf(::MainViewModel)
-    viewModelOf(::ScreensaverViewModel)
+    viewModel {
+        ScreensaverViewModel(
+            repository = get(),
+            watchlistManager = get(),
+            favoritesManager = get(),
+            progressManager = get(),
+            dislikedManager = get(),
+            trailersEnabled = { get<SettingsManager>().isScreensaverTrailersEnabled.value },
+        )
+    }
     viewModelOf(::WatchHistoryViewModel)
     viewModelOf(::FavoritesViewModel)
 }

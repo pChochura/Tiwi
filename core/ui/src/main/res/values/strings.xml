@@ -65,6 +65,8 @@
     <string name="watch_history_time_format_m">%1$dm</string>
     <string name="screensaver_toast_added_to_watchlist">Added to Watchlist</string>
     <string name="screensaver_toast_removed_from_watchlist">Removed from Watchlist</string>
+    <string name="screensaver_starring">Starring</string>
+    <string name="screensaver_trailers">Play trailers</string>
     <string name="player_unknown_source">Unknown</string>
     <string name="player_source_stream_api" translatable="false">Stream API</string>
 

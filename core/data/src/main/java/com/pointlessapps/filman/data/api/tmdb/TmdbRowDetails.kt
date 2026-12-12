@@ -20,8 +20,22 @@ data class ProfileDetails(
     val similar: List<MediaSummary>,
 )
 
-/** Hero extras loaded with a single append_to_response request (images + release dates / ratings). */
+/** A billed actor of a title with the TMDB popularity of the person. */
+data class CastMember(
+    val name: String,
+    val character: String?,
+    val photoUrl: String?,
+    val popularity: Double,
+)
+
+/**
+ * Hero extras loaded with a single append_to_response request (images, videos, credits and
+ * release dates / ratings).
+ */
 data class HeroEnrichment(
     val logoUrl: String?,
     val certification: String?,
+    val trailerUrl: String? = null,
+    /** Billed cast in billing order. */
+    val cast: List<CastMember> = emptyList(),
 )

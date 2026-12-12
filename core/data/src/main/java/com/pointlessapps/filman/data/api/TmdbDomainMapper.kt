@@ -37,6 +37,7 @@ internal fun MediaSummary.toMovieItem(): MovieItem {
         genreIds = genreIds,
         voteCount = voteCount,
         originalLanguage = originalLanguage,
+        popularity = popularity,
     )
 }
 

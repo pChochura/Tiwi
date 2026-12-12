@@ -32,6 +32,7 @@ internal fun AppOverlayMenu(
     isVolumeNormalizationEnabled: Boolean,
     screensaverInactivityTime: Long,
     screensaverSlideDuration: Long,
+    isScreensaverTrailersEnabled: Boolean = true,
     isLektorEnabled: Boolean,
     lektorHideSubtitles: Boolean,
     lektorVoiceId: String,
@@ -61,6 +62,7 @@ internal fun AppOverlayMenu(
     onVolumeNormalizationToggled: (Boolean) -> Unit,
     onScreensaverInactivityTimeChanged: (Long) -> Unit,
     onScreensaverSlideDurationChanged: (Long) -> Unit,
+    onScreensaverTrailersToggled: (Boolean) -> Unit = {},
     onToggleLektor: (Boolean) -> Unit,
     onSetLektorHideSubtitles: (Boolean) -> Unit,
     onSelectLektorVoice: (String) -> Unit,
@@ -209,9 +211,11 @@ internal fun AppOverlayMenu(
             isScreensaverEnabled = isScreensaverEnabled,
             screensaverInactivityTime = screensaverInactivityTime,
             screensaverSlideDuration = screensaverSlideDuration,
+            isScreensaverTrailersEnabled = isScreensaverTrailersEnabled,
             onScreensaverEnabledToggled = onScreensaverEnabledToggled,
             onScreensaverInactivityTimeChanged = onScreensaverInactivityTimeChanged,
             onScreensaverSlideDurationChanged = onScreensaverSlideDurationChanged,
+            onScreensaverTrailersToggled = onScreensaverTrailersToggled,
         )
     }
 

@@ -77,4 +77,17 @@ class SettingsSnapshotSerializerTest {
         mutablePrefs2.applySettingsSnapshotMap(invalidMap)
         assertEquals(null, mutablePrefs2[SettingsPreferenceKeys.appLanguageKey])
     }
+
+    @Test
+    fun `snapshot map round-trips the screensaver trailers setting`() {
+        val mutablePrefs = emptyPreferences().toMutablePreferences()
+        mutablePrefs.applySettingsSnapshotMap(mapOf("screensaver_trailers_enabled" to "false"))
+        assertEquals("false", mutablePrefs[SettingsPreferenceKeys.screensaverTrailersEnabledKey])
+        assertEquals("false", mutablePrefs.toSettingsSnapshotMap()["screensaver_trailers_enabled"])
+
+        // Invalid values are rejected
+        val invalid = emptyPreferences().toMutablePreferences()
+        invalid.applySettingsSnapshotMap(mapOf("screensaver_trailers_enabled" to "maybe"))
+        assertEquals(null, invalid[SettingsPreferenceKeys.screensaverTrailersEnabledKey])
+    }
 }

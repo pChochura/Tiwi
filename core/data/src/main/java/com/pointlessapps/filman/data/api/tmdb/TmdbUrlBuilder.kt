@@ -216,7 +216,7 @@ internal object TmdbUrlBuilder {
 
     fun heroEnrichmentUrl(apiKey: String, ref: MediaRef, language: String, languages: String): String {
         val type = if (ref.isTvShow) "tv" else "movie"
-        val append = if (ref.isTvShow) "images,videos,content_ratings" else "images,videos,release_dates"
+        val append = if (ref.isTvShow) "images,videos,content_ratings,credits" else "images,videos,release_dates,credits"
         val encoded = URLEncoder.encode(languages, "UTF-8")
         return "$BASE_URL/$type/${ref.tmdbId}?api_key=$apiKey&language=$language&append_to_response=$append&include_image_language=$encoded&include_video_language=$encoded"
     }

@@ -84,6 +84,7 @@ internal fun TiwiApp(
     val isScreensaverEnabled by viewModel.isScreensaverEnabled.collectAsStateWithLifecycle()
     val screensaverInactivityTime by viewModel.screensaverInactivityTime.collectAsStateWithLifecycle()
     val screensaverSlideDuration by viewModel.screensaverSlideDuration.collectAsStateWithLifecycle()
+    val isScreensaverTrailersEnabled by viewModel.isScreensaverTrailersEnabled.collectAsStateWithLifecycle()
     val isUpdateAvailable by viewModel.isUpdateAvailable.collectAsStateWithLifecycle()
     val shouldShowUpdatePopup by viewModel.shouldShowUpdatePopup.collectAsStateWithLifecycle()
 
@@ -212,6 +213,7 @@ internal fun TiwiApp(
             isVolumeNormalizationEnabled = isVolumeNormalizationEnabled,
             screensaverInactivityTime = screensaverInactivityTime,
             screensaverSlideDuration = screensaverSlideDuration,
+            isScreensaverTrailersEnabled = isScreensaverTrailersEnabled,
             isLektorEnabled = isLektorEnabled,
             lektorHideSubtitles = lektorHideSubtitles,
             lektorVoiceId = lektorVoiceId,
@@ -239,6 +241,7 @@ internal fun TiwiApp(
             onVolumeNormalizationToggled = viewModel::onVolumeNormalizationToggled,
             onScreensaverInactivityTimeChanged = viewModel::onScreensaverInactivityTimeChanged,
             onScreensaverSlideDurationChanged = viewModel::onScreensaverSlideDurationChanged,
+            onScreensaverTrailersToggled = viewModel::onScreensaverTrailersToggled,
             onInitialAppearanceTypeToggled = viewModel::setInitialAppearanceType,
             onInitialAppearanceOffsetToggled = viewModel::setInitialAppearanceOffset,
             onSecondaryAppearanceTypeToggled = viewModel::setSecondaryAppearanceType,

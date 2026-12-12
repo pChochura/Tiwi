@@ -22,6 +22,7 @@ internal object SettingsPreferenceKeys {
     val screensaverEnabledKey = stringPreferencesKey("screensaver_enabled")
     val screensaverInactivityTimeKey = stringPreferencesKey("screensaver_inactivity_time")
     val screensaverSlideDurationKey = stringPreferencesKey("screensaver_slide_duration")
+    val screensaverTrailersEnabledKey = stringPreferencesKey("screensaver_trailers_enabled")
     val lektorEnabledKey = booleanPreferencesKey("lektor_enabled")
     val volumeNormalizationKey = booleanPreferencesKey("volume_normalization")
     val lektorHideSubtitlesKey = booleanPreferencesKey("lektor_hide_subtitles")
@@ -84,6 +85,9 @@ internal fun Preferences.toSettingsSnapshotMap(): Map<String, String> = buildMap
     this@toSettingsSnapshotMap[SettingsPreferenceKeys.screensaverSlideDurationKey]?.let {
         put("screensaver_slide_duration", it)
     }
+    this@toSettingsSnapshotMap[SettingsPreferenceKeys.screensaverTrailersEnabledKey]?.let {
+        put("screensaver_trailers_enabled", it)
+    }
     this@toSettingsSnapshotMap[SettingsPreferenceKeys.lektorEnabledKey]?.let {
         put(
             "lektor_enabled",
@@ -144,6 +148,9 @@ internal fun MutablePreferences.applySettingsSnapshotMap(map: Map<String, String
     }
     map["screensaver_slide_duration"]?.let {
         this[SettingsPreferenceKeys.screensaverSlideDurationKey] = it
+    }
+    map["screensaver_trailers_enabled"]?.takeIf { it.toBooleanStrictOrNull() != null }?.let {
+        this[SettingsPreferenceKeys.screensaverTrailersEnabledKey] = it
     }
     map["lektor_enabled"]?.toBooleanStrictOrNull()
         ?.let { this[SettingsPreferenceKeys.lektorEnabledKey] = it }

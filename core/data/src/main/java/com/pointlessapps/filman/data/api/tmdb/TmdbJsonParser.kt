@@ -312,6 +312,7 @@ private fun JsonElement.toMediaSummary(defaultMediaType: String? = null): MediaS
         genreIds = genreIds,
         voteCount = voteCount,
         originalLanguage = obj["original_language"]?.jsonPrimitive?.contentOrNull,
+        popularity = obj["popularity"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull(),
     )
 }
 
@@ -446,7 +447,24 @@ internal fun JsonObject.toHeroEnrichment(
 ): HeroEnrichment = HeroEnrichment(
     logoUrl = extractLogoUrl(languageCode),
     certification = extractCertification(isTvShow, country),
+    trailerUrl = extractTrailerUrl(languageCode),
+    cast = extractCastMembers(),
 )
+
+internal fun JsonObject.extractCastMembers(limit: Int = 8): List<CastMember> =
+    this["credits"]?.jsonObject?.get("cast")?.jsonArray.orEmpty().mapNotNull { element ->
+        val obj = element.jsonObject
+        val name = obj["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            ?: return@mapNotNull null
+        CastMember(
+            name = name,
+            character = obj["character"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+            photoUrl = obj["profile_path"]?.jsonPrimitive?.contentOrNull
+                ?.takeIf { it.isNotBlank() }
+                ?.let { TmdbApiClient.PROFILE_BASE_URL + it },
+            popularity = obj["popularity"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull() ?: 0.0,
+        )
+    }.take(limit)
 
 internal fun JsonObject.extractLogoUrl(preferredLanguage: String): String? {
     val logos = this["images"]?.jsonObject?.get("logos")?.jsonArray.orEmpty().mapNotNull {

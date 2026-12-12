@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -89,6 +90,67 @@ class ScreensaverScreenTest {
         compose.runOnIdle { watchlist = listOf(second) }
         compose.onNodeWithText(removeLabel).assertIsFocused()
         assertEquals(buttonId, compose.onNodeWithText(removeLabel).fetchSemanticsNode().id)
+    }
+
+    @Test
+    fun castSpotlightShowsTheLeadingActors() {
+        val movie = MovieItem(url = "movie_1", titlePl = "First slide", posterUrl = "")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val cast = SpotlightCast(
+            actors = listOf(
+                SpotlightActor("Jane Lead", "Hero", "https://x/a.jpg"),
+                SpotlightActor("John Support", "Sidekick", "https://x/b.jpg"),
+            ),
+            leadPopularity = 50.0,
+        )
+
+        compose.setContent {
+            ScreensaverBackground(
+                movies = listOf(movie),
+                watchlist = emptyList(),
+                slideDuration = 60_000L,
+                onToggleWatchlist = {},
+                cast = mapOf(movie.url to cast),
+                forcedLayout = SlideLayout.CastSpotlight,
+            )
+        }
+
+        compose.onNodeWithText(context.getString(R.string.screensaver_starring)).assertExists()
+        compose.onNodeWithText("Jane Lead").assertExists()
+        compose.onNodeWithText("John Support").assertExists()
+        compose.onNodeWithText(context.getString(R.string.common_add_to_watchlist)).assertIsFocused()
+    }
+
+    @Test
+    fun posterShowcaseKeepsButtonFocusedWhileNavigating() {
+        val first = MovieItem(url = "movie_1", titlePl = "First slide", posterUrl = "https://x/1.jpg")
+        val second = MovieItem(url = "movie_2", titlePl = "Second slide", posterUrl = "https://x/2.jpg")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val addLabel = context.getString(R.string.common_add_to_watchlist)
+
+        compose.setContent {
+            ScreensaverBackground(
+                movies = listOf(first, second),
+                watchlist = emptyList(),
+                slideDuration = 60_000L,
+                onToggleWatchlist = {},
+                forcedLayout = SlideLayout.PosterShowcase,
+            )
+        }
+
+        compose.onNodeWithText("First slide").assertExists()
+        val add = compose.onNodeWithText(addLabel)
+        add.assertIsFocused()
+        val buttonId = add.fetchSemanticsNode().id
+        add.performKeyInput {
+            keyDown(Key.DirectionRight)
+            keyUp(Key.DirectionRight)
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Second slide").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(addLabel).assertIsFocused()
+        assertEquals(buttonId, compose.onNodeWithText(addLabel).fetchSemanticsNode().id)
     }
 
     @Test

@@ -29,6 +29,8 @@ export const DEFAULT_SETTINGS = {
   screensaverEnabled: true,
   screensaverInactivityTime: 120_000,
   screensaverSlideDuration: 10_000,
+  // Android only (the web screensaver plays no trailers); kept so sync does not drop it.
+  screensaverTrailersEnabled: true,
   lektorEnabled: false,
   volumeNormalizationEnabled: true,
   lektorHideSubtitles: true,
@@ -50,6 +52,7 @@ function sanitizeSettings(raw) {
   if (!QUALITY_OPTIONS.includes(s.preferredQuality)) s.preferredQuality = 'auto';
   s.autoPlayNext = Boolean(s.autoPlayNext);
   s.screensaverEnabled = Boolean(s.screensaverEnabled);
+  s.screensaverTrailersEnabled = s.screensaverTrailersEnabled !== false;
   s.lektorEnabled = Boolean(s.lektorEnabled);
   s.volumeNormalizationEnabled = s.volumeNormalizationEnabled !== false;
   s.lektorHideSubtitles = Boolean(s.lektorHideSubtitles);
@@ -117,6 +120,7 @@ export function toSettingsSnapshotMap(settings = settingsStore.get()) {
     screensaver_enabled: String(settings.screensaverEnabled),
     screensaver_inactivity_time: String(settings.screensaverInactivityTime),
     screensaver_slide_duration: String(settings.screensaverSlideDuration),
+    screensaver_trailers_enabled: String(settings.screensaverTrailersEnabled),
     lektor_enabled: String(settings.lektorEnabled),
     lektor_hide_subtitles: String(settings.lektorHideSubtitles),
     lektor_voice: String(settings.lektorVoice),
@@ -184,6 +188,9 @@ export function applySettingsSnapshotMap(map) {
 
     const ssSlide = Number.parseInt(map.screensaver_slide_duration, 10);
     if (Number.isFinite(ssSlide) && ssSlide > 0) next.screensaverSlideDuration = ssSlide;
+
+    const ssTrailers = parseBoolStrict(map.screensaver_trailers_enabled);
+    if (ssTrailers !== null) next.screensaverTrailersEnabled = ssTrailers;
 
     const lekEnabled = parseBoolStrict(map.lektor_enabled);
     if (lekEnabled !== null) next.lektorEnabled = lekEnabled;

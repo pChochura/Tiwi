@@ -547,6 +547,54 @@ class PlayerViewModelTest {
         }
 
     @Test
+    fun `tv show with next episode searches timing subtitles even for polish original video`() =
+        runTest {
+            val url = "series_pl_s01e01"
+            val episode = MovieItem(
+                url = url,
+                titlePl = "Odcinek 1",
+                originalLanguage = "pl",
+                posterUrl = "",
+                isTvShow = true,
+                nextEpisodeUrl = "series_pl_s01e02",
+            )
+            val details = DetailedMedia(
+                baseItem = episode,
+                metaInfo = com.pointlessapps.filman.data.model.MediaMetadata(countries = listOf("Poland")),
+            )
+            val video = ExtractedVideo(
+                url = "https://example.test/series.mp4",
+                sourceWebsite = "stream_api",
+                version = "PL",
+            )
+
+            coEvery { repository.getMediaDetails(url) } returns details
+            coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(video)
+            every { videoUrlResolver.findBest(any(), any()) } returns video
+            every { videoUrlResolver.getAlternativeUrls(details) } returns emptyList()
+
+            val viewModel = createViewModel()
+            viewModel.onEvent(PlayerEvent.LoadDetails(url))
+            testScheduler.runCurrent()
+
+            // The subtitle is only used for timing, so nothing is selected or displayed.
+            assertNull(viewModel.state.value.selectedSubtitleUrl)
+            assertNull(viewModel.state.value.rawSubtitleContent)
+            coVerify(atLeast = 1) {
+                openSubtitlesClient.search(
+                    query = any(),
+                    language = "pl",
+                    season = any(),
+                    episode = any(),
+                    tmdbId = any(),
+                    imdbId = any(),
+                    videoFileName = any(),
+                    movieHash = any(),
+                )
+            }
+        }
+
+    @Test
     fun `changing video source adjusts lektor and subtitle preferences`() = runTest {
         val url = "movie_foreign"
         val movie = MovieItem(

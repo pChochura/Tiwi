@@ -84,3 +84,42 @@ export function cleanDisplayCueText(rawText) {
     .replace(/&nbsp;/gi, ' ')
     .trim();
 }
+
+/**
+ * Timeline that drives the next-episode button: the selected subtitle wins, then the silently loaded
+ * timing-only one (never displayed), otherwise null (old before-the-end fallback).
+ */
+export function resolveNextEpisodeTimeline(selectedTimeline, timingTimeline) {
+  if (selectedTimeline && Array.isArray(selectedTimeline.cues) && selectedTimeline.cues.length > 0) {
+    return selectedTimeline;
+  }
+  return timingTimeline || null;
+}
+
+export const NextEpisodeStage = Object.freeze({ HIDDEN: 'hidden', INITIAL: 'initial', SECONDARY: 'secondary' });
+
+/**
+ * Which next-episode phase is active. With a usable timeline the phases start `initialDelaySec` and
+ * `secondaryDelaySec` after the last spoken line; otherwise 90s / 30s before the end.
+ */
+export function computeNextEpisodeStage({ timeline, durationMs, positionMs, initialDelaySec, secondaryDelaySec }) {
+  if (durationMs <= 10_000) return NextEpisodeStage.HIDDEN;
+  const lastDialogueEndMs = timeline ? getLastDialogueEndMs(timeline, durationMs) : null;
+  if (timeline && hasSpokenDialogueAt(timeline, positionMs)) return NextEpisodeStage.HIDDEN;
+
+  let isSecondary;
+  let isInitial;
+  if (lastDialogueEndMs != null) {
+    const secondaryThreshold = Math.min(durationMs - 2000, lastDialogueEndMs + secondaryDelaySec * 1000);
+    const initialThreshold = Math.min(durationMs - 1000, lastDialogueEndMs + initialDelaySec * 1000);
+    isSecondary = positionMs >= secondaryThreshold;
+    isInitial = positionMs >= initialThreshold;
+  } else {
+    const remainingMs = Math.max(0, durationMs - positionMs);
+    isSecondary = remainingMs <= Math.min(30_000, durationMs / 2);
+    isInitial = remainingMs <= Math.min(90_000, durationMs / 2);
+  }
+  if (isSecondary) return NextEpisodeStage.SECONDARY;
+  if (isInitial) return NextEpisodeStage.INITIAL;
+  return NextEpisodeStage.HIDDEN;
+}

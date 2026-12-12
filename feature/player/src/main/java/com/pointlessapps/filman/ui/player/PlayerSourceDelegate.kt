@@ -734,9 +734,14 @@ internal class PlayerSourceDelegate(
         updateTvShowSettings { it.copy(watchMode = mode.value, subtitlesEnabled = subtitlesEnabled) }
     }
 
-    /** Background Polish subtitle prefetch, skipped for Polish productions under the "original only" rule. */
+    /**
+     * Background Polish subtitle prefetch, skipped for Polish productions under the "original only" rule.
+     * Also refreshes the timing-only subtitle used by the next-episode button, which is never skipped.
+     */
     private fun prefetchPolishSubtitlesIfUseful(savedSettings: TvShowSourceSettings? = null) {
         val state = stateProvider()
+        // Timing-only subtitle for the next-episode button; independent of the original-only rule below.
+        subtitleDelegate.refreshTimingSubtitle()
         if (state.isPolishProduction && currentAudioMode?.isOriginalOnly() != false) return
         if (state.detailedMedia?.baseItem?.isTrailer == true) return
         subtitleDelegate.prefetchPolishSubtitles(savedSettings)

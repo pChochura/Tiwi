@@ -53,6 +53,12 @@ internal class PlayerSubtitleDelegate(
     private var onPolishSearchNotFound: (() -> Unit)? = null
     private var inFlightRawLoads = 0
 
+    /** Timing-only subtitle (see [PlayerState.timingSubtitleContent]) state for the current video. */
+    private var timingVideoUrl: String? = null
+    private var timingSubtitleUrl: String? = null
+    private var timingLoadJob: Job? = null
+    private val polishSearchedForTiming = mutableSetOf<String>()
+
     fun setPreferredAudioLanguage(lang: String?) {
         preferredAudioLanguage = lang
     }
@@ -321,6 +327,68 @@ internal class PlayerSubtitleDelegate(
             } finally {
                 onPolishSearchNotFound = null
                 updateState { it.copy(isFetchingPolishSubtitles = false) }
+                refreshTimingSubtitle(searchedVideoUrl = videoUrl)
+            }
+        }
+    }
+
+    /**
+     * Silently loads a subtitle used only to time the next-episode button (last spoken line), so the button
+     * works in original, voice-over and dubbed modes where no subtitle is selected. Only TV shows with a
+     * next episode qualify. Polish is searched first, then English or any other available track.
+     * Never touches the selected subtitle, so nothing is displayed and Lektor is unaffected.
+     */
+    fun refreshTimingSubtitle(searchedVideoUrl: String? = null) {
+        val state = stateProvider()
+        val videoUrl = state.videoUrl
+        if (searchedVideoUrl != null) polishSearchedForTiming.add(searchedVideoUrl)
+        if (videoUrl != timingVideoUrl) {
+            timingLoadJob?.cancel()
+            timingVideoUrl = null
+            timingSubtitleUrl = null
+            if (state.timingSubtitleContent != null) updateState { it.copy(timingSubtitleContent = null) }
+        }
+        val baseItem = state.detailedMedia?.baseItem ?: return
+        if (videoUrl == null || !baseItem.isTvShow || baseItem.nextEpisodeUrl == null || baseItem.isTrailer) return
+
+        val candidates = state.subtitles + state.openSubtitles
+        val picked = subtitleRepository.pickTimingSubtitle(candidates)
+        val searching = searchedVideoUrl != videoUrl &&
+                polishSearchJob?.isActive == true && polishSearchVideoUrl == videoUrl
+        if (picked == null || !subtitleRepository.isPolishSubtitle(picked)) {
+            if (searching) return // refreshed again when the search ends
+            if (polishSearchedForTiming.add(videoUrl)) {
+                downloadPolishSubtitles(select = false)
+                return
+            }
+        }
+        if (picked == null) return
+        if (timingVideoUrl == videoUrl && timingSubtitleUrl == picked.url) return
+
+        val detailedMedia = state.detailedMedia
+        timingLoadJob?.cancel()
+        timingVideoUrl = videoUrl
+        timingSubtitleUrl = picked.url
+        val isDownloaded = state.openSubtitles.any { it.url == picked.url }
+        val headers = state.videoHeaders
+        timingLoadJob = launchWork(Dispatchers.IO, null) {
+            val body = cachedRawContent(picked.url) ?: run {
+                val result = subtitleRepository.fetchRawSubtitleContent(
+                    url = picked.url,
+                    isDownloaded = isDownloaded,
+                    videoHeaders = headers,
+                )
+                (result as? RawSubtitleLoadResult.Success)?.body
+            }
+            val latest = stateProvider()
+            if (latest.videoUrl != videoUrl || latest.detailedMedia != detailedMedia) return@launchWork
+            if (body != null && body.contains("-->")) {
+                synchronized(rawContentCache) { rawContentCache[picked.url] = body }
+                updateState { it.copy(timingSubtitleContent = body) }
+            } else if (timingSubtitleUrl == picked.url) {
+                // Unusable track: allow a different pick on the next refresh.
+                timingSubtitleUrl = null
+                timingVideoUrl = null
             }
         }
     }

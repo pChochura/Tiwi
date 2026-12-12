@@ -27,6 +27,56 @@ export function isPolishSubtitle(sub) {
   );
 }
 
+function isEnglishSubtitle(sub) {
+  const lang = String(sub?.language || '').toLowerCase();
+  const label = String(sub?.label || '').toLowerCase();
+  return (
+    lang === 'en' ||
+    lang === 'eng' ||
+    lang.startsWith('en-') ||
+    lang.startsWith('en_') ||
+    label.includes('english') ||
+    label.includes('angielsk')
+  );
+}
+
+function isForcedSubtitle(sub) {
+  const label = String(sub?.label || '').toLowerCase();
+  return label.includes('forced') || label.includes('wymuszon');
+}
+
+function isHearingImpairedSubtitle(sub) {
+  const label = String(sub?.label || '').toLowerCase();
+  return label.includes('hearing') || label.includes('niesłysz') || /\b(sdh|hi|cc)\b/.test(label);
+}
+
+function timingLanguageRank(sub) {
+  if (isPolishSubtitle(sub)) return 0;
+  if (isEnglishSubtitle(sub)) return 1;
+  return 2;
+}
+
+/**
+ * Picks the subtitle used only to find the last spoken line (never displayed): Polish first, then English,
+ * then any other language. Forced-only tracks are skipped when a full track exists, and hearing-impaired
+ * tracks lose ties to regular ones of the same language.
+ */
+export function pickTimingSubtitle(subtitles) {
+  if (!Array.isArray(subtitles) || subtitles.length === 0) return null;
+  const nonForced = subtitles.filter((s) => !isForcedSubtitle(s));
+  const candidates = nonForced.length > 0 ? nonForced : subtitles;
+  let best = null;
+  let bestKey = null;
+  for (const sub of candidates) {
+    const key = timingLanguageRank(sub) * 2 + (isHearingImpairedSubtitle(sub) ? 1 : 0);
+    if (bestKey === null || key < bestKey) {
+      best = sub;
+      bestKey = key;
+    }
+  }
+  return best;
+}
+
 export function findMatchingSubtitle(subtitles, settings) {
   if (!settings?.subtitlesEnabled || !Array.isArray(subtitles) || subtitles.length === 0) {
     return null;

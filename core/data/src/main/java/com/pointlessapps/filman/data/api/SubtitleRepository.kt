@@ -28,6 +28,8 @@ sealed interface RawSubtitleLoadResult {
     data class Failed(val notifyDownloadError: Boolean) : RawSubtitleLoadResult
 }
 
+private val HEARING_IMPAIRED_TAG = Regex("\\b(sdh|hi|cc)\\b")
+
 class SubtitleRepository(
     var openSubtitlesClient: OpenSubtitlesClient = OpenSubtitlesClient(),
     var wyzieSubsClient: WyzieSubsClient = WyzieSubsClient(
@@ -46,6 +48,46 @@ class SubtitleRepository(
                 label.contains("polsk") || label.contains("polish") ||
                 label == "pl" || label.startsWith("pl ") || label.startsWith("pl-") ||
                 label.endsWith("(pl)") || label.endsWith("pl")
+    }
+
+    /**
+     * Picks the subtitle used only to find the last spoken line (never displayed): Polish first, then English,
+     * then any other language. Forced-only tracks are skipped when a full track exists, and hearing-impaired
+     * tracks lose ties to regular ones of the same language.
+     */
+    fun pickTimingSubtitle(subtitles: List<Subtitle>): Subtitle? {
+        if (subtitles.isEmpty()) return null
+        val candidates = subtitles.filterNot { isForcedSubtitle(it) }.ifEmpty { subtitles }
+        return candidates.minWithOrNull(
+            compareBy<Subtitle>(
+                { timingLanguageRank(it) },
+                { if (isHearingImpairedSubtitle(it)) 1 else 0 },
+            ),
+        )
+    }
+
+    private fun timingLanguageRank(sub: Subtitle): Int = when {
+        isPolishSubtitle(sub) -> 0
+        isEnglishSubtitle(sub) -> 1
+        else -> 2
+    }
+
+    private fun isEnglishSubtitle(sub: Subtitle): Boolean {
+        val lang = sub.language.lowercase()
+        val label = sub.label.lowercase()
+        return lang == "en" || lang == "eng" || lang.startsWith("en-") || lang.startsWith("en_") ||
+                label.contains("english") || label.contains("angielsk")
+    }
+
+    private fun isForcedSubtitle(sub: Subtitle): Boolean {
+        val label = sub.label.lowercase()
+        return label.contains("forced") || label.contains("wymuszon")
+    }
+
+    private fun isHearingImpairedSubtitle(sub: Subtitle): Boolean {
+        val label = sub.label.lowercase()
+        return label.contains("hearing") || label.contains("niesłysz") ||
+                HEARING_IMPAIRED_TAG.containsMatchIn(label)
     }
 
     fun findMatchingSubtitle(

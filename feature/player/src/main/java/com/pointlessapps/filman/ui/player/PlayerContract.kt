@@ -187,6 +187,8 @@ data class PlayerState(
     val openSubtitleCandidates: List<OpenSubtitleCandidate> = emptyList(),
     val selectedSubtitleUrl: String? = null,
     val rawSubtitleContent: String? = null,
+    /** Subtitle body used only to time the next-episode button; never displayed. */
+    val timingSubtitleContent: String? = null,
     val subtitleOffsetMs: Int = 0,
     val subtitleFpsScale: Double = 1.0,
     val isAligningSubtitles: Boolean = false,

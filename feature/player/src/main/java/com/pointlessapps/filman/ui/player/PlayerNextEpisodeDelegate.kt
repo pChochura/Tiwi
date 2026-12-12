@@ -38,10 +38,14 @@ internal class PlayerNextEpisodeDelegate(
         null
 
     private fun getTimeline(state: PlayerState): com.pointlessapps.filman.player.lektor.model.SubtitleTimeline? {
-        val raw = state.rawSubtitleContent ?: return null
+        // Priority: selected subtitle, then the silently loaded timing-only one (no offset or scale applied).
+        val selected = state.rawSubtitleContent
+        val raw = selected ?: state.timingSubtitleContent ?: return null
+        val offsetMs = if (selected != null) state.subtitleOffsetMs else 0
+        val fpsScale = if (selected != null) state.subtitleFpsScale else 1.0
         if (raw == cachedRawContent &&
-            state.subtitleOffsetMs == cachedOffsetMs &&
-            state.subtitleFpsScale == cachedFpsScale
+            offsetMs == cachedOffsetMs &&
+            fpsScale == cachedFpsScale
         ) {
             return cachedTimeline
         }
@@ -53,12 +57,12 @@ internal class PlayerNextEpisodeDelegate(
             )
             cachedRawContent = raw
         }
-        cachedOffsetMs = state.subtitleOffsetMs
-        cachedFpsScale = state.subtitleFpsScale
+        cachedOffsetMs = offsetMs
+        cachedFpsScale = fpsScale
         cachedTimeline = com.pointlessapps.filman.player.lektor.model.SubtitleTimeline(
             cues = cachedCues,
-            offsetMs = state.subtitleOffsetMs,
-            fpsScale = state.subtitleFpsScale,
+            offsetMs = offsetMs,
+            fpsScale = fpsScale,
         )
         return cachedTimeline
     }

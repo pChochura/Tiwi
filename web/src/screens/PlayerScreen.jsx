@@ -18,6 +18,7 @@ import {
   findMatchingSubtitle,
   findReferenceSubtitleForAlignment,
   isPolishSubtitle,
+  pickTimingSubtitle,
   searchSubtitleCandidates,
 } from '../data/api/subtitleRepository.js';
 import { SubtitleWarning, diagnoseSubtitle } from '../data/api/subtitleDiagnostics.js';
@@ -26,8 +27,10 @@ import {
   cleanDisplayCueText,
   createSubtitleTimeline,
   detectDialogueEndMs,
-  getLastDialogueEndMs,
   hasSpokenDialogueAt,
+  NextEpisodeStage,
+  computeNextEpisodeStage,
+  resolveNextEpisodeTimeline,
 } from '../data/api/subtitleTimeline.js';
 import { alignSubtitleTracks } from '../data/api/subtitleTrackAligner.js';
 import { parseSrtOrVtt } from '../player/lektor/srtParser.js';
@@ -387,6 +390,10 @@ function VideoPlayerCore({
   const subtitleFpsRef = useRef(1.0);
   const parsedCuesRef = useRef([]);
   const subtitleTimelineRef = useRef(null);
+  // Timing-only timeline for the next-episode button when no subtitle is selected. Never displayed.
+  const timingTimelineRef = useRef(null);
+  const timingKeyRef = useRef({ videoUrl: null, subtitleUrl: null });
+  const timingSearchedRef = useRef(new Set());
   const lastSubtitleTextRef = useRef('');
   const autoLektorSourceKeyRef = useRef(null);
   const autoAlignedKeyRef = useRef(null);
@@ -506,6 +513,9 @@ function VideoPlayerCore({
     polishSearchByVideoRef.current = new Map();
     polishSubByVideoRef.current = new Map();
     rawSubtitleCacheRef.current = new Map();
+    timingTimelineRef.current = null;
+    timingKeyRef.current = { videoUrl: null, subtitleUrl: null };
+    timingSearchedRef.current = new Set();
     modeSwitchRef.current?.cleanup?.();
     modeSwitchRef.current = null;
     setIsSwitchingWatchMode(false);
@@ -1389,6 +1399,68 @@ function VideoPlayerCore({
     findPolishSubtitleFor(activeSource);
   }, [activeSource?.url, isEmbed, detailedMedia, findPolishSubtitleFor]);
 
+  // Timing-only subtitle for the next-episode button. Original audio, built-in voice-over and dubbing select no
+  // subtitle, so one is fetched silently (Polish first, then English or any other language) just to find the
+  // last spoken line. Never selected or displayed, so Lektor is unaffected. TV shows with a next episode only.
+  const hasNextEpisodeForTiming = Boolean(detailedMedia?.baseItem?.nextEpisodeUrl);
+  const isTrailerForTiming = Boolean(detailedMedia?.baseItem?.isTrailer);
+  useEffect(() => {
+    const videoUrl = activeSource?.url || null;
+    if (timingKeyRef.current.videoUrl !== videoUrl) {
+      timingTimelineRef.current = null;
+      timingKeyRef.current = { videoUrl, subtitleUrl: null };
+    }
+    if (!activeSource || isEmbed || !detailedMedia || !hasNextEpisodeForTiming || isTrailerForTiming) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    const source = activeSource;
+    (async () => {
+      const candidates = [...(source.subtitles || []), ...downloadedSubtitles];
+      let picked = pickTimingSubtitle(candidates);
+      if ((!picked || !isPolishSubtitle(picked)) && !timingSearchedRef.current.has(source.url)) {
+        timingSearchedRef.current.add(source.url);
+        const res = await findPolishSubtitleFor(source);
+        if (cancelled) return;
+        if (res?.found && res.subtitle) {
+          picked = pickTimingSubtitle([...candidates, res.subtitle]);
+        }
+      }
+      if (!picked) return;
+      if (timingKeyRef.current.subtitleUrl === picked.url && timingTimelineRef.current) return;
+
+      const isDownloaded = !(source.subtitles || []).some((s) => s.url === picked.url);
+      let body = rawSubtitleCacheRef.current.get(picked.url);
+      if (!body) {
+        const res = await fetchRawSubtitleContent({
+          url: picked.url,
+          isDownloaded,
+          videoHeaders: source.headers || {},
+        });
+        if (cancelled) return;
+        if (!res.ok || !String(res.body || '').includes('-->')) return;
+        body = res.body;
+        rawSubtitleCacheRef.current.set(picked.url, body);
+      }
+      if (cancelled) return;
+      timingTimelineRef.current = createSubtitleTimeline(parseSrtOrVtt(body), 0, 1.0);
+      timingKeyRef.current = { videoUrl: source.url, subtitleUrl: picked.url };
+    })().catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeSource?.url,
+    isEmbed,
+    detailedMedia,
+    hasNextEpisodeForTiming,
+    isTrailerForTiming,
+    downloadedSubtitles,
+    findPolishSubtitleFor,
+  ]);
+
   useEffect(() => {
     if (!activeSource || isEmbed) return;
     const sourceKey = activeSource.url;
@@ -1604,38 +1676,18 @@ function VideoPlayerCore({
     if (!nextEpisodeUrl || durationMs <= 10_000) {
       return NextEpisodeAppearance.HIDE;
     }
-    const timeline = subtitleTimelineRef.current;
-    const lastDialogueEndMs = timeline ? getLastDialogueEndMs(timeline, durationMs) : null;
-    const isSpeaking = timeline ? hasSpokenDialogueAt(timeline, positionMs) : false;
+    const stage = computeNextEpisodeStage({
+      timeline: resolveNextEpisodeTimeline(subtitleTimelineRef.current, timingTimelineRef.current),
+      durationMs,
+      positionMs,
+      initialDelaySec: settings.initialAfterDialogueDelay,
+      secondaryDelaySec: settings.secondaryAfterDialogueDelay,
+    });
 
-    if (isSpeaking) {
-      return NextEpisodeAppearance.HIDE;
-    }
-
-    let isSecondary = false;
-    let isInitial = false;
-
-    if (lastDialogueEndMs != null) {
-      const secondaryThreshold = Math.min(
-        durationMs - 2000,
-        lastDialogueEndMs + settings.secondaryAfterDialogueDelay * 1000,
-      );
-      const initialThreshold = Math.min(
-        durationMs - 1000,
-        lastDialogueEndMs + settings.initialAfterDialogueDelay * 1000,
-      );
-      isSecondary = positionMs >= secondaryThreshold;
-      isInitial = positionMs >= initialThreshold;
-    } else {
-      const remainingMs = Math.max(0, durationMs - positionMs);
-      isSecondary = remainingMs <= Math.min(30_000, durationMs / 2);
-      isInitial = remainingMs <= Math.min(90_000, durationMs / 2);
-    }
-
-    if (isSecondary) {
+    if (stage === NextEpisodeStage.SECONDARY) {
       return getEffectiveSecondaryAppearanceType(settings);
     }
-    if (isInitial) {
+    if (stage === NextEpisodeStage.INITIAL) {
       return settings.initialAppearanceType;
     }
     return NextEpisodeAppearance.HIDE;

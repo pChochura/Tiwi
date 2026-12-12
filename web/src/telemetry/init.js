@@ -14,7 +14,7 @@ import { getInstallId, isDiagnosticsEnabled, setDiagnosticsEnabled } from './dia
 const DEFAULT_DSN =
   'https://45df68d3b6da409a8383b152bc750de5@pipistrelus-glitchtip-a927ea-89-168-108-145.sslip.io/1';
 
-export const APP_VERSION = '2.107';
+export const APP_VERSION = '2.108';
 
 let started = false;
 

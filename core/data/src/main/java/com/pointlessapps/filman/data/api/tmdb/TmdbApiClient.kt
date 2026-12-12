@@ -29,6 +29,7 @@ import kotlinx.serialization.json.jsonObject
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.ConcurrentHashMap
+import com.pointlessapps.filman.data.telemetry.Diag
 
 class TmdbApiClient(
     private val client: OkHttpClient,
@@ -201,7 +202,7 @@ class TmdbApiClient(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Log.e("TmdbApiClient", "Failed to fetch $kind genres", e)
+        Diag.e("TmdbApiClient", "Failed to fetch $kind genres", e)
         emptyList()
     }
 
@@ -256,7 +257,7 @@ class TmdbApiClient(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        Log.e("TmdbApiClient", "Failed to fetch season $sNum for show $id", e)
+                        Diag.e("TmdbApiClient", "Failed to fetch season $sNum for show $id", e)
                         Season(name = "Season $sNum", seasonNumber = sNum, episodes = emptyList())
                     }
                 }

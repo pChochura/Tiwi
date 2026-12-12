@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import kotlinx.coroutines.delay
+import com.pointlessapps.filman.data.telemetry.Diag
 
 internal class LektorPcmAudioPlayer {
     @Volatile
@@ -104,7 +105,7 @@ internal class LektorPcmAudioPlayer {
                 AudioTrack.WRITE_NON_BLOCKING,
             )
             if (count < 0) {
-                android.util.Log.e("Lektor", "AudioTrack write failed: $count")
+                Diag.e("Lektor", "AudioTrack write failed: $count")
                 break
             }
             written += count

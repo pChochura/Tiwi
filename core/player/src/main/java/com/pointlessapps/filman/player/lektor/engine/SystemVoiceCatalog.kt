@@ -12,6 +12,7 @@ import com.pointlessapps.filman.core.player.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
+import com.pointlessapps.filman.data.telemetry.Diag
 
 data class SystemVoiceList(
     val loading: Boolean = true,
@@ -46,7 +47,7 @@ class SystemVoiceCatalog(context: Context) {
                 if (tts == null || status != TextToSpeech.SUCCESS ||
                     tts.setLanguage(Locale("pl", "PL")) < 0
                 ) {
-                    Log.e("Lektor", "Could not enumerate Polish system voices (status=$status)")
+                    Diag.e("Lektor", "Could not enumerate Polish system voices (status=$status)")
                     tts?.shutdown()
                     engine = null
                     _voices.value = SystemVoiceList(loading = false, failed = true)
@@ -101,7 +102,7 @@ class SystemVoiceCatalog(context: Context) {
     private fun publishVoices(tts: TextToSpeech) {
         val available = tts.voices
         if (available == null) {
-            Log.e("Lektor", "System TTS did not return a voice list")
+            Diag.e("Lektor", "System TTS did not return a voice list")
             _voices.value = SystemVoiceList(loading = false, failed = true)
             return
         }
@@ -111,6 +112,6 @@ class SystemVoiceCatalog(context: Context) {
     }
 
     private fun reportPreviewError(message: String) {
-        Log.e("Lektor", message)
+        Diag.e("Lektor", message)
     }
 }

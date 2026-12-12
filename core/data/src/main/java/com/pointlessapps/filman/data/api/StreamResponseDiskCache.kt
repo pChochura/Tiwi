@@ -7,6 +7,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import com.pointlessapps.filman.data.telemetry.Diag
 
 @Serializable
 internal data class CachedStreamResponse(
@@ -32,7 +33,7 @@ internal class StreamResponseDiskCache(private val directory: File) {
                 entry
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Could not read stream cache entry", e)
+            Diag.w(TAG, "Could not read stream cache entry", e)
             delete(file)
             null
         }
@@ -59,7 +60,7 @@ internal class StreamResponseDiskCache(private val directory: File) {
                 ?: throw IllegalStateException("Could not list stream cache directory")
             files.sortedByDescending { it.lastModified() }.drop(MAX_ENTRIES).forEach(::delete)
         } catch (e: Exception) {
-            Log.w(TAG, "Could not write stream cache entry", e)
+            Diag.w(TAG, "Could not write stream cache entry", e)
         }
     }
 
@@ -70,7 +71,7 @@ internal class StreamResponseDiskCache(private val directory: File) {
     fun clear() {
         if (!directory.exists()) return
         val files = directory.listFiles() ?: run {
-            Log.w(TAG, "Could not list stream cache directory")
+            Diag.w(TAG, "Could not list stream cache directory")
             return
         }
         files.filter { it.isFile }.forEach(::delete)
@@ -84,7 +85,7 @@ internal class StreamResponseDiskCache(private val directory: File) {
     }
 
     private fun delete(file: File) {
-        if (file.exists() && !file.delete()) Log.w(TAG, "Could not delete stream cache entry")
+        if (file.exists() && !file.delete()) Diag.w(TAG, "Could not delete stream cache entry")
     }
 
     private companion object {

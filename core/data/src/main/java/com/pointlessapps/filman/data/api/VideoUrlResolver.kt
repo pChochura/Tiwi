@@ -9,6 +9,9 @@ import com.pointlessapps.filman.data.model.EmbedLink
 import com.pointlessapps.filman.data.model.TvShowSourceSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import com.pointlessapps.filman.data.telemetry.Diag
+import com.pointlessapps.filman.data.telemetry.Telemetry
+import com.pointlessapps.filman.data.telemetry.TelemetryLevel
 
 class VideoUrlResolver(
     private val repository: TiwiRepository,
@@ -20,7 +23,23 @@ class VideoUrlResolver(
     ): List<ExtractedVideo> {
         val media = detailedMedia ?: repository.getMediaDetails(mediaUrl) ?: return emptyList()
         val linksResponse = pollLinks(mediaUrl, media.baseItem.isTvShow)
-        return sortVideos(linksResponse?.links.orEmpty().toExtractedVideos(), detailedMedia = media)
+        val videos = sortVideos(linksResponse?.links.orEmpty().toExtractedVideos(), detailedMedia = media)
+        reportResolution(media, linksResponse?.status, videos)
+        return videos
+    }
+
+    private fun reportResolution(media: DetailedMedia, status: String?, videos: List<ExtractedVideo>) {
+        val data = mapOf(
+            "status" to status,
+            "sources" to videos.size.toString(),
+            "providers" to videos.map { it.serverName }.distinct().size.toString(),
+            "tmdbId" to media.tmdbId?.toString(),
+            "isTvShow" to media.baseItem.isTvShow.toString(),
+        )
+        Telemetry.instance.breadcrumb("sources", "resolved", data)
+        if (videos.isEmpty()) {
+            Telemetry.instance.event("no_playable_sources", TelemetryLevel.WARNING, tags = mapOf("status" to status), extras = data)
+        }
     }
 
     private suspend fun pollLinks(mediaUrl: String, isTvShow: Boolean): LinksResponse? {
@@ -114,7 +133,7 @@ class VideoUrlResolver(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w("VideoUrlResolver", "Prefetch failed for $mediaUrl", e)
+            Diag.w("VideoUrlResolver", "Prefetch failed for $mediaUrl", e)
             emptyList()
         }
     }

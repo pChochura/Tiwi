@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
+import com.pointlessapps.filman.data.telemetry.Telemetry
 import androidx.work.WorkerParameters
 import com.pointlessapps.filman.config.TiwiConfig
 import com.pointlessapps.filman.core.ui.R
@@ -44,7 +45,16 @@ class NewEpisodeWorker(
     private val repository: TiwiRepository by inject()
     private val settingsManager: SettingsManager by inject()
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = try {
+        checkForNewEpisodes()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Telemetry.instance.error(e, tags = mapOf("source" to "NewEpisodeWorker"))
+        Result.failure()
+    }
+
+    private suspend fun checkForNewEpisodes(): Result {
         val notificationsEnabled = settingsManager.notificationsEnabledFlow.firstOrNull() ?: true
         if (!notificationsEnabled) {
             return Result.success()

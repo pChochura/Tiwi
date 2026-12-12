@@ -5,6 +5,8 @@ import android.graphics.Typeface
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
+import com.pointlessapps.filman.data.api.redactUrl
+import com.pointlessapps.filman.data.telemetry.Telemetry
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
@@ -440,6 +442,7 @@ fun Player(
                     // Asynchronous codec queueing is only the default on API 31+.
                     if (tier.isLow) forceEnableMediaCodecAsynchronousQueueing()
                 }
+                val playerCreatedAtMs = SystemClock.elapsedRealtime()
                 val newPlayer = ExoPlayer.Builder(viewContext, renderersFactory)
                     .setMediaSourceFactory(mediaSourceFactory)
                     .setTrackSelector(trackSelector)
@@ -461,6 +464,9 @@ fun Player(
                                 }
 
                                 override fun onPlaybackStateChanged(playbackState: Int) {
+                                    PlaybackTelemetry.stateName(playbackState)?.let {
+                                        Telemetry.instance.breadcrumb("playback", it)
+                                    }
                                     onIsBufferingChanged(playbackState == Player.STATE_BUFFERING)
                                     if (playbackState == Player.STATE_ENDED) {
                                         if (hasNextEpisode && autoPlayNextEpisode) {
@@ -477,8 +483,25 @@ fun Player(
                                 ) =
                                     onIsPlayingChanged(playWhenReady)
 
-                                override fun onPlayerError(error: PlaybackException) =
+                                override fun onPlayerError(error: PlaybackException) {
+                                    Telemetry.instance.breadcrumb(
+                                        "playback",
+                                        "player_error",
+                                        PlaybackTelemetry.errorData(error, videoUrl),
+                                    )
                                     onPlayerError()
+                                }
+
+                                override fun onRenderedFirstFrame() {
+                                    Telemetry.instance.breadcrumb(
+                                        "playback",
+                                        "first_frame",
+                                        mapOf(
+                                            "ms" to (SystemClock.elapsedRealtime() - playerCreatedAtMs).toString(),
+                                            "host" to redactUrl(videoUrl),
+                                        ),
+                                    )
+                                }
 
                                 override fun onVideoSizeChanged(videoSize: VideoSize) {
                                     requestLayout()

@@ -19,6 +19,7 @@ import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.lektorEdgeRate
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.lektorEdgeVolumeKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.lektorEnabledKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.lektorHideSubtitlesKey
+import com.pointlessapps.filman.data.telemetry.Telemetry
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.lektorTimingOffsetKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.lektorVoiceKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.notificationsEnabledKey
@@ -164,6 +165,12 @@ class SettingsManager(
             .stateIn(scope, SharingStarted.Eagerly, initialValue)
 
     private fun <T> setPref(key: Preferences.Key<T>, value: T) {
+        // Key name always, value only when short (no style JSON or free text).
+        Telemetry.instance.breadcrumb(
+            "settings",
+            "changed",
+            mapOf("key" to key.name, "value" to value.toString().takeIf { it.length <= 20 }),
+        )
         scope.launch {
             context.settingsDataStore.edit { prefs -> prefs[key] = value }
         }

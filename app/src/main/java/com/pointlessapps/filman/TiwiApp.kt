@@ -87,6 +87,7 @@ internal fun TiwiApp(
     val screensaverSlideDuration by viewModel.screensaverSlideDuration.collectAsStateWithLifecycle()
     val isScreensaverTrailersEnabled by viewModel.isScreensaverTrailersEnabled.collectAsStateWithLifecycle()
     val isDetailsTrailerAutoplayEnabled by viewModel.isDetailsTrailerAutoplayEnabled.collectAsStateWithLifecycle()
+    val isDiagnosticsEnabled by viewModel.isDiagnosticsEnabled.collectAsStateWithLifecycle()
     val isUpdateAvailable by viewModel.isUpdateAvailable.collectAsStateWithLifecycle()
     val shouldShowUpdatePopup by viewModel.shouldShowUpdatePopup.collectAsStateWithLifecycle()
 
@@ -218,6 +219,7 @@ internal fun TiwiApp(
             screensaverSlideDuration = screensaverSlideDuration,
             isScreensaverTrailersEnabled = isScreensaverTrailersEnabled,
             isDetailsTrailerAutoplayEnabled = isDetailsTrailerAutoplayEnabled,
+            isDiagnosticsEnabled = isDiagnosticsEnabled,
             isLektorEnabled = isLektorEnabled,
             lektorHideSubtitles = lektorHideSubtitles,
             lektorVoiceId = lektorVoiceId,
@@ -247,6 +249,7 @@ internal fun TiwiApp(
             onScreensaverSlideDurationChanged = viewModel::onScreensaverSlideDurationChanged,
             onScreensaverTrailersToggled = viewModel::onScreensaverTrailersToggled,
             onDetailsTrailerAutoplayToggled = viewModel::onDetailsTrailerAutoplayToggled,
+            onDiagnosticsToggled = viewModel::onDiagnosticsToggled,
             onInitialAppearanceTypeToggled = viewModel::setInitialAppearanceType,
             onInitialAppearanceOffsetToggled = viewModel::setInitialAppearanceOffset,
             onSecondaryAppearanceTypeToggled = viewModel::setSecondaryAppearanceType,

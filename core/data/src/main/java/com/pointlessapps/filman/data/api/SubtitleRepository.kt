@@ -17,6 +17,7 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.math.ln
+import com.pointlessapps.filman.data.telemetry.Diag
 
 sealed interface PolishSubtitleSearchResult {
     data class Found(val subtitle: Subtitle) : PolishSubtitleSearchResult
@@ -180,7 +181,7 @@ class SubtitleRepository(
                 )
             }.onFailure {
                 if (it is CancellationException) throw it
-                Log.w("Subtitles", "OpenSubtitles search failed in combined query", it)
+                Diag.w("Subtitles", "OpenSubtitles search failed in combined query", it)
             }.getOrNull().orEmpty()
         }
 
@@ -197,7 +198,7 @@ class SubtitleRepository(
                 )
             }.onFailure {
                 if (it is CancellationException) throw it
-                Log.w("Subtitles", "Wyzie search failed in combined query", it)
+                Diag.w("Subtitles", "Wyzie search failed in combined query", it)
             }.getOrNull().orEmpty()
         }
 
@@ -267,7 +268,7 @@ class SubtitleRepository(
         fun recordFailure(error: Throwable) {
             if (error is CancellationException) throw error
             searchFailed = true
-            Log.w("Subtitles", "Automatic subtitle search failed", error)
+            Diag.w("Subtitles", "Automatic subtitle search failed", error)
         }
 
         val probe = probeVideoDetails(videoUrl, videoHeaders)
@@ -720,13 +721,13 @@ class SubtitleRepository(
                     )
                     RawSubtitleLoadResult.Success(decoded)
                 } else {
-                    Log.w("Lektor", "Failed to download subtitle content, code=${response.code}")
+                    Diag.w("Lektor", "Failed to download subtitle content, code=${response.code}")
                     RawSubtitleLoadResult.Failed(notifyDownloadError = isDownloaded)
                 }
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            Log.e("Lektor", "Error loading raw subtitle content", e)
+            Diag.e("Lektor", "Error loading raw subtitle content", e)
             RawSubtitleLoadResult.Failed(notifyDownloadError = isDownloaded)
         }
     }

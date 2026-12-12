@@ -32,6 +32,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import com.pointlessapps.filman.data.telemetry.Diag
 
 internal class EdgeLektorPlayback(
     context: Context,
@@ -444,7 +445,7 @@ internal class EdgeLektorPlayback(
     }
 
     private fun reportError(message: String, error: Exception) {
-        Log.e("Lektor", message, error)
+        Diag.e("Lektor", message, error)
     }
 
     fun release() {

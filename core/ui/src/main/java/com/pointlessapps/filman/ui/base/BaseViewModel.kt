@@ -12,9 +12,11 @@ import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
 import com.pointlessapps.filman.data.rows.RowScope
 import com.pointlessapps.filman.data.rows.buildSeenSet
+import com.pointlessapps.filman.data.telemetry.Telemetry
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.ui.components.sections.MoviesSection
 import com.pointlessapps.filman.ui.core.AppToaster
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
@@ -253,8 +256,27 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
         onError: ((Throwable) -> Unit)? = null,
         block: suspend CoroutineScope.() -> Unit,
     ) = viewModelScope.launch(context) {
-        runCatching { block() }.onFailure { t ->
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            reportFailure(t)
             onError?.invoke(t) ?: handleError(t)
+        }
+    }
+
+    /** Offline and timeout failures are expected, so they only leave a breadcrumb. Everything else is an error. */
+    private fun reportFailure(t: Throwable) {
+        val owner = this::class.java.simpleName
+        if (t is IOException) {
+            Telemetry.instance.breadcrumb(
+                "error",
+                "io_failure",
+                mapOf("viewmodel" to owner, "type" to t::class.java.simpleName),
+            )
+        } else {
+            Telemetry.instance.error(t, tags = mapOf("viewmodel" to owner, "source" to "launchHandled"))
         }
     }
 

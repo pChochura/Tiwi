@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.pointlessapps.filman.data.telemetry.Diag
+import com.pointlessapps.filman.data.telemetry.Telemetry
 
 sealed interface SyncState {
     data object Idle : SyncState
@@ -91,7 +93,23 @@ class SyncManager(
         }
     }
 
-    suspend fun syncNow(): Result<Unit> = syncMutex.withLock {
+    suspend fun syncNow(): Result<Unit> {
+        Telemetry.instance.breadcrumb("sync", "start")
+        val result = runSync()
+        result.fold(
+            onSuccess = { Telemetry.instance.breadcrumb("sync", "ok") },
+            onFailure = {
+                Telemetry.instance.breadcrumb(
+                    "sync",
+                    "failed",
+                    mapOf("type" to it::class.java.simpleName),
+                )
+            },
+        )
+        return result
+    }
+
+    private suspend fun runSync(): Result<Unit> = syncMutex.withLock {
         val token = sessionManager.getAuthToken()
         if (token.isNullOrBlank()) {
             return Result.failure(IllegalStateException("User is not logged in"))
@@ -330,7 +348,7 @@ class SyncManager(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("SyncManager", "Sync execution failed", e)
+            Diag.e("SyncManager", "Sync execution failed", e)
             _syncState.value = SyncState.Error(e.message ?: "Unknown sync error")
             Result.failure(e)
         } finally {

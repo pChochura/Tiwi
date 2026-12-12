@@ -41,6 +41,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.pointlessapps.filman.data.api.createPlaybackOkHttpClient
 import kotlinx.coroutines.delay
+import com.pointlessapps.filman.data.telemetry.Diag
 
 /**
  * Plays a trailer muted, scaled to cover the whole area like the backdrop it replaces. The
@@ -119,7 +120,7 @@ fun TrailerLayer(
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                Log.w(TAG, "Trailer playback failed (${error.errorCodeName})", error)
+                Diag.w(TAG, "Trailer playback failed (${error.errorCodeName})", error)
                 failed = true
                 player.stop()
             }

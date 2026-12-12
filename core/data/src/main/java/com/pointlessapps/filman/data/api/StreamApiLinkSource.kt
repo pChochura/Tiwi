@@ -23,6 +23,7 @@ import okhttp3.Request
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import com.pointlessapps.filman.data.telemetry.Diag
 
 @Serializable
 internal data class StreamApiProvider(
@@ -105,11 +106,11 @@ class StreamApiLinkSource(
         } catch (e: CancellationException) {
             throw e
         } catch (e: java.io.IOException) {
-            Log.w("StreamApiLinkSource", "Stream API wake-up failed", e)
+            Diag.w("StreamApiLinkSource", "Stream API wake-up failed", e)
         } catch (e: IllegalStateException) {
-            Log.w("StreamApiLinkSource", "Stream API wake-up failed", e)
+            Diag.w("StreamApiLinkSource", "Stream API wake-up failed", e)
         } catch (e: IllegalArgumentException) {
-            Log.w("StreamApiLinkSource", "Stream API wake-up failed", e)
+            Diag.w("StreamApiLinkSource", "Stream API wake-up failed", e)
         }
     }
 
@@ -301,7 +302,7 @@ class StreamApiLinkSource(
                 }
                 throw e
             } catch (e: Exception) {
-                Log.e("StreamApiLinkSource", "Stream API request failed", e)
+                Diag.e("StreamApiLinkSource", "Stream API request failed", e)
                 val partialLinks = synchronized(this@StreamApiLinkSource) {
                     if (inFlight[key] == requestGeneration && generation == requestGeneration) {
                         cache[key]?.links.orEmpty()
@@ -339,12 +340,12 @@ class StreamApiLinkSource(
     private fun toVideoLink(stream: StreamApiStream): VideoLink? {
         val resolved = resolveByseEmbed(stream) ?: return null
         if (resolved.url.toHttpUrlOrNull() == null) {
-            Log.w("StreamApiLinkSource", "Skipping stream with invalid URL")
+            Diag.w("StreamApiLinkSource", "Skipping stream with invalid URL")
             return null
         }
         val subtitles = stream.subtitles.mapNotNull { subtitle ->
             if (subtitle.url.toHttpUrlOrNull() == null) {
-                Log.w("StreamApiLinkSource", "Skipping subtitle with invalid URL")
+                Diag.w("StreamApiLinkSource", "Skipping subtitle with invalid URL")
                 null
             } else {
                 SubtitleTrack(
@@ -394,7 +395,7 @@ class StreamApiLinkSource(
         val embed = stream.byseEmbed ?: return stream
         val embedUrl = embed.url.trim()
         if (embedUrl.toHttpUrlOrNull() == null) {
-            Log.w("StreamApiLinkSource", "Skipping Byse stream with invalid embed URL")
+            Diag.w("StreamApiLinkSource", "Skipping Byse stream with invalid embed URL")
             return null
         }
         val extracted = try {
@@ -402,13 +403,13 @@ class StreamApiLinkSource(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w("StreamApiLinkSource", "Local Byse extraction failed", e)
+            Diag.w("StreamApiLinkSource", "Local Byse extraction failed", e)
             null
         }
         if (extracted == null || extracted.url.toHttpUrlOrNull() == null ||
             extracted.url == stream.url || extracted.url == embedUrl
         ) {
-            Log.w(
+            Diag.w(
                 "StreamApiLinkSource",
                 "Skipping Byse stream: local extraction did not produce a media URL",
             )

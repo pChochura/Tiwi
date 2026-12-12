@@ -625,3 +625,43 @@ The **"Watch on YouTube"** feature (available under the Movie Details overlay co
 4. **Embed Permissions (`allowEmbedding`):** While web supports trailers via YouTube iframe embeds (`youtube-nocookie.com/embed`), full-length movies on YouTube frequently have embed permissions disabled by rights holders (`playback forbidden in embedded players`), causing immediate playback failures in browser iframes.
 
 Consequently, "Watch on YouTube" remains an Android-specific feature taking advantage of Android's native runtime environment.
+
+## Telemetry (diagnostics)
+
+Android and web report to a self-hosted GlitchTip through the Sentry SDKs. GlitchTip handles errors, messages,
+breadcrumbs, tags and extras. It does not reliably handle Sentry Logs, metrics or tracing, so those are not used.
+
+**Entry point.** `Telemetry` (`core:data`, `data/telemetry`) is a facade with `breadcrumb`, `event`, `error` and
+`setContext`. The default is a no-op. `TiwiApplication` installs `SentryTelemetry`. Web uses
+`web/src/telemetry/telemetry.js` with the same shape. `Diag.e` / `Diag.w` replace `Log.e` / `Log.w` and feed it
+(`e` with a throwable becomes an error, except `IOException`, which is a breadcrumb; `w` is always a breadcrumb).
+
+**What is reported**
+
+| Area | Breadcrumbs | Events |
+|---|---|---|
+| Lifecycle | app start, foreground, background | none |
+| Navigation | push / pop / replace with route class name | none |
+| ViewModels | `IOException` failures | unexpected failures from `launchHandled` (cancellation is never reported) |
+| Network | failed or slow requests (host, status, ms) | 5xx and I/O failures on our own API (`network_failure`, `http_server_error`) |
+| Playback | buffering, ready, ended, first frame, player error details | `playback_source_failed`, `playback_unhealthy`, `playback_load_timeout`, `playback_all_sources_failed` |
+| Sources | resolution summary | `no_playable_sources` |
+| Subtitles | search, download, probe, alignment steps | one `Subtitle alignment: <outcome>` event per attempt |
+| Sync, auth | start, ok, failed, pairing steps (no credentials) | sync worker failures after retries |
+| Settings | changed key and short value | none |
+| Lektor | engine and TTS failures through `Diag` | `lektor_download_failed` |
+
+**Privacy rules**
+- Never send raw video URLs. `redactUrl` keeps `scheme://host/….ext`. `scrubUrls` strips query strings and
+  fragments from any text and runs on every message, tag, extra and exception value before sending.
+- No account name, e-mail or tokens. The Sentry user id is a random per-install UUID (`DiagnosticsPreferences`).
+- `sendDefaultPii = false`. Request data is dropped in `beforeSend`.
+- Settings > Advanced > "Send diagnostics" (default on) stops all reporting at once. It is stored per device
+  and is not synced. Web has the same switch in its settings menu.
+- Debug builds report too, with `environment = debug`. Filter on `environment` in GlitchTip.
+
+**Quota protection.** `EventThrottle` allows at most 5 identical events per minute. `maxBreadcrumbs = 100`.
+Noisy retry loops (for example the SSE reconnect) log with `Log`, not `Diag`.
+
+**Adding telemetry.** Prefer a breadcrumb. Add an event only when someone would act on its count. Pass
+`redactUrl(url)` for URLs, class names or opaque ids for everything else.

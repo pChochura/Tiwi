@@ -8,6 +8,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import java.util.Locale
+import com.pointlessapps.filman.data.telemetry.Diag
 
 internal class SystemLektorSpeech(
     private val context: Context,
@@ -119,6 +120,6 @@ internal class SystemLektorSpeech(
     }
 
     private fun reportError(message: String) {
-        Log.e("Lektor", message)
+        Diag.e("Lektor", message)
     }
 }

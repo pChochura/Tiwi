@@ -23,6 +23,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import com.pointlessapps.filman.data.cache.TtlLruCache
+import com.pointlessapps.filman.data.telemetry.Diag
 
 class TiwiRepository(
     private val tmdbApiClient: TmdbApiClient,
@@ -81,7 +82,7 @@ class TiwiRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("FilmanRepository", "Error during TMDB feed request for $feed", e)
+            Diag.e("FilmanRepository", "Error during TMDB feed request for $feed", e)
             PageResult(emptyList(), emptyList(), errorMessage = e.message, feed = feed, page = page)
         }
     }
@@ -110,7 +111,7 @@ class TiwiRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("TiwiRepository", "Error loading profile details for $ref", e)
+            Diag.e("TiwiRepository", "Error loading profile details for $ref", e)
             null
         }
     }
@@ -148,7 +149,7 @@ class TiwiRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("TiwiRepository", "Error loading hero enrichment for ${item.url}", e)
+            Diag.e("TiwiRepository", "Error loading hero enrichment for ${item.url}", e)
             null
         }
     }
@@ -169,7 +170,7 @@ class TiwiRepository(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("FilmanRepository", "Error during TMDB search", e)
+                Diag.e("FilmanRepository", "Error during TMDB search", e)
                 emit(SearchResults(errorMessage = e.message))
             }
         }
@@ -216,7 +217,7 @@ class TiwiRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("FilmanRepository", "Error getting TV show details for $ref", e)
+            Diag.e("FilmanRepository", "Error getting TV show details for $ref", e)
             null
         }
     }
@@ -232,7 +233,7 @@ class TiwiRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("FilmanRepository", "Error getting movie details for $id", e)
+            Diag.e("FilmanRepository", "Error getting movie details for $id", e)
             null
         }
     }
@@ -244,7 +245,7 @@ class TiwiRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("FilmanRepository", "Error getting actor details", e)
+            Diag.e("FilmanRepository", "Error getting actor details", e)
             null
         }
     }
@@ -267,7 +268,7 @@ class TiwiRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("FilmanRepository", "Error getting movie categories", e)
+            Diag.e("FilmanRepository", "Error getting movie categories", e)
             emptyList()
         }
     }
@@ -278,7 +279,7 @@ class TiwiRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("FilmanRepository", "Error getting TV categories", e)
+            Diag.e("FilmanRepository", "Error getting TV categories", e)
             emptyList()
         }
     }
@@ -304,7 +305,7 @@ class TiwiRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("TiwiRepository", "Error getting links for $url", e)
+            Diag.e("TiwiRepository", "Error getting links for $url", e)
             null
         }
     }

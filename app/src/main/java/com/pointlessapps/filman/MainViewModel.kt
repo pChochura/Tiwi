@@ -3,6 +3,9 @@ package com.pointlessapps.filman
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.snapshotFlow
+import com.pointlessapps.filman.data.local.DiagnosticsPreferences
+import com.pointlessapps.filman.data.telemetry.Telemetry
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pointlessapps.filman.core.ui.R
@@ -56,6 +59,7 @@ internal class MainViewModel(
     val voiceTester: LektorVoiceTester? = null,
     private val appUpdateHelper: AppUpdateHelper? = null,
     private val dislikedManager: DislikedManager? = null,
+    private val diagnosticsPreferences: DiagnosticsPreferences? = null,
 ) : ViewModel() {
     val backStack = mutableStateListOf<Route>()
 
@@ -147,6 +151,8 @@ internal class MainViewModel(
         eagerState(settingsManager.isScreensaverTrailersEnabled, true)
     val isDetailsTrailerAutoplayEnabled =
         eagerState(settingsManager.isDetailsTrailerAutoplayEnabled, true)
+    val isDiagnosticsEnabled: StateFlow<Boolean> =
+        diagnosticsPreferences?.enabled ?: MutableStateFlow(true)
     val appLanguage = settingsManager.appLanguageFlow
 
     val isLoggedIn = eagerState(
@@ -159,6 +165,20 @@ internal class MainViewModel(
     val remotePlayEvent: SharedFlow<String> = _remotePlayEvent.asSharedFlow()
 
     init {
+        viewModelScope.launch {
+            var previous = emptyList<String>()
+            snapshotFlow { backStack.map(NavigationTelemetry::routeName) }.collect { current ->
+                NavigationTelemetry.describe(previous, current)?.let { action ->
+                    Telemetry.instance.breadcrumb(
+                        "navigation",
+                        action,
+                        mapOf("screen" to current.lastOrNull(), "depth" to current.size.toString()),
+                    )
+                }
+                Telemetry.instance.setContext("screen", current.lastOrNull())
+                previous = current
+            }
+        }
         remoteDeviceManager?.let { rdm ->
             viewModelScope.launch {
                 rdm.remoteCommands.collect { cmd ->
@@ -323,6 +343,11 @@ internal class MainViewModel(
 
     fun clearCache() {
         viewModelScope.launch { streamApiLinkSource.clearCache() }
+    }
+
+    fun onDiagnosticsToggled(enabled: Boolean) {
+        Telemetry.instance.breadcrumb("settings", "diagnostics", mapOf("enabled" to enabled.toString()))
+        diagnosticsPreferences?.setEnabled(enabled)
     }
 
     fun clearWatchHistory() = progressManager.clearAll()

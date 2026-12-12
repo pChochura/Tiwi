@@ -18,6 +18,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import com.pointlessapps.filman.data.telemetry.Diag
 
 data class ByseExtractedStream(
     val url: String,
@@ -105,7 +106,7 @@ class ByseFrontendExtractor(
                 ),
             ).also { store(embedUrl, it) }
         } catch (e: Exception) {
-            Log.w(TAG, "Byse frontend extraction failed", e)
+            Diag.w(TAG, "Byse frontend extraction failed", e)
             null
         }
     }

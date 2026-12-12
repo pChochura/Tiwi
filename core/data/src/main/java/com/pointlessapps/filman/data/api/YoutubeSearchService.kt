@@ -10,6 +10,7 @@ import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import kotlin.math.abs
+import com.pointlessapps.filman.data.telemetry.Diag
 
 class YoutubeSearchService {
 
@@ -150,7 +151,7 @@ class YoutubeSearchService {
                         return@withContext matchedUrl
                     }
                 } catch (e: Exception) {
-                    Log.w(TAG, "Failed to search YouTube for query: '$query'", e)
+                    Diag.w(TAG, "Failed to search YouTube for query: '$query'", e)
                 }
             }
 
@@ -183,7 +184,7 @@ class YoutubeSearchService {
                 val match = selectTrailer(candidates, titleEn, titlePl, year)
                 if (match != null) return@withContext match
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to search YouTube trailer for query: '$query'", e)
+                Diag.w(TAG, "Failed to search YouTube trailer for query: '$query'", e)
             }
         }
         null

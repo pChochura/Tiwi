@@ -5,6 +5,7 @@ import com.pointlessapps.filman.data.api.YoutubeSearchService
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.api.extractors.YoutubeExtractor
 import com.pointlessapps.filman.data.model.MovieItem
+import com.pointlessapps.filman.data.telemetry.Diag
 
 /**
  * A trailer stream that can play muted behind a backdrop, and its length when known.
@@ -46,7 +47,7 @@ class YoutubeTrailerResolver(
                 year = movie.year,
                 language = language(),
             )
-        }.onFailure { Log.w(TAG, "Trailer search failed for ${movie.url}", it) }.getOrNull()
+        }.onFailure { Diag.w(TAG, "Trailer search failed for ${movie.url}", it) }.getOrNull()
         if (found == null || found == pageUrl) {
             Log.d(TAG, "No trailer found for ${movie.url} (${movie.titlePl})")
             return null
@@ -56,11 +57,11 @@ class YoutubeTrailerResolver(
 
     private suspend fun extract(url: String): ResolvedTrailer? {
         val result = runCatching { YoutubeExtractor.extractYoutubeVideo(url) }
-            .onFailure { Log.w(TAG, "Extraction failed for $url", it) }
+            .onFailure { Diag.w(TAG, "Extraction failed for $url", it) }
             .getOrNull()
         val video = result?.videos?.let(::pickStream)
         if (video == null) {
-            Log.w(TAG, "No playable stream for $url")
+            Diag.w(TAG, "No playable stream for $url")
             return null
         }
         Log.d(TAG, "Trailer $url -> ${video.quality}, separate audio: ${video.audioUrl != null}")

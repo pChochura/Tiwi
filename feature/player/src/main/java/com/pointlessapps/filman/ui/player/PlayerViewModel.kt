@@ -19,6 +19,8 @@ import com.pointlessapps.filman.player.lektor.engine.SystemVoiceCatalog
 import com.pointlessapps.filman.ui.base.BaseViewModel
 import com.pointlessapps.filman.ui.core.TextValue
 import kotlinx.coroutines.launch
+import com.pointlessapps.filman.data.telemetry.Telemetry
+import com.pointlessapps.filman.data.telemetry.TelemetryLevel
 
 class PlayerViewModel(
     private val repository: TiwiRepository,
@@ -73,6 +75,11 @@ class PlayerViewModel(
         systemVoiceCatalog = systemVoiceCatalog,
         voiceTester = voiceTester,
         onDownloadError = { errorState ->
+            Telemetry.instance.event(
+                "lektor_download_failed",
+                TelemetryLevel.WARNING,
+                extras = mapOf("messageRes" to errorState.messageRes.toString()),
+            )
             val raw = errorState.rawMessage
             val toast = when {
                 errorState.messageRes != 0 -> TextValue.StringResource(

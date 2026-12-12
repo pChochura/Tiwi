@@ -11,6 +11,8 @@ import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.api.extractors.YoutubeExtractor
 import com.pointlessapps.filman.data.api.pollStreamLinks
 import com.pointlessapps.filman.data.api.redactUrl
+import com.pointlessapps.filman.data.telemetry.Telemetry
+import com.pointlessapps.filman.data.telemetry.TelemetryLevel
 import com.pointlessapps.filman.data.api.toExtractedVideos
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SettingsManager
@@ -772,6 +774,11 @@ internal class PlayerSourceDelegate(
     fun switchSilently(sameGroupOnly: Boolean) {
         val state = stateProvider()
         val url = state.videoUrl ?: return
+        Telemetry.instance.event(
+            if (sameGroupOnly) "playback_unhealthy" else "playback_load_timeout",
+            TelemetryLevel.WARNING,
+            sourceTags(state),
+        )
         val current = state.alternativeSources.find { it.url == url } ?: return
         val failed = state.failedUrls + url
         val candidates = if (sameGroupOnly) {
@@ -796,9 +803,20 @@ internal class PlayerSourceDelegate(
         }
     }
 
+    private fun sourceTags(state: PlayerState): Map<String, String?> {
+        val source = state.alternativeSources.find { it.url == state.videoUrl }
+        return mapOf(
+            "provider" to source?.serverName?.takeIf { it.isNotBlank() },
+            "quality" to source?.quality?.takeIf { it.isNotBlank() },
+            "host" to redactUrl(state.videoUrl),
+            "protocol" to PlaybackTelemetry.protocol(state.videoUrl),
+        )
+    }
+
     fun handlePlayerError() {
         val currentState = stateProvider()
         val currentUrl = currentState.videoUrl
+        Telemetry.instance.event("playback_source_failed", TelemetryLevel.WARNING, sourceTags(currentState))
         val alternatives = currentState.alternativeSources.ifEmpty {
             currentState.detailedMedia?.let { videoUrlResolver.getAlternativeUrls(it) }.orEmpty()
         }
@@ -825,6 +843,12 @@ internal class PlayerSourceDelegate(
                 )
             }
         } else {
+            Telemetry.instance.event(
+                "playback_all_sources_failed",
+                TelemetryLevel.ERROR,
+                sourceTags(currentState),
+                mapOf("sources" to alternatives.size.toString(), "failed" to newFailedUrls.size.toString()),
+            )
             updateState {
                 it.copy(
                     shared = it.shared.copy(

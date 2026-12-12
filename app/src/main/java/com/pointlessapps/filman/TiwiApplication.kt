@@ -1,6 +1,7 @@
 package com.pointlessapps.filman
 
 import android.app.Application
+import android.os.Build
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
@@ -13,6 +14,9 @@ import coil.intercept.Interceptor
 import coil.request.ImageResult
 import com.pointlessapps.filman.config.DevicePerformanceTier
 import com.pointlessapps.filman.data.api.AlignmentTelemetry
+import com.pointlessapps.filman.data.local.DiagnosticsPreferences
+import com.pointlessapps.filman.data.telemetry.Telemetry
+import com.pointlessapps.filman.data.telemetry.scrubUrls
 import com.pointlessapps.filman.data.api.NetworkClient
 import com.pointlessapps.filman.data.api.extractors.NewPipeInitializer
 import com.pointlessapps.filman.data.local.ProgressManager
@@ -23,7 +27,10 @@ import com.pointlessapps.filman.data.sync.SyncManager
 import com.pointlessapps.filman.data.tv.TvRecommendationManager
 import com.pointlessapps.filman.data.worker.NewEpisodeWorker
 import com.pointlessapps.filman.data.worker.SyncWorker
+import io.sentry.Sentry
 import io.sentry.android.core.SentryAndroid
+import io.sentry.protocol.User
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,13 +41,19 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 class TiwiApplication :
     Application(),
     ImageLoaderFactory {
 
-    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val applicationScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default +
+                CoroutineExceptionHandler { _, t ->
+                    Telemetry.instance.error(t, tags = mapOf("source" to "applicationScope"))
+                },
+    )
     private val okHttpClient: OkHttpClient by inject()
 
     override fun newImageLoader(): ImageLoader {
@@ -76,12 +89,55 @@ class TiwiApplication :
     override fun onCreate() {
         super.onCreate()
 
+        val diagnostics = DiagnosticsPreferences.get(this)
+        val telemetry = SentryTelemetry(isEnabled = { diagnostics.enabled.value })
         SentryAndroid.init(this) { options ->
             options.dsn =
                 "https://45df68d3b6da409a8383b152bc750de5@pipistrelus-glitchtip-a927ea-89-168-108-145.sslip.io/1"
-            options.setTag("device_type", "android_tv")
             options.isAnrEnabled = true
+            options.isSendDefaultPii = false
+            options.maxBreadcrumbs = 100
+            options.release = "$packageName@${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}"
+            options.dist = BuildConfig.VERSION_CODE.toString()
+            options.environment = if (BuildConfig.DEBUG) "debug" else "release"
+            options.setTag("device_type", deviceFormFactor())
+            options.setTag("locale", Locale.getDefault().toLanguageTag())
+            options.setTag("sdk_int", Build.VERSION.SDK_INT.toString())
+            options.setTag("device_tier", if (DevicePerformanceTier.of(this).isLow) "low" else "normal")
+            // Covers crashes and ANRs too, which bypass SentryTelemetry.
+            options.setBeforeSend { event, _ ->
+                if (!diagnostics.enabled.value) return@setBeforeSend null
+                event.message?.let { it.formatted = it.formatted?.let(::scrubUrls) }
+                event.exceptions?.forEach { ex -> ex.value = ex.value?.let(::scrubUrls) }
+                event.request = null
+                event
+            }
+            options.setBeforeBreadcrumb { crumb, _ ->
+                if (!diagnostics.enabled.value) return@setBeforeBreadcrumb null
+                crumb.message = crumb.message?.let(::scrubUrls)
+                crumb
+            }
         }
+        Sentry.configureScope { scope -> scope.user = User().apply { id = diagnostics.installId } }
+        Telemetry.instance = telemetry
+        AlignmentTelemetry.instance = telemetry
+        telemetry.breadcrumb("lifecycle", "app_start", mapOf("form_factor" to deviceFormFactor()))
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            private var started = 0
+            override fun onActivityStarted(activity: android.app.Activity) {
+                if (started++ == 0) telemetry.breadcrumb("lifecycle", "foreground")
+            }
+
+            override fun onActivityStopped(activity: android.app.Activity) {
+                if (--started == 0) telemetry.breadcrumb("lifecycle", "background")
+            }
+
+            override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) = Unit
+            override fun onActivityResumed(activity: android.app.Activity) = Unit
+            override fun onActivityPaused(activity: android.app.Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: android.app.Activity, outState: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(activity: android.app.Activity) = Unit
+        })
 
         startKoin {
             androidLogger(if (BuildConfig.DEBUG) Level.INFO else Level.ERROR)
@@ -89,8 +145,6 @@ class TiwiApplication :
             modules(appModule)
         }
 
-        val alignmentTelemetry: AlignmentTelemetry by inject()
-        AlignmentTelemetry.instance = alignmentTelemetry
 
         NetworkClient.init(okHttpClient)
         // Only YouTube search needs NewPipe (it awaits this), and it forces the OkHttpClient to be
@@ -137,6 +191,15 @@ class TiwiApplication :
         val syncManager: SyncManager by inject()
         if (appSession.isLoggedIn()) {
             syncManager.triggerSync()
+        }
+    }
+
+    private fun deviceFormFactor(): String {
+        val uiMode = getSystemService(UI_MODE_SERVICE) as? android.app.UiModeManager
+        return when {
+            uiMode?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION -> "tv"
+            resources.configuration.smallestScreenWidthDp >= 600 -> "tablet"
+            else -> "phone"
         }
     }
 }

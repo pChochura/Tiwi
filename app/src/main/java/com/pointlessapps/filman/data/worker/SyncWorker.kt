@@ -3,6 +3,7 @@ package com.pointlessapps.filman.data.worker
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import com.pointlessapps.filman.data.telemetry.Telemetry
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
@@ -23,7 +24,18 @@ class SyncWorker(
     override suspend fun doWork(): Result {
         return syncManager.syncNow().fold(
             onSuccess = { Result.success() },
-            onFailure = { Result.retry() },
+            onFailure = { error ->
+                if (runAttemptCount >= 2) {
+                    Telemetry.instance.error(
+                        error,
+                        tags = mapOf("source" to "SyncWorker"),
+                        extras = mapOf("attempt" to runAttemptCount.toString()),
+                    )
+                } else {
+                    Telemetry.instance.breadcrumb("sync", "worker_failed_retrying")
+                }
+                Result.retry()
+            },
         )
     }
 

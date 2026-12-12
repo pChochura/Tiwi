@@ -23,6 +23,7 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.random.Random
+import com.pointlessapps.filman.data.telemetry.Diag
 
 class ScreensaverViewModel(
     private val repository: TiwiRepository,
@@ -172,7 +173,7 @@ class ScreensaverViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Trailer lookup failed for ${movie.url}", e)
+            Diag.w(TAG, "Trailer lookup failed for ${movie.url}", e)
             null
         }
         if (trailer != null) _trailers.update { it + (movie.url to trailer) }

@@ -25,6 +25,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import com.pointlessapps.filman.data.telemetry.Diag
 
 internal class PlayerSubtitleDelegate(
     val subtitleRepository: SubtitleRepository,
@@ -479,7 +480,7 @@ internal class PlayerSubtitleDelegate(
         launchWork(
             EmptyCoroutineContext,
             { error ->
-                Log.e("Subtitles", "Subtitle search failed", error)
+                Diag.e("Subtitles", "Subtitle search failed", error)
                 sendEffect(PlayerEffect.ShowToast(TextValue.StringResource(R.string.player_subtitle_search_failed)))
             },
         ) {
@@ -520,7 +521,7 @@ internal class PlayerSubtitleDelegate(
         launchWork(
             EmptyCoroutineContext,
             { error ->
-                Log.e("Subtitles", "Subtitle download failed", error)
+                Diag.e("Subtitles", "Subtitle download failed", error)
                 sendEffect(PlayerEffect.ShowToast(TextValue.StringResource(R.string.player_subtitle_download_failed)))
             },
         ) {
@@ -538,7 +539,7 @@ internal class PlayerSubtitleDelegate(
         launchWork(
             EmptyCoroutineContext,
             { error ->
-                Log.e("Subtitles", "OpenSubtitles download failed", error)
+                Diag.e("Subtitles", "OpenSubtitles download failed", error)
                 sendEffect(PlayerEffect.ShowToast(TextValue.StringResource(R.string.player_subtitle_download_failed)))
             },
         ) {
@@ -607,7 +608,7 @@ internal class PlayerSubtitleDelegate(
                             autoAlignCurrentSubtitles(silent = true)
                         }
                     } else {
-                        Log.w("Subtitles", "Subtitle content did not contain timestamps")
+                        Diag.w("Subtitles", "Subtitle content did not contain timestamps")
                     }
                 }
 
@@ -840,7 +841,7 @@ internal class PlayerSubtitleDelegate(
         alignJob = launchWork(
             Dispatchers.Default,
             { error ->
-                Log.e("Subtitles", "Subtitle alignment failed", error)
+                Diag.e("Subtitles", "Subtitle alignment failed", error)
                 updateState { it.copy(isAligningSubtitles = false) }
                 refreshOverlayMenu(null)
                 sendEffect(PlayerEffect.ShowToast(TextValue.StringResource(R.string.player_subtitle_alignment_failed)))

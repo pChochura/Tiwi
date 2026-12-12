@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import com.pointlessapps.filman.data.telemetry.Telemetry
 
 sealed interface LoginEvent : TiwiEvent {
     data class OnLoginClicked(
@@ -124,7 +125,12 @@ class LoginViewModel(
 
                     launchDevicePairListeners(response.deviceCode, expiresAt)
                 },
-                onFailure = {
+                onFailure = { error ->
+                    Telemetry.instance.breadcrumb(
+                        "auth",
+                        "pairing_code_failed",
+                        mapOf("type" to error::class.java.simpleName),
+                    )
                     updateState {
                         it.copy(
                             isPairingLoading = false,
@@ -158,11 +164,13 @@ class LoginViewModel(
                     }
                 }
             }
+            Telemetry.instance.breadcrumb("auth", "pairing_expired")
             updateState { it.copy(isPairingExpired = true) }
         }
     }
 
     private fun handlePairingAuthorized(token: String, user: SyncUser?) {
+        Telemetry.instance.breadcrumb("auth", "pairing_authorized")
         sessionManager.saveAuthToken(
             token = token,
             userId = user?.id,

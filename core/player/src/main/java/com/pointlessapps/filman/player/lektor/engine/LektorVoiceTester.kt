@@ -32,6 +32,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.media3.common.AudioAttributes as Media3AudioAttributes
+import com.pointlessapps.filman.data.telemetry.Diag
 
 class LektorVoiceTester(
     context: Context,
@@ -267,7 +268,7 @@ class LektorVoiceTester(
 
     private fun safeLogE(tag: String, message: String, error: Throwable? = null) {
         try {
-            Log.e(tag, message, error)
+            Diag.e(tag, message, error)
         } catch (_: Throwable) {
             // Ignored in unit tests
         }
@@ -275,7 +276,7 @@ class LektorVoiceTester(
 
     private fun safeLogW(tag: String, message: String, error: Throwable? = null) {
         try {
-            Log.w(tag, message, error)
+            Diag.w(tag, message, error)
         } catch (_: Throwable) {
             // Ignored in unit tests
         }
@@ -331,7 +332,7 @@ class LektorVoiceTester(
             )
         } catch (e: Throwable) {
             try {
-                Log.e("LektorVoiceTester", "Could not create AudioTrack", e)
+                Diag.e("LektorVoiceTester", "Could not create AudioTrack", e)
             } catch (_: Throwable) {
             }
             null

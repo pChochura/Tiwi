@@ -18,6 +18,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import com.pointlessapps.filman.data.telemetry.Diag
 
 internal class PlayerNextEpisodeDelegate(
     private val settingsManager: SettingsManager,
@@ -243,7 +244,7 @@ internal class PlayerNextEpisodeDelegate(
         prefetchJob = launchPrefetch(
             { t ->
                 runCatching {
-                    Log.w(
+                    Diag.w(
                         "PlayerViewModel",
                         "Failed to prefetch next episode sources: $nextEpisodeUrl",
                         t,

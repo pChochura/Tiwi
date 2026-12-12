@@ -2,8 +2,8 @@ package com.pointlessapps.filman
 
 
 import com.pointlessapps.filman.core.data.BuildConfig
-import com.pointlessapps.filman.data.api.AlignmentTelemetry
 import com.pointlessapps.filman.data.api.StreamApiLinkSource
+import com.pointlessapps.filman.data.api.TelemetryInterceptor
 import com.pointlessapps.filman.data.api.SubtitleRepository
 import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.api.VideoUrlResolver
@@ -19,6 +19,7 @@ import com.pointlessapps.filman.data.local.SearchHistoryManager
 import com.pointlessapps.filman.data.local.SessionManager
 import com.pointlessapps.filman.data.local.SettingsManager
 import com.pointlessapps.filman.data.local.TvShowSettingsManager
+import com.pointlessapps.filman.data.local.DiagnosticsPreferences
 import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.WatchlistManager
 import com.pointlessapps.filman.data.recommendation.RecommendationManager
@@ -48,10 +49,12 @@ import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
 import java.io.File
 
 private val networkModule = module {
-    single { createOkHttpClient(androidContext().cacheDir).let { if (BuildConfig.DEBUG) it.newBuilder().eventListenerFactory(RequestCounter.instance.eventListenerFactory()).build() else it } }
+    single { createOkHttpClient(androidContext().cacheDir).withTelemetry().let { if (BuildConfig.DEBUG) it.newBuilder().eventListenerFactory(RequestCounter.instance.eventListenerFactory()).build() else it } }
     single { TmdbLocaleProvider { get<SettingsManager>().getEffectiveLocale() } }
     singleOf(::TmdbApiClient)
     single {
@@ -72,7 +75,7 @@ private val networkModule = module {
         )
     }
     single { SubtitleRepository(httpClient = get()) }
-    single<AlignmentTelemetry> { SentryAlignmentTelemetry() }
+    single { DiagnosticsPreferences.get(androidContext()) }
 }
 
 private val dataModule = module {
@@ -158,4 +161,12 @@ private val viewModelModule = module {
 
 val appModule = module {
     includes(networkModule, dataModule, playerModule, viewModelModule)
+}
+
+/** Reports failures of our own API (stream and sync) and leaves breadcrumbs for other hosts. */
+private fun OkHttpClient.withTelemetry(): OkHttpClient {
+    val apiHost = BuildConfig.STREAM_API_BASE_URL.toHttpUrlOrNull()?.host
+    return newBuilder()
+        .addInterceptor(TelemetryInterceptor(monitoredHosts = setOfNotNull(apiHost)))
+        .build()
 }

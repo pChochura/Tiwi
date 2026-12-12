@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.pointlessapps.filman.data.telemetry.Diag
 
 data class AudioCueData(
     val cue: SubtitleCue,
@@ -337,7 +338,7 @@ class LektorPlaybackController(
                     "Model readiness for ${voice.id} took ${SystemClock.elapsedRealtime() - modelCheckStartedAt}ms",
                 )
                 if (!isReady) {
-                    android.util.Log.w("Lektor", "Model for voice ${voice.id} is not ready yet")
+                    Diag.w("Lektor", "Model for voice ${voice.id} is not ready yet")
                     return@withLock
                 }
 
@@ -345,7 +346,7 @@ class LektorPlaybackController(
                 val paths = modelManager.getModelPaths(voice) ?: return@withLock
                 val engine = LektorTtsEngine.create(paths, voice)
                 if (engine == null) {
-                    android.util.Log.e("Lektor", "Failed to create LektorTtsEngine for ${voice.id}")
+                    Diag.e("Lektor", "Failed to create LektorTtsEngine for ${voice.id}")
                     return@withLock
                 }
 
@@ -443,7 +444,7 @@ class LektorPlaybackController(
                         "Pre-synthesized cue #${cue.index} (${finalDurationMs}ms)",
                     )
                 } else {
-                    android.util.Log.w("Lektor", "Could not synthesize cue #${cue.index}")
+                    Diag.w("Lektor", "Could not synthesize cue #${cue.index}")
                     break
                 }
             }

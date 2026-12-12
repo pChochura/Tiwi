@@ -227,4 +227,52 @@ class ContinueWatchingMapperTest {
         assertEquals(1, jumpBackInItems.size)
         assertEquals("movie_dropped", jumpBackInItems.first().url)
     }
+
+    @Test
+    fun `distinctBySeries picks the episode touched last, not the furthest ahead`() {
+        val s2 = ProgressItem.Watched(
+            url = "show_100_2_1",
+            parentUrl = "show_100",
+            season = 2,
+            episode = 1,
+            hasNextEpisode = true,
+            timestamp = 100,
+        )
+        val s1e4 = ProgressItem.InProgress(
+            progressPercentage = 0.4f,
+            url = "show_100_1_4",
+            parentUrl = "show_100",
+            progressMs = 1000L,
+            season = 1,
+            episode = 4,
+            timestamp = 200,
+        )
+        val movie = ProgressItem.InProgress(
+            progressPercentage = 0.4f,
+            url = "movie_5",
+            parentUrl = "movie_5",
+            progressMs = 1000L,
+            timestamp = 50,
+        )
+
+        // The list keeps the furthest-ahead episode first.
+        val result = listOf(s2, movie, s1e4).distinctBySeries()
+
+        assertEquals(listOf(s1e4, movie), result)
+    }
+
+    @Test
+    fun `distinctBySeries breaks timestamp ties by highest season and episode`() {
+        fun watched(s: Int, e: Int) = ProgressItem.Watched(
+            url = "show_100_${s}_$e",
+            parentUrl = "show_100",
+            season = s,
+            episode = e,
+            timestamp = 500,
+        )
+
+        val result = listOf(watched(1, 2), watched(1, 3), watched(1, 1)).distinctBySeries()
+
+        assertEquals(listOf(watched(1, 3)), result)
+    }
 }

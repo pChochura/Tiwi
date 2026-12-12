@@ -6,17 +6,27 @@ export const MIN_ENGAGEMENT_MS = 120_000;
 export const ACTIVE_WATCH_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 export const RECENTLY_FINISHED_WINDOW_MS = 180 * 24 * 60 * 60 * 1000;
 
+function isMoreRecent(a, b) {
+  const ta = a.timestamp || 0;
+  const tb = b.timestamp || 0;
+  if (ta !== tb) return ta > tb;
+  const sa = a.season ?? 0;
+  const sb = b.season ?? 0;
+  if (sa !== sb) return sa > sb;
+  return (a.episode ?? 0) > (b.episode ?? 0);
+}
+
+// One entry per series: the one touched last (latest timestamp, ties go to the highest season/episode),
+// placed where the series first appears. The list keeps the furthest-ahead episode first, which is wrong
+// when an earlier episode is being rewatched.
 export function distinctBySeries(items) {
-  const seen = new Set();
-  const out = [];
+  const current = new Map();
   for (const item of items) {
     const key = item.parentUrl || item.url;
-    if (!seen.has(key)) {
-      seen.add(key);
-      out.push(item);
-    }
+    const best = current.get(key);
+    if (!best || isMoreRecent(item, best)) current.set(key, item);
   }
-  return out;
+  return Array.from(current.values());
 }
 
 export function toContinueWatchingItems(items) {

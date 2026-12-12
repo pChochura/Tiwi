@@ -40,6 +40,7 @@ const {
 
 const {
   ACTIVE_WATCH_WINDOW_MS,
+  distinctBySeries,
   filterUnwatchedNewEpisodes,
   filterUnwatchedWatchlist,
   groupWatchHistoryByDate,
@@ -1315,4 +1316,33 @@ test('watch modes have localized labels and resolve expected mode states', () =>
   assert.equal(t('player_mode_lektor'), 'Voice-over');
   assert.equal(t('player_mode_dubbing'), 'Dubbing');
   assert.equal(t('player_mode_more'), 'More');
+});
+
+test('distinctBySeries picks the episode touched last, not the furthest ahead', () => {
+  const ep = (kind, season, episode, timestamp) => ({
+    kind,
+    url: `show_100_${season}_${episode}`,
+    parentUrl: 'show_100',
+    season,
+    episode,
+    timestamp,
+  });
+  const s2 = ep('Watched', 2, 1, 100);
+  const s1e4 = ep('InProgress', 1, 4, 200);
+  const movie = { kind: 'InProgress', url: 'movie_5', parentUrl: 'movie_5', timestamp: 50 };
+
+  assert.deepEqual(distinctBySeries([s2, movie, s1e4]), [s1e4, movie]);
+});
+
+test('distinctBySeries breaks timestamp ties by highest season and episode', () => {
+  const ep = (season, episode) => ({
+    kind: 'Watched',
+    url: `show_100_${season}_${episode}`,
+    parentUrl: 'show_100',
+    season,
+    episode,
+    timestamp: 500,
+  });
+
+  assert.deepEqual(distinctBySeries([ep(1, 2), ep(1, 3), ep(1, 1)]), [ep(1, 3)]);
 });

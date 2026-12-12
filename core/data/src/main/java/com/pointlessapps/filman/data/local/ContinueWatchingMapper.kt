@@ -11,8 +11,21 @@ const val RECENTLY_FINISHED_WINDOW_MS = 180L * 24 * 60 * 60 * 1000L // 180 days
 
 fun String.canonicalUrl(): String = MediaRef.parse(this)?.canonicalKey ?: this
 
-fun List<ProgressItem>.distinctBySeries(): List<ProgressItem> =
-    distinctBy { it.parentUrl ?: it.url }
+/**
+ * One entry per series: the one touched last (latest timestamp, ties go to the highest
+ * season/episode), placed where the series first appears in the list. The list itself keeps the
+ * furthest-ahead episode first, which is wrong when an earlier episode is being rewatched.
+ */
+fun List<ProgressItem>.distinctBySeries(): List<ProgressItem> {
+    val current = groupBy { it.parentUrl ?: it.url }.mapValues { (_, group) ->
+        group.maxWith(
+            compareBy<ProgressItem> { it.timestamp }
+                .thenBy { it.season ?: 0 }
+                .thenBy { it.episode ?: 0 },
+        )
+    }
+    return map { it.parentUrl ?: it.url }.distinct().mapNotNull { current[it] }
+}
 
 fun List<ProgressItem>.toContinueWatchingItems(): List<ProgressItem> =
     mapNotNull { item ->

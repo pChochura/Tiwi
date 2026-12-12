@@ -77,32 +77,55 @@ val MovieDetailsState.watchButtonState: WatchButtonState
             return WatchButtonState.Unavailable
         }
 
-        if (mostRecent != null) {
-            val mostRecentNormalized = mostRecent.url.normalizeUrl()
-            val currentIndex =
-                flatEpisodes.indexOfFirst {
-                    it.third.normalizeUrl() == mostRecentNormalized
-                }
-
-            if (mostRecent is ProgressItem.Watched) {
-                flatEpisodes.getOrNull(currentIndex + 1)?.let {
-                    return WatchButtonState.WatchNextEpisode(
-                        season = it.first.toString(),
-                        episode = it.second.toString(),
-                        url = it.third,
-                    )
-                }
-            } else {
-                flatEpisodes.getOrNull(currentIndex)?.let {
-                    return WatchButtonState.ContinueEpisode(
-                        season = it.first.toString(),
-                        episode = it.second.toString(),
-                        url = it.third,
-                    )
-                }
-            }
-        }
-
-        val firstEpisode = flatEpisodes.firstOrNull()?.third ?: baseItem.url
-        return WatchButtonState.Default(firstEpisode)
+        return pickSeriesWatchButtonState(flatEpisodes, progressList, baseItem.url)
     }
+
+/**
+ * The progress list keeps the furthest-ahead episode first, so the entry touched last is found by
+ * timestamp. Ties (e.g. a "mark previous as watched" batch) go to the highest season/episode.
+ */
+internal fun pickCurrentProgress(
+    progressList: List<ProgressItem>,
+    showUrl: String,
+): ProgressItem? {
+    val parent = showUrl.normalizeUrl()
+    return progressList
+        .filter { it.parentUrl.normalizeUrl() == parent }
+        .maxWithOrNull(
+            compareBy<ProgressItem> { it.timestamp }
+                .thenBy { it.season ?: 0 }
+                .thenBy { it.episode ?: 0 },
+        )
+}
+
+/** [flatEpisodes] holds (season, episode, url) of every episode in playing order. */
+internal fun pickSeriesWatchButtonState(
+    flatEpisodes: List<Triple<Int, Int, String>>,
+    progressList: List<ProgressItem>,
+    showUrl: String,
+): WatchButtonState {
+    val first = flatEpisodes.firstOrNull() ?: return WatchButtonState.Unavailable
+    val default = WatchButtonState.Default(first.third)
+
+    val current = pickCurrentProgress(progressList, showUrl) ?: return default
+    val currentUrl = current.url.normalizeUrl()
+    val index = flatEpisodes.indexOfFirst { it.third.normalizeUrl() == currentUrl }
+    if (index == -1) return default
+
+    if (current is ProgressItem.Watched) {
+        val next = flatEpisodes.getOrNull(index + 1)
+            ?: return WatchButtonState.WatchAgain(first.third)
+        return WatchButtonState.WatchNextEpisode(
+            season = next.first.toString(),
+            episode = next.second.toString(),
+            url = next.third,
+        )
+    }
+
+    val episode = flatEpisodes[index]
+    return WatchButtonState.ContinueEpisode(
+        season = episode.first.toString(),
+        episode = episode.second.toString(),
+        url = episode.third,
+    )
+}

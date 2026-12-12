@@ -15,6 +15,7 @@ import {
 import { useFavorites } from '../data/local/favoritesStore.js';
 import { useWatchlist } from '../data/local/watchlistStore.js';
 import { parseMediaRef } from '../data/models/mediaRef.js';
+import { WatchTargetKind, pickSeriesWatchTarget } from '../data/models/watchTargetResolver.js';
 import { SectionFocusPrefix, pushFocusKey } from '../focus/focusRestoration.js';
 import {
   ContextOption,
@@ -71,33 +72,28 @@ function computeWatchButtonState({
     return { label: t('details_unavailable'), enabled: false, isLoading: false, url: '' };
   }
 
-  if (mostRecent?.kind === 'Watched') {
-    const idx = flatEpisodes.findIndex((e) => e.url === mostRecent.url);
-    if (idx !== -1 && idx + 1 < flatEpisodes.length) {
-      const nextEp = flatEpisodes[idx + 1];
-      return {
-        label: t('details_watch_next_episode', nextEp.seasonNumber, nextEp.episodeNumber),
-        enabled: true,
-        isLoading: false,
-        url: nextEp.url,
-      };
-    }
-    return { label: t('details_watch_now'), enabled: true, isLoading: false, url: flatEpisodes[0].url };
-  }
-
-  if (mostRecent && (mostRecent.kind === 'InProgress' || mostRecent.kind === 'NextEpisode')) {
-    const ep = flatEpisodes.find((e) => e.url === mostRecent.url);
-    if (ep) {
+  const target = pickSeriesWatchTarget(flatEpisodes, progressItems, base.url);
+  const ep = target.episode;
+  switch (target.kind) {
+    case WatchTargetKind.CONTINUE:
       return {
         label: t('details_continue_episode', ep.seasonNumber, ep.episodeNumber),
         enabled: true,
         isLoading: false,
         url: ep.url,
       };
-    }
+    case WatchTargetKind.NEXT:
+      return {
+        label: t('details_watch_next_episode', ep.seasonNumber, ep.episodeNumber),
+        enabled: true,
+        isLoading: false,
+        url: ep.url,
+      };
+    case WatchTargetKind.WATCH_AGAIN:
+      return { label: t('details_watch_again'), enabled: true, isLoading: false, url: ep.url };
+    default:
+      return { label: t('details_watch_now'), enabled: true, isLoading: false, url: ep.url };
   }
-
-  return { label: t('details_watch_now'), enabled: true, isLoading: false, url: flatEpisodes[0].url };
 }
 
 function collectEpisodesUpTo(detailedMedia, targetSeasonNum, targetEpisodeNum) {

@@ -1,4 +1,5 @@
 import { createPersistedStore, useStore, useStoreSelector } from './createStore.js';
+import { telemetry } from '../../telemetry/telemetry.js';
 import {
   DEFAULT_LEKTOR_VOICE_ID,
   LektorDucking,
@@ -90,6 +91,8 @@ export function useSettings() {
 }
 
 export function updateSetting(key, value) {
+  const shortValue = typeof value === 'object' ? undefined : String(value);
+  telemetry.breadcrumb('settings', 'changed', { key, value: shortValue && shortValue.length <= 20 ? shortValue : undefined });
   settingsStore.set((prev) => ({ ...prev, [key]: value }));
 }
 

@@ -1,4 +1,5 @@
 import { createPersistedStore, useStore } from '../local/createStore.js';
+import { telemetry } from '../../telemetry/telemetry.js';
 import {
   clearAuthSession,
   saveAuthSession,
@@ -197,6 +198,8 @@ export function triggerSync() {
   return syncNow().catch(() => null);
 }
 
+let consecutiveSyncFailures = 0;
+
 export async function syncNow() {
   if (syncInFlight) return syncInFlight;
 
@@ -206,6 +209,7 @@ export async function syncNow() {
   }
 
   syncInFlight = (async () => {
+    telemetry.breadcrumb('sync', 'start');
     isSyncing = true;
     syncStatusStore.set({ state: 'syncing', timestamp: 0, message: null });
     try {
@@ -397,8 +401,16 @@ export async function syncNow() {
           : Date.now();
       updateLastSyncTimestamp(serverTime);
       syncStatusStore.set({ state: 'success', timestamp: serverTime, message: null });
+      consecutiveSyncFailures = 0;
+      telemetry.breadcrumb('sync', 'ok');
       return true;
     } catch (err) {
+      consecutiveSyncFailures += 1;
+      if (consecutiveSyncFailures >= 3) {
+        telemetry.error(err, { source: 'syncManager' }, { attempts: consecutiveSyncFailures });
+      } else {
+        telemetry.breadcrumb('sync', 'failed', { type: err?.name });
+      }
       syncStatusStore.set({
         state: 'error',
         timestamp: 0,

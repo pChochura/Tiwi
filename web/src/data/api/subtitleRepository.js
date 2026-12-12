@@ -8,6 +8,7 @@ import {
   rankWyziePolishCandidates,
 } from './subtitleRanking.js';
 import { diagnoseSubtitle, isLowQualityPolishSubtitle } from './subtitleDiagnostics.js';
+import { redactUrl, telemetry } from '../../telemetry/telemetry.js';
 
 export function isPolishSubtitle(sub) {
   if (!sub) return false;
@@ -589,7 +590,9 @@ export async function findReferenceSubtitleForAlignment({
   const season = detailedMedia?.baseItem?.seasonNumber ?? null;
   const episode = detailedMedia?.baseItem?.episodeNumber ?? null;
 
+  telemetry.breadcrumb('subtitles', 'reference_search_start', { url: redactUrl(videoUrl), tmdbId: detailedMedia?.tmdbId });
   const probe = await probeVideo(videoUrl, videoHeaders);
+  telemetry.breadcrumb('subtitles', 'probe_done', { hash: Boolean(probe?.movieHash), redirected: Boolean(probe?.finalUrl) });
   const videoFileName = extractVideoSignature({
     videoUrl: probe?.finalUrl || videoUrl,
     headers: probe?.contentDisposition
@@ -603,6 +606,7 @@ export async function findReferenceSubtitleForAlignment({
   const targetGroup = extractReleaseGroup(currentTargetSubtitleLabel || '');
   const cacheKey = `${detailedMedia?.tmdbId || 0}_${season || 0}_${episode || 0}_${videoFileName || title}_${targetGroup || ''}`;
   if (referenceSubtitleCache.has(cacheKey)) {
+    telemetry.breadcrumb('subtitles', 'reference_cache_hit');
     return referenceSubtitleCache.get(cacheKey);
   }
 
@@ -615,7 +619,11 @@ export async function findReferenceSubtitleForAlignment({
     imdbId: detailedMedia?.imdbId,
     videoFileName,
     movieHash: probe?.movieHash || null,
-  }).catch(() => []);
+  }).catch((error) => {
+    telemetry.breadcrumb('subtitles', 'search_failed', { type: error?.name, message: error?.message });
+    return [];
+  });
+  telemetry.breadcrumb('subtitles', 'search_done', { candidates: enCandidates.length, signature: Boolean(videoFileName) });
 
   const effectiveSource = detectEffectiveSourceType(
     videoFileName || serverName || filename,
@@ -644,7 +652,10 @@ export async function findReferenceSubtitleForAlignment({
   );
 
   for (const candidate of ranked.slice(0, 3)) {
-    const dl = await downloadOpenSubtitle(candidate.fileId).catch(() => null);
+    const dl = await downloadOpenSubtitle(candidate.fileId).catch((error) => {
+      telemetry.breadcrumb('subtitles', 'download_failed', { type: error?.name, message: error?.message });
+      return null;
+    });
     if (!dl) continue;
     const srtUrl = subtitleUrlWithFormat(dl.link, dl.fileName.split('.').pop() || 'srt');
     const raw = await fetchRawSubtitleContent({ url: srtUrl, isDownloaded: true });
@@ -656,9 +667,11 @@ export async function findReferenceSubtitleForAlignment({
         }
       }
       referenceSubtitleCache.set(cacheKey, raw.body);
+      telemetry.breadcrumb('subtitles', 'reference_found');
       return raw.body;
     }
   }
 
+  telemetry.breadcrumb('subtitles', 'reference_not_found', { ranked: ranked.length });
   return null;
 }

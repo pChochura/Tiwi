@@ -221,6 +221,9 @@ export const STRINGS_PL = {
   player_lektor_title: 'Polski Lektor AI',
   player_lektor_description: 'Generuje polskiego lektora z napisów za pomocą głosu AI.',
   player_lektor_enabled: 'Włączony',
+  diagnostics: 'Wysyłaj dane diagnostyczne',
+  diagnostics_description:
+    'Wysyła anonimowe raporty błędów i ślad działania aplikacji (otwarte ekrany, błędy odtwarzania), aby ułatwić naprawę usterek. Nie są wysyłane nazwa konta, adres e-mail ani pełne linki do wideo.',
   player_volume_normalization: 'Wyrównuj głośność między tytułami',
   player_volume_normalization_description: 'Dostosowuje głośność stopniowo. Dostępne dla HLS i źródeł przez serwer pośredniczący.',
   player_volume_normalization_unavailable: 'Wyrównywanie głośności jest niedostępne dla tego źródła lub przeglądarki.',

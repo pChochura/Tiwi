@@ -90,6 +90,17 @@ import TiwiOverlayMenu from '../components/TiwiOverlayMenu.jsx';
 import { IconBack, IconClose, IconStar } from '../components/Icons.jsx';
 import ErrorSection from '../components/sections/ErrorSection.jsx';
 import PlayerControls from './PlayerControls.jsx';
+import { diag, redactUrl, telemetry } from '../telemetry/telemetry.js';
+
+function sourceTags(source) {
+  const path = String(source?.url || '').split('?')[0].toLowerCase();
+  return {
+    provider: source?.serverName || undefined,
+    quality: source?.quality || undefined,
+    host: redactUrl(source?.url) || undefined,
+    protocol: path.endsWith('.m3u8') ? 'hls' : path.endsWith('.mpd') ? 'dash' : 'progressive',
+  };
+}
 
 const HUD_HIDE_DELAY_MS = 2000;
 const BUFFERING_PROMPT_DELAY_MS = 5000;
@@ -303,7 +314,7 @@ function VideoPlayerCore({
     import('hls.js')
       .then((mod) => { if (alive) setHls(() => mod.default); })
       .catch((error) => {
-        console.warn('[Player] Failed to load hls.js', error);
+        diag.w('[Player] Failed to load hls.js', error);
         if (alive) setHls(false);
       });
     return () => { alive = false; };
@@ -771,6 +782,7 @@ function VideoPlayerCore({
   const handleSourcePlaybackFailure = useCallback(() => {
     const current = activeSource;
     if (!current) return;
+    telemetry.event('playback_source_failed', 'warning', sourceTags(current));
 
     // Step 1: retry same source via /api/proxy if not already proxied
     if (shouldRetryWithProxy(current, useProxyRef.current)) {
@@ -798,6 +810,10 @@ function VideoPlayerCore({
     }
 
     if (streamsSettled) {
+      telemetry.event('playback_all_sources_failed', 'error', sourceTags(current), {
+        sources: alternativeSources.length,
+        failed: failedUrlsRef.current.size,
+      });
       setIsBuffering(false);
       setFatalError(t('player_all_sources_failed'));
     }
@@ -808,6 +824,7 @@ function VideoPlayerCore({
   silentSwitchRef.current = (sameGroupOnly) => {
     const current = activeSource;
     if (!current) return;
+    telemetry.event(sameGroupOnly ? 'playback_unhealthy' : 'playback_load_timeout', 'warning', sourceTags(current));
     const failed = new Set(failedUrlsRef.current);
     failed.add(current.url);
     const next = pickFallbackForMode(
@@ -872,7 +889,7 @@ function VideoPlayerCore({
     if (Hls === null && isHlsUrl(activeSource.url)) return undefined;
     const supported = canNormalizeSource(activeSource, useProxyForSource, Hls ? Hls.isSupported() : false, window.location.origin);
     const controller = createLoudnessController(video, supported, (error) => {
-      console.warn('[Player] Volume matching unavailable', error);
+      diag.w('[Player] Volume matching unavailable', error);
       onToastRef.current?.(t('player_volume_normalization_unavailable'));
       if (error.name === 'LoudnessBindingError') {
         updateSetting('volumeNormalizationEnabled', false);
@@ -1048,6 +1065,12 @@ function VideoPlayerCore({
 
       hls.on(Hls.Events.ERROR, (_evt, data) => {
         if (cancelled || !data?.fatal) return;
+        telemetry.breadcrumb('playback', 'player_error', {
+          type: data.type,
+          details: data.details,
+          http_status: data.response?.code,
+          host: redactUrl(playbackUrl),
+        });
         if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !mediaErrorRecoveryUsedRef.current) {
           mediaErrorRecoveryUsedRef.current = true;
           hls.recoverMediaError();
@@ -1085,6 +1108,11 @@ function VideoPlayerCore({
       }
     };
     const onNativeError = () => {
+      telemetry.breadcrumb('playback', 'player_error', {
+        type: 'MediaError',
+        details: videoEl.error?.code,
+        host: redactUrl(playbackUrl),
+      });
       if (!cancelled) handleSourcePlaybackFailure();
     };
 
@@ -1179,7 +1207,7 @@ function VideoPlayerCore({
           const maxAllowedDiff = Math.max(15 * 60_000, expectedMs * 0.25);
 
           if (isTrailer || diff > maxAllowedDiff) {
-            console.warn(
+            diag.w(
               `[Player] Duration mismatch (stream=${Math.round(ms / 60000)}m, expected=${expectedRuntimeMin}m). Failing over to next source.`,
             );
             if (activeSource?.url) {
@@ -2228,6 +2256,10 @@ function VideoPlayerCore({
       if (silent && autoAlignedKeyRef.current === alignKey) {
         return;
       }
+      const attemptTags = { ...sourceTags(activeSource), trigger: silent ? 'auto' : 'manual' };
+      const reportAttempt = (outcome, level, extras = {}) =>
+        telemetry.event(`Subtitle alignment: ${outcome}`, level, { ...attemptTags, outcome }, { tmdbId: detailedMedia?.tmdbId, ...extras });
+      telemetry.breadcrumb('subtitles', 'alignment_start', attemptTags);
 
       let targetCues = parsedCuesRef.current;
       if (!targetCues || targetCues.length < 5) {
@@ -2245,6 +2277,7 @@ function VideoPlayerCore({
       }
       if (abortController.signal.aborted) return;
       if (!targetCues || targetCues.length < 5) {
+        reportAttempt('no_subtitle_content', 'warning');
         if (!silent) onToast?.(t('player_subtitle_alignment_failed'));
         return;
       }
@@ -2261,6 +2294,7 @@ function VideoPlayerCore({
         await handleAlignWithTrack(preferredRef.url);
         if (!abortController.signal.aborted) {
           autoAlignedKeyRef.current = alignKey;
+          reportAttempt('stream_reference', 'info');
         }
         return;
       }
@@ -2282,6 +2316,7 @@ function VideoPlayerCore({
         });
         if (abortController.signal.aborted) return;
         if (!refBody) {
+          reportAttempt('no_reference', 'warning');
           if (!silent) onToast?.(t('player_subtitle_alignment_low_confidence'));
           return;
         }
@@ -2290,10 +2325,19 @@ function VideoPlayerCore({
         if (abortController.signal.aborted) return;
         if (alignResult) {
           autoAlignedKeyRef.current = alignKey;
+          reportAttempt('success', 'info', {
+            confidence: alignResult.confidence,
+            offsetMs: alignResult.bestOffsetMs,
+            fpsRatio: alignResult.bestFpsRatio,
+          });
           applyAlignmentResult(alignResult);
-        } else if (!silent) {
-          onToast?.(t('player_subtitle_alignment_low_confidence'));
+        } else {
+          reportAttempt('low_confidence', 'warning');
+          if (!silent) onToast?.(t('player_subtitle_alignment_low_confidence'));
         }
+      } catch (error) {
+        telemetry.error(error, { ...attemptTags, feature: 'subtitle_alignment' });
+        throw error;
       } finally {
         if (!abortController.signal.aborted) {
           setIsAutoAligning(false);

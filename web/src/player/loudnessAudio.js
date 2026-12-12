@@ -1,3 +1,4 @@
+import { diag } from '../telemetry/telemetry.js';
 export function canNormalizeSource(source, useProxy, hlsSupported, origin) {
   if (!source?.url || !origin) return false;
   const url = String(source.url).toLowerCase();
@@ -116,7 +117,7 @@ export function createLoudnessController(video, supported, onUnavailable) {
       disposed = true;
       if (graph) {
         graph.context.onstatechange = null;
-        graph.context.close().catch((error) => console.warn('[Player] Audio cleanup failed', error));
+        graph.context.close().catch((error) => diag.w('[Player] Audio cleanup failed', error));
       }
     },
   };

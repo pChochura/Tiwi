@@ -1,5 +1,6 @@
 import { languageCode } from '../../i18n/locale.js';
 import { extractBysePlayback } from './byseExtractor.js';
+import { diag } from '../../telemetry/telemetry.js';
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const ERROR_CACHE_TTL_MS = 5 * 1000;
@@ -94,14 +95,14 @@ export async function resolveExtractedVideo(stream, extract = extractBysePlaybac
   if (stream.byseEmbed == null) return video;
   const embedUrl = stream?.byseEmbed?.url;
   if (typeof embedUrl !== 'string' || !/^https?:\/\//i.test(embedUrl)) {
-    console.warn('[Stream API] Skipping Byse stream with invalid embed URL');
+    diag.w('[Stream API] Skipping Byse stream with invalid embed URL');
     return null;
   }
   try {
     const extracted = await extract(embedUrl);
     if (!extracted?.url || !/^https?:\/\//i.test(extracted.url) ||
         extracted.url === stream.url || extracted.url === embedUrl) {
-      console.warn('[Stream API] Skipping Byse stream: local extraction did not produce a media URL');
+      diag.w('[Stream API] Skipping Byse stream: local extraction did not produce a media URL');
       return null;
     }
     return {
@@ -111,7 +112,7 @@ export async function resolveExtractedVideo(stream, extract = extractBysePlaybac
       directOnly: true,
     };
   } catch (error) {
-    console.warn('[Stream API] Local Byse extraction failed', error);
+    diag.w('[Stream API] Local Byse extraction failed', error);
     return null;
   }
 }

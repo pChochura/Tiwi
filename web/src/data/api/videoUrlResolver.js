@@ -1,6 +1,7 @@
 import { settingsStore } from '../local/settingsStore.js';
 import { parseMediaRef } from '../models/mediaRef.js';
 import { computeConfidence, isEpisodeMismatched } from './videoSignatureExtractor.js';
+import { telemetry } from '../../telemetry/telemetry.js';
 import {
   getCachedLinks,
   linkKey,
@@ -367,6 +368,11 @@ export function resolveStreamsWithUpdates({
     });
     onSourcesUpdate?.(sorted, resp.status, resp.message || null);
     if (resp.status === 'READY' || resp.status === 'ERROR') {
+      const providers = new Set(sorted.map((v) => v.serverName)).size;
+      telemetry.breadcrumb('sources', 'resolved', { status: resp.status, sources: sorted.length, providers, tmdbId: ref.tmdbId });
+      if (sorted.length === 0) {
+        telemetry.event('no_playable_sources', 'warning', { status: resp.status }, { tmdbId: ref.tmdbId, isTvShow: ref.isTvShow });
+      }
       onSettled?.({ ...resp, links: sorted });
     }
   };

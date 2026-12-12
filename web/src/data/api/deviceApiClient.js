@@ -1,4 +1,5 @@
 import { sessionStore } from '../local/sessionStore.js';
+import { diag } from '../../telemetry/telemetry.js';
 
 export async function fetchConnectedDevices() {
   const session = sessionStore.get();
@@ -21,7 +22,7 @@ export async function fetchConnectedDevices() {
     const data = await res.json();
     return Array.isArray(data?.devices) ? data.devices : [];
   } catch (err) {
-    console.warn('[devices] Failed to fetch connected devices:', err);
+    diag.w('[devices] Failed to fetch connected devices:', err);
     return [];
   }
 }

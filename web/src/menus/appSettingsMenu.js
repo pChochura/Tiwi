@@ -14,6 +14,8 @@ import { logoutAccount, triggerSync } from '../data/sync/syncManager.js';
 import { buildLektorSettingsMenu } from './lektorSettingsMenu.js';
 import { dislikedStore, undoDislike } from '../data/local/dislikedStore.js';
 import { showAppToast } from '../data/local/toaster.js';
+import { telemetry } from '../telemetry/telemetry.js';
+import { setDiagnosticsEnabled } from '../telemetry/diagnostics.js';
 
 const INITIAL_DELAY_SECONDS = [0, 2, 5, 10, 15, 20, 30];
 const SECONDARY_DELAY_SECONDS = [0, 2, 5, 10, 15, 20, 30, 45, 60];
@@ -396,6 +398,31 @@ function buildVolumeNormalizationMenu(settings) {
   };
 }
 
+function buildDiagnosticsMenu(enabled) {
+  const option = (id, value) => ({
+    id,
+    type: 'option',
+    label: t(value ? 'common_enabled_true' : 'common_enabled_false'),
+    isSelected: enabled === value,
+    onClick: ({ popBack }) => {
+      telemetry.breadcrumb('settings', 'diagnostics', { enabled: value });
+      setDiagnosticsEnabled(value);
+      popBack();
+    },
+  });
+  return {
+    id: 'diagnostics',
+    type: 'nested',
+    label: t('diagnostics'),
+    value: t(enabled ? 'common_enabled_true' : 'common_enabled_false'),
+    items: [
+      { id: 'header_diagnostics', type: 'header', label: t('diagnostics_description') },
+      option('diagnostics_true', true),
+      option('diagnostics_false', false),
+    ],
+  };
+}
+
 function buildScreensaverMenu(settings) {
   const inactivityMin = Math.max(1, Math.round(settings.screensaverInactivityTime / 60_000));
   const slideSec = Math.max(5, Math.round(settings.screensaverSlideDuration / 1000));
@@ -543,6 +570,7 @@ export function buildAppSettingsMenu({
   settings,
   session,
   syncStatus,
+  diagnosticsEnabled = true,
   systemVoices,
   onRefreshSystemVoices,
   onNavigate,
@@ -582,6 +610,7 @@ export function buildAppSettingsMenu({
       label: t('overlay_menu_autoplay_timing'),
     },
     buildVolumeNormalizationMenu(settings),
+    buildDiagnosticsMenu(diagnosticsEnabled),
     buildScreensaverMenu(settings),
   ];
 

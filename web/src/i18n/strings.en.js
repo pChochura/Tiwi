@@ -219,6 +219,9 @@ export const STRINGS_EN = {
   player_lektor_title: 'Polish AI Lektor',
   player_lektor_description: 'Generates Polish voice-over from Polish subtitles using an AI voice.',
   player_lektor_enabled: 'Enabled',
+  diagnostics: 'Send diagnostics',
+  diagnostics_description:
+    'Sends anonymous error reports and usage breadcrumbs (screens opened, playback failures) to help fix bugs. No account name, e-mail or full video links are sent.',
   player_volume_normalization: 'Match volume between titles',
   player_volume_normalization_description: 'Adjusts gradually during playback. Available for HLS and proxied sources.',
   player_volume_normalization_unavailable: 'Volume matching is unavailable for this source or browser.',

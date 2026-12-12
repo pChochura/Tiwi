@@ -5,6 +5,7 @@ import { toggleWatchlist, useWatchlist } from '../data/local/watchlistStore.js';
 import { canonicalUrl } from '../data/models/mediaRef.js';
 import TiwiButton from '../components/TiwiButton.jsx';
 import { IconAdd, IconRemove } from '../components/Icons.jsx';
+import { diag } from '../telemetry/telemetry.js';
 
 export default function ScreensaverOverlay({
   slideDurationMs = 10_000,
@@ -70,7 +71,7 @@ export default function ScreensaverOverlay({
           setSlides(unique);
         }
       } catch (err) {
-        console.error('Failed to load screensaver slides', err);
+        diag.e('Failed to load screensaver slides', err);
       }
     }
 

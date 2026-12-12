@@ -34,6 +34,8 @@ import { subscribeAppToast } from './data/local/toaster.js';
 import { handleOverlayPopstate, resetOverlayHistory } from './components/overlayHistoryManager.js';
 import HomeScreen from './screens/HomeScreen.jsx';
 import { ForKidsScreen, MoviesScreen, TvShowsScreen } from './screens/CatalogScreen.jsx';
+import { diag, describeNavigation, telemetry } from './telemetry/telemetry.js';
+import { useDiagnosticsEnabled } from './telemetry/diagnostics.js';
 
 const TOP_LEVEL_TABS = new Set(['search', 'home', 'movies', 'tvshows', 'forkids']);
 const BACK_BAR_ROUTES = new Set(['details', 'theme', 'actor', 'favorites', 'watchhistory', 'login', 'pair']);
@@ -136,6 +138,7 @@ function AppSettingsOverlay({
   const disliked = useDisliked();
   const session = useSession();
   const syncStatus = useSyncStatus();
+  const diagnosticsEnabled = useDiagnosticsEnabled();
 
   const menuData = useMemo(
     () =>
@@ -143,13 +146,14 @@ function AppSettingsOverlay({
         settings,
         session,
         syncStatus,
+        diagnosticsEnabled,
         systemVoices,
         onRefreshSystemVoices,
         onNavigate,
         onClose,
         onToast,
       }),
-    [buildMenu, settings, disliked, session, syncStatus, systemVoices, onRefreshSystemVoices, onNavigate, onClose, onToast],
+    [buildMenu, settings, disliked, session, syncStatus, diagnosticsEnabled, systemVoices, onRefreshSystemVoices, onNavigate, onClose, onToast],
   );
 
   return <TiwiOverlayMenu menuData={menuData} onClose={onClose} onResetInactivity={onResetInactivity} />;
@@ -190,6 +194,18 @@ export default function App() {
   }, []);
 
   useEffect(() => subscribeAppToast(showToast), [showToast]);
+
+  // Navigation breadcrumbs: route names only (arguments can hold titles and URLs).
+  const previousRouteNamesRef = useRef([]);
+  useEffect(() => {
+    const names = stack.map((r) => r.name || 'unknown');
+    const action = describeNavigation(previousRouteNamesRef.current, names);
+    if (action) {
+      telemetry.breadcrumb('navigation', action, { screen: names[names.length - 1], depth: names.length });
+    }
+    telemetry.setContext('screen', names[names.length - 1]);
+    previousRouteNamesRef.current = names;
+  }, [stack]);
 
   const refreshSystemVoices = useCallback(() => {
     setSystemVoices(getPolishSystemVoices());
@@ -243,7 +259,7 @@ export default function App() {
         setBuildAppSettingsMenu(() => mod.buildAppSettingsMenu);
         setOverlayState({ kind: 'app_settings' });
       })
-      .catch((error) => console.warn('[App] Failed to load settings menu', error));
+      .catch((error) => diag.w('[App] Failed to load settings menu', error));
   }, []);
 
   const navigate = useCallback((route) => {

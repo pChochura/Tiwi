@@ -1,6 +1,7 @@
 import { canonicalUrl, parseMediaRef } from '../models/mediaRef.js';
 import { getCachedMediaDetails, getMediaDetails } from './tmdbClient.js';
 import { progressStore } from '../local/progressStore.js';
+import { diag } from '../../telemetry/telemetry.js';
 
 /**
  * Resolves the appropriate target URL, episode URL, progressMs, and title
@@ -116,7 +117,7 @@ export async function resolvePlaybackTarget(
           seasons = fetched.baseItem.seasons;
         }
       } catch (err) {
-        console.warn('[targetResolver] Failed to load seasons for TV show:', err);
+        diag.w('[targetResolver] Failed to load seasons for TV show:', err);
       }
     }
   }

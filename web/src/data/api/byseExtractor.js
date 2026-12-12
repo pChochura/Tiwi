@@ -1,3 +1,4 @@
+import { diag } from '../../telemetry/telemetry.js';
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 const CACHE_TTL_MS = 60 * 60 * 1000;
 const MAX_CACHE_SIZE = 64;
@@ -243,7 +244,7 @@ export async function extractBysePlayback(embedUrl, options = {}) {
     storePlayback(embedUrl, stream, now());
     return stream;
   } catch (error) {
-    console.warn('[Byse] Local extraction failed', error);
+    diag.w('[Byse] Local extraction failed', error);
     return null;
   }
 }

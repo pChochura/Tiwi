@@ -113,7 +113,12 @@ class RepositoryCachingTest {
             }.build()
             val show = TmdbApiClient(client).getTvShowDetails(1, prioritySeason = 5)
 
-            assertEquals("5", paths.first())
+            // The priority season holds a permit before any other season, so it is always among the
+            // first SEASON_PARALLELISM requests. The wire order inside that window is a thread race.
+            assertTrue(
+                "priority season must not wait behind other seasons: $paths",
+                "5" in paths.take(TmdbApiClient.SEASON_PARALLELISM),
+            )
             assertEquals(listOf(1, 2, 3, 4, 5, 6), show.seasons.map { it.seasonNumber })
         } finally {
             server.shutdown()

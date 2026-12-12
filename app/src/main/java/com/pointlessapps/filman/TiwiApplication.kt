@@ -12,6 +12,7 @@ import coil.ImageLoaderFactory
 import coil.intercept.Interceptor
 import coil.request.ImageResult
 import com.pointlessapps.filman.config.DevicePerformanceTier
+import com.pointlessapps.filman.data.api.AlignmentTelemetry
 import com.pointlessapps.filman.data.api.NetworkClient
 import com.pointlessapps.filman.data.api.extractors.NewPipeInitializer
 import com.pointlessapps.filman.data.local.ProgressManager
@@ -87,6 +88,9 @@ class TiwiApplication :
             androidContext(this@TiwiApplication)
             modules(appModule)
         }
+
+        val alignmentTelemetry: AlignmentTelemetry by inject()
+        AlignmentTelemetry.instance = alignmentTelemetry
 
         NetworkClient.init(okHttpClient)
         // Only YouTube search needs NewPipe (it awaits this), and it forces the OkHttpClient to be

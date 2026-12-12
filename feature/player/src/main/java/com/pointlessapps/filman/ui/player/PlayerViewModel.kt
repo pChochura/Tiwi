@@ -294,7 +294,7 @@ class PlayerViewModel(
                 refreshOverlayMenu()
             }
 
-            is PlayerEvent.AutoAlignCurrentSubtitles -> subtitleDelegate.autoAlignCurrentSubtitles()
+            is PlayerEvent.AutoAlignCurrentSubtitles -> subtitleDelegate.retryAlignment()
             is PlayerEvent.AutoAlignSubtitles -> subtitleDelegate.autoAlignSubtitles(event.targetSubtitleUrl)
             is PlayerEvent.SearchSubtitles -> subtitleDelegate.searchSubtitles(event.language)
             is PlayerEvent.DownloadSubtitle -> subtitleDelegate.downloadSubtitle(event.candidate)

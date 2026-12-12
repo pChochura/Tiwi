@@ -28,6 +28,14 @@ sealed interface RawSubtitleLoadResult {
     data class Failed(val notifyDownloadError: Boolean) : RawSubtitleLoadResult
 }
 
+sealed interface ReferenceResult {
+    data class Found(val body: String) : ReferenceResult
+    data object NotFound : ReferenceResult
+
+    /** [step] is "search" or "download". */
+    data class Error(val step: String, val cause: Throwable) : ReferenceResult
+}
+
 private val HEARING_IMPAIRED_TAG = Regex("\\b(sdh|hi|cc)\\b")
 
 class SubtitleRepository(
@@ -40,6 +48,9 @@ class SubtitleRepository(
     private val httpClient: OkHttpClient = NetworkClient.okHttpClient,
 ) {
     private val referenceSubtitleCache = ConcurrentHashMap<String, String>()
+
+    @Volatile
+    private var lastReferenceCacheKey: String? = null
 
     fun isPolishSubtitle(sub: Subtitle): Boolean {
         val lang = sub.language.lowercase()
@@ -331,12 +342,33 @@ class SubtitleRepository(
         filename: String? = null,
         durationMs: Long = 0L,
         currentTargetSubtitleLabel: String? = null,
-    ): String? = withContext(Dispatchers.IO) {
+    ): ReferenceResult = withContext(Dispatchers.IO) {
+        val telemetry = AlignmentTelemetry.instance
         val title = detailedMedia.baseItem.titleEn ?: detailedMedia.baseItem.titlePl
         val season = detailedMedia.baseItem.seasonNumber
         val episode = detailedMedia.baseItem.episodeNumber
+        val redactedUrl = redactUrl(videoUrl)
+        telemetry.breadcrumb(
+            "reference_search_start",
+            mapOf("url" to redactedUrl, "tmdbId" to detailedMedia.tmdbId?.toString()),
+        )
 
-        val probe = probeVideoDetails(videoUrl, videoHeaders)
+        val probe = try {
+            probeVideoDetails(videoUrl, videoHeaders)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("Subtitles", "Video probe failed", e)
+            telemetry.breadcrumb("probe_failed", mapOf("url" to redactedUrl, "error" to e.toString()))
+            null
+        }
+        telemetry.breadcrumb(
+            "probe_done",
+            mapOf(
+                "hash" to (probe?.movieHash != null).toString(),
+                "redirected" to (probe?.finalUrl != null).toString(),
+            ),
+        )
         val videoFileName = VideoSignatureExtractor.extract(
             videoUrl = probe?.finalUrl ?: videoUrl,
             headers = if (probe?.contentDisposition != null) {
@@ -351,12 +383,17 @@ class SubtitleRepository(
         val targetGroup = extractReleaseGroup(currentTargetSubtitleLabel.orEmpty())
         val cacheKey =
             "${detailedMedia.tmdbId ?: 0}_${season ?: 0}_${episode ?: 0}_${videoFileName ?: title}_${targetGroup.orEmpty()}"
+        lastReferenceCacheKey = cacheKey
         val cached = referenceSubtitleCache[cacheKey]
-        if (cached != null) return@withContext cached
+        if (cached != null) {
+            telemetry.breadcrumb("reference_cache_hit")
+            return@withContext ReferenceResult.Found(cached)
+        }
 
         val movieHash = probe?.movieHash
 
-        val enCandidates = runCatching {
+        var searchError: Throwable? = null
+        val enCandidates = try {
             openSubtitlesClient.search(
                 query = title,
                 language = "en",
@@ -367,7 +404,24 @@ class SubtitleRepository(
                 videoFileName = videoFileName,
                 movieHash = movieHash,
             )
-        }.getOrNull().orEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("Subtitles", "Reference subtitle search failed", e)
+            searchError = e
+            telemetry.breadcrumb("search_failed", mapOf("error" to e.toString()))
+            emptyList()
+        }
+        telemetry.breadcrumb(
+            "search_done",
+            mapOf(
+                "candidates" to enCandidates.size.toString(),
+                "signature" to (videoFileName != null).toString(),
+            ),
+        )
+        if (searchError != null) {
+            return@withContext ReferenceResult.Error("search", searchError)
+        }
 
         val effectiveSource = detectEffectiveSourceType(
             videoFileName ?: serverName ?: filename,
@@ -392,10 +446,21 @@ class SubtitleRepository(
             targetGroupToAvoid = targetGroup,
         )
 
-        for (candidate in ranked.take(3)) {
-            val download =
-                runCatching { openSubtitlesClient.download(candidate.fileId) }.getOrNull()
-                    ?: continue
+        var downloadError: Throwable? = null
+        for ((index, candidate) in ranked.take(3).withIndex()) {
+            val download = try {
+                openSubtitlesClient.download(candidate.fileId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("Subtitles", "Reference subtitle download failed", e)
+                downloadError = e
+                telemetry.breadcrumb(
+                    "download_failed",
+                    mapOf("candidate" to index.toString(), "error" to e.toString()),
+                )
+                continue
+            }
             val srtUrl = subtitleUrlWithFormat(
                 download.link,
                 download.fileName.substringAfterLast('.', "srt"),
@@ -405,14 +470,34 @@ class SubtitleRepository(
                 if (durationMs > 10 * 60_000L) {
                     val lastEnd = parseLastTimestampMs(body)
                     if (lastEnd > 0L && kotlin.math.abs(lastEnd - durationMs) > 20 * 60_000L) {
+                        telemetry.breadcrumb(
+                            "candidate_rejected_duration",
+                            mapOf("candidate" to index.toString()),
+                        )
                         continue
                     }
                 }
                 referenceSubtitleCache[cacheKey] = body
-                return@withContext body
+                telemetry.breadcrumb("reference_found", mapOf("candidate" to index.toString()))
+                return@withContext ReferenceResult.Found(body)
             }
+            downloadError = downloadError ?: IllegalStateException("Reference subtitle body unreadable")
+            telemetry.breadcrumb("candidate_body_unusable", mapOf("candidate" to index.toString()))
         }
-        null
+        telemetry.breadcrumb(
+            "reference_not_found",
+            mapOf("ranked" to ranked.size.toString(), "downloadError" to (downloadError != null).toString()),
+        )
+        if (downloadError != null) ReferenceResult.Error("download", downloadError) else ReferenceResult.NotFound
+    }
+
+    /**
+     * Drops the cached reference subtitle used by the most recent [findReferenceSubtitleForAlignment] call,
+     * so the next call searches again.
+     */
+    fun clearReferenceCache() {
+        lastReferenceCacheKey?.let { referenceSubtitleCache.remove(it) }
+        AlignmentTelemetry.instance.breadcrumb("reference_cache_cleared")
     }
 
     private fun parseLastTimestampMs(body: String): Long {

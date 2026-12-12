@@ -30,6 +30,7 @@
     <string name="player_subtitle_fps_23976_to_25">23.976 fps → 25 fps (-4.1%%)</string>
     <string name="player_subtitle_auto_align">Auto-sync</string>
     <string name="player_subtitle_alignment_failed">Subtitle auto-synchronization failed</string>
+    <string name="player_subtitle_alignment_search_failed">Could not fetch a reference subtitle (network error). Try again.</string>
     <string name="player_subtitle_alignment_low_confidence">Could not reliably align subtitles. Use manual shift below.</string>
     <string name="player_subtitle_fix_sync">Adjust synchronization</string>
     <string name="player_subtitle_auto_align_button">✨ Auto-sync subtitles</string>

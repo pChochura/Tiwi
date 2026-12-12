@@ -2,6 +2,7 @@ package com.pointlessapps.filman
 
 
 import com.pointlessapps.filman.core.data.BuildConfig
+import com.pointlessapps.filman.data.api.AlignmentTelemetry
 import com.pointlessapps.filman.data.api.StreamApiLinkSource
 import com.pointlessapps.filman.data.api.SubtitleRepository
 import com.pointlessapps.filman.data.api.TiwiRepository
@@ -71,6 +72,7 @@ private val networkModule = module {
         )
     }
     single { SubtitleRepository(httpClient = get()) }
+    single<AlignmentTelemetry> { SentryAlignmentTelemetry() }
 }
 
 private val dataModule = module {

@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.ui.player
 
 import com.pointlessapps.filman.core.ui.R
+import com.pointlessapps.filman.data.api.AlignmentTelemetry
 import com.pointlessapps.filman.data.api.SourceGrouping
 import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.api.VideoQualityUtils
@@ -9,6 +10,7 @@ import com.pointlessapps.filman.data.api.YoutubeSearchService
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.api.extractors.YoutubeExtractor
 import com.pointlessapps.filman.data.api.pollStreamLinks
+import com.pointlessapps.filman.data.api.redactUrl
 import com.pointlessapps.filman.data.api.toExtractedVideos
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SettingsManager
@@ -548,6 +550,14 @@ internal class PlayerSourceDelegate(
             updateTvShowSettings { it.copy(watchMode = null) }
         }
         subtitleDelegate.cancelAlignment()
+        AlignmentTelemetry.instance.breadcrumb(
+            "source_changed",
+            mapOf(
+                "provider" to source.serverName.takeIf { it.isNotBlank() },
+                "url" to redactUrl(source.url),
+                "streamSubtitles" to source.subtitles.size.toString(),
+            ),
+        )
         val currentPos = stateProvider().currentPositionMs.takeIf { it > 0 }
             ?: stateProvider().startPositionMs
         val detailedMedia = stateProvider().detailedMedia
@@ -650,6 +660,14 @@ internal class PlayerSourceDelegate(
 
     private fun changeVideoSourceForMode(source: ExtractedVideo, persistChoice: Boolean, mode: WatchMode) {
         subtitleDelegate.cancelAlignment()
+        AlignmentTelemetry.instance.breadcrumb(
+            "source_changed",
+            mapOf(
+                "provider" to source.serverName.takeIf { it.isNotBlank() },
+                "url" to redactUrl(source.url),
+                "streamSubtitles" to source.subtitles.size.toString(),
+            ),
+        )
         val state = stateProvider()
         val currentPos = state.currentPositionMs.takeIf { it > 0 } ?: state.startPositionMs
         updateState {

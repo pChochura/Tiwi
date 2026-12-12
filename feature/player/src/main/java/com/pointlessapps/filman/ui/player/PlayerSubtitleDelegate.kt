@@ -2,9 +2,13 @@ package com.pointlessapps.filman.ui.player
 
 import android.util.Log
 import com.pointlessapps.filman.core.ui.R
+import com.pointlessapps.filman.data.api.AlignmentOutcome
+import com.pointlessapps.filman.data.api.AlignmentTelemetry
 import com.pointlessapps.filman.data.api.OpenSubtitleCandidate
 import com.pointlessapps.filman.data.api.PolishSubtitleSearchResult
 import com.pointlessapps.filman.data.api.RawSubtitleLoadResult
+import com.pointlessapps.filman.data.api.ReferenceResult
+import com.pointlessapps.filman.data.api.redactUrl
 import com.pointlessapps.filman.data.api.SubtitleRepository
 import com.pointlessapps.filman.data.api.detectSourceType
 import com.pointlessapps.filman.data.api.extractReleaseGroup
@@ -14,6 +18,7 @@ import com.pointlessapps.filman.data.model.TvShowSourceSettings
 import com.pointlessapps.filman.player.lektor.alignment.SubtitleTrackAligner
 import com.pointlessapps.filman.player.lektor.parser.SrtParser
 import com.pointlessapps.filman.ui.core.TextValue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -147,6 +152,14 @@ internal class PlayerSubtitleDelegate(
     fun selectSubtitle(subtitleUrl: String?) {
         cancelAlignment()
         val currentState = stateProvider()
+        AlignmentTelemetry.instance.breadcrumb(
+            "subtitle_selected",
+            mapOf(
+                "url" to redactUrl(subtitleUrl),
+                "label" to (currentState.subtitles + currentState.openSubtitles)
+                    .find { it.url == subtitleUrl }?.label,
+            ),
+        )
         lastAutoAlignedKey = null
         val selectedSubtitle = (currentState.subtitles + currentState.openSubtitles)
             .find { it.url == subtitleUrl }
@@ -238,6 +251,7 @@ internal class PlayerSubtitleDelegate(
 
     fun onLektorEnabled() {
         val currentState = stateProvider()
+        AlignmentTelemetry.instance.breadcrumb("lektor_enabled")
         val currentSub = (currentState.subtitles + currentState.openSubtitles)
             .find { it.url == currentState.selectedSubtitleUrl }
         if (currentSub != null && subtitleRepository.isPolishSubtitle(currentSub) &&
@@ -598,6 +612,10 @@ internal class PlayerSubtitleDelegate(
                 }
 
                 is RawSubtitleLoadResult.Failed -> {
+                    AlignmentTelemetry.instance.breadcrumb(
+                        "raw_subtitle_load_failed",
+                        mapOf("url" to redactUrl(url)),
+                    )
                     val latest = stateProvider()
                     if (latest.selectedSubtitleUrl == url &&
                         latest.openSubtitles.any { it.url == url }
@@ -627,6 +645,19 @@ internal class PlayerSubtitleDelegate(
             return
         }
 
+        val telemetry = AlignmentTelemetry.instance
+        val currentSource = currentState.alternativeSources.find { it.url == currentState.videoUrl }
+        val attemptData = mutableMapOf<String, String?>(
+            "provider" to currentSource?.serverName?.takeIf { it.isNotBlank() },
+            "host" to redactUrl(currentState.videoUrl),
+            "trigger" to if (silent) "auto" else "manual",
+            "tmdbId" to detailedMedia.tmdbId?.toString(),
+            "season" to detailedMedia.baseItem.seasonNumber?.toString(),
+            "episode" to detailedMedia.baseItem.episodeNumber?.toString(),
+            "streamSubtitles" to currentState.subtitles.size.toString(),
+        )
+        telemetry.breadcrumb("alignment_start", attemptData)
+
         updateState { it.copy(isAligningSubtitles = true) }
         refreshOverlayMenu(null)
 
@@ -635,6 +666,7 @@ internal class PlayerSubtitleDelegate(
             Dispatchers.Default,
             { error ->
                 Log.e("Subtitles", "Auto-alignment failed", error)
+                telemetry.captureError(error, attemptData)
                 updateState { it.copy(isAligningSubtitles = false) }
                 refreshOverlayMenu(null)
                 if (!silent) {
@@ -659,6 +691,7 @@ internal class PlayerSubtitleDelegate(
                 }
 
                 if (currentRaw.isNullOrBlank() || !currentRaw.contains("-->")) {
+                    telemetry.captureAttempt(AlignmentOutcome.NO_SUBTITLE_CONTENT, attemptData)
                     if (!silent) {
                         sendEffect(PlayerEffect.ShowToast(TextValue.StringResource(R.string.player_subtitle_alignment_failed)))
                     }
@@ -681,15 +714,18 @@ internal class PlayerSubtitleDelegate(
                         videoHeaders = currentState.videoHeaders,
                     )
                     refBody = (refResult as? RawSubtitleLoadResult.Success)?.body
+                    telemetry.breadcrumb(
+                        "stream_reference_loaded",
+                        mapOf("ok" to (refBody?.contains("-->") == true).toString()),
+                    )
                 }
+                var referenceSource = if (refBody?.contains("-->") == true) "stream" else null
 
                 // 2. If no stream reference track, fetch English reference from OpenSubtitles for the video release
                 if (refBody.isNullOrBlank() || !refBody.contains("-->")) {
-                    val currentSource =
-                        currentState.alternativeSources.find { it.url == currentState.videoUrl }
                     val currentSub =
                         (currentState.subtitles + currentState.openSubtitles).find { it.url == currentSubUrl }
-                    refBody = subtitleRepository.findReferenceSubtitleForAlignment(
+                    val referenceResult = subtitleRepository.findReferenceSubtitleForAlignment(
                         detailedMedia = detailedMedia,
                         videoUrl = currentState.videoUrl,
                         videoHeaders = currentState.videoHeaders,
@@ -700,14 +736,40 @@ internal class PlayerSubtitleDelegate(
                             ?: (detailedMedia.metaInfo?.duration?.inWholeMilliseconds ?: 0L),
                         currentTargetSubtitleLabel = currentSub?.label,
                     )
+                    when (referenceResult) {
+                        is ReferenceResult.Found -> {
+                            refBody = referenceResult.body
+                            referenceSource = "opensubtitles"
+                        }
+
+                        is ReferenceResult.Error -> {
+                            Log.w("Subtitles", "Reference lookup failed at ${referenceResult.step}", referenceResult.cause)
+                            telemetry.captureError(
+                                referenceResult.cause,
+                                attemptData + ("step" to referenceResult.step),
+                            )
+                            telemetry.captureAttempt(
+                                AlignmentOutcome.SEARCH_ERROR,
+                                attemptData + ("step" to referenceResult.step),
+                            )
+                            if (!silent) {
+                                sendEffect(PlayerEffect.ShowToast(TextValue.StringResource(R.string.player_subtitle_alignment_search_failed)))
+                            }
+                            return@launchWork
+                        }
+
+                        ReferenceResult.NotFound -> Unit
+                    }
                 }
 
                 if (refBody.isNullOrBlank() || !refBody.contains("-->")) {
+                    telemetry.captureAttempt(AlignmentOutcome.NO_REFERENCE, attemptData)
                     if (!silent) {
                         sendEffect(PlayerEffect.ShowToast(TextValue.StringResource(R.string.player_subtitle_alignment_low_confidence)))
                     }
                     return@launchWork
                 }
+                attemptData["reference_source"] = referenceSource
 
                 val alignment = withContext(Dispatchers.Default) {
                     val refCues = SrtParser.parse(refBody, normalizePolish = false)
@@ -716,12 +778,24 @@ internal class PlayerSubtitleDelegate(
                 }
 
                 if (alignment == null || alignment.confidence < 0.2) {
+                    telemetry.captureAttempt(
+                        AlignmentOutcome.LOW_CONFIDENCE,
+                        attemptData + ("confidence" to alignment?.confidence?.toString()),
+                    )
                     if (!silent) {
                         sendEffect(PlayerEffect.ShowToast(TextValue.StringResource(R.string.player_subtitle_alignment_low_confidence)))
                     }
                     return@launchWork
                 }
 
+                telemetry.captureAttempt(
+                    AlignmentOutcome.SUCCESS,
+                    attemptData + mapOf(
+                        "confidence" to alignment.confidence.toString(),
+                        "offsetMs" to alignment.bestOffsetMs.toString(),
+                        "fpsRatio" to alignment.bestFpsRatio.toString(),
+                    ),
+                )
                 lastAutoAlignedKey = alignKey
                 updateState {
                     it.copy(
@@ -730,11 +804,30 @@ internal class PlayerSubtitleDelegate(
                     )
                 }
                 updateTvShowSettings { it.copy(subtitleOffsetMs = alignment.bestOffsetMs) }
+            } catch (e: CancellationException) {
+                telemetry.breadcrumb("alignment_cancelled", attemptData)
+                throw e
             } finally {
                 updateState { it.copy(isAligningSubtitles = false) }
                 refreshOverlayMenu(null)
             }
         }
+    }
+
+    /**
+     * Full retry used by the "auto align" button: forgets the previous result, the cached raw subtitle and
+     * the cached reference subtitle, so every step runs again. Ignored while an alignment is running.
+     */
+    fun retryAlignment() {
+        if (stateProvider().isAligningSubtitles) return
+        AlignmentTelemetry.instance.breadcrumb("alignment_retry_pressed")
+        lastAutoAlignedKey = null
+        stateProvider().selectedSubtitleUrl?.let { url ->
+            synchronized(rawContentCache) { rawContentCache.remove(url) }
+        }
+        updateState { it.copy(rawSubtitleContent = null) }
+        subtitleRepository.clearReferenceCache()
+        autoAlignCurrentSubtitles(silent = false)
     }
 
     fun autoAlignSubtitles(referenceSubtitleUrl: String) {

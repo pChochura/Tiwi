@@ -23,6 +23,7 @@ import com.pointlessapps.filman.ui.core.EventDispatcher
 import com.pointlessapps.filman.ui.core.LocalEventDispatcher
 import com.pointlessapps.filman.ui.core.LocalInteractionReset
 import com.pointlessapps.filman.ui.core.LocalIsPlaying
+import com.pointlessapps.filman.ui.core.LocalScreensaverVisible
 import com.pointlessapps.filman.ui.screensaver.ScreensaverScreen
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
@@ -138,6 +139,7 @@ internal fun TiwiApp(
     CompositionLocalProvider(
         LocalEventDispatcher provides eventDispatcher,
         LocalIsPlaying provides isPlayingLocal,
+        LocalScreensaverVisible provides (showScreensaver && isScreensaverEnabled),
         LocalInteractionReset provides activity::resetInteractionTime,
     ) {
         TiwiScaffold(

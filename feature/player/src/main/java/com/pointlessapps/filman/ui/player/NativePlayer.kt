@@ -3,6 +3,7 @@ package com.pointlessapps.filman.ui.player
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.SystemClock
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -52,6 +53,7 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import com.pointlessapps.filman.config.DevicePerformanceTier
+import com.pointlessapps.filman.ui.core.LocalScreensaverVisible
 import com.pointlessapps.filman.data.api.createPlaybackOkHttpClient
 import com.pointlessapps.filman.data.api.extractors.Subtitle
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
@@ -111,6 +113,7 @@ fun Player(
     val currentSubtitleTimelineState = rememberUpdatedState(subtitleTimeline)
     val areSubtitlesVisible = selectedSubtitleUrl != null && showSubtitles
     val currentAreSubtitlesVisibleState = rememberUpdatedState(areSubtitlesVisible)
+    val screensaverVisible = LocalScreensaverVisible.current
 
     LaunchedEffect(videoUrl, audioUrl, selectedAudioTrackId) {
         loudnessProcessor.requestReset()
@@ -125,7 +128,37 @@ fun Player(
         videoUrl = videoUrl,
         onLoadTimeout = onLoadTimeout,
         onUnhealthy = onUnhealthy,
+        paused = screensaverVisible,
     )
+
+    // While the screensaver plays its trailers above, the paused player gives back its decoders
+    // and stops buffering. stop() keeps the media item and position; prepare() reloads them.
+    var suspendedForScreensaver by remember { mutableStateOf(false) }
+    LaunchedEffect(player, screensaverVisible) {
+        val currentPlayer = player ?: return@LaunchedEffect
+        when (
+            ScreensaverSuspend.decide(
+                screensaverVisible = screensaverVisible,
+                suspended = suspendedForScreensaver,
+                playbackState = currentPlayer.playbackState,
+                playWhenReady = currentPlayer.playWhenReady,
+            )
+        ) {
+            ScreensaverSuspend.Action.STOP -> {
+                Log.d(SCREENSAVER_TAG, "Stopped for screensaver at ${currentPlayer.currentPosition} ms")
+                suspendedForScreensaver = true
+                currentPlayer.stop()
+            }
+
+            ScreensaverSuspend.Action.RESUME -> {
+                Log.d(SCREENSAVER_TAG, "Resumed after screensaver at ${currentPlayer.currentPosition} ms")
+                suspendedForScreensaver = false
+                currentPlayer.prepare()
+            }
+
+            ScreensaverSuspend.Action.NONE -> Unit
+        }
+    }
 
     LaunchedEffect(aspectRatioMode, playerViewRef) {
         val view = playerViewRef ?: return@LaunchedEffect
@@ -565,3 +598,4 @@ private data class LoadControlProfile(
 )
 
 private const val MB = 1024 * 1024
+private const val SCREENSAVER_TAG = "PlayerScreensaver"

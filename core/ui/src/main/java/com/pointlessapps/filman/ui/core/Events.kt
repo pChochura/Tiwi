@@ -38,6 +38,9 @@ val LocalIsPlaying =
         error("No IsPlaying provided")
     }
 
+/** Whether the screensaver is shown above the app content. */
+val LocalScreensaverVisible = compositionLocalOf { false }
+
 val LocalInteractionReset =
     compositionLocalOf<() -> Unit> {
         {}

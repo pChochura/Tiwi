@@ -110,11 +110,14 @@ internal fun PlaybackHealthEffect(
     videoUrl: String,
     onLoadTimeout: () -> Unit,
     onUnhealthy: () -> Unit,
+    // The player is stopped on purpose (screensaver). The check restarts when this turns false.
+    paused: Boolean = false,
 ) {
     val currentOnLoadTimeout by rememberUpdatedState(onLoadTimeout)
     val currentOnUnhealthy by rememberUpdatedState(onUnhealthy)
 
-    LaunchedEffect(player, videoUrl) {
+    LaunchedEffect(player, videoUrl, paused) {
+        if (paused) return@LaunchedEffect
         val exo = player ?: return@LaunchedEffect
         val tracker = PlaybackHealthTracker(SystemClock.elapsedRealtime(), loadTimeoutFor(videoUrl))
         val listener = object : Player.Listener {

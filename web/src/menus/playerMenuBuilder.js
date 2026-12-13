@@ -12,6 +12,7 @@ import {
   SUBTITLE_VERTICAL_OFFSETS,
 } from '../data/models/playerConstants.js';
 import { updateSubtitleStyle } from '../data/local/settingsStore.js';
+import { canReportSource } from '../data/api/providerReport.js';
 import { buildLektorSettingsMenu } from './lektorSettingsMenu.js';
 import {
   parseQualityResolution,
@@ -39,6 +40,12 @@ function displayProvider(video) {
   return key === '4khdhub' ? '4KHDHub' : key.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
 }
 
+// A trailing "Report broken" button for a source row. Absent when the stream cannot be reported.
+function reportAction(source, onReportSource) {
+  if (!onReportSource || !canReportSource(source)) return undefined;
+  return { label: t('player_report_broken'), onClick: () => onReportSource(source) };
+}
+
 function formatOffsetLabel(offsetMs) {
   if (offsetMs === 0) return t('player_subtitle_timing_on_time');
   const sec = (Math.abs(offsetMs) / 1000).toFixed(1);
@@ -53,6 +60,7 @@ function buildSourceItems({
   videoUrl,
   preferredQuality = 'auto',
   onSelectSource,
+  onReportSource,
   onClose,
 }) {
   const groups = new Map();
@@ -84,15 +92,17 @@ function buildSourceItems({
       const providerLabel = distinctNames.size > 1 ? displayProvider(rep) : rep.serverName;
       const label = [providerLabel, rep.version].filter(Boolean).join(' • ');
       const isSelected = groupVideos.some((s) => s.url === videoUrl);
+      // The row plays the representative on click, so the report targets that same stream.
+      const representative = selectVideoMatchingQuality(groupVideos, preferredQuality) || rep;
       items.push({
         id: `src_${rep.url}_${i++}`,
         type: 'option',
         label: label || `Source #${i}`,
         isSelected,
+        trailingAction: reportAction(representative, onReportSource),
         onClick: () => {
           onClose?.();
-          const chosen = selectVideoMatchingQuality(groupVideos, preferredQuality) || rep;
-          onSelectSource?.(chosen);
+          onSelectSource?.(representative);
         },
       });
     }
@@ -134,7 +144,7 @@ function buildSourceItems({
   return items;
 }
 
-function buildQualityItems({ alternativeSources, videoUrl, onSelectSource, onClose }) {
+function buildQualityItems({ alternativeSources, videoUrl, onSelectSource, onReportSource, onClose }) {
   const activeSource = alternativeSources.find((s) => s.url === videoUrl);
   if (!activeSource) return [];
 
@@ -162,6 +172,7 @@ function buildQualityItems({ alternativeSources, videoUrl, onSelectSource, onClo
         type: 'option',
         label: activeSource.quality,
         isSelected: true,
+        trailingAction: reportAction(activeSource, onReportSource),
         onClick: () => {
           onClose?.();
         },
@@ -183,6 +194,7 @@ function buildQualityItems({ alternativeSources, videoUrl, onSelectSource, onClo
       type: 'option',
       label: totals[k] > 1 ? `${v.quality} (${seen[k]})` : v.quality,
       isSelected: v.url === videoUrl,
+      trailingAction: reportAction(v, onReportSource),
       onClick: () => {
         onClose?.();
         onSelectSource?.(v);
@@ -477,6 +489,7 @@ export function buildPlayerMenu({
   isLoadingDevices = false,
   onCastToDevice,
   onSelectSource,
+  onReportSource,
   onSelectAudioTrack,
   onSelectSubtitle,
   onSearchSubtitles,
@@ -507,6 +520,7 @@ export function buildPlayerMenu({
         videoUrl,
         preferredQuality: settings?.preferredQuality,
         onSelectSource,
+        onReportSource,
         onClose,
       }),
     });
@@ -516,6 +530,7 @@ export function buildPlayerMenu({
     alternativeSources,
     videoUrl,
     onSelectSource,
+    onReportSource,
     onClose,
   });
   if (qualityItems.length > 0) {

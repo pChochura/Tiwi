@@ -7,10 +7,21 @@ import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.local.SettingsConstants
 import com.pointlessapps.filman.ui.base.BaseEvent
 import com.pointlessapps.filman.ui.base.TiwiEvent
+import com.pointlessapps.filman.ui.components.OptionAction
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem
 import com.pointlessapps.filman.ui.core.PlayerConstants
 import com.pointlessapps.filman.ui.core.TextValue
 import java.net.URL
+
+/** The "Report broken" button of a source row, absent for streams that cannot be reported. */
+private fun reportAction(source: ExtractedVideo?, onEvent: (TiwiEvent) -> Unit): OptionAction? =
+    source?.takeIf { it.canReport }?.let {
+        OptionAction(
+            icon = R.drawable.ic_flag,
+            contentDescription = R.string.player_report_broken,
+            onClick = { onEvent(PlayerEvent.ReportBrokenSource(it)) },
+        )
+    }
 
 internal fun buildSourcesMenu(
     state: PlayerState,
@@ -63,6 +74,8 @@ internal fun buildSourcesMenu(
             }
 
             val isSelected = groupVideos.any { it.url == state.videoUrl }
+            val chosen = VideoQualityUtils.selectVideoMatchingQuality(groupVideos, preferredQuality)
+                ?: representative
             val optionId =
                 "source_${representative.sourceWebsite}_${serverName}_${representative.version}_${representative.url}"
 
@@ -71,12 +84,9 @@ internal fun buildSourcesMenu(
                     id = optionId,
                     label = TextValue.DynamicString(labelText),
                     isSelected = isSelected,
+                    // The row plays the quality-matched mirror on click, so the report targets that one.
+                    trailingAction = reportAction(chosen, onEvent),
                     onClick = {
-                        val chosen = VideoQualityUtils.selectVideoMatchingQuality(
-                            groupVideos,
-                            preferredQuality,
-                        )
-                            ?: representative
                         onEvent(BaseEvent.CloseContextMenu)
                         onEvent(PlayerEvent.ChangeVideoSource(chosen))
                     },
@@ -149,6 +159,7 @@ internal fun buildQualityMenu(
                 id = "quality_${key}_$index",
                 label = TextValue.DynamicString(label),
                 isSelected = video.url == currentUrl,
+                trailingAction = reportAction(video, onEvent),
                 onClick = {
                     onEvent(BaseEvent.CloseContextMenu)
                     onEvent(PlayerEvent.ChangeVideoSource(video))
@@ -161,6 +172,7 @@ internal fun buildQualityMenu(
                 id = "quality_${currentQuality.lowercase().trim()}",
                 label = TextValue.DynamicString(currentQuality),
                 isSelected = true,
+                trailingAction = reportAction(currentVideo, onEvent),
                 onClick = {
                     onEvent(BaseEvent.CloseContextMenu)
                 },

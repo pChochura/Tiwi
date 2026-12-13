@@ -781,6 +781,8 @@ internal class PlayerSourceDelegate(
             sourceTags(state),
         )
         val current = state.alternativeSources.find { it.url == url } ?: return
+        // Only "never started" counts as a load failure; stalls and rebuffers are not reported.
+        if (!sameGroupOnly) reportBroken(current, automatic = true)
         val failed = state.failedUrls + url
         val candidates = if (sameGroupOnly) {
             state.alternativeSources.filter {
@@ -814,9 +816,33 @@ internal class PlayerSourceDelegate(
         )
     }
 
-    fun handlePlayerError() {
+    /**
+     * Sends a broken-stream report in the background. It never blocks playback or the UI; the response
+     * only matters when the server disabled the provider, which drops its streams from the lists.
+     */
+    fun reportBroken(source: ExtractedVideo?, automatic: Boolean) {
+        if (source == null || !source.canReport) return
+        launchWork(EmptyCoroutineContext, null) {
+            val disabled = repository.reportBrokenStream(source.reportProvider, source.reportUrl, automatic)
+            if (!disabled) return@launchWork
+            updateState { state ->
+                state.copy(
+                    alternativeSources = state.alternativeSources.filter {
+                        it.reportProvider != source.reportProvider
+                    },
+                )
+            }
+            if (stateProvider().shared.overlayMenuData != null) refreshOverlayMenu()
+        }
+    }
+
+    fun handlePlayerError(reportable: Boolean = true) {
         val currentState = stateProvider()
         val currentUrl = currentState.videoUrl
+        // Report the stream that was actually attempted, before failing over to the next one.
+        if (reportable) {
+            reportBroken(currentState.alternativeSources.find { it.url == currentUrl }, automatic = true)
+        }
         Telemetry.instance.event("playback_source_failed", TelemetryLevel.WARNING, sourceTags(currentState))
         val alternatives = currentState.alternativeSources.ifEmpty {
             currentState.detailedMedia?.let { videoUrlResolver.getAlternativeUrls(it) }.orEmpty()

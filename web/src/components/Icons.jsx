@@ -317,6 +317,14 @@ export function IconBlock({ size = 20 }) {
   );
 }
 
+export function IconFlag({ size = 20 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M14.4,6L14,4H5v17h2v-7h5.6l0.4,2h7V6z" />
+    </svg>
+  );
+}
+
 export function IconReplay({ size = 20 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">

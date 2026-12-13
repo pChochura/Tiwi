@@ -308,6 +308,7 @@ private fun TiwiFullOverlayMenu(
                     }
 
                     is Option -> {
+                        val hasTrailingAction = item.trailingAction != null
                         TiwiOverlayOptionItem(
                             item = item,
                             modifier =
@@ -319,7 +320,7 @@ private fun TiwiFullOverlayMenu(
                                     .animateItem()
                                     .focusProperties {
                                         left = FocusRequester.Cancel
-                                        right = FocusRequester.Cancel
+                                        if (!hasTrailingAction) right = FocusRequester.Cancel
                                         if (index == firstClickableIndex && showBackButton) {
                                             up = backButtonFocusRequester
                                         }

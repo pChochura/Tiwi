@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { t } from '../i18n/index.js';
 import TiwiButton from './TiwiButton.jsx';
 import TiwiIconButton from './TiwiIconButton.jsx';
-import { IconBack, IconCheck, IconClose, IconDelete, IconMoreVert, IconSwap } from './Icons.jsx';
+import { IconBack, IconCheck, IconClose, IconDelete, IconFlag, IconMoreVert, IconSwap } from './Icons.jsx';
 import { renderMenuIcon } from './menuIcons.jsx';
 import {
   isHandlingPopstate,
@@ -436,7 +436,7 @@ export default function TiwiOverlayMenu({ menuData, onClose, onResetInactivity }
             }
 
             if (item.type === 'option') {
-              return (
+              const optionButton = (
                 <button
                   key={key}
                   type="button"
@@ -456,6 +456,21 @@ export default function TiwiOverlayMenu({ menuData, onClose, onResetInactivity }
                   </div>
                   <span className={`overlay-radio ${item.isSelected ? 'is-checked' : ''}`} />
                 </button>
+              );
+              if (!item.trailingAction) return optionButton;
+              const action = item.trailingAction;
+              return (
+                <div key={key} className="overlay-reorder-row">
+                  {React.cloneElement(optionButton, { key: undefined, style: { flex: 1 } })}
+                  <TiwiIconButton
+                    variant="transparent"
+                    tooltip={action.label}
+                    tooltipPosition="below"
+                    focusZone="overlay"
+                    icon={<IconFlag size={20} />}
+                    onClick={() => action.onClick?.()}
+                  />
+                </div>
               );
             }
 

@@ -15,6 +15,8 @@ fun VideoLink.toExtractedVideo(): ExtractedVideo = ExtractedVideo(
     quality = quality,
     headers = headers,
     filename = filename,
+    reportProvider = reportProvider,
+    reportUrl = reportUrl,
     subtitles = subtitles.map { sub ->
         Subtitle(
             url = sub.url,

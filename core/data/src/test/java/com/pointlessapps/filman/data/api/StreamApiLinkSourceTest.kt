@@ -5,6 +5,9 @@ import com.pointlessapps.filman.data.api.extractors.ByseStreamExtractor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -596,8 +599,91 @@ class StreamApiLinkSourceTest {
         )
         cache.write("server", "movie:7", CachedStreamResponse(100L, response))
         val file = directory.listFiles()!!.single()
-        file.writeText(file.readText().replace(",\"version\":1", ""))
+        file.writeText(file.readText().replace(",\"version\":2", ""))
         assertNull(cache.read("server", "movie:7", 100L, 1_000L))
+    }
+
+    @Test
+    fun `report posts the exact url once with the api key and detects a disabled provider`() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setBody("""{"success":true,"disabled":true}"""))
+            val source = StreamApiLinkSource(
+                OkHttpClient(),
+                server.url("/").toString(),
+                temporaryFolder.newFolder(),
+                apiKey = "secret",
+            )
+            val url = "https://proxy.test/a%20b?sig=a%2Fb&x=1"
+            assertTrue(source.reportBroken("vixsrc", url, automatic = false))
+            // The same provider and url is never sent again.
+            assertEquals(false, source.reportBroken("vixsrc", url, automatic = true))
+            val request = server.takeRequest()
+            assertEquals("/api/providers/report", request.path)
+            assertEquals("POST", request.method)
+            assertEquals("secret", request.getHeader("X-Api-Key"))
+            val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+            assertEquals("vixsrc", body["provider"]?.jsonPrimitive?.content)
+            assertEquals(url, body["url"]?.jsonPrimitive?.content)
+            assertTrue(body["timestamp"]!!.jsonPrimitive.content.matches(Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z""")))
+            assertEquals(1, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun `automatic reports are skipped offline and server errors are ignored`() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":"URL_NOT_SERVED"}"""))
+            var online = false
+            val source = StreamApiLinkSource(
+                OkHttpClient(),
+                server.url("/").toString(),
+                temporaryFolder.newFolder(),
+                isNetworkAvailable = { online },
+            )
+            assertEquals(false, source.reportBroken("p", "https://x.test/a", automatic = true))
+            assertEquals(0, server.requestCount)
+            online = true
+            assertEquals(false, source.reportBroken("p", "https://x.test/a", automatic = true))
+            assertEquals(1, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun `byse streams keep the signed api url for reports`() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(
+                streamResponse(
+                    """{"success":true,"streams":[{"url":"https://api.test/proxy?sig=a%2Fb","provider":"byse","byseEmbed":{"url":"https://embed.test/e/1"}}]}""",
+                ),
+            )
+            val source = StreamApiLinkSource(
+                OkHttpClient(),
+                server.url("/").toString(),
+                temporaryFolder.newFolder(),
+                byseExtractor = ByseStreamExtractor { ByseExtractedStream("https://cdn.test/video.m3u8", emptyMap()) },
+            )
+            val key = source.linkKey(7)
+            source.startExtraction(7)
+            withTimeout(5_000) {
+                while (source.getLinks(key)?.status in listOf("PENDING", "PARTIAL")) delay(10)
+            }
+            val link = source.getLinks(key)!!.links.single()
+            assertEquals("https://cdn.test/video.m3u8", link.url)
+            assertEquals("https://api.test/proxy?sig=a%2Fb", link.reportUrl)
+            assertEquals("byse", link.reportProvider)
+        } finally {
+            server.shutdown()
+        }
     }
 
     private fun streamResponse(provider: String): MockResponse =

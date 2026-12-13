@@ -65,6 +65,7 @@ private val networkModule = module {
             apiKey = BuildConfig.STREAM_API_KEY,
             languageSupplier = { get<SettingsManager>().getEffectiveLanguage() },
             preferredQualitySupplier = { get<SettingsManager>().preferredQualityFlow.value },
+            isNetworkAvailable = { hasValidatedNetwork(androidContext()) },
         )
     }
     single {
@@ -169,4 +170,12 @@ private fun OkHttpClient.withTelemetry(): OkHttpClient {
     return newBuilder()
         .addInterceptor(TelemetryInterceptor(monitoredHosts = setOfNotNull(apiHost)))
         .build()
+}
+
+private fun hasValidatedNetwork(context: android.content.Context): Boolean {
+    val manager = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
+        as? android.net.ConnectivityManager ?: return true
+    val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+    return capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }

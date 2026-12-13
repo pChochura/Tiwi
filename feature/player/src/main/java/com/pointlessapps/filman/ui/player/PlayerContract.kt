@@ -160,6 +160,12 @@ sealed interface PlayerEvent : TiwiEvent {
 
     data object PlayerError : PlayerEvent
 
+    /** A player error that is not the stream's fault (decoder, audio sink, ...). Never reported. */
+    data object LocalPlayerError : PlayerEvent
+
+    /** The user reports [source] as broken. */
+    data class ReportBrokenSource(val source: ExtractedVideo) : PlayerEvent
+
     data object SourceLoadTimeout : PlayerEvent
 
     data object SourceUnhealthy : PlayerEvent

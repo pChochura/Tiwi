@@ -86,6 +86,9 @@ export function toExtractedVideo(stream) {
     quality: stream.quality || '',
     headers: stream.headers && typeof stream.headers === 'object' ? stream.headers : {},
     subtitles,
+    // Identity for broken-stream reports: the API's own provider and url, never the extracted media URL.
+    reportProvider: typeof stream.provider === 'string' ? stream.provider : '',
+    reportUrl: stream.url,
   };
 }
 
@@ -398,6 +401,28 @@ export function clearStreamCache() {
   }
   inFlightControllers.clear();
   memoryCache.clear();
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      const toRemove = [];
+      for (let i = 0; i < window.sessionStorage.length; i++) {
+        const k = window.sessionStorage.key(i);
+        if (k && k.startsWith(SESSION_PREFIX)) toRemove.push(k);
+      }
+      for (const k of toRemove) window.sessionStorage.removeItem(k);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+// Drops a disabled provider's streams from the caches without disturbing requests in flight.
+export function dropProviderFromCache(provider) {
+  for (const entry of memoryCache.values()) {
+    const links = entry.response?.links;
+    if (Array.isArray(links)) {
+      entry.response = { ...entry.response, links: links.filter((l) => l.reportProvider !== provider) };
+    }
+  }
   try {
     if (typeof window !== 'undefined' && window.sessionStorage) {
       const toRemove = [];

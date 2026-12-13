@@ -20,6 +20,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -75,6 +86,8 @@ class StreamApiLinkSource(
     private val languageSupplier: () -> String = { "" },
     private val byseExtractor: ByseStreamExtractor = ByseFrontendExtractor(client),
     private val preferredQualitySupplier: () -> String = { SettingsConstants.Quality.AUTO },
+    /** False when the device has no validated network, so failures are not the provider's fault. */
+    private val isNetworkAvailable: () -> Boolean = { true },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val client = client.newBuilder()
@@ -434,6 +447,9 @@ class StreamApiLinkSource(
             sourceWebsite = "stream_api",
             headers = resolved.headers,
             subtitles = subtitles,
+            // The API's own url, never the locally extracted Byse media URL.
+            reportProvider = stream.provider,
+            reportUrl = stream.url,
         )
     }
 
@@ -466,6 +482,58 @@ class StreamApiLinkSource(
             "Using local Byse extraction for ${embedUrl.toHttpUrlOrNull()?.host}",
         )
         return stream.copy(url = extracted.url, headers = extracted.headers)
+    }
+
+    private val reportedStreams = ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Reports a stream that does not play. Each provider and url is sent once per session, and network
+     * errors are ignored, with no retry. Automatic reports are skipped while the device is offline.
+     * Returns true when the server just disabled the provider.
+     */
+    suspend fun reportBroken(provider: String, url: String, automatic: Boolean): Boolean {
+        if (provider.isBlank() || url.isBlank()) return false
+        if (automatic && !isNetworkAvailable()) return false
+        if (!reportedStreams.add("$provider\n$url")) return false
+        return try {
+            withContext(Dispatchers.IO) {
+                val body = buildJsonObject {
+                    put("provider", provider)
+                    put("url", url)
+                    put("timestamp", isoTimestamp(now()))
+                }.toString()
+                val requestBuilder = Request.Builder()
+                    .url(validatedBaseUrl().newBuilder().addPathSegments("api/providers/report").build())
+                    .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                if (apiKey.isNotBlank()) requestBuilder.header("X-Api-Key", apiKey)
+                client.newCall(requestBuilder.build()).execute().use { response ->
+                    if (!response.isSuccessful) return@use false
+                    val disabled = runCatching {
+                        json.parseToJsonElement(response.body?.string().orEmpty())
+                            .jsonObject["disabled"]?.jsonPrimitive?.booleanOrNull == true
+                    }.getOrDefault(false)
+                    if (disabled) dropProviderFromCache(provider)
+                    disabled
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.d("StreamApiLinkSource", "Broken stream report was not delivered", e)
+            false
+        }
+    }
+
+    private fun isoTimestamp(millis: Long): String =
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }
+            .format(Date(millis))
+
+    private fun dropProviderFromCache(provider: String) = synchronized(this) {
+        cache.replaceAll { _, response ->
+            response.copy(links = response.links.filter { it.reportProvider != provider })
+        }
+        diskCache.clear()
     }
 
     suspend fun clearCache() = withContext(Dispatchers.IO) {

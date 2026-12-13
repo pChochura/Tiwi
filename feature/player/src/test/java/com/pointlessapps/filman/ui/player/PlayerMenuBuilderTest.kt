@@ -56,6 +56,42 @@ class PlayerMenuBuilderTest {
     }
 
     @Test
+    fun `source and quality rows report the stream the row plays`() {
+        val reportable = ExtractedVideo(
+            url = "https://cdn.test/a.m3u8",
+            serverName = "Vix",
+            quality = "1080p",
+            sourceWebsite = "stream_api",
+            reportProvider = "vixsrc",
+            reportUrl = "https://api.test/a?sig=a%2Fb",
+        )
+        val plain = ExtractedVideo(url = "https://other.test/b.mp4", serverName = "Other", quality = "720p")
+        val state = PlayerState(videoUrl = reportable.url)
+        val events = mutableListOf<TiwiEvent>()
+
+        val sources = buildSourcesMenu(state, listOf(reportable, plain)) { events.add(it) }
+        val options = sources.items.filterIsInstance<TiwiOverlayMenuItem.Option>()
+        val reportableRow = options.single { it.label == TextValue.DynamicString("Vix") }
+        val plainRow = options.single { it.label == TextValue.DynamicString("Other") }
+        assertEquals(null, plainRow.trailingAction)
+        reportableRow.trailingAction!!.onClick()
+        assertEquals(PlayerEvent.ReportBrokenSource(reportable), events.single())
+
+        events.clear()
+        val quality = buildQualityMenu(state, listOf(reportable), { events.add(it) })!!
+        quality.items.filterIsInstance<TiwiOverlayMenuItem.Option>().single().trailingAction!!.onClick()
+        assertEquals(PlayerEvent.ReportBrokenSource(reportable), events.single())
+    }
+
+    @Test
+    fun `only stream level errors count as provider failures`() {
+        assertTrue(isStreamFailure(androidx.media3.common.PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS))
+        assertTrue(isStreamFailure(androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED))
+        assertEquals(false, isStreamFailure(androidx.media3.common.PlaybackException.ERROR_CODE_DECODER_INIT_FAILED))
+        assertEquals(false, isStreamFailure(androidx.media3.common.PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED))
+    }
+
+    @Test
     fun `missing selected system voice warns instead of previewing a different voice`() {
         val items = systemVoiceMenuItems(
             SystemVoiceList(loading = false, names = listOf("available")),

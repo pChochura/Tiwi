@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -191,6 +193,59 @@ internal fun TiwiOverlayButtonItem(
 internal fun TiwiOverlayOptionItem(
     item: Option,
     modifier: Modifier = Modifier,
+) {
+    val action = item.trailingAction
+    if (action == null) {
+        TiwiOverlayOptionRow(item, modifier)
+        return
+    }
+    val rowFocusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    // The caller's modifier carries lazy-list parent data (animateItem) and focus properties, so it goes on
+    // the Row. On the ListItem it would replace the Row weight and push the button out of view.
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TiwiOverlayOptionRow(item, Modifier.weight(1f).focusRequester(rowFocusRequester))
+        FilmanIconButton(
+            modifier = Modifier
+                .padding(start = MaterialTheme.spacing.small, end = MaterialTheme.spacing.medium)
+                .focusProperties { right = FocusRequester.Cancel }
+                // Handled by key, not focusProperties: the menu's "left = Cancel" on the parent overrides those.
+                // Left returns to this row; up and down move between rows, never between report buttons.
+                .onPreviewKeyEvent { keyEvent ->
+                    if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (keyEvent.nativeKeyEvent.keyCode) {
+                        KeyEvent.KEYCODE_DPAD_LEFT -> rowFocusRequester.requestFocus()
+                        KeyEvent.KEYCODE_DPAD_UP -> {
+                            rowFocusRequester.requestFocus()
+                            focusManager.moveFocus(FocusDirection.Up)
+                        }
+
+                        KeyEvent.KEYCODE_DPAD_DOWN -> {
+                            rowFocusRequester.requestFocus()
+                            focusManager.moveFocus(FocusDirection.Down)
+                        }
+
+                        else -> return@onPreviewKeyEvent false
+                    }
+                    true
+                },
+            icon = action.icon,
+            contentDescription = action.contentDescription,
+            onClick = action.onClick,
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            showTooltip = true,
+        )
+    }
+}
+
+@Composable
+private fun TiwiOverlayOptionRow(
+    item: Option,
+    modifier: Modifier,
 ) {
     ListItem(
         modifier = modifier.selectablePulse(shape = MaterialTheme.shapes.small),

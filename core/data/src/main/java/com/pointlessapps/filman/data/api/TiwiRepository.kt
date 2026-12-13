@@ -46,6 +46,10 @@ class TiwiRepository(
 
     fun wakeUp(): Job = streamApiLinkSource.wakeUp()
 
+    /** Fire-and-forget broken-stream report. Returns true when the provider was just disabled. */
+    suspend fun reportBrokenStream(provider: String, url: String, automatic: Boolean): Boolean =
+        streamApiLinkSource.reportBroken(provider, url, automatic)
+
     fun getCachedLinks(url: String): LinksResponse? {
         val ref = MediaRef.parse(url) ?: return null
         val key = streamApiLinkSource.linkKey(ref.tmdbId, ref.season, ref.episode)

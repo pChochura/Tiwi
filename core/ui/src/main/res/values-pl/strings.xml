@@ -252,6 +252,8 @@
     <string name="player_lektor_delete_model">Usuń model głosu (%1$s)</string>
     <string name="player_lektor_subtitles_not_found">Nie znaleziono polskich napisów dla lektora AI</string>
     <string name="player_video_source">Zmień źródło</string>
+    <string name="player_report_broken">Zgłoś niedziałający link</string>
+    <string name="player_report_sent">Zgłoszono</string>
     <string name="player_video_quality">Jakość</string>
     <string name="player_searching_sources">Wyszukiwanie kolejnych źródeł…</string>
     <string name="common_show_more">Pokaż więcej</string>

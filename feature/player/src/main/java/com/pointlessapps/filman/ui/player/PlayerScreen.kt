@@ -635,7 +635,9 @@ private fun PlayerContent(
                             it.get()?.volume = duckingVolume[0]
                             playerReference = it
                         },
-                        onPlayerError = { onEvent(PlayerEvent.PlayerError) },
+                        onPlayerError = { providerFault ->
+                            onEvent(if (providerFault) PlayerEvent.PlayerError else PlayerEvent.LocalPlayerError)
+                        },
                         onLoadTimeout = { onEvent(PlayerEvent.SourceLoadTimeout) },
                         onUnhealthy = { onEvent(PlayerEvent.SourceUnhealthy) },
                     )

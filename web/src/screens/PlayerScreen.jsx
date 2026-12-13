@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/index.js';
 import { getMediaDetails } from '../data/api/tmdbClient.js';
+import { reportBrokenStream, subscribeProviderDisabled } from '../data/api/providerReport.js';
 import { createPlaybackHealthTracker, HealthVerdict, loadTimeoutFor } from '../data/api/playbackHealth.js';
 import {
   extractYoutubeVideoId,
@@ -774,6 +775,23 @@ function VideoPlayerCore({
     };
   }, [url, streamAttempt]);
 
+  // A provider the server just disabled: drop its streams from the list.
+  useEffect(
+    () =>
+      subscribeProviderDisabled((provider) => {
+        setAlternativeSources((prev) => prev.filter((s) => s.reportProvider !== provider));
+      }),
+    [],
+  );
+
+  const handleReportSource = useCallback(
+    (source) => {
+      void reportBrokenStream(source);
+      onToast?.(t('player_report_sent'));
+    },
+    [onToast],
+  );
+
   const handleRetryStreams = useCallback(() => {
     failedUrlsRef.current.clear();
     setStreamAttempt((n) => n + 1);
@@ -797,6 +815,8 @@ function VideoPlayerCore({
 
     // Step 2: mark current failed and advance to next untried alternative source
     failedUrlsRef.current.add(current.url);
+    // Fire and forget: the report never blocks failover. Offline failures are not the provider's fault.
+    void reportBrokenStream(current, { skipWhenOffline: true });
     const nextCandidate = pickFallbackForMode(
       alternativeSources,
       current,
@@ -825,6 +845,8 @@ function VideoPlayerCore({
     const current = activeSource;
     if (!current) return;
     telemetry.event(sameGroupOnly ? 'playback_unhealthy' : 'playback_load_timeout', 'warning', sourceTags(current));
+    // Only "never started" counts as a load failure; stalls and rebuffers are not reported.
+    if (!sameGroupOnly) void reportBrokenStream(current, { skipWhenOffline: true });
     const failed = new Set(failedUrlsRef.current);
     failed.add(current.url);
     const next = pickFallbackForMode(
@@ -2607,6 +2629,7 @@ function VideoPlayerCore({
       connectedDevices,
       isLoadingDevices,
       onCastToDevice: handleCastToDevice,
+      onReportSource: handleReportSource,
       onSelectSource: (src) => {
         failedUrlsRef.current.delete(src.url);
         modeSwitchRef.current?.cleanup();
@@ -2720,6 +2743,7 @@ function VideoPlayerCore({
     connectedDevices,
     isLoadingDevices,
     handleCastToDevice,
+    handleReportSource,
     preservePlaybackForRebuild,
     tvShowKey,
     selectSourceInternal,

@@ -17,6 +17,7 @@ import { handleSyncRequest } from './server/syncHandler.js';
 import { handleSubtitlesRequest } from './server/subtitlesHandler.js';
 import { handleTtsRequest } from './server/ttsHandler.js';
 import { handleDevicesRequest } from './server/devicesHandler.js';
+import { handleProvidersRequest } from './server/providersHandler.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(process.env.TIWI_DIST_DIR || path.join(__dirname, 'dist'));
@@ -555,6 +556,9 @@ export async function handleRequest(req, res) {
   }
   if (pathname === '/api/devices' || pathname.startsWith('/api/devices/')) {
     return handleDevicesRequest(req, res);
+  }
+  if (pathname === '/api/providers' || pathname.startsWith('/api/providers/')) {
+    return handleProvidersRequest(req, res);
   }
 
   // Static files & SPA routing

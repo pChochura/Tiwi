@@ -91,6 +91,6 @@ internal class StreamResponseDiskCache(private val directory: File) {
     private companion object {
         const val TAG = "StreamResponseDiskCache"
         const val MAX_ENTRIES = 100
-        const val CACHE_VERSION = 1
+        const val CACHE_VERSION = 2
     }
 }

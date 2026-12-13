@@ -309,6 +309,11 @@ class PlayerViewModel(
             is PlayerEvent.DownloadOpenSubtitle -> subtitleDelegate.downloadOpenSubtitle(event.candidate)
             is PlayerEvent.SearchWyzieSubtitles -> subtitleDelegate.searchSubtitles(event.language)
             is PlayerEvent.PlayerError -> sourceDelegate.handlePlayerError()
+            is PlayerEvent.LocalPlayerError -> sourceDelegate.handlePlayerError(reportable = false)
+            is PlayerEvent.ReportBrokenSource -> {
+                sourceDelegate.reportBroken(event.source, automatic = false)
+                sendEffect(PlayerEffect.ShowToast(TextValue.StringResource(R.string.player_report_sent)))
+            }
             is PlayerEvent.SourceLoadTimeout -> sourceDelegate.switchSilently(sameGroupOnly = false)
             is PlayerEvent.SourceUnhealthy -> sourceDelegate.switchSilently(sameGroupOnly = true)
             else -> handleLektorEvent(event)

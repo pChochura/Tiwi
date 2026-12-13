@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -106,6 +107,8 @@ sealed class TiwiOverlayMenuItem {
         val value: TextValue? = null,
         val isSelected: Boolean,
         val onClick: () -> Unit,
+        /** Optional icon button shown after the row, reachable by moving right. */
+        val trailingAction: OptionAction? = null,
     ) : TiwiOverlayMenuItem() {
         constructor(
             label: TextValue,
@@ -234,6 +237,14 @@ sealed class TiwiOverlayMenuItem {
         }
     }
 }
+
+/** An icon button attached to an [TiwiOverlayMenuItem.Option]. Its description is also its tooltip. */
+@Immutable
+data class OptionAction(
+    @DrawableRes val icon: Int,
+    @StringRes val contentDescription: Int,
+    val onClick: () -> Unit,
+)
 
 /** One icon button of the compact quick-action row shown before the full overlay menu. */
 @Immutable

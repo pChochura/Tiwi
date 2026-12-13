@@ -137,6 +137,9 @@ data class VideoLink(
     val headers: Map<String, String> = emptyMap(),
     val serverName: String = "",
     val filename: String = "",
+    /** The Stream API's `provider` and `url` for this stream, as sent in broken-stream reports. */
+    val reportProvider: String = "",
+    val reportUrl: String = "",
 )
 
 @Serializable

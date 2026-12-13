@@ -20,7 +20,12 @@ data class ExtractedVideo(
     val latency: Long = Long.MAX_VALUE,
     val sourceWebsite: String = "",
     val filename: String = "",
-)
+    val reportProvider: String = "",
+    val reportUrl: String = "",
+) {
+    /** Only streams served by the Stream API can be reported. */
+    val canReport: Boolean get() = reportProvider.isNotBlank() && reportUrl.isNotBlank()
+}
 
 interface EmbedExtractor {
     suspend fun extractVideo(embedUrl: String): List<ExtractedVideo>

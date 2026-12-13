@@ -101,7 +101,7 @@ fun Player(
     onAudioTracksChanged: (List<PlayerAudioTrack>) -> Unit = {},
     onEmbeddedSubtitlesDiscovered: (List<Subtitle>) -> Unit = {},
     onPlayerProvided: (WeakReference<ExoPlayer>) -> Unit,
-    onPlayerError: () -> Unit,
+    onPlayerError: (providerFault: Boolean) -> Unit,
     onLoadTimeout: () -> Unit = {},
     onUnhealthy: () -> Unit = {},
 ) {
@@ -495,7 +495,7 @@ fun Player(
                                         "player_error",
                                         PlaybackTelemetry.errorData(error, videoUrl),
                                     )
-                                    onPlayerError()
+                                    onPlayerError(isStreamFailure(error.errorCode))
                                 }
 
                                 override fun onRenderedFirstFrame() {

@@ -239,6 +239,8 @@ export const STRINGS_PL = {
   player_lektor_subtitles_not_found: 'Nie znaleziono polskich napisów dla lektora AI',
   player_video_source: 'Zmień źródło',
   player_video_quality: 'Jakość',
+  player_report_broken: 'Zgłoś niedziałający link',
+  player_report_sent: 'Zgłoszono',
   player_searching_sources: 'Wyszukiwanie kolejnych źródeł…',
   common_show_more: 'Pokaż więcej',
   player_subtitle_style_background: 'Tło',

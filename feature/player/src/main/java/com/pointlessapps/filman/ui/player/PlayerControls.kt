@@ -45,6 +45,7 @@ fun PlayerControls(
     onNextEpisodePromptDismissed: () -> Unit,
     onCancelTimerRequested: () -> Unit,
     isMovieCredits: Boolean = false,
+    loadKey: Any? = null,
 ) {
     val playButtonFocusRequester = remember { FocusRequester() }
     val lastUserKeyAt = remember { LongArray(1) }
@@ -192,6 +193,7 @@ fun PlayerControls(
     ) {
         TiwiFullscreenLoader(
             isVisibleProvider = isLoaderVisibleProvider,
+            loadKey = loadKey,
             longLoadingContent = {
                 PlayerControlsBufferingPrompt(
                     onSettingsClicked = onSettingsClicked,

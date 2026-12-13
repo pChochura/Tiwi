@@ -649,6 +649,7 @@ private fun PlayerContent(
                 isPlayingProvider = { state.isPlaying },
                 isBufferingProvider = { state.isBuffering },
                 isLoaderVisibleProvider = { state.isBuffering || state.isSwitchingWatchMode },
+                loadKey = state.videoUrl to state.currentWatchMode,
                 durationProvider = { state.duration },
                 currentPositionProvider = { positionHolder.longValue },
                 watchModeProvider = { state.currentWatchMode },

@@ -2,6 +2,7 @@ package com.pointlessapps.filman.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,11 +27,15 @@ import kotlin.time.Duration.Companion.milliseconds
 fun TiwiFullscreenLoader(
     isVisibleProvider: () -> Boolean = { true },
     longLoadingContent: (@Composable () -> Unit)? = null,
+    // The "still waiting" timer restarts whenever this changes (e.g. a new source), so a wait that
+    // belongs to the previous source is never counted against the new one.
+    loadKey: Any? = null,
 ) {
     if (isVisibleProvider()) {
         var showLongLoadingContent by remember { mutableStateOf(false) }
 
-        LaunchedEffect(Unit) {
+        LaunchedEffect(loadKey) {
+            showLongLoadingContent = false
             delay(LONG_LOADING_TIMEOUT_MS.milliseconds)
             showLongLoadingContent = true
         }
@@ -60,8 +65,10 @@ fun TiwiFullscreenLoader(
                                     },
                             ),
                     visible = showLongLoadingContent && longLoadingContent != null,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                    // Slow fade-in with a short lead: if the video starts right as the prompt would
+                    // appear, it is gone before it becomes noticeable. Fade-out is quick.
+                    enter = fadeIn(tween(durationMillis = 400, delayMillis = 300)),
+                    exit = fadeOut(tween(durationMillis = 100)),
                     content = { longLoadingContent?.invoke() },
                 )
             },

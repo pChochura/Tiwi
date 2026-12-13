@@ -168,10 +168,12 @@ fun Player(
         view.resizeMode = aspectRatioToResizeMode(aspectRatioMode)
     }
 
-    LaunchedEffect(player, isPlaying, subtitleTimeline, areSubtitlesVisible, mySubtitleViewRef) {
+    // videoUrl restarts the loop, so the new source reports its duration again.
+    LaunchedEffect(player, isPlaying, subtitleTimeline, areSubtitlesVisible, mySubtitleViewRef, videoUrl) {
         val currentPlayer = player ?: return@LaunchedEffect
         var lastRenderedCues: List<com.pointlessapps.filman.player.lektor.model.SubtitleCue>? = null
         var lastPositionReportAt = 0L
+        var lastReportedDurationMs = C.TIME_UNSET
         try {
             while (true) {
                 val pos = currentPlayer.currentPosition
@@ -179,8 +181,11 @@ fun Player(
                 // Position and duration feed the UI, which does not need frame accuracy.
                 if (now - lastPositionReportAt >= POSITION_REPORT_INTERVAL_MS) {
                     lastPositionReportAt = now
-                    if (currentPlayer.duration != C.TIME_UNSET) {
-                        onDurationProvided(currentPlayer.duration)
+                    // The duration rarely changes; reporting it every tick only triggers needless work upstream.
+                    val duration = currentPlayer.duration
+                    if (duration != C.TIME_UNSET && duration != lastReportedDurationMs) {
+                        lastReportedDurationMs = duration
+                        onDurationProvided(duration)
                     }
                     if (!(pos == 0L && startPositionMs > 0 && currentPlayer.playbackState == Player.STATE_BUFFERING)) {
                         onCurrentPositionChanged(pos)

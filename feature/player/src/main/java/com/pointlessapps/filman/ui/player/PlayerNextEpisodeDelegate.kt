@@ -18,7 +18,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
 import com.pointlessapps.filman.data.telemetry.Diag
+
+/** Dispatcher for player state calculations. Tests replace it to keep their schedulers deterministic. */
+object PlayerDispatchers {
+    @Volatile
+    var compute: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default
+}
 
 internal class PlayerNextEpisodeDelegate(
     private val settingsManager: SettingsManager,
@@ -26,7 +34,10 @@ internal class PlayerNextEpisodeDelegate(
     private val stateProvider: () -> PlayerState,
     private val launchPrefetch: (onError: (Throwable) -> Unit, suspend CoroutineScope.() -> Unit) -> Job,
 ) {
+    @Volatile
     private var nextEpisodeButtonModel: NextEpisodeButtonModel = NextEpisodeButtonModel()
+
+    @Volatile
     private var prefetchedNextEpisodeUrl: String? = null
     private var prefetchJob: Job? = null
 
@@ -38,6 +49,27 @@ internal class PlayerNextEpisodeDelegate(
     private var cachedTimeline: com.pointlessapps.filman.player.lektor.model.SubtitleTimeline? =
         null
 
+    private var lastDialogueTimeline: com.pointlessapps.filman.player.lektor.model.SubtitleTimeline? = null
+    private var lastDialogueDurationMs = -1L
+    private var lastDialogueEnd: Long? = null
+
+    /** [SubtitleTimeline.lastDialogueEndMs] scans cues with regexes, so it is computed once per timeline and duration. */
+    @Synchronized
+    private fun cachedLastDialogueEndMs(
+        timeline: com.pointlessapps.filman.player.lektor.model.SubtitleTimeline?,
+        durationMs: Long,
+    ): Long? {
+        if (timeline == null) return null
+        if (timeline !== lastDialogueTimeline || durationMs != lastDialogueDurationMs) {
+            lastDialogueEnd = timeline.lastDialogueEndMs(durationMs)
+            lastDialogueTimeline = timeline
+            lastDialogueDurationMs = durationMs
+        }
+        return lastDialogueEnd
+    }
+
+    // Called from the UI state collector (off the main thread) and from position updates.
+    @Synchronized
     private fun getTimeline(state: PlayerState): com.pointlessapps.filman.player.lektor.model.SubtitleTimeline? {
         // Priority: selected subtitle, then the silently loaded timing-only one (no offset or scale applied).
         val selected = state.rawSubtitleContent
@@ -101,9 +133,10 @@ internal class PlayerNextEpisodeDelegate(
             }
         }
 
+        // Subtitle parsing and the dialogue scan must not run on the main thread.
         return combine(baseModelFlow, stateFlow) { model, currentState ->
             computeUiState(model, currentState)
-        }
+        }.flowOn(PlayerDispatchers.compute)
     }
 
     private fun computeThreshold(
@@ -131,7 +164,7 @@ internal class PlayerNextEpisodeDelegate(
         val areControlsVisible = currentState.areControlsVisible
 
         val timeline = getTimeline(currentState)
-        val lastDialogueEndMs = timeline?.lastDialogueEndMs(duration)
+        val lastDialogueEndMs = cachedLastDialogueEndMs(timeline, duration)
         val isSpokenDialogueActive = timeline?.hasSpokenDialogueAt(currentPosition) == true
 
         fun isPastThreshold(appearance: AppearanceModel?, isSecondary: Boolean): Boolean {
@@ -200,7 +233,7 @@ internal class PlayerNextEpisodeDelegate(
         if (duration <= 0L || currentPositionMs <= 0L) return
 
         val timeline = getTimeline(stateProvider())
-        val lastDialogueEndMs = timeline?.lastDialogueEndMs(duration)
+        val lastDialogueEndMs = cachedLastDialogueEndMs(timeline, duration)
 
         val earliestButtonThreshold = listOfNotNull(
             computeThreshold(

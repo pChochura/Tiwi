@@ -31,6 +31,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.pointlessapps.filman.data.telemetry.Diag
 
@@ -92,6 +94,7 @@ internal class EdgeLektorPlayback(
     private var timingOffsetMs = LektorTiming.DEFAULT_OFFSET_MS
     private var playing = false
     private var enabled = false
+    private val enabledSignal = MutableStateFlow(false)
     private var voice = LektorVoice.EDGE
     private var rate = LektorEdgeVoiceOptions.DEFAULT_RATE
     private var pitch = LektorEdgeVoiceOptions.DEFAULT_PITCH
@@ -109,11 +112,11 @@ internal class EdgeLektorPlayback(
     init {
         scope.launch {
             while (isActive) {
-                if (enabled) {
-                    if (playing) positionMs = nativePosition() ?: positionMs
-                    tick()
-                }
-                delay(if (enabled && playing) ACTIVE_TICK_MS else IDLE_TICK_MS)
+                // Sleep until enabled instead of waking up every 100 ms for nothing.
+                if (!enabled) enabledSignal.first { it }
+                if (playing) positionMs = nativePosition() ?: positionMs
+                tick()
+                delay(if (playing) ACTIVE_TICK_MS else IDLE_TICK_MS)
             }
         }
     }
@@ -121,6 +124,7 @@ internal class EdgeLektorPlayback(
     fun setEnabled(value: Boolean) {
         if (enabled == value) return
         enabled = value
+        enabledSignal.value = value
         if (!value) {
             cancelPlayback()
             cache.clear()

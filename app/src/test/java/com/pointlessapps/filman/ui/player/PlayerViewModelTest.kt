@@ -78,6 +78,7 @@ class PlayerViewModelTest {
         every { settingsManager.lektorEdgeVolume } returns MutableStateFlow("+0%")
         every { settingsManager.lektorEdgeCalmMode } returns MutableStateFlow(true)
 
+        com.pointlessapps.filman.ui.player.PlayerDispatchers.compute = kotlinx.coroutines.Dispatchers.Main
         return PlayerViewModel(
             repository = repository,
             videoUrlResolver = videoUrlResolver,

@@ -24,6 +24,7 @@ import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SessionManager
 import com.pointlessapps.filman.data.local.distinctBySeries
 import com.pointlessapps.filman.data.local.toActiveContinueWatchingItems
+import com.pointlessapps.filman.data.model.ProgressItem
 import com.pointlessapps.filman.data.sync.SyncManager
 import com.pointlessapps.filman.data.tv.TvRecommendationManager
 import com.pointlessapps.filman.data.worker.NewEpisodeWorker
@@ -35,7 +36,12 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.koin.android.ext.android.inject
 import org.koin.android.ext.koin.androidContext
@@ -182,6 +188,7 @@ class TiwiApplication :
         )
     }
 
+    @OptIn(FlowPreview::class)
     private fun setupTvRecommendations() {
         val tvRecommendationManager: TvRecommendationManager by inject()
         val progressManager: ProgressManager by inject()
@@ -189,11 +196,17 @@ class TiwiApplication :
         tvRecommendationManager.removeWatchlistChannel()
 
         applicationScope.launch {
-            progressManager.progressItemsFlow.collect { items ->
-                val mapped =
+            progressManager.progressItemsFlow
+                .map { items ->
                     items.distinctBySeries().toActiveContinueWatchingItems(allProgressItems = items)
-                tvRecommendationManager.syncContinueWatchingChannel(mapped)
-            }
+                }
+                // The channel only shows title and poster, so a progress tick that changes neither is skipped.
+                .distinctUntilChanged { old, new -> old.channelEntries() == new.channelEntries() }
+                .debounce(CHANNEL_SYNC_DEBOUNCE_MS)
+                .collect { mapped ->
+                    // Deleting and inserting programs is blocking ContentProvider IPC.
+                    withContext(Dispatchers.IO) { tvRecommendationManager.syncContinueWatchingChannel(mapped) }
+                }
         }
 
         SyncWorker.schedule(this)
@@ -212,6 +225,20 @@ class TiwiApplication :
             else -> "phone"
         }
     }
+}
+
+private const val CHANNEL_SYNC_DEBOUNCE_MS = 2_000L
+
+private data class ChannelEntry(
+    val url: String,
+    val parentUrl: String?,
+    val title: String,
+    val posterUrl: String,
+    val isNextEpisode: Boolean,
+)
+
+private fun List<ProgressItem>.channelEntries(): List<ChannelEntry> = map {
+    ChannelEntry(it.url, it.parentUrl, it.displayTitle, it.posterUrl, it is ProgressItem.NextEpisode)
 }
 
 typealias FilmanApplication = TiwiApplication

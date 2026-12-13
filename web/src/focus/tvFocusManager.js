@@ -70,6 +70,9 @@ function findNextInDirection(activeEl, direction, container) {
 
   for (const el of focusables) {
     if (el === activeEl) continue;
+    // Reached only with Left / Right inside its focus group (e.g. a prompt card's close button).
+    const vertical = direction === 'up' || direction === 'down';
+    if (vertical && el.getAttribute('data-focus-horizontal-only') === 'true') continue;
     if (sameZoneOnly && (direction === 'left' || direction === 'right')) {
       if (el.getAttribute('data-focus-zone') !== 'navbar') continue;
     }

@@ -1,5 +1,7 @@
 import React, { memo, useCallback, useEffect, useRef } from 'react';
 import { backdropImageProps } from '../data/api/imageUrls.js';
+import { t } from '../i18n/index.js';
+import { IconClose } from './Icons.jsx';
 import TiwiButton from './TiwiButton.jsx';
 
 /** Space kept between the navigation bar and a focused prompt, in px. */
@@ -44,7 +46,10 @@ function focusReplacement({ parent, index, anchor }) {
  *
  * `centered` (Surprise me): the question is inside the card, centered with the description and
  * the button, on a blurred mashup of `backgroundUrls`. A card without background images has no
- * background. The first button is the one focus reaches first.
+ * background. A close button in the top right corner (`onDismiss`) hides the card in its spot;
+ * it comes after the action buttons in the focus group, so Right from the last one reaches it,
+ * while Up and Down skip it.
+ * The first button is the one focus reaches first.
  */
 function PromptCard({
   id,
@@ -62,6 +67,7 @@ function PromptCard({
   onPrimary,
   onSecondary,
   onOpen,
+  onDismiss,
 }) {
   const focusGroup = `prompt_${id}`;
   const hasBackground = backgroundUrls.length > 0;
@@ -157,6 +163,22 @@ function PromptCard({
             )}
           </div>
         </div>
+        {onDismiss && (
+          <button
+            type="button"
+            className="prompt-card__dismiss selectable-pulse"
+            onClick={onDismiss}
+            aria-label={t('home_prompt_dismiss')}
+            data-tooltip={t('home_prompt_dismiss')}
+            data-focusable="true"
+            data-focus-key={`${focusGroup}_dismiss`}
+            data-focus-zone="content"
+            data-focus-group={focusGroup}
+            data-focus-horizontal-only="true"
+          >
+            <IconClose size={18} />
+          </button>
+        )}
       </div>
     </section>
   );

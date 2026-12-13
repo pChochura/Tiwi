@@ -1,6 +1,11 @@
 import { useMemo, useRef, useCallback, useState } from 'react';
 import { t, tp } from '../i18n/index.js';
-import { planHomePrompts, PromptType } from '../data/api/homeSectionPlanner.js';
+import {
+  planHomePrompts,
+  PromptType,
+  spotKey,
+  withoutDismissed,
+} from '../data/api/homeSectionPlanner.js';
 import { chooseSurpriseTitle } from '../data/api/surprisePool.js';
 import { createRng, getSessionSeed } from '../data/api/rowRandom.js';
 import { favoritesStore, isFavorite, toggleFavorite } from '../data/local/favoritesStore.js';
@@ -16,6 +21,14 @@ import { AnalyticsEvent, contentData } from '../telemetry/analyticsEvents.js';
  * Plans the Home prompt cards and builds their text and actions.
  * `pinned` goes right below the hero, `inline` cards carry `afterRow`.
  */
+/** The title (and year) of the movie or series, shown inside the card under the question. */
+function titleLine(item) {
+  return [item?.titlePl, item?.year ? `(${item.year})` : ''].filter(Boolean).join(' ');
+}
+
+/** Spots dismissed with a card's close button; kept until the page is reloaded (the session). */
+const sessionDismissedSpots = new Set();
+
 export function useHomePrompts({
   candidates,
   progressItems,
@@ -28,6 +41,7 @@ export function useHomePrompts({
   const promptState = usePromptState();
   const [surpriseBusy, setSurpriseBusy] = useState(false);
   const surpriseRound = useRef(0);
+  const [dismissedSpots, setDismissedSpots] = useState(() => new Set(sessionDismissedSpots));
 
   // The plan on screen: still valid "what do you think" cards keep their place in the next one.
   const previousPlan = useRef(null);
@@ -47,12 +61,20 @@ export function useHomePrompts({
     return next;
   }, [progressItems, favorites, watchlist, dislikedKeys, promptState, candidates]);
 
+  const visible = useMemo(() => withoutDismissed(plan, dismissedSpots), [plan, dismissedSpots]);
+
+  const dismiss = useCallback((prompt) => {
+    sessionDismissedSpots.add(spotKey(prompt));
+    setDismissedSpots(new Set(sessionDismissedSpots));
+  }, []);
+
   const describe = useCallback((prompt) => {
     const { item } = prompt;
     switch (prompt.type) {
       case PromptType.DID_YOU_LIKE:
         return {
-          title: t('home_prompt_did_you_like_title', item.titlePl),
+          title: t('home_prompt_did_you_like_title'),
+          subtitle: titleLine(item),
           description:
             prompt.daysAgo === 0
               ? t('home_prompt_finished_today')
@@ -62,7 +84,8 @@ export function useHomePrompts({
         };
       case PromptType.FINISH_STARTED:
         return {
-          title: t('home_prompt_finish_title', item.titlePl),
+          title: t('home_prompt_finish_title'),
+          subtitle: titleLine(item),
           description:
             prompt.season != null && prompt.episode != null
               ? t('home_prompt_finish_desc_episode', prompt.season, prompt.episode, prompt.percent)
@@ -73,7 +96,7 @@ export function useHomePrompts({
       case PromptType.WHAT_THINK:
         return {
           title: t('home_prompt_think_title'),
-          subtitle: [item.titlePl, item.year ? `(${item.year})` : ''].filter(Boolean).join(' '),
+          subtitle: titleLine(item),
           description: item.description || t('home_prompt_think_fallback'),
           primaryLabel: t('common_add_to_watchlist'),
           secondaryLabel: t('common_dont_recommend'),
@@ -172,9 +195,10 @@ export function useHomePrompts({
   );
 
   return {
-    pinned: plan.pinned,
-    inline: plan.inline,
+    pinned: visible.pinned,
+    inline: visible.inline,
     describe,
+    dismiss,
     primary,
     secondary,
     open,

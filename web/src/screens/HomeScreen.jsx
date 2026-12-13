@@ -577,6 +577,7 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
         onPrimary={() => prompts.primary(prompt)}
         onSecondary={() => prompts.secondary(prompt)}
         onOpen={prompt.item ? () => prompts.open(prompt) : undefined}
+        onDismiss={() => prompts.dismiss(prompt)}
       />
     );
   };

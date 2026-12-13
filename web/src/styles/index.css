@@ -1846,6 +1846,55 @@ body.has-overlay-open .tiwi-bottom-nav {
   background: rgba(0, 0, 0, 0.6);
 }
 
+/* Close button: hides the card in its spot for the session; tooltip on hover and focus. */
+.prompt-card__dismiss {
+  position: absolute;
+  top: var(--spacing-sm);
+  right: var(--spacing-sm);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--shape-circle);
+  background: rgba(255, 255, 255, 0.2);
+  color: var(--color-on-background);
+}
+
+.prompt-card__dismiss:hover,
+.prompt-card__dismiss:focus-visible,
+.prompt-card__dismiss.tv-focused {
+  background: var(--color-on-background);
+  color: var(--color-surface);
+}
+
+.prompt-card__dismiss::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  padding: 4px 8px;
+  border-radius: var(--shape-small);
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.prompt-card__dismiss:hover::after,
+.prompt-card__dismiss:focus-visible::after,
+.prompt-card__dismiss.tv-focused::after {
+  opacity: 1;
+}
+
+.prompt-card:not(.prompt-card--centered) .prompt-card__body {
+  padding-right: 40px;
+}
+
 .prompt-card__image {
   flex: 0 0 auto;
   width: 288px;

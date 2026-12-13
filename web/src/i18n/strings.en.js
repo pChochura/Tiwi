@@ -456,14 +456,14 @@ export const STRINGS_EN = {
   overlay_menu_hidden_titles: 'Hidden titles',
   overlay_menu_hidden_titles_empty: 'No hidden titles',
   overlay_menu_hidden_titles_restore: 'Recommend again',
-  home_prompt_did_you_like_title: 'Did you like “%1$s”?',
+  home_prompt_did_you_like_title: 'Did you like it?',
   home_prompt_finished_today: 'You finished it today',
   home_prompt_finished_days_ago: {
     one: 'You finished it %1$d day ago',
     other: 'You finished it %1$d days ago',
   },
   home_prompt_like_it: 'Like it',
-  home_prompt_finish_title: 'Finish “%1$s”?',
+  home_prompt_finish_title: 'Continue?',
   home_prompt_finish_desc: 'You stopped at %1$d%',
   home_prompt_finish_desc_episode: 'S%1$dE%2$d · you stopped at %3$d%',
   home_prompt_resume: 'Resume',
@@ -473,4 +473,5 @@ export const STRINGS_EN = {
   home_prompt_surprise_desc: 'A random movie or series that fits your taste.',
   home_prompt_surprise_button: 'Surprise me',
   home_prompt_surprise_failed: 'Could not find a title, try again',
+  home_prompt_dismiss: 'Dismiss',
 };

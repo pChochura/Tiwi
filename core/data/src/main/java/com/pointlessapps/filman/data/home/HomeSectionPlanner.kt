@@ -1,0 +1,331 @@
+package com.pointlessapps.filman.data.home
+
+import androidx.compose.runtime.Immutable
+import com.pointlessapps.filman.data.local.DislikedManager
+import com.pointlessapps.filman.data.local.PromptState
+import com.pointlessapps.filman.data.local.canonicalUrl
+import com.pointlessapps.filman.data.local.distinctBySeries
+import com.pointlessapps.filman.data.local.isSampled
+import com.pointlessapps.filman.data.model.MovieItem
+import com.pointlessapps.filman.data.model.ProgressItem
+import com.pointlessapps.filman.data.rows.buildSeenSet
+import kotlin.random.Random
+
+/**
+ * Decides which prompt cards ("Did you like X?", "Finish what you started", "What do you think
+ * about this one?", "Surprise me") appear on Home and where. Pure: library state and an rng in,
+ * plain descriptors out. The web client mirrors this file (homeSectionPlanner.js).
+ */
+enum class PromptType(val key: String) {
+    DID_YOU_LIKE("did_you_like"),
+    FINISH_STARTED("finish_started"),
+    WHAT_THINK("what_think"),
+    SURPRISE("surprise"),
+}
+
+@Immutable
+data class HomePrompt(
+    val type: PromptType,
+    val id: String,
+    /** The title the card is about. Null for "Surprise me". */
+    val movie: MovieItem? = null,
+    val daysAgo: Int = 0,
+    val percent: Int = 0,
+    val season: Int? = null,
+    val episode: Int? = null,
+    /** The watch progress "Finish what you started" resumes. */
+    val resumeItem: ProgressItem? = null,
+    /** Inline cards only: index of the row the card follows. */
+    val afterRow: Int = -1,
+    val timestamp: Long = 0L,
+)
+
+@Immutable
+data class HomePromptPlan(
+    val pinned: List<HomePrompt> = emptyList(),
+    val inline: List<HomePrompt> = emptyList(),
+)
+
+object HomeSectionPlanner {
+    private const val DAY_MS = 24L * 60 * 60 * 1000
+    const val DID_YOU_LIKE_WINDOW_MS = 14 * DAY_MS
+    const val FINISH_MIN_IDLE_MS = 3 * DAY_MS
+    const val FINISH_MAX_IDLE_MS = 180 * DAY_MS
+    const val FINISH_MIN_PROGRESS = 0.05f
+    const val FINISH_MAX_PROGRESS = 0.85f
+
+    /** Important cards (did you like / finish) shown right below the hero; the rest go inline. */
+    const val MAX_PINNED_IMPORTANT = 1
+
+    /** Question cards mixed between the rows while scrolling ("Surprise me" comes on top). */
+    const val MAX_INLINE_PROMPTS = 4
+    const val FIRST_INLINE_AFTER_ROW = 1
+    const val INLINE_ROW_SPACING = 3
+    const val SURPRISE_MIN_VOTES = 200
+    private const val TOP_GENRES = 3
+
+    private fun ProgressItem.isSeries() = parentUrl != null && parentUrl != url
+
+    private fun ProgressItem.subjectUrl() = parentUrl ?: url
+
+    private fun ProgressItem.toSubject(): MovieItem = MovieItem(
+        url = subjectUrl(),
+        titlePl = (if (isSeries()) seriesTitle else null) ?: titlePl,
+        posterUrl = posterUrl,
+        isTvShow = isSeries(),
+    )
+
+    private fun isBlocked(urls: List<String>, dislikedKeys: Set<String>): Boolean =
+        dislikedKeys.isNotEmpty() && urls.any { DislikedManager.keyOf(it) in dislikedKeys }
+
+    /** Titles finished recently (a movie, or the last episode of a series). Newest first. */
+    fun planDidYouLike(
+        now: Long,
+        progress: List<ProgressItem>,
+        favorites: List<MovieItem>,
+        dislikedKeys: Set<String>,
+        promptState: PromptState,
+    ): List<HomePrompt> {
+        val favoriteUrls = favorites.mapTo(HashSet()) { it.url.canonicalUrl() }
+        val seen = HashSet<String>()
+        val out = mutableListOf<HomePrompt>()
+        for (item in progress) {
+            if (item !is ProgressItem.Watched) continue
+            if (now - item.timestamp > DID_YOU_LIKE_WINDOW_MS) continue
+            if (item.isSeries() && item.hasNextEpisode) continue
+            val subject = item.toSubject()
+            if (subject.url in seen) continue
+            if (isBlocked(listOf(subject.url, item.url), dislikedKeys)) continue
+            if (subject.url.canonicalUrl() in favoriteUrls) continue
+            if (promptState.isSnoozed(PromptType.DID_YOU_LIKE.key, subject.url, now)) continue
+            seen += subject.url
+            out += HomePrompt(
+                type = PromptType.DID_YOU_LIKE,
+                id = "${PromptType.DID_YOU_LIKE.key}:${subject.url}",
+                movie = subject,
+                daysAgo = ((now - item.timestamp) / DAY_MS).toInt().coerceAtLeast(0),
+                timestamp = item.timestamp,
+            )
+        }
+        return out.sortedByDescending { it.timestamp }
+    }
+
+    /** Started but dropped for a few days. One entry per series. Newest first. */
+    fun planFinishStarted(
+        now: Long,
+        progress: List<ProgressItem>,
+        dislikedKeys: Set<String>,
+        promptState: PromptState,
+    ): List<HomePrompt> {
+        val out = mutableListOf<HomePrompt>()
+        for (item in progress.distinctBySeries()) {
+            if (item !is ProgressItem.InProgress) continue
+            if (item.isSampled(progress)) continue
+            val pct = item.progressPercentage
+            if (pct < FINISH_MIN_PROGRESS || pct > FINISH_MAX_PROGRESS) continue
+            val idle = now - item.timestamp
+            if (idle < FINISH_MIN_IDLE_MS || idle > FINISH_MAX_IDLE_MS) continue
+            val subject = item.toSubject()
+            if (isBlocked(listOf(subject.url, item.url), dislikedKeys)) continue
+            if (promptState.isSnoozed(PromptType.FINISH_STARTED.key, subject.url, now)) continue
+            out += HomePrompt(
+                type = PromptType.FINISH_STARTED,
+                id = "${PromptType.FINISH_STARTED.key}:${subject.url}",
+                movie = subject,
+                resumeItem = item,
+                percent = Math.round(pct * 100),
+                season = if (item.isSeries()) item.season else null,
+                episode = if (item.isSeries()) item.episode else null,
+                timestamp = item.timestamp,
+            )
+        }
+        return out.sortedByDescending { it.timestamp }
+    }
+
+    /** The ids of the genres the user leans towards, most frequent first. */
+    fun topGenreIds(favorites: List<MovieItem>, watchlist: List<MovieItem>): List<Int> {
+        val counts = HashMap<Int, Int>()
+        favorites.forEach { fav -> fav.genreIds.forEach { counts[it] = (counts[it] ?: 0) + 2 } }
+        watchlist.forEach { item -> item.genreIds.forEach { counts[it] = (counts[it] ?: 0) + 1 } }
+        return counts.entries
+            .sortedWith(compareByDescending<Map.Entry<Int, Int>> { it.value }.thenBy { it.key })
+            .take(TOP_GENRES)
+            .map { it.key }
+    }
+
+    private fun MovieItem.genreOverlap(genres: List<Int>): Int = genres.count { it in genreIds }
+
+    private fun usableCandidates(
+        candidates: List<MovieItem>,
+        seen: Set<String>,
+        dislikedKeys: Set<String>,
+        exclude: Set<String> = emptySet(),
+    ): List<MovieItem> {
+        val urls = HashSet<String>()
+        return candidates.filter { item ->
+            if (item.url.isBlank() || item.posterUrl.isBlank() || !urls.add(item.url)) return@filter false
+            val canon = item.url.canonicalUrl()
+            canon !in seen && canon !in exclude && !isBlocked(listOf(item.url), dislikedKeys)
+        }
+    }
+
+    /** Weighted draw without replacement; weight = 1 + 2 * matching top genres. */
+    private fun drawWeighted(
+        items: List<MovieItem>,
+        count: Int,
+        genres: List<Int>,
+        rng: Random,
+    ): List<MovieItem> {
+        val pool = items.map { it to (1 + 2 * it.genreOverlap(genres)) }.toMutableList()
+        val picked = mutableListOf<MovieItem>()
+        while (picked.size < count && pool.isNotEmpty()) {
+            val total = pool.sumOf { it.second }
+            var roll = rng.nextDouble() * total
+            var idx = 0
+            while (idx < pool.size - 1 && roll >= pool[idx].second) {
+                roll -= pool[idx].second
+                idx += 1
+            }
+            picked += pool.removeAt(idx).first
+        }
+        return picked
+    }
+
+    /** Unseen titles from the loaded rows, leaning towards the user's favorite genres. */
+    fun planWhatThink(
+        candidates: List<MovieItem>,
+        favorites: List<MovieItem>,
+        watchlist: List<MovieItem>,
+        progress: List<ProgressItem>,
+        dislikedKeys: Set<String>,
+        rng: Random,
+        count: Int,
+        exclude: Set<String> = emptySet(),
+    ): List<HomePrompt> {
+        if (count <= 0) return emptyList()
+        val seen = buildSeenSet(favorites, watchlist, progress)
+        val pool = usableCandidates(candidates, seen, dislikedKeys, exclude)
+        val genres = topGenreIds(favorites, watchlist)
+        return drawWeighted(pool, count, genres, rng).map {
+            HomePrompt(PromptType.WHAT_THINK, "${PromptType.WHAT_THINK.key}:${it.url}", it)
+        }
+    }
+
+    /**
+     * Picks the title behind "Surprise me": 70% from the user's top genres, 20% from other
+     * genres, 10% anything. Unseen, not disliked, and (when the count is known) with enough votes.
+     */
+    fun pickSurprise(
+        pool: List<MovieItem>,
+        favorites: List<MovieItem>,
+        watchlist: List<MovieItem>,
+        progress: List<ProgressItem>,
+        dislikedKeys: Set<String>,
+        rng: Random,
+        minVotes: Int = SURPRISE_MIN_VOTES,
+    ): MovieItem? {
+        val seen = buildSeenSet(favorites, watchlist, progress)
+        val usable = usableCandidates(pool, seen, dislikedKeys)
+            .filter { it.voteCount == null || it.voteCount >= minVotes }
+        if (usable.isEmpty()) return null
+
+        val genres = topGenreIds(favorites, watchlist)
+        val liked = usable.filter { it.genreOverlap(genres) > 0 }
+        val other = usable.filter { it.genreOverlap(genres) == 0 }
+        val roll = rng.nextDouble()
+        var source = usable
+        if (genres.isNotEmpty()) {
+            if (roll < 0.7 && liked.isNotEmpty()) {
+                source = liked
+            } else if (roll < 0.9 && other.isNotEmpty()) {
+                source = other
+            }
+        }
+        return source[rng.nextInt(source.size)]
+    }
+
+    /** Row indexes after which an inline card goes. */
+    fun inlineSlots(count: Int): List<Int> =
+        List(count) { FIRST_INLINE_AFTER_ROW + it * INLINE_ROW_SPACING }
+
+    /**
+     * `pinned` goes right below the hero: one important card, or "Surprise me" once there are
+     * none left. `inline` cards carry `afterRow`, the index of the row they follow. While an
+     * important card holds the pinned slot, "Surprise me" takes the inline slot after the last
+     * question card, so the questions keep their count and spacing. "Surprise me" is always shown.
+     *
+     * [previous] is the plan on screen. Its "what do you think" cards that are still valid keep
+     * their place; only answered or no longer valid ones get a new title, drawn into the same
+     * place. So dismissing one card never reshuffles the others, and focus can move to the card
+     * that took its place.
+     */
+    fun planHomePrompts(
+        now: Long,
+        progress: List<ProgressItem>,
+        favorites: List<MovieItem>,
+        watchlist: List<MovieItem>,
+        dislikedKeys: Set<String>,
+        promptState: PromptState,
+        candidates: List<MovieItem>,
+        rng: Random,
+        previous: HomePromptPlan? = null,
+    ): HomePromptPlan {
+        val important =
+            planDidYouLike(now, progress, favorites, dislikedKeys, promptState) +
+                planFinishStarted(now, progress, dislikedKeys, promptState)
+        val pinnedImportant = important.take(MAX_PINNED_IMPORTANT)
+        val overflow = important.drop(MAX_PINNED_IMPORTANT)
+
+        val exclude = important.mapNotNullTo(HashSet()) { it.movie?.url?.canonicalUrl() }
+        val thinkCount = (MAX_INLINE_PROMPTS - overflow.size).coerceAtLeast(0)
+        val seen = buildSeenSet(favorites, watchlist, progress)
+        val kept = previous?.inline.orEmpty()
+            .filter { it.type == PromptType.WHAT_THINK }
+            .take(thinkCount)
+            .map { prompt ->
+                prompt.takeIf { p -> p.movie?.let { usableCandidates(listOf(it), seen, dislikedKeys, exclude).isNotEmpty() } == true }
+            }
+        val keptUrls = kept.mapNotNullTo(HashSet()) { it?.movie?.url?.canonicalUrl() }
+        val fresh = ArrayDeque(
+            planWhatThink(
+                candidates = candidates,
+                favorites = favorites,
+                watchlist = watchlist,
+                progress = progress,
+                dislikedKeys = dislikedKeys,
+                rng = rng,
+                count = thinkCount - keptUrls.size,
+                exclude = exclude + keptUrls,
+            ),
+        )
+        // Kept cards stay at their index; freed indexes, then new ones, take fresh titles.
+        val think = (kept.map { it ?: fresh.removeFirstOrNull() } + fresh)
+            .filterNotNull()
+            .take(thinkCount)
+
+        // Alternate leftovers and "what do you think" so two cards of one type never sit side by side.
+        val a = ArrayDeque(overflow)
+        val b = ArrayDeque(think)
+        val mixed = mutableListOf<HomePrompt>()
+        var fromOverflow = true
+        while ((a.isNotEmpty() || b.isNotEmpty()) && mixed.size < MAX_INLINE_PROMPTS) {
+            val source = if ((fromOverflow && a.isNotEmpty()) || b.isEmpty()) a else b
+            mixed += source.removeFirst()
+            fromOverflow = !fromOverflow
+        }
+        val surprise = HomePrompt(type = PromptType.SURPRISE, id = PromptType.SURPRISE.key)
+        if (pinnedImportant.isEmpty()) {
+            val slots = inlineSlots(mixed.size)
+            return HomePromptPlan(
+                pinned = listOf(surprise),
+                inline = mixed.mapIndexed { i, p -> p.copy(afterRow = slots[i]) },
+            )
+        }
+        val withSurprise = mixed + surprise
+        val slots = inlineSlots(withSurprise.size)
+        return HomePromptPlan(
+            pinned = pinnedImportant,
+            inline = withSurprise.mapIndexed { i, p -> p.copy(afterRow = slots[i]) },
+        )
+    }
+}

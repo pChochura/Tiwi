@@ -6,6 +6,7 @@ import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SessionManager
 import com.pointlessapps.filman.data.local.SettingsManager
 import com.pointlessapps.filman.data.local.DislikedManager
+import com.pointlessapps.filman.data.local.PromptStateManager
 import com.pointlessapps.filman.data.local.WatchlistManager
 import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.MediaRef
@@ -47,6 +48,7 @@ class SyncManager(
     favoritesManager: FavoritesManager,
     private val settingsManager: SettingsManager,
     private val dislikedManager: DislikedManager,
+    private val promptStateManager: PromptStateManager? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val syncMutex = Mutex()
@@ -69,6 +71,7 @@ class SyncManager(
                 this@SyncManager.favoritesManager.favoritesFlow,
                 this@SyncManager.favoritesManager.deletedUrlsFlow,
                 dislikedManager.state,
+                promptStateManager?.state ?: MutableStateFlow(Unit),
             ) { _ -> System.currentTimeMillis() }
                 .drop(1)
                 .collect {
@@ -223,6 +226,10 @@ class SyncManager(
                 settingsManager.applyPreferencesSnapshot(pullResponse.preferences)
                 pullResponse.preferences[DislikedManager.SYNC_PREFERENCE_KEY]
                     ?.let(dislikedManager::applySyncedSnapshot)
+                promptStateManager?.let { manager ->
+                    pullResponse.preferences[PromptStateManager.SYNC_PREFERENCE_KEY]
+                        ?.let(manager::applySyncedSnapshot)
+                }
             }
 
             // 6. Push local changes to server
@@ -315,6 +322,8 @@ class SyncManager(
                 listOfNotNull(
                     dislikedManager.snapshotForSync()
                         ?.let { DislikedManager.SYNC_PREFERENCE_KEY to it },
+                    promptStateManager?.snapshotForSync()
+                        ?.let { PromptStateManager.SYNC_PREFERENCE_KEY to it },
                 )
 
             val pushPayload = SyncPushRequest(

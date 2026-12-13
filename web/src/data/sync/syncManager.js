@@ -24,6 +24,12 @@ import {
   dislikedSnapshotForSync,
   dislikedStore,
 } from '../local/dislikedStore.js';
+import {
+  PROMPT_STATE_SYNC_PREFERENCE_KEY,
+  applyPromptStateSnapshot,
+  promptStateSnapshotForSync,
+  promptStateStore,
+} from '../local/promptStateStore.js';
 import { mergeSyncedProgress, progressStore } from '../local/progressStore.js';
 import {
   applySettingsSnapshotMap,
@@ -73,6 +79,7 @@ deletedWatchlistStore.subscribe(handleAutoSyncTrigger);
 deletedFavoritesStore.subscribe(handleAutoSyncTrigger);
 settingsStore.subscribe(handleAutoSyncTrigger);
 dislikedStore.subscribe(handleAutoSyncTrigger);
+promptStateStore.subscribe(handleAutoSyncTrigger);
 
 if (typeof window !== 'undefined') {
   window.addEventListener('visibilitychange', () => {
@@ -294,6 +301,8 @@ export async function syncNow() {
         applySettingsSnapshotMap(pullResponse.preferences);
         const dislikedSnapshot = pullResponse.preferences[DISLIKED_SYNC_PREFERENCE_KEY];
         if (dislikedSnapshot) applyDislikedSnapshot(dislikedSnapshot);
+        const promptSnapshot = pullResponse.preferences[PROMPT_STATE_SYNC_PREFERENCE_KEY];
+        if (promptSnapshot) applyPromptStateSnapshot(promptSnapshot);
       }
 
       const localProgressEntries = [];
@@ -378,6 +387,9 @@ export async function syncNow() {
           ...toSettingsSnapshotMap(),
           ...(dislikedSnapshotForSync()
             ? { [DISLIKED_SYNC_PREFERENCE_KEY]: dislikedSnapshotForSync() }
+            : {}),
+          ...(promptStateSnapshotForSync()
+            ? { [PROMPT_STATE_SYNC_PREFERENCE_KEY]: promptStateSnapshotForSync() }
             : {}),
         },
       };

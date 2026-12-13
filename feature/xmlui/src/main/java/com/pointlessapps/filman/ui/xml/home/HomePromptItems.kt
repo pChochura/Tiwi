@@ -1,0 +1,91 @@
+package com.pointlessapps.filman.ui.xml.home
+
+import android.content.res.Resources
+import com.pointlessapps.filman.core.ui.R as UiR
+import com.pointlessapps.filman.data.home.HomePrompt
+import com.pointlessapps.filman.data.home.PromptType
+import com.pointlessapps.filman.ui.xml.common.ScreenItem
+
+/**
+ * Texts and images of a Home prompt card, resolved from its [HomePrompt]. [surpriseBackdrops] are
+ * the random backdrops blurred together behind the Surprise me card.
+ */
+internal fun HomePrompt.toScreenItem(
+    resources: Resources,
+    isBusy: Boolean,
+    surpriseBackdrops: List<String> = emptyList(),
+): ScreenItem.Prompt {
+    val title = movie?.titlePl.orEmpty()
+    val dontRecommend = resources.getString(UiR.string.common_dont_recommend)
+    val imageUrl = movie?.backgroundUrl?.takeIf { it.isNotBlank() } ?: movie?.posterUrl
+    return when (type) {
+        PromptType.DID_YOU_LIKE -> ScreenItem.Prompt(
+            id = id,
+            title = resources.getString(UiR.string.home_prompt_did_you_like_title, title),
+            subtitle = null,
+            description = if (daysAgo == 0) {
+                resources.getString(UiR.string.home_prompt_finished_today)
+            } else {
+                resources.getQuantityString(UiR.plurals.home_prompt_finished_days_ago, daysAgo, daysAgo)
+            },
+            imageUrl = imageUrl,
+            backgroundUrls = listOfNotNull(imageUrl),
+            centered = false,
+            primaryLabel = resources.getString(UiR.string.home_prompt_like_it),
+            primaryIconRes = UiR.drawable.ic_favorite,
+            secondaryLabel = dontRecommend,
+            secondaryIconRes = UiR.drawable.ic_block,
+            isBusy = false,
+        )
+
+        PromptType.FINISH_STARTED -> ScreenItem.Prompt(
+            id = id,
+            title = resources.getString(UiR.string.home_prompt_finish_title, title),
+            subtitle = null,
+            description = if (season != null && episode != null) {
+                resources.getString(UiR.string.home_prompt_finish_desc_episode, season, episode, percent)
+            } else {
+                resources.getString(UiR.string.home_prompt_finish_desc, percent)
+            },
+            imageUrl = imageUrl,
+            backgroundUrls = listOfNotNull(imageUrl),
+            centered = false,
+            primaryLabel = resources.getString(UiR.string.home_prompt_resume),
+            primaryIconRes = UiR.drawable.ic_play,
+            secondaryLabel = dontRecommend,
+            secondaryIconRes = UiR.drawable.ic_block,
+            isBusy = false,
+        )
+
+        PromptType.WHAT_THINK -> ScreenItem.Prompt(
+            id = id,
+            title = resources.getString(UiR.string.home_prompt_think_title),
+            subtitle = listOfNotNull(title, movie?.year?.let { "($it)" }).joinToString(" "),
+            description = movie?.description?.takeIf { it.isNotBlank() }
+                ?: resources.getString(UiR.string.home_prompt_think_fallback),
+            imageUrl = imageUrl,
+            backgroundUrls = listOfNotNull(imageUrl),
+            centered = false,
+            primaryLabel = resources.getString(UiR.string.common_add_to_watchlist),
+            primaryIconRes = UiR.drawable.ic_bookmark_border,
+            secondaryLabel = dontRecommend,
+            secondaryIconRes = UiR.drawable.ic_block,
+            isBusy = false,
+        )
+
+        PromptType.SURPRISE -> ScreenItem.Prompt(
+            id = id,
+            title = resources.getString(UiR.string.home_prompt_surprise_title),
+            subtitle = null,
+            description = resources.getString(UiR.string.home_prompt_surprise_desc),
+            imageUrl = null,
+            backgroundUrls = surpriseBackdrops,
+            centered = true,
+            primaryLabel = resources.getString(UiR.string.home_prompt_surprise_button),
+            primaryIconRes = UiR.drawable.ic_casino,
+            secondaryLabel = null,
+            secondaryIconRes = null,
+            isBusy = isBusy,
+        )
+    }
+}

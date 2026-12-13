@@ -75,6 +75,8 @@ internal fun MutableList<ScreenItem>.addGeneratedRows(
     isDone: Boolean,
     progressMap: Map<String, Float>,
     tvShowBadge: String,
+    /** Adds items right after the generated row at the given index (Home prompt cards). */
+    afterRow: (rowIndex: Int) -> Unit = {},
 ) {
     rows.forEachIndexed { index, section ->
         addGridSection(
@@ -88,6 +90,7 @@ internal fun MutableList<ScreenItem>.addGeneratedRows(
             progressMap,
             tvShowBadge,
         )
+        afterRow(index)
     }
     if (rows.isNotEmpty() && !isDone) add(ScreenItem.Loader(isGenerating, rows.size))
 }

@@ -1,6 +1,8 @@
 package com.pointlessapps.filman.ui.home
 
 import androidx.compose.runtime.Immutable
+import com.pointlessapps.filman.data.home.HomePrompt
+import com.pointlessapps.filman.data.home.HomePromptPlan
 import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
@@ -12,6 +14,15 @@ sealed interface HomeEvent : TiwiEvent {
     data object LoadHomeData : HomeEvent
     data class ClearNewEpisode(val url: String) : HomeEvent
     data class LoadMoreForSection(val sectionTitle: Int) : HomeEvent
+
+    /** First button of a prompt card (like it / resume / save for later / surprise me). */
+    data class PromptPrimary(val prompt: HomePrompt) : HomeEvent
+
+    /** "Don't recommend" on a prompt card. */
+    data class PromptSecondary(val prompt: HomePrompt) : HomeEvent
+
+    /** Poster or title of a prompt card was tapped. */
+    data class OpenPrompt(val prompt: HomePrompt) : HomeEvent
 }
 
 @Immutable
@@ -21,6 +32,8 @@ data class HomeState(
     val jumpBackInItems: List<ProgressItem> = emptyList(),
     val watchlist: List<MovieItem> = emptyList(),
     val newEpisodes: List<MovieItem> = emptyList(),
+    val prompts: HomePromptPlan = HomePromptPlan(),
+    val isSurpriseBusy: Boolean = false,
 ) : StateWithShared<HomeState> {
     override fun copyWithShared(shared: SharedState) = copy(shared = shared)
 }

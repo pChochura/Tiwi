@@ -185,6 +185,30 @@ sealed interface ScreenItem {
         override val key: String get() = "search_history_section"
     }
 
+    /**
+     * Home prompt card ("did you like", "finish what you started", "what do you think",
+     * "surprise me"). [id] is the prompt id; the host maps button presses back to its prompt.
+     */
+    data class Prompt(
+        val id: String,
+        val title: String,
+        val subtitle: String?,
+        val description: String?,
+        /** Horizontal image of the title, left of the text. Null: no image. */
+        val imageUrl: String?,
+        /** Shown blurred behind the card, side by side; empty: no background. */
+        val backgroundUrls: List<String>,
+        /** Surprise me: the question inside the card, centered with the text and buttons. */
+        val centered: Boolean,
+        val primaryLabel: String,
+        @DrawableRes val primaryIconRes: Int?,
+        val secondaryLabel: String?,
+        @DrawableRes val secondaryIconRes: Int?,
+        val isBusy: Boolean,
+    ) : ScreenItem {
+        override val key: String get() = "prompt_$id"
+    }
+
     /** A placeholder row of category tiles while the categories load. */
     data class TileSkeletonRow(val index: Int, val rowCount: Int) : ScreenItem {
         override val key: String get() = "categories_grid_section_skeleton_$index"
@@ -206,6 +230,8 @@ class ScreenCallbacks(
     val onEmptyAction: (ScreenItem.Empty) -> Unit = {},
     val onLoadNextPage: (sectionTitleRes: Int) -> Unit = {},
     val onClearHistory: () -> Unit = {},
+    val onPromptPrimary: (ScreenItem.Prompt) -> Unit = {},
+    val onPromptSecondary: (ScreenItem.Prompt) -> Unit = {},
     val search: SearchCallbacks = SearchCallbacks(),
 )
 

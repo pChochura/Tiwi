@@ -32,6 +32,10 @@ internal data class HomeInput(
     val generatorDone: Boolean,
     val progressMap: Map<String, Float>,
     val topPaddingPx: Int,
+    /** Cards right below the hero: the important prompts, then always "Surprise me". */
+    val pinnedPrompts: List<ScreenItem.Prompt> = emptyList(),
+    /** Cards between rows, each with the index of the row it follows. */
+    val inlinePrompts: List<Pair<Int, ScreenItem.Prompt>> = emptyList(),
 )
 
 /** Strings resolved by the host so the builder stays free of Android resources. */
@@ -62,6 +66,12 @@ internal fun buildHomeItems(input: HomeInput, texts: HomeTexts): List<ScreenItem
     }
 
     if (input.isShowingStaleData) items += ScreenItem.StaleBanner
+
+    items += input.pinnedPrompts
+    // Fixed rows come first, generated rows continue the numbering after them.
+    fun inlineAfter(rowIndex: Int) {
+        input.inlinePrompts.forEach { (afterRow, prompt) -> if (afterRow == rowIndex) items += prompt }
+    }
 
     progressSection(
         items = items,
@@ -98,6 +108,7 @@ internal fun buildHomeItems(input: HomeInput, texts: HomeTexts): List<ScreenItem
             input.progressMap,
             texts.tvShowsBadge,
         )
+        inlineAfter(index)
     }
 
     items.addGeneratedRows(
@@ -107,6 +118,7 @@ internal fun buildHomeItems(input: HomeInput, texts: HomeTexts): List<ScreenItem
         isDone = input.generatorDone,
         progressMap = input.progressMap,
         tvShowBadge = texts.tvShowsBadge,
+        afterRow = { inlineAfter(input.moviesSections.size + it) },
     )
 
     return items

@@ -46,6 +46,8 @@ internal class ScreenRecyclerView(
     }
 
     init {
+        // Focused sections stay a little below the navigation bar, so their titles stay visible.
+        gridManager.topSafePx = config.topPaddingPx + dp(24)
         layoutManager = gridManager
         adapter = screenAdapter
         itemAnimator = null
@@ -59,7 +61,33 @@ internal class ScreenRecyclerView(
     }
 
     fun submit(items: List<ScreenItem>, onCommitted: (() -> Unit)? = null) {
-        screenAdapter.submitList(items, onCommitted)
+        val focusedPosition = focusedChild?.takeIf { hasFocus() }?.let(::getChildAdapterPosition) ?: NO_POSITION
+        val focusedKey = screenAdapter.currentList.getOrNull(focusedPosition)?.key
+        // The item above the focused one: its new position tells where the replacement is, even
+        // when items above were removed too (a disliked title leaving a grid).
+        val anchorKey = screenAdapter.currentList.getOrNull(focusedPosition - 1)?.key
+        screenAdapter.submitList(items) {
+            // The focused section is gone (a prompt card dismissed by its button): focus whatever
+            // took its place, once the new list is laid out.
+            if (focusedKey != null && items.none { it.key == focusedKey }) {
+                post { focusReplacement(focusedPosition, anchorKey) }
+            }
+            onCommitted?.invoke()
+        }
+    }
+
+    /**
+     * Focuses the first focusable section right after [anchorKey] (or at [position] when the
+     * anchor is gone too), else the nearest one before.
+     */
+    private fun focusReplacement(position: Int, anchorKey: String?) {
+        val list = screenAdapter.currentList
+        val anchor = anchorKey?.let { key -> list.indexOfFirst { it.key == key } } ?: -1
+        val start = if (anchor >= 0) anchor + 1 else position
+        val target = (start until list.size).firstOrNull { isFocusableItem(it) }
+            ?: (minOf(start, list.size) - 1 downTo 0).firstOrNull { isFocusableItem(it) }
+            ?: return
+        enterSection(target)
     }
 
     // region Scroll memory

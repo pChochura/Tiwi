@@ -53,7 +53,8 @@ internal class RowFocus(private val rv: RecyclerView) {
 /**
  * Scrolls [parent] so the focused rectangle ends up in the middle of it. Tall top-level items
  * (the home featured section, the details poster section) are aligned to the top instead, so they
- * stay fully visible like in the Compose screens.
+ * stay fully visible like in the Compose screens. An item that fits below [topSafePx] (the area
+ * under the navigation bar) is never scrolled above it, so its header stays visible.
  */
 private fun scrollToCenter(
     parent: RecyclerView,
@@ -62,6 +63,7 @@ private fun scrollToCenter(
     immediate: Boolean,
     horizontal: Boolean,
     alignTallItemsToTop: Boolean,
+    topSafePx: Int = 0,
 ): Boolean {
     val parentSize = if (horizontal) parent.width else parent.height
     if (parentSize == 0) return false
@@ -70,7 +72,9 @@ private fun scrollToCenter(
     } else {
         val start = if (horizontal) child.left + rect.left - child.scrollX else child.top + rect.top - child.scrollY
         val size = if (horizontal) rect.width() else rect.height()
-        start + size / 2 - parentSize / 2
+        val centered = start + size / 2 - parentSize / 2
+        val fitsBelowSafeArea = child.height <= parentSize - topSafePx
+        if (!horizontal && topSafePx > 0 && fitsBelowSafeArea) minOf(centered, child.top - topSafePx) else centered
     }
     if (delta == 0) return false
     val dx = if (horizontal) delta else 0
@@ -107,13 +111,16 @@ internal class CenteringGridLayoutManager(
     spanCount: Int,
 ) : GridLayoutManager(context, spanCount) {
 
+    /** Height of the area under the navigation bar that focused items keep clear of. */
+    var topSafePx: Int = 0
+
     override fun requestChildRectangleOnScreen(
         parent: RecyclerView,
         child: View,
         rect: Rect,
         immediate: Boolean,
         focusedChildVisible: Boolean,
-    ): Boolean = scrollToCenter(parent, child, rect, immediate, horizontal = false, alignTallItemsToTop = true)
+    ): Boolean = scrollToCenter(parent, child, rect, immediate, horizontal = false, alignTallItemsToTop = true, topSafePx = topSafePx)
 
     override fun calculateExtraLayoutSpace(state: RecyclerView.State, extraLayoutSpace: IntArray) {
         extraLayoutSpace[0] = height

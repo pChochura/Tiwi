@@ -41,6 +41,8 @@ class ItemsBuilderTest {
         progress: List<ProgressItem> = emptyList(),
         sections: List<MoviesSection> = emptyList(),
         hasError: Boolean = false,
+        pinned: List<ScreenItem.Prompt> = emptyList(),
+        inline: List<Pair<Int, ScreenItem.Prompt>> = emptyList(),
     ) = HomeInput(
         hasError = hasError,
         isShowingStaleData = false,
@@ -55,7 +57,47 @@ class ItemsBuilderTest {
         generatorDone = true,
         progressMap = emptyMap(),
         topPaddingPx = 100,
+        pinnedPrompts = pinned,
+        inlinePrompts = inline,
     )
+
+    private fun prompt(id: String) = ScreenItem.Prompt(
+        id = id,
+        title = id,
+        subtitle = null,
+        description = null,
+        imageUrl = null,
+        backgroundUrls = emptyList(),
+        centered = false,
+        primaryLabel = "ok",
+        primaryIconRes = null,
+        secondaryLabel = null,
+        secondaryIconRes = null,
+        isBusy = false,
+    )
+
+    @Test
+    fun `pinned prompts sit right after the hero, before continue watching`() {
+        val progress = ProgressItem.InProgress(0.5f, "movie_9", "movie_9", 100L, titlePl = "P")
+        val items = buildHomeItems(
+            homeInput(featured = listOf(movie(1)), progress = listOf(progress), pinned = listOf(prompt("surprise"))),
+            homeTexts,
+        )
+        assertTrue(items[0] is ScreenItem.Featured)
+        assertEquals("prompt_surprise", items[1].key)
+        assertEquals("Continue", (items[2] as ScreenItem.Header).title)
+    }
+
+    @Test
+    fun `inline prompts follow the row with their index`() {
+        val section = MoviesSection(title = 1, movies = (1..3).map { MoviesGridItem.Single(movie(it)) }, hasMore = false)
+        val items = buildHomeItems(
+            homeInput(sections = listOf(section), inline = listOf(0 to prompt("think"), 5 to prompt("never"))),
+            homeTexts,
+        )
+        assertEquals("prompt_think", items.last().key)
+        assertTrue(items.none { it.key == "prompt_never" })
+    }
 
     @Test
     fun `error replaces all home content`() {

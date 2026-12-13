@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
@@ -44,9 +45,9 @@ import org.koin.androidx.compose.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * XML implementation of [com.pointlessapps.filman.ui.home.HomeScreen]. It reuses [HomeViewModel],
+ * The home screen. It reuses [HomeViewModel],
  * its state, events and effects unchanged. Only the content is a View hierarchy; the overlay
- * context menu stays Compose in both variants.
+ * context menu is Compose.
  */
 @Composable
 fun XmlHomeScreen(
@@ -138,7 +139,22 @@ fun XmlHomeScreen(
         )
     }
 
-    val items = remember(state, texts, config) {
+    // A few random backdrops for the Surprise me card. TMDB has no collage endpoint, so the card
+    // blurs these side by side into one mashup. Picked once, when the first titles arrive, and
+    // kept (also across navigation), so the background never changes under the user.
+    var surpriseBackdrops by rememberSaveable(
+        stateSaver = listSaver<List<String>, String>(save = { it }, restore = { it }),
+    ) { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(state.featuredItems, state.moviesSections) {
+        if (surpriseBackdrops.isNotEmpty()) return@LaunchedEffect
+        surpriseBackdrops = (state.featuredItems + state.moviesSections.flatMap { section -> section.movies.map { it.movieItem } })
+            .mapNotNull { it.backgroundUrl?.takeIf(String::isNotBlank) }
+            .distinct()
+            .shuffled()
+            .take(SURPRISE_BACKDROP_COUNT)
+    }
+
+    val items = remember(state, texts, config, surpriseBackdrops) {
         buildHomeItems(
             HomeInput(
                 hasError = state.errorMessage != null,
@@ -154,6 +170,8 @@ fun XmlHomeScreen(
                 generatorDone = state.generatorDone,
                 progressMap = state.shared.progressMap,
                 topPaddingPx = config.topPaddingPx,
+                pinnedPrompts = state.prompts.pinned.map { it.toScreenItem(resources, state.isSurpriseBusy, surpriseBackdrops) },
+                inlinePrompts = state.prompts.inline.map { it.afterRow to it.toScreenItem(resources, state.isSurpriseBusy, surpriseBackdrops) },
             ),
             texts,
         )
@@ -176,6 +194,9 @@ fun XmlHomeScreen(
             rowId != null -> viewModel.onEvent(BaseEvent.LoadMoreForGeneratedRow(rowId))
         }
     }
+    val currentPromptById by rememberUpdatedState<(String) -> com.pointlessapps.filman.data.home.HomePrompt?> { id ->
+        (state.prompts.pinned + state.prompts.inline).firstOrNull { it.id == id }
+    }
     val callbacks = remember {
         ScreenCallbacks(
             onCardClick = { currentOnCardClick(it) },
@@ -183,6 +204,12 @@ fun XmlHomeScreen(
             onShowMore = { currentOnShowMore(it) },
             onRetry = { viewModel.onEvent(HomeEvent.LoadHomeData) },
             onNeedNextRow = { viewModel.onEvent(BaseEvent.RequestNextGeneratedRow) },
+            onPromptPrimary = { item ->
+                currentPromptById(item.id)?.let { viewModel.onEvent(HomeEvent.PromptPrimary(it)) }
+            },
+            onPromptSecondary = { item ->
+                currentPromptById(item.id)?.let { viewModel.onEvent(HomeEvent.PromptSecondary(it)) }
+            },
         )
     }
 
@@ -205,6 +232,8 @@ fun XmlHomeScreen(
         )
     }
 }
+
+private const val SURPRISE_BACKDROP_COUNT = 4
 
 private fun handleCardClick(card: CardUi, onEvent: (com.pointlessapps.filman.ui.base.TiwiEvent) -> Unit) {
     fun open(url: String, autoplay: Boolean, episodeUrl: String?, request: com.pointlessapps.filman.data.model.DetailsRequest?) =

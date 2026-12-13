@@ -1,5 +1,8 @@
 package com.pointlessapps.filman.ui.xml.common
 
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.os.Build
 import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Parcelable
@@ -31,6 +34,7 @@ import com.pointlessapps.filman.ui.xml.databinding.ItemFeaturedBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemHeaderBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemLoaderBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemPosterHeroBinding
+import com.pointlessapps.filman.ui.xml.databinding.ItemPromptCardBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemShowMoreBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemSpacerBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemStaleBannerBinding
@@ -82,6 +86,7 @@ internal class ScreenAdapter(
         ScreenItem.Error -> TYPE_ERROR
         is ScreenItem.Loader -> TYPE_LOADER
         is ScreenItem.TopSpacer -> TYPE_SPACER
+        is ScreenItem.Prompt -> TYPE_PROMPT
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder =
@@ -119,6 +124,7 @@ internal class ScreenAdapter(
                 TYPE_STALE -> StaleHolder(ItemStaleBannerBinding.inflate(inflater, parent, false))
                 TYPE_ERROR -> ErrorHolder(ItemErrorBinding.inflate(inflater, parent, false), callbacks, config)
                 TYPE_LOADER -> LoaderHolder(ItemLoaderBinding.inflate(inflater, parent, false))
+                TYPE_PROMPT -> PromptHolder(ItemPromptCardBinding.inflate(inflater, parent, false), callbacks)
                 else -> SimpleHolder(ItemSpacerBinding.inflate(inflater, parent, false).root)
             }
         }
@@ -158,6 +164,7 @@ internal class ScreenAdapter(
                 }
             }
             is ScreenItem.TopSpacer -> holder.itemView.setHeightPx(item.heightPx)
+            is ScreenItem.Prompt -> (holder as PromptHolder).bind(item)
         }
     }
 
@@ -210,6 +217,7 @@ internal class ScreenAdapter(
         private const val TYPE_SEARCH_BAR = 18
         private const val TYPE_SEARCH_HISTORY = 19
         private const val TYPE_TILE_SKELETON = 20
+        private const val TYPE_PROMPT = 21
     }
 }
 
@@ -606,6 +614,116 @@ private class ActorInfoHolder(
     override fun locate(focused: View) = if (focused === b.descriptionBox || focused === b.root) 0 to 0 else null
     override fun focus(line: Int, index: Int) =
         if (hasDescription) b.descriptionBox.requestFocus() else b.root.requestFocus()
+}
+
+/**
+ * Home prompt card. Its buttons are stacked, so each one is its own focus line; focus entering
+ * the card lands on the first button.
+ */
+private class PromptHolder(
+    private val b: ItemPromptCardBinding,
+    private val callbacks: ScreenCallbacks,
+) : RecyclerView.ViewHolder(b.root), FocusSection {
+    private var hasSecondary = false
+    private var imageUrl: String? = null
+    private var backgroundUrls: List<String> = emptyList()
+    private val backdrops = listOf(b.backdrop1, b.backdrop2, b.backdrop3, b.backdrop4)
+
+    init {
+        b.card.clipToRoundRect(b.root.dp(16).toFloat())
+        b.poster.clipToRoundRect(b.root.dp(12).toFloat())
+        b.poster.setBackgroundColor(ContextCompat.getColor(b.root.context, R.color.tiwi_on_surface_10))
+        // Tiny images scaled up already look soft; on Android 12+ a real blur smooths them further
+        // and blends neighbouring backdrops into one mashup.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val blur = b.root.dp(32).toFloat()
+            b.backdropLayer.setRenderEffect(RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP))
+        }
+    }
+
+    fun bind(item: ScreenItem.Prompt) {
+        val context = b.root.context
+        b.title.text = item.title
+        b.innerTitle.text = item.title
+        b.title.visibility = if (item.centered) View.GONE else View.VISIBLE
+        b.innerTitle.visibility = if (item.centered) View.VISIBLE else View.GONE
+        b.subtitle.text = item.subtitle
+        b.subtitle.visibility = if (item.subtitle.isNullOrBlank()) View.GONE else View.VISIBLE
+        b.description.text = item.description
+        b.description.visibility = if (item.description.isNullOrBlank()) View.GONE else View.VISIBLE
+        bindLayout(item.centered)
+        bindImages(item)
+
+        b.primary.bind(
+            text = item.primaryLabel,
+            iconRes = item.primaryIconRes,
+            newColors = TiwiButtonView.primaryColors(context),
+            enabled = !item.isBusy,
+        )
+        b.primary.setOnClickListener { callbacks.onPromptPrimary(item) }
+
+        hasSecondary = item.secondaryLabel != null
+        b.secondary.visibility = if (hasSecondary) View.VISIBLE else View.GONE
+        if (hasSecondary) {
+            b.secondary.bind(
+                text = item.secondaryLabel,
+                iconRes = item.secondaryIconRes,
+                newColors = TiwiButtonView.translucentColors(context),
+            )
+            b.secondary.setOnClickListener { callbacks.onPromptSecondary(item) }
+        }
+    }
+
+    /** Side by side (image and text) or everything centered in one column. */
+    private fun bindLayout(centered: Boolean) {
+        b.content.gravity = if (centered) Gravity.CENTER else Gravity.CENTER_VERTICAL
+        b.textColumn.gravity = if (centered) Gravity.CENTER_HORIZONTAL else Gravity.START
+        b.description.gravity = if (centered) Gravity.CENTER_HORIZONTAL else Gravity.START
+        (b.textColumn.layoutParams as LinearLayout.LayoutParams).apply {
+            width = if (centered) ViewGroup.LayoutParams.WRAP_CONTENT else 0
+            weight = if (centered) 0f else 1f
+            marginStart = if (centered) 0 else b.root.resources.getDimensionPixelSize(R.dimen.spacing_xl)
+            b.textColumn.layoutParams = this
+        }
+    }
+
+    private fun bindImages(item: ScreenItem.Prompt) {
+        val context = b.root.context
+        b.poster.visibility = if (item.imageUrl.isNullOrBlank()) View.GONE else View.VISIBLE
+        if (item.imageUrl != imageUrl || (item.imageUrl != null && b.poster.drawable == null)) {
+            imageUrl = item.imageUrl
+            if (item.imageUrl.isNullOrBlank()) b.poster.setImageDrawable(null) else b.poster.loadImage(item.imageUrl, size = 600)
+        }
+
+        val hasBackground = item.backgroundUrls.isNotEmpty()
+        b.backdropLayer.visibility = if (hasBackground) View.VISIBLE else View.GONE
+        b.backdropScrim.visibility = if (hasBackground) View.VISIBLE else View.GONE
+        val inner = if (hasBackground) context.resources.getDimensionPixelSize(R.dimen.spacing_l) else 0
+        // The Surprise me card is centered, so it gets more room above and below its text.
+        val vertical = if (hasBackground && item.centered) context.resources.getDimensionPixelSize(R.dimen.spacing_xxl) else inner
+        b.content.setPadding(inner, vertical, inner, vertical)
+        if (item.backgroundUrls != backgroundUrls) {
+            backgroundUrls = item.backgroundUrls
+            backdrops.forEachIndexed { index, view ->
+                val url = item.backgroundUrls.getOrNull(index)
+                view.visibility = if (url != null) View.VISIBLE else View.GONE
+                if (url != null) view.loadImage(url, size = BLUR_SOURCE_PX) else view.setImageDrawable(null)
+            }
+        }
+    }
+
+    private fun buttons(): List<View> = listOfNotNull(b.primary, b.secondary.takeIf { hasSecondary })
+
+    // One line: the buttons sit side by side.
+    override val lineCount get() = 1
+    override fun itemCount(line: Int) = if (line == 0) buttons().size else 0
+    override fun locate(focused: View) = buttons().indexOf(focused).takeIf { it >= 0 }?.let { 0 to it }
+    override fun focus(line: Int, index: Int) =
+        line == 0 && buttons().getOrNull(index.coerceIn(0, buttons().lastIndex))?.requestFocus() == true
+
+    private companion object {
+        const val BLUR_SOURCE_PX = 48
+    }
 }
 
 private class LoaderHolder(private val b: ItemLoaderBinding) : RecyclerView.ViewHolder(b.root) {

@@ -23,6 +23,9 @@ sealed interface HomeEvent : TiwiEvent {
 
     /** Poster or title of a prompt card was tapped. */
     data class OpenPrompt(val prompt: HomePrompt) : HomeEvent
+
+    /** The card's close button: its spot stays empty for the rest of the app session. */
+    data class DismissPrompt(val prompt: HomePrompt) : HomeEvent
 }
 
 @Immutable

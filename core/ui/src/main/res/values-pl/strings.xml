@@ -478,7 +478,7 @@
     <string name="overlay_menu_hidden_titles">Ukryte tytuły</string>
     <string name="overlay_menu_hidden_titles_empty">Brak ukrytych tytułów</string>
     <string name="overlay_menu_hidden_titles_restore">Polecaj ponownie</string>
-    <string name="home_prompt_did_you_like_title">Czy podobało Ci się „%1$s”?</string>
+    <string name="home_prompt_did_you_like_title">Podobało Ci się?</string>
     <string name="home_prompt_finished_today">Obejrzano dzisiaj</string>
     <plurals name="home_prompt_finished_days_ago">
         <item quantity="one">Obejrzano %1$d dzień temu</item>
@@ -487,7 +487,7 @@
         <item quantity="other">Obejrzano %1$d dni temu</item>
     </plurals>
     <string name="home_prompt_like_it">Podobało się</string>
-    <string name="home_prompt_finish_title">Dokończyć „%1$s”?</string>
+    <string name="home_prompt_finish_title">Chcesz kontynuować?</string>
     <string name="home_prompt_finish_desc">Przerwano na %1$d%%</string>
     <string name="home_prompt_finish_desc_episode">S%1$dE%2$d · przerwano na %3$d%%</string>
     <string name="home_prompt_resume">Wznów</string>
@@ -497,4 +497,5 @@
     <string name="home_prompt_surprise_desc">Losowy film lub serial dopasowany do Twojego gustu.</string>
     <string name="home_prompt_surprise_button">Zaskocz mnie</string>
     <string name="home_prompt_surprise_failed">Nie udało się znaleźć tytułu, spróbuj ponownie</string>
+    <string name="home_prompt_dismiss">Ukryj</string>
 </resources>

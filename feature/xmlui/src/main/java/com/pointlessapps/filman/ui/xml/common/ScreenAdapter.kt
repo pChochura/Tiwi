@@ -672,6 +672,17 @@ private class PromptHolder(
             )
             b.secondary.setOnClickListener { callbacks.onPromptSecondary(item) }
         }
+
+        b.dismiss.bind(
+            text = null,
+            iconRes = UiR.drawable.ic_close,
+            newColors = TiwiButtonView.translucentColors(context),
+            iconOnly = true,
+        )
+        val dismissLabel = context.getString(UiR.string.home_prompt_dismiss)
+        b.dismiss.contentDescription = dismissLabel
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.dismiss.tooltipText = dismissLabel
+        b.dismiss.setOnClickListener { callbacks.onPromptDismiss(item) }
     }
 
     /** Side by side (image and text) or everything centered in one column. */
@@ -701,7 +712,9 @@ private class PromptHolder(
         val inner = if (hasBackground) context.resources.getDimensionPixelSize(R.dimen.spacing_l) else 0
         // The Surprise me card is centered, so it gets more room above and below its text.
         val vertical = if (hasBackground && item.centered) context.resources.getDimensionPixelSize(R.dimen.spacing_xxl) else inner
-        b.content.setPadding(inner, vertical, inner, vertical)
+        // Keeps the text clear of the close button in the top right corner.
+        val end = inner + b.root.dp(DISMISS_CLEARANCE_DP)
+        b.content.setPadding(inner, vertical, end, vertical)
         if (item.backgroundUrls != backgroundUrls) {
             backgroundUrls = item.backgroundUrls
             backdrops.forEachIndexed { index, view ->
@@ -714,15 +727,19 @@ private class PromptHolder(
 
     private fun buttons(): List<View> = listOfNotNull(b.primary, b.secondary.takeIf { hasSecondary })
 
-    // One line: the buttons sit side by side.
+    // One line: the action buttons, then the close button, so Right from the last action button
+    // reaches it. Focus enters on the first action button.
+    private fun line(): List<View> = buttons() + b.dismiss
+
     override val lineCount get() = 1
-    override fun itemCount(line: Int) = if (line == 0) buttons().size else 0
-    override fun locate(focused: View) = buttons().indexOf(focused).takeIf { it >= 0 }?.let { 0 to it }
+    override fun itemCount(line: Int) = if (line == 0) line().size else 0
+    override fun locate(focused: View) = line().indexOf(focused).takeIf { it >= 0 }?.let { 0 to it }
     override fun focus(line: Int, index: Int) =
-        line == 0 && buttons().getOrNull(index.coerceIn(0, buttons().lastIndex))?.requestFocus() == true
+        line == 0 && line().getOrNull(index.coerceIn(0, line().lastIndex))?.requestFocus() == true
 
     private companion object {
         const val BLUR_SOURCE_PX = 48
+        const val DISMISS_CLEARANCE_DP = 40
     }
 }
 

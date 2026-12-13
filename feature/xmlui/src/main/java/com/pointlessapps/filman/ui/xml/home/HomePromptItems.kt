@@ -18,11 +18,15 @@ internal fun HomePrompt.toScreenItem(
     val title = movie?.titlePl.orEmpty()
     val dontRecommend = resources.getString(UiR.string.common_dont_recommend)
     val imageUrl = movie?.backgroundUrl?.takeIf { it.isNotBlank() } ?: movie?.posterUrl
+    // The title (and year) of the movie or series, shown inside the card under the question.
+    val titleLine = listOfNotNull(title.takeIf { it.isNotBlank() }, movie?.year?.let { "($it)" })
+        .joinToString(" ")
+        .takeIf { it.isNotBlank() }
     return when (type) {
         PromptType.DID_YOU_LIKE -> ScreenItem.Prompt(
             id = id,
-            title = resources.getString(UiR.string.home_prompt_did_you_like_title, title),
-            subtitle = null,
+            title = resources.getString(UiR.string.home_prompt_did_you_like_title),
+            subtitle = titleLine,
             description = if (daysAgo == 0) {
                 resources.getString(UiR.string.home_prompt_finished_today)
             } else {
@@ -40,8 +44,8 @@ internal fun HomePrompt.toScreenItem(
 
         PromptType.FINISH_STARTED -> ScreenItem.Prompt(
             id = id,
-            title = resources.getString(UiR.string.home_prompt_finish_title, title),
-            subtitle = null,
+            title = resources.getString(UiR.string.home_prompt_finish_title),
+            subtitle = titleLine,
             description = if (season != null && episode != null) {
                 resources.getString(UiR.string.home_prompt_finish_desc_episode, season, episode, percent)
             } else {
@@ -60,7 +64,7 @@ internal fun HomePrompt.toScreenItem(
         PromptType.WHAT_THINK -> ScreenItem.Prompt(
             id = id,
             title = resources.getString(UiR.string.home_prompt_think_title),
-            subtitle = listOfNotNull(title, movie?.year?.let { "($it)" }).joinToString(" "),
+            subtitle = titleLine,
             description = movie?.description?.takeIf { it.isNotBlank() }
                 ?: resources.getString(UiR.string.home_prompt_think_fallback),
             imageUrl = imageUrl,

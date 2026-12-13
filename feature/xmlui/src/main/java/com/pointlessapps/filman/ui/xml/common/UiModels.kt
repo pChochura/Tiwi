@@ -232,6 +232,7 @@ class ScreenCallbacks(
     val onClearHistory: () -> Unit = {},
     val onPromptPrimary: (ScreenItem.Prompt) -> Unit = {},
     val onPromptSecondary: (ScreenItem.Prompt) -> Unit = {},
+    val onPromptDismiss: (ScreenItem.Prompt) -> Unit = {},
     val search: SearchCallbacks = SearchCallbacks(),
 )
 

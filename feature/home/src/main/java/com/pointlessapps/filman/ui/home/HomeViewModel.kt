@@ -5,9 +5,12 @@ import com.pointlessapps.filman.ui.base.planHeroes
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.home.HomePrompt
+import com.pointlessapps.filman.data.home.HomePromptPlan
 import com.pointlessapps.filman.data.home.HomeSectionPlanner
+import com.pointlessapps.filman.data.home.PromptSessionDismissals
 import com.pointlessapps.filman.data.home.PromptType
 import com.pointlessapps.filman.data.home.chooseSurpriseTitle
+import com.pointlessapps.filman.data.home.withoutDismissed
 import com.pointlessapps.filman.data.local.PromptState
 import com.pointlessapps.filman.data.local.PromptStateManager
 import com.pointlessapps.filman.data.local.DislikedManager
@@ -125,6 +128,9 @@ class HomeViewModel(
      * Plans the prompt cards again whenever the library, the answered prompts or the loaded rows
      * change. Only the fixed rows feed the candidates, so scrolling never reshuffles the cards.
      */
+    /** The last plan before dismissed spots are removed; the next plan keeps its cards in place. */
+    private var plannedPrompts: HomePromptPlan? = null
+
     private fun observePrompts() {
         val library = combine(
             progressManager?.progressItemsFlow ?: flowOf(emptyList()),
@@ -139,8 +145,8 @@ class HomeViewModel(
             .map { s -> s.moviesSections.flatMap { section -> section.movies.map { it.movieItem } } }
             .distinctUntilChanged()
         launchHandled {
-            combine(library, candidates) { lib, movies -> lib to movies }
-                .collect { (lib, movies) ->
+            combine(library, candidates, PromptSessionDismissals.spots) { lib, movies, dismissed -> Triple(lib, movies, dismissed) }
+                .collect { (lib, movies, dismissed) ->
                     val plan = HomeSectionPlanner.planHomePrompts(
                         now = System.currentTimeMillis(),
                         progress = lib.progress,
@@ -150,9 +156,10 @@ class HomeViewModel(
                         promptState = lib.promptState,
                         candidates = movies,
                         rng = createRng(SessionSeed.value, "home", "prompts"),
-                        previous = currentState.prompts,
+                        previous = plannedPrompts,
                     )
-                    updateState { it.copy(prompts = plan) }
+                    plannedPrompts = plan
+                    updateState { it.copy(prompts = plan.withoutDismissed(dismissed)) }
                 }
         }
     }
@@ -333,6 +340,7 @@ class HomeViewModel(
             is HomeEvent.PromptPrimary -> onPromptPrimary(event.prompt)
             is HomeEvent.PromptSecondary -> onPromptSecondary(event.prompt)
             is HomeEvent.OpenPrompt -> openPrompt(event.prompt)
+            is HomeEvent.DismissPrompt -> PromptSessionDismissals.dismiss(event.prompt)
         }
     }
 

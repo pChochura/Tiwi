@@ -210,6 +210,9 @@ fun XmlHomeScreen(
             onPromptSecondary = { item ->
                 currentPromptById(item.id)?.let { viewModel.onEvent(HomeEvent.PromptSecondary(it)) }
             },
+            onPromptDismiss = { item ->
+                currentPromptById(item.id)?.let { viewModel.onEvent(HomeEvent.DismissPrompt(it)) }
+            },
         )
     }
 

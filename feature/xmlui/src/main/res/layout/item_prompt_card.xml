@@ -5,8 +5,8 @@
        text buttons on the right.
      - Surprise me: the question is inside the card, centered with the description and the button,
        on a blurred mashup of a few random backdrops.
-     A card without any background image has no background and no inner padding. Focus enters on
-     the first button. -->
+     A card without any background image has no background and no inner padding. A close button
+     in the top right corner hides the card in its spot. Focus enters on the first button. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -161,5 +161,13 @@
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
+
+        <!-- Hides the card in this spot for the rest of the app session. -->
+        <com.pointlessapps.filman.ui.xml.views.TiwiButtonView
+            android:id="@+id/dismiss"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_margin="@dimen/spacing_s" />
     </FrameLayout>
 </LinearLayout>

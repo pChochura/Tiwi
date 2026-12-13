@@ -104,6 +104,7 @@ class SyncManager(
                     "failed",
                     mapOf("type" to it::class.java.simpleName),
                 )
+                if (it.message != NOT_LOGGED_IN_MESSAGE) Diag.e("SyncManager", "Sync failed", it)
             },
         )
         return result
@@ -112,7 +113,7 @@ class SyncManager(
     private suspend fun runSync(): Result<Unit> = syncMutex.withLock {
         val token = sessionManager.getAuthToken()
         if (token.isNullOrBlank()) {
-            return Result.failure(IllegalStateException("User is not logged in"))
+            return Result.failure(IllegalStateException(NOT_LOGGED_IN_MESSAGE))
         }
 
         isSyncing = true
@@ -356,3 +357,5 @@ class SyncManager(
         }
     }
 }
+
+private const val NOT_LOGGED_IN_MESSAGE = "User is not logged in"

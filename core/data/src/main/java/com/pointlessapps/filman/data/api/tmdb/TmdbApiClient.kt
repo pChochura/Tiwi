@@ -30,6 +30,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.ConcurrentHashMap
 import com.pointlessapps.filman.data.telemetry.Diag
+import com.pointlessapps.filman.data.telemetry.runCatchingReporting
 
 class TmdbApiClient(
     private val client: OkHttpClient,
@@ -169,7 +170,7 @@ class TmdbApiClient(
         val apiKey = getApiKey()
         if (apiKey.isBlank()) return null
         val url = TmdbUrlBuilder.externalIdsUrl(apiKey, ref)
-        return runCatching {
+        return runCatchingReporting("TmdbApiClient", "Failed to load IMDb id for $cacheKey") {
             val imdbId = executeGet(url).jsonObject.parseImdbId()
             if (imdbId != null) {
                 imdbIdCache[cacheKey] = imdbId
@@ -217,7 +218,7 @@ class TmdbApiClient(
         val root = executeGet(url).jsonObject
         val movie = root.toFullMovie(localeProvider.languageCode())
         val collectionId = root.parseCollectionId() ?: return movie
-        val parts = runCatching {
+        val parts = runCatchingReporting("TmdbApiClient", "Failed to load collection $collectionId") {
             val colUrl = TmdbUrlBuilder.collectionDetailsUrl(apiKey, collectionId, resolvedLanguage)
             executeGet(colUrl).jsonObject.toCollectionParts()
         }.getOrDefault(emptyList())

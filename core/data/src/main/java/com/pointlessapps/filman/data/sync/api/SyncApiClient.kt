@@ -58,7 +58,7 @@ class SyncApiClient(
 
     suspend fun login(request: SyncAuthRequest): Result<SyncAuthResponse> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            runCatchingKeepingCancellation {
                 val urlBuilder = getBaseUrlBuilder()
                     ?: throw IllegalStateException("Sync API base URL is not configured")
                 val url = urlBuilder
@@ -89,7 +89,7 @@ class SyncApiClient(
 
     suspend fun register(request: SyncAuthRequest): Result<SyncAuthResponse> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            runCatchingKeepingCancellation {
                 val urlBuilder = getBaseUrlBuilder()
                     ?: throw IllegalStateException("Sync API base URL is not configured")
                 val url = urlBuilder
@@ -120,7 +120,7 @@ class SyncApiClient(
 
     suspend fun pull(since: Long, token: String): Result<SyncPullResponse> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            runCatchingKeepingCancellation {
                 val urlBuilder = getBaseUrlBuilder()
                     ?: throw IllegalStateException("Sync API base URL is not configured")
                 val url = urlBuilder
@@ -149,7 +149,7 @@ class SyncApiClient(
 
     suspend fun push(request: SyncPushRequest, token: String): Result<SyncPushResponse> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            runCatchingKeepingCancellation {
                 val urlBuilder = getBaseUrlBuilder()
                     ?: throw IllegalStateException("Sync API base URL is not configured")
                 val url = urlBuilder
@@ -178,7 +178,7 @@ class SyncApiClient(
 
     suspend fun requestDevicePairCode(clientName: String = "Android TV"): Result<DevicePairCodeResponse> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            runCatchingKeepingCancellation {
                 val urlBuilder = getBaseUrlBuilder()
                     ?: throw IllegalStateException("Sync API base URL is not configured")
                 val url = urlBuilder
@@ -211,7 +211,7 @@ class SyncApiClient(
 
     suspend fun checkDevicePairStatus(deviceCode: String): Result<DevicePairStatusResponse> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            runCatchingKeepingCancellation {
                 val urlBuilder = getBaseUrlBuilder()
                     ?: throw IllegalStateException("Sync API base URL is not configured")
                 val url = urlBuilder
@@ -290,3 +290,13 @@ class SyncApiClient(
         }
     }
 }
+
+/** Like [runCatching], but a cancelled coroutine stays cancelled instead of turning into a failed [Result]. */
+private inline fun <T> runCatchingKeepingCancellation(block: () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }

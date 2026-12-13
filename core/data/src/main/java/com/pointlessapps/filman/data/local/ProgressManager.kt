@@ -8,6 +8,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.pointlessapps.filman.data.mapper.toInProgress
 import com.pointlessapps.filman.data.mapper.toWatched
 import com.pointlessapps.filman.data.model.MediaRef
+import com.pointlessapps.filman.data.telemetry.runCatchingReporting
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
 import kotlinx.coroutines.CoroutineScope
@@ -48,7 +49,7 @@ class ProgressManager(
             val jsonString = prefs[progressKey]
             if (jsonString != null) {
                 val rawList =
-                    runCatching {
+                    runCatchingReporting("DataStore", "Corrupt progress data, using defaults") {
                         json.decodeFromString<List<ProgressItem>>(jsonString)
                     }.getOrDefault(emptyList())
                 val list = rawList.mapNotNull { it.sanitizeToTmdb() }.distinctBy { it.url }

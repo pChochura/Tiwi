@@ -10,6 +10,7 @@ import androidx.tvprovider.media.tv.TvContractCompat
 import com.pointlessapps.filman.config.TiwiConfig
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.model.ProgressItem
+import com.pointlessapps.filman.data.telemetry.runCatchingReporting
 
 class TvRecommendationManager(
     private val context: Context,
@@ -26,7 +27,7 @@ class TvRecommendationManager(
         val channelId = getOrCreateChannel(channelName)
         if (channelId == -1L) return
 
-        runCatching {
+        runCatchingReporting(TAG, "Syncing the continue watching channel failed") {
             // Clear existing programs for this channel
             val programUri = TvContractCompat.buildPreviewProgramsUriForChannel(channelId)
             context.contentResolver.delete(programUri, null, null)
@@ -88,7 +89,7 @@ class TvRecommendationManager(
 
     fun removeWatchlistChannel() {
         val channelId = findChannelId(context.getString(R.string.common_watchlist)) ?: return
-        runCatching {
+        runCatchingReporting(TAG, "Removing the watchlist channel failed") {
             context.contentResolver.delete(TvContractCompat.buildChannelUri(channelId), null, null)
         }
     }
@@ -96,7 +97,7 @@ class TvRecommendationManager(
     private fun findChannelId(nameArg: String): Long? {
         if (!isTvProviderAvailable) return null
 
-        return runCatching {
+        return runCatchingReporting(TAG, "Querying TV channels failed") {
             val cursor =
                 context.contentResolver.query(
                     TvContractCompat.Channels.CONTENT_URI,
@@ -112,7 +113,7 @@ class TvRecommendationManager(
             cursor?.use {
                 while (it.moveToNext()) {
                     if (it.getString(1) == nameArg) {
-                        return@runCatching it.getLong(0)
+                        return@runCatchingReporting it.getLong(0)
                     }
                 }
             }
@@ -124,7 +125,7 @@ class TvRecommendationManager(
         if (!isTvProviderAvailable) return -1L
         findChannelId(nameArg)?.let { return it }
 
-        return runCatching {
+        return runCatchingReporting(TAG, "Creating the TV channel failed") {
             val builder =
                 Channel
                     .Builder()
@@ -146,5 +147,9 @@ class TvRecommendationManager(
                 -1L
             }
         }.getOrDefault(-1L)
+    }
+
+    private companion object {
+        const val TAG = "TvRecommendations"
     }
 }

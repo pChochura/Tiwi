@@ -14,6 +14,7 @@ import com.pointlessapps.filman.data.model.ProgressItem
 import com.pointlessapps.filman.data.model.Rating
 import com.pointlessapps.filman.data.model.SortOption
 import com.pointlessapps.filman.data.model.TmdbFeed
+import com.pointlessapps.filman.data.telemetry.runCatchingReporting
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -76,14 +77,18 @@ class RecommendationManager(
             val discoverFeed = inferTopGenreFeed(favorites, progress)
             val seedDeferreds = seedEntries.map { entry ->
                 async {
-                    val result = runCatching {
+                    val result = runCatchingReporting("RecommendationManager", "Recommendation seed failed") {
                         tmdbApiClient.fetchFeed(TmdbFeed.Recommendations(entry.ref), page)
                     }.getOrNull()
                     entry.weight to result
                 }
             }
             val discoverDeferred = discoverFeed?.let { feed ->
-                async { runCatching { tmdbApiClient.fetchFeed(feed, page) }.getOrNull() }
+                async {
+                    runCatchingReporting("RecommendationManager", "Discover feed failed") {
+                        tmdbApiClient.fetchFeed(feed, page)
+                    }.getOrNull()
+                }
             }
 
             val seedPages = seedDeferreds.awaitAll()

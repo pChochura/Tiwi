@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.pointlessapps.filman.data.model.MovieItem
+import com.pointlessapps.filman.data.telemetry.runCatchingReporting
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -43,7 +44,7 @@ class NewEpisodesManager(
             val jsonString = prefs[newEpisodesKey]
             if (jsonString != null) {
                 val rawList =
-                    runCatching {
+                    runCatchingReporting("DataStore", "Corrupt new episodes data, using defaults") {
                         json.decodeFromString<List<MovieItem>>(jsonString)
                     }.getOrDefault(emptyList())
                 val list = rawList.mapNotNull { it.sanitizeToTmdb() }.distinctBy { it.url }

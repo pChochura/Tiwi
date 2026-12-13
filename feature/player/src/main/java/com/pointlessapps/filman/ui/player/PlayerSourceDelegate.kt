@@ -12,6 +12,7 @@ import com.pointlessapps.filman.data.api.extractors.YoutubeExtractor
 import com.pointlessapps.filman.data.api.pollStreamLinks
 import com.pointlessapps.filman.data.api.redactUrl
 import com.pointlessapps.filman.data.telemetry.Telemetry
+import com.pointlessapps.filman.data.telemetry.runCatchingReporting
 import com.pointlessapps.filman.data.telemetry.TelemetryLevel
 import com.pointlessapps.filman.data.api.toExtractedVideos
 import com.pointlessapps.filman.data.local.ProgressManager
@@ -453,11 +454,11 @@ internal class PlayerSourceDelegate(
         var extractionResult = if (url.isBlank()) {
             null
         } else {
-            runCatching { YoutubeExtractor.extractYoutubeVideo(url) }.getOrNull()
+            runCatchingReporting(TAG, "YouTube extraction failed") { YoutubeExtractor.extractYoutubeVideo(url) }.getOrNull()
         }
 
         if (isTrailer && extractionResult?.videos.isNullOrEmpty()) {
-            val foundUrl = runCatching {
+            val foundUrl = runCatchingReporting(TAG, "YouTube trailer search failed") {
                 youtubeSearchService.searchTrailer(
                     titleEn = titleEn ?: initialTitle,
                     titlePl = initialTitle,
@@ -466,7 +467,7 @@ internal class PlayerSourceDelegate(
                 )
             }.getOrNull()
             if (foundUrl != null && foundUrl != url) {
-                val fallbackResult = runCatching {
+                val fallbackResult = runCatchingReporting(TAG, "YouTube fallback extraction failed") {
                     YoutubeExtractor.extractYoutubeVideo(foundUrl)
                 }.getOrNull()
                 if (!fallbackResult?.videos.isNullOrEmpty()) {
@@ -907,6 +908,8 @@ internal class PlayerSourceDelegate(
         tvShowSettingsManager.saveSettingsForMedia(mediaKey, transform(current))
     }
 }
+
+private const val TAG = "PlayerSource"
 
 private fun AudioPreferenceMode.isOriginalOnly() = this == AudioPreferenceMode.ORIGINAL_ONLY
 

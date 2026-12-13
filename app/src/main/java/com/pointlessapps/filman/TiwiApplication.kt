@@ -15,6 +15,7 @@ import coil.request.ImageResult
 import com.pointlessapps.filman.config.DevicePerformanceTier
 import com.pointlessapps.filman.data.api.AlignmentTelemetry
 import com.pointlessapps.filman.data.local.DiagnosticsPreferences
+import com.pointlessapps.filman.data.telemetry.IoFailures
 import com.pointlessapps.filman.data.telemetry.Telemetry
 import com.pointlessapps.filman.data.telemetry.scrubUrls
 import com.pointlessapps.filman.data.api.NetworkClient
@@ -135,7 +136,10 @@ class TiwiApplication :
             }
 
             override fun onActivityStopped(activity: android.app.Activity) {
-                if (--started == 0) telemetry.breadcrumb("lifecycle", "background")
+                if (--started == 0) {
+                    telemetry.breadcrumb("lifecycle", "background")
+                    applicationScope.launch { IoFailures.flush() }
+                }
             }
 
             override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) = Unit

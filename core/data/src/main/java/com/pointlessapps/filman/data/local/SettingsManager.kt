@@ -35,6 +35,7 @@ import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.secondaryTimer
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.subtitleStyleKey
 import com.pointlessapps.filman.data.local.SettingsPreferenceKeys.volumeNormalizationKey
 import com.pointlessapps.filman.data.model.ContentCategory
+import com.pointlessapps.filman.data.telemetry.runCatchingReporting
 import com.pointlessapps.filman.data.model.ContentRule
 import com.pointlessapps.filman.data.model.ContentRulesPreferences
 import com.pointlessapps.filman.data.model.LektorDucking
@@ -112,13 +113,13 @@ class SettingsManager(
     val subtitleStylePreferencesFlow: StateFlow<SubtitleStylePreferences> =
         stateFlow(SubtitleStylePreferences()) { prefs ->
             val jsonString = prefs[subtitleStyleKey] ?: return@stateFlow SubtitleStylePreferences()
-            runCatching { json.decodeFromString<SubtitleStylePreferences>(jsonString) }
+            runCatchingReporting("DataStore", "Corrupt settings data, using defaults") { json.decodeFromString<SubtitleStylePreferences>(jsonString) }
                 .getOrDefault(SubtitleStylePreferences())
         }
     val contentRulesFlow: StateFlow<ContentRulesPreferences> =
         stateFlow(ContentRulesPreferences()) { prefs ->
             val jsonString = prefs[contentRulesKey] ?: return@stateFlow ContentRulesPreferences()
-            runCatching {
+            runCatchingReporting("DataStore", "Corrupt settings data, using defaults") {
                 val rulesMap = json.decodeFromString<Map<String, ContentRule>>(jsonString)
                 ContentRulesPreferences(rules = ContentRulesPreferences.DEFAULT_CONTENT_RULES + rulesMap)
             }.getOrDefault(ContentRulesPreferences())
@@ -131,7 +132,7 @@ class SettingsManager(
     }
     val initialAppearanceTypeFlow: StateFlow<NextEpisodeAppearance> =
         stateFlow(SHOW_IN_OVERLAY) { prefs ->
-            runCatching { prefs[initialAppearanceTypeKey]?.let(NextEpisodeAppearance::valueOf) }
+            runCatchingReporting("DataStore", "Corrupt settings data, using defaults") { prefs[initialAppearanceTypeKey]?.let(NextEpisodeAppearance::valueOf) }
                 .getOrNull() ?: SHOW_IN_OVERLAY
         }
     val initialAppearanceOffsetFlow: StateFlow<Long> = stateFlow(2L) {
@@ -139,7 +140,7 @@ class SettingsManager(
     }
     val secondaryAppearanceTypeFlow: StateFlow<NextEpisodeAppearance> =
         stateFlow(NextEpisodeAppearance.SHOW_WITH_TIMER) { prefs ->
-            runCatching { prefs[secondaryAppearanceTypeKey]?.let(NextEpisodeAppearance::valueOf) }
+            runCatchingReporting("DataStore", "Corrupt settings data, using defaults") { prefs[secondaryAppearanceTypeKey]?.let(NextEpisodeAppearance::valueOf) }
                 .getOrNull() ?: if (prefs[autoPlayNextKey]?.toBoolean() == false) {
                 NextEpisodeAppearance.SHOW
             } else {

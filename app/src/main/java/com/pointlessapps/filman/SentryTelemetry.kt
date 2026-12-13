@@ -44,11 +44,13 @@ class SentryTelemetry(
     ) {
         if (!isEnabled()) return
         log(level.toLog(), name, tags + extras + ("event_name" to name))
-        if (!throttle.allow("event:$name")) return
+        val key = "event:$name"
+        if (!throttle.allow(key)) return
+        val dropped = throttle.takeDropped(key)
         Sentry.captureMessage(name) { scope ->
             scope.level = level.toSentry()
             scope.setTag("event_name", name)
-            applyData(scope, tags, extras)
+            applyData(scope, tags, withDropped(extras, dropped))
         }
     }
 
@@ -61,11 +63,15 @@ class SentryTelemetry(
         )
         val key = "error:${throwable.javaClass.name}:${throwable.message?.take(80)}"
         if (!throttle.allow(key)) return
+        val dropped = throttle.takeDropped(key)
         Sentry.captureException(throwable) { scope ->
             scope.level = SentryLevel.ERROR
-            applyData(scope, tags, extras)
+            applyData(scope, tags, withDropped(extras, dropped))
         }
     }
+
+    private fun withDropped(extras: Map<String, String?>, dropped: Int): Map<String, String?> =
+        if (dropped > 0) extras + ("dropped_since_last" to dropped.toString()) else extras
 
     override fun setContext(key: String, value: String?) {
         if (!isEnabled()) return
@@ -80,11 +86,18 @@ class SentryTelemetry(
     override fun captureAttempt(outcome: String, data: Map<String, String?>) {
         if (!isEnabled()) return
         log(levelFor(outcome).let { if (it == SentryLevel.INFO) SentryLogLevel.INFO else if (it == SentryLevel.WARNING) SentryLogLevel.WARN else SentryLogLevel.ERROR }, "Subtitle alignment: $outcome", data + ("outcome" to outcome))
+        val key = "alignment:$outcome"
+        if (!throttle.allow(key)) return
+        val dropped = throttle.takeDropped(key)
         Sentry.captureMessage("Subtitle alignment: $outcome") { scope ->
             scope.level = levelFor(outcome)
             scope.setTag("outcome", outcome)
             scope.setTag("feature", "subtitle_alignment")
-            applyData(scope, data.filterKeys { it in TAG_KEYS }, data.filterKeys { it !in TAG_KEYS })
+            applyData(
+                scope,
+                data.filterKeys { it in TAG_KEYS },
+                withDropped(data.filterKeys { it !in TAG_KEYS }, dropped),
+            )
         }
     }
 

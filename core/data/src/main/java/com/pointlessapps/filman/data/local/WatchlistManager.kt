@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.pointlessapps.filman.data.model.MediaRef
+import com.pointlessapps.filman.data.telemetry.runCatchingReporting
 import com.pointlessapps.filman.data.model.MovieItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,7 +50,7 @@ class WatchlistManager(
             val jsonString = prefs[watchlistKey]
             if (jsonString != null) {
                 val rawList =
-                    runCatching {
+                    runCatchingReporting("DataStore", "Corrupt watchlist data, using defaults") {
                         json.decodeFromString<List<MovieItem>>(jsonString)
                     }.getOrDefault(emptyList())
                 val list = rawList.mapNotNull { it.sanitizeToTmdb() }.distinctBy { it.url }
@@ -67,7 +68,7 @@ class WatchlistManager(
             }
 
             prefs[deletedWatchlistKey]?.let { str ->
-                runCatching { json.decodeFromString<Set<String>>(str) }
+                runCatchingReporting("DataStore", "Corrupt watchlist data, using defaults") { json.decodeFromString<Set<String>>(str) }
                     .getOrNull()
                     ?.let { _deletedUrlsFlow.value = it }
             }

@@ -16,8 +16,10 @@ object Diag {
     fun e(tag: String, message: String, throwable: Throwable? = null): Int {
         val result = if (throwable != null) Log.e(tag, message, throwable) else Log.e(tag, message)
         when {
-            throwable is IOException ->
+            throwable is IOException -> {
                 Telemetry.instance.breadcrumb(tag, message, mapOf("type" to throwable::class.java.simpleName))
+                IoFailures.record(tag, throwable)
+            }
 
             throwable != null ->
                 Telemetry.instance.error(throwable, tags = mapOf("log_tag" to tag), extras = mapOf("log_message" to message))

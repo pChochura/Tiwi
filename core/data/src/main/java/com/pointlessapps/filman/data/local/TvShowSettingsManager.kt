@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.pointlessapps.filman.data.model.TvShowSourceSettings
+import com.pointlessapps.filman.data.telemetry.runCatchingReporting
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +46,7 @@ class TvShowSettingsManager(
                 val jsonString = prefs[settingsKey]
                 if (jsonString != null) {
                     val map =
-                        runCatching {
+                        runCatchingReporting("DataStore", "Corrupt tv show settings data, using defaults") {
                             json.decodeFromString<Map<String, TvShowSourceSettings>>(jsonString)
                         }.getOrDefault(emptyMap())
 

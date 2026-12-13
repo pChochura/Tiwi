@@ -1,5 +1,6 @@
 package com.pointlessapps.filman.data.api
 
+import com.pointlessapps.filman.data.telemetry.IoFailures
 import com.pointlessapps.filman.data.telemetry.Telemetry
 import com.pointlessapps.filman.data.telemetry.TelemetryLevel
 import okhttp3.Interceptor
@@ -30,6 +31,8 @@ class TelemetryInterceptor(
             Telemetry.instance.breadcrumb("network", "io_failure", data)
             if (monitored) {
                 Telemetry.instance.event("network_failure", TelemetryLevel.WARNING, tags = data - "ms", extras = mapOf("ms" to ms))
+            } else {
+                IoFailures.record("http", e, host)
             }
             throw e
         }

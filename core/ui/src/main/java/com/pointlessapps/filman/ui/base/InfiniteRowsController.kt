@@ -14,6 +14,8 @@ import com.pointlessapps.filman.data.rows.TasteProfile
 import com.pointlessapps.filman.data.rows.TasteProfileBuilder
 import com.pointlessapps.filman.data.rows.buildSeenSet
 import com.pointlessapps.filman.data.rows.excludeSeen
+import com.pointlessapps.filman.data.telemetry.Diag
+import com.pointlessapps.filman.data.telemetry.runCatchingReporting
 import com.pointlessapps.filman.ui.components.sections.MoviesGridItem
 import com.pointlessapps.filman.ui.components.sections.MoviesSection
 import kotlinx.coroutines.CancellationException
@@ -57,6 +59,7 @@ class InfiniteRowsController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                Diag.e(TAG, "Building the row context failed", e)
                 updateShared { it.copy(generatorDone = true) }
                 return@launch
             }
@@ -77,6 +80,7 @@ class InfiniteRowsController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                Diag.e(TAG, "Loading the initial rows failed", e)
                 updateShared { it.copy(generatorDone = true) }
             }
         }
@@ -93,6 +97,7 @@ class InfiniteRowsController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                Diag.e(TAG, "Loading the next row failed", e)
                 updateShared { it.copy(generatorDone = true) }
             }
         }
@@ -108,6 +113,7 @@ class InfiniteRowsController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                Diag.e(TAG, "Loading more movies in a row failed", e)
                 return@launch
             }
             updateShared { shared ->
@@ -158,7 +164,7 @@ class InfiniteRowsController(
         val profile = if (rowScope == RowScope.KIDS) {
             TasteProfile()
         } else {
-            runCatching {
+            runCatchingReporting("InfiniteRowsController", "Taste profile build failed") {
                 TasteProfileBuilder.build(
                     favorites = favorites(),
                     progress = progress(),
@@ -188,6 +194,7 @@ class InfiniteRowsController(
     )
 
     private companion object {
+        const val TAG = "InfiniteRows"
         const val INITIAL_ROWS = 2
         const val MAX_GENERATED_ROWS = 40
     }

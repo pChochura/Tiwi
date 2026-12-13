@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.data.telemetry
 
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 enum class TelemetryLevel { INFO, WARNING, ERROR }
 
@@ -71,15 +72,22 @@ class EventThrottle(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val hits = ConcurrentHashMap<String, ArrayDeque<Long>>()
+    private val dropped = ConcurrentHashMap<String, AtomicInteger>()
 
     fun allow(key: String): Boolean {
         val now = clock()
         val queue = hits.getOrPut(key) { ArrayDeque() }
         synchronized(queue) {
             while (queue.isNotEmpty() && now - queue.first() >= windowMs) queue.removeFirst()
-            if (queue.size >= maxPerWindow) return false
+            if (queue.size >= maxPerWindow) {
+                dropped.getOrPut(key) { AtomicInteger() }.incrementAndGet()
+                return false
+            }
             queue.addLast(now)
             return true
         }
     }
+
+    /** Number of events for [key] that [allow] rejected since the last call. Report it with the next sent event. */
+    fun takeDropped(key: String): Int = dropped[key]?.getAndSet(0) ?: 0
 }

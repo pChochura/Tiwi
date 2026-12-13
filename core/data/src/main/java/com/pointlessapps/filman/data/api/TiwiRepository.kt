@@ -131,6 +131,7 @@ class TiwiRepository(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    Diag.e("TiwiRepository", "Hero enrichment failed for ${item.url}", e)
                     item
                 }
             }
@@ -257,6 +258,7 @@ class TiwiRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            Diag.e("FilmanRepository", "Error getting categories", e)
             emptyList()
         }
     }

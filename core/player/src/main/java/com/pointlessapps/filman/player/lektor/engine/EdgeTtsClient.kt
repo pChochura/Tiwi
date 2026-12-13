@@ -2,6 +2,7 @@ package com.pointlessapps.filman.player.lektor.engine
 
 import com.pointlessapps.filman.data.model.LektorEdgeVoiceOptions
 import com.pointlessapps.filman.player.lektor.model.LektorVoice
+import com.pointlessapps.filman.data.telemetry.Diag
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -140,7 +141,10 @@ class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
                         clockSkewSeconds.set(serverSeconds - localSeconds)
                     }
                 }
-            } catch (_: Exception) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Diag.w("EdgeTtsClient", "Clock skew sync failed", e)
             }
         }
     }

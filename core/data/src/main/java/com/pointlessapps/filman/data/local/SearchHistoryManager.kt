@@ -5,6 +5,7 @@ import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.pointlessapps.filman.data.telemetry.runCatchingReporting
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,7 +43,7 @@ class SearchHistoryManager(
             val jsonString = prefs[historyKey]
             if (jsonString != null) {
                 val list =
-                    runCatching {
+                    runCatchingReporting("DataStore", "Corrupt search history data, using defaults") {
                         json.decodeFromString<List<String>>(jsonString)
                     }.getOrDefault(emptyList())
 

@@ -12,6 +12,7 @@ import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
 import com.pointlessapps.filman.data.rows.RowScope
 import com.pointlessapps.filman.data.rows.buildSeenSet
+import com.pointlessapps.filman.data.telemetry.IoFailures
 import com.pointlessapps.filman.data.telemetry.Telemetry
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.ui.components.sections.MoviesSection
@@ -275,6 +276,7 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
                 "io_failure",
                 mapOf("viewmodel" to owner, "type" to t::class.java.simpleName),
             )
+            IoFailures.record(owner, t)
         } else {
             Telemetry.instance.error(t, tags = mapOf("viewmodel" to owner, "source" to "launchHandled"))
         }

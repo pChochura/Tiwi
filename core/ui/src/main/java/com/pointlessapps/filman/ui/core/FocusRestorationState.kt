@@ -72,34 +72,6 @@ fun <T> Modifier.withFocusRestoration(
     )
 }
 
-@Composable
-fun Modifier.sectionFocusRestorer(
-    sectionKeyPrefix: String,
-    defaultFallback: FocusRequester = FocusRequester.Default,
-): Modifier {
-    val restorationState =
-        LocalFocusRestorationState.current ?: return this.focusRestorer(defaultFallback)
-
-    val fallback =
-        remember(
-            restorationState.lastFocusedItemKeys,
-            restorationState.focusRequester,
-            defaultFallback,
-        ) {
-            if (
-                restorationState.lastFocusedItemKeys
-                    .lastOrNull()
-                    ?.startsWith(sectionKeyPrefix) == true
-            ) {
-                restorationState.focusRequester
-            } else {
-                defaultFallback
-            }
-        }
-
-    return this.focusRestorer(fallback)
-}
-
 enum class SectionFocusRestorationId(
     val prefix: String,
 ) {

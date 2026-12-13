@@ -22,7 +22,7 @@ import com.pointlessapps.filman.ui.xml.catalog.XmlCatalogContent
 import com.pointlessapps.filman.ui.xml.common.ScreenHandle
 import org.koin.androidx.compose.koinViewModel
 
-/** XML implementation of [com.pointlessapps.filman.ui.movies.MoviesScreen], on the same view model. */
+/** The movies screen, on the same view model. */
 @Composable
 fun XmlMoviesScreen(
     onNavigateTo: (Route) -> Unit,

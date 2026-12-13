@@ -31,7 +31,6 @@ import com.pointlessapps.filman.data.api.StreamApiLinkSource
 import com.pointlessapps.filman.ui.components.TiwiToast
 import com.pointlessapps.filman.ui.core.AppToaster
 import com.pointlessapps.filman.ui.core.TextValue
-import com.pointlessapps.filman.ui.core.UiVariant
 import com.pointlessapps.filman.ui.theme.TiwiTheme
 import com.pointlessapps.filman.ui.theme.spacing
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,7 +54,6 @@ class MainActivity : ComponentActivity() {
         streamApiLinkSource.wakeUp()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        UiVariant.update(intent?.getStringExtra(UiVariant.EXTRA))
         viewModel.initBackStack(Route.Home)
         viewModel.handleIntent(intent)
 
@@ -136,7 +134,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        UiVariant.update(intent.getStringExtra(UiVariant.EXTRA))
         viewModel.handleIntent(intent)
     }
 

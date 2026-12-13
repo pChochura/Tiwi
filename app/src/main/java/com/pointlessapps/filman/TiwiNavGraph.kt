@@ -16,20 +16,10 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.pointlessapps.filman.core.ui.R
-import com.pointlessapps.filman.ui.actor.ActorScreen
 import com.pointlessapps.filman.ui.components.TiwiNavigationBar
 import com.pointlessapps.filman.ui.components.TiwiNavigationItem
-import com.pointlessapps.filman.ui.details.MovieDetailsScreen
-import com.pointlessapps.filman.ui.favorites.FavoritesScreen
-import com.pointlessapps.filman.ui.forkids.ForKidsScreen
-import com.pointlessapps.filman.ui.core.UiVariant
-import com.pointlessapps.filman.ui.home.HomeScreen
 import com.pointlessapps.filman.ui.login.LoginScreen
-import com.pointlessapps.filman.ui.movies.MoviesScreen
 import com.pointlessapps.filman.ui.player.PlayerScreen
-import com.pointlessapps.filman.ui.search.SearchScreen
-import com.pointlessapps.filman.ui.tvshows.TvShowsScreen
-import com.pointlessapps.filman.ui.watchhistory.WatchHistoryScreen
 import com.pointlessapps.filman.ui.xml.actor.XmlActorScreen
 import com.pointlessapps.filman.ui.xml.details.XmlMovieDetailsScreen
 import com.pointlessapps.filman.ui.xml.favorites.XmlFavoritesScreen
@@ -123,170 +113,82 @@ internal fun AppContent(
                         )
                     }
                     entry<Route.Home> {
-                        if (UiVariant.useXml) {
-                            XmlHomeScreen(
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        } else {
-                            HomeScreen(
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        }
+                        XmlHomeScreen(
+                            onNavigateTo = onNavigateTo,
+                            contentFocusRequester = contentFocusRequester,
+                            paddingValues = paddingValues,
+                        )
                     }
                     entry<Route.Search> {
-                        if (UiVariant.useXml) {
-                            XmlSearchScreen(
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        } else {
-                            SearchScreen(
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        }
+                        XmlSearchScreen(
+                            onNavigateTo = onNavigateTo,
+                            contentFocusRequester = contentFocusRequester,
+                            paddingValues = paddingValues,
+                        )
                     }
                     entry<Route.Theme> { route ->
-                        if (UiVariant.useXml) {
-                            XmlSearchScreen(
-                                initialThemeKeywordId = route.keywordId,
-                                initialThemeLabel = route.label,
-                                initialThemeExcludeUrl = route.excludeUrl,
-                                initialThemeIsTvShow = route.isTvShow,
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        } else {
-                            SearchScreen(
-                                initialThemeKeywordId = route.keywordId,
-                                initialThemeLabel = route.label,
-                                initialThemeExcludeUrl = route.excludeUrl,
-                                initialThemeIsTvShow = route.isTvShow,
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        }
+                        XmlSearchScreen(
+                            initialThemeKeywordId = route.keywordId,
+                            initialThemeLabel = route.label,
+                            initialThemeExcludeUrl = route.excludeUrl,
+                            initialThemeIsTvShow = route.isTvShow,
+                            onNavigateTo = onNavigateTo,
+                            contentFocusRequester = contentFocusRequester,
+                            paddingValues = paddingValues,
+                        )
                     }
                     entry<Route.Movies> {
-                        if (UiVariant.useXml) {
-                            XmlMoviesScreen(
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        } else {
-                            MoviesScreen(
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        }
+                        XmlMoviesScreen(
+                            onNavigateTo = onNavigateTo,
+                            contentFocusRequester = contentFocusRequester,
+                            paddingValues = paddingValues,
+                        )
                     }
                     entry<Route.TvShows> {
-                        if (UiVariant.useXml) {
-                            XmlTvShowsScreen(
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        } else {
-                            TvShowsScreen(
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        }
+                        XmlTvShowsScreen(
+                            onNavigateTo = onNavigateTo,
+                            contentFocusRequester = contentFocusRequester,
+                            paddingValues = paddingValues,
+                        )
                     }
                     entry<Route.ForKids> {
-                        if (UiVariant.useXml) {
-                            XmlForKidsScreen(
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        } else {
-                            ForKidsScreen(
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        }
+                        XmlForKidsScreen(
+                            onNavigateTo = onNavigateTo,
+                            contentFocusRequester = contentFocusRequester,
+                            paddingValues = paddingValues,
+                        )
                     }
                     entry<Route.WatchHistory> {
-                        if (UiVariant.useXml) {
-                            XmlWatchHistoryScreen(
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        } else {
-                            WatchHistoryScreen(
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        }
+                        XmlWatchHistoryScreen(
+                            onNavigateTo = onNavigateTo,
+                            contentFocusRequester = contentFocusRequester,
+                            paddingValues = paddingValues,
+                        )
                     }
                     entry<Route.Favorites> {
-                        if (UiVariant.useXml) {
-                            XmlFavoritesScreen(
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        } else {
-                            FavoritesScreen(
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        }
+                        XmlFavoritesScreen(
+                            onNavigateTo = onNavigateTo,
+                            contentFocusRequester = contentFocusRequester,
+                            paddingValues = paddingValues,
+                        )
                     }
                     entry<Route.Details> { route ->
-                        if (UiVariant.useXml) {
-                            XmlMovieDetailsScreen(
-                                request = route.request,
-                                autoPlay = route.autoPlay,
-                                episodeUrl = route.episodeUrl,
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        } else {
-                            MovieDetailsScreen(
-                                request = route.request,
-                                autoPlay = route.autoPlay,
-                                episodeUrl = route.episodeUrl,
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        }
+                        XmlMovieDetailsScreen(
+                            request = route.request,
+                            autoPlay = route.autoPlay,
+                            episodeUrl = route.episodeUrl,
+                            onNavigateTo = onNavigateTo,
+                            contentFocusRequester = contentFocusRequester,
+                            paddingValues = paddingValues,
+                        )
                     }
                     entry<Route.Actor> { route ->
-                        if (UiVariant.useXml) {
-                            XmlActorScreen(
-                                actorUrl = route.url,
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        } else {
-                            ActorScreen(
-                                actorUrl = route.url,
-                                onNavigateTo = onNavigateTo,
-                                contentFocusRequester = contentFocusRequester,
-                                paddingValues = paddingValues,
-                            )
-                        }
+                        XmlActorScreen(
+                            actorUrl = route.url,
+                            onNavigateTo = onNavigateTo,
+                            contentFocusRequester = contentFocusRequester,
+                            paddingValues = paddingValues,
+                        )
                     }
                     entry<Route.Player> { route ->
                         PlayerScreen(

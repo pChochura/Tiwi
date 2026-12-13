@@ -22,7 +22,7 @@ import com.pointlessapps.filman.ui.xml.common.ScreenHandle
 import org.koin.androidx.compose.koinViewModel
 
 /**
- * XML implementation of [com.pointlessapps.filman.ui.forkids.ForKidsScreen]: no filters, and its
+ * The for kids screen: no filters, and its
  * sections page automatically when their last card shows up instead of having a "show more" tile.
  */
 @Composable

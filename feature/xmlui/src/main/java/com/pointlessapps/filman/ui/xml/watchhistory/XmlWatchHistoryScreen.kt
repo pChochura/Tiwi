@@ -34,7 +34,7 @@ import com.pointlessapps.filman.ui.xml.common.rememberFocusStack
 import com.pointlessapps.filman.ui.xml.common.rememberScreenConfig
 import org.koin.androidx.compose.koinViewModel
 
-/** XML implementation of [com.pointlessapps.filman.ui.watchhistory.WatchHistoryScreen], on the same view model. */
+/** The watch history screen, on the same view model. */
 @Composable
 fun XmlWatchHistoryScreen(
     onNavigateTo: (Route) -> Unit,

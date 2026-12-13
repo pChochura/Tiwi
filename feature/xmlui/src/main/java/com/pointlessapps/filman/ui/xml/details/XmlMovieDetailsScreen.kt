@@ -81,9 +81,9 @@ import org.koin.androidx.compose.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * XML implementation of [com.pointlessapps.filman.ui.details.MovieDetailsScreen]. It reuses
+ * The movie details screen. It reuses
  * [MovieDetailsViewModel], its state, events and effects unchanged. Only the content is a View
- * hierarchy; the overlay context menu and the toast stay Compose in both variants.
+ * hierarchy; the overlay context menu and the toast are Compose.
  */
 @Composable
 fun XmlMovieDetailsScreen(

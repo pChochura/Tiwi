@@ -33,7 +33,7 @@ class StartupBenchmark {
         iterations = 8,
         setupBlock = { pressHome() },
     ) {
-        launchWithVariant()
+        launchApp()
         // Counts as fully drawn only once real content can take focus.
         device.wait(Until.hasObject(By.focusable(true)), 15_000)
     }

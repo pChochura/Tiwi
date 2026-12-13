@@ -34,8 +34,7 @@ class DetailsScrollBenchmark {
             pressHome()
             device.executeShellCommand(
                 "am start -a android.intent.action.VIEW " +
-                    "-d tiwi://details?url=$mediaKey " +
-                    "--es $UI_VARIANT_EXTRA $UI_VARIANT $TARGET_PACKAGE/.MainActivity",
+                    "-d tiwi://details?url=$mediaKey $TARGET_PACKAGE/.MainActivity",
             )
             device.wait(Until.hasObject(By.focusable(true)), 20_000)
             Thread.sleep(3_000)

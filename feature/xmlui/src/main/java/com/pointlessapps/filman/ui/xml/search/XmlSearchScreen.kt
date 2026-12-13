@@ -50,7 +50,7 @@ import org.koin.androidx.compose.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * XML implementation of [com.pointlessapps.filman.ui.search.SearchScreen] (also used for theme
+ * The search screen (also used for theme
  * pages), on the same view model. The typed text lives in the native field; it is mirrored into
  * [searchText] and searched after one second without typing, like the Compose text field state.
  */

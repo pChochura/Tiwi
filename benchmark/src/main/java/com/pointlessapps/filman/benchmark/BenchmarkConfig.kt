@@ -5,20 +5,12 @@ import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.ExperimentalMetricApi
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.TraceSectionMetric
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 
 internal const val TARGET_PACKAGE = "com.pointlessapps.filman"
 
-/** UI implementation under test, passed as `-e variant compose|xml` instrumentation argument. */
-internal val UI_VARIANT: String =
-    InstrumentationRegistry.getArguments().getString("variant") ?: "xml"
-
-/** Intent extra that overrides the UI-variant setting for one session (see UiVariant.kt). */
-internal const val UI_VARIANT_EXTRA = "ui_variant"
-
-/** Trace sections emitted by the app; XML and Compose variants use the same names. */
+/** Trace sections emitted by the app. */
 @OptIn(ExperimentalMetricApi::class)
 internal fun traceMetrics() = listOf(
     TraceSectionMetric("Tiwi.Inflate", mode = TraceSectionMetric.Mode.Sum),
@@ -26,8 +18,7 @@ internal fun traceMetrics() = listOf(
     TraceSectionMetric("Recomposer:recompose", mode = TraceSectionMetric.Mode.Sum),
 )
 
-internal fun MacrobenchmarkScope.launchWithVariant() =
-    startActivityAndWait { it.putExtra(UI_VARIANT_EXTRA, UI_VARIANT) }
+internal fun MacrobenchmarkScope.launchApp() = startActivityAndWait()
 
 /** Series used by the details benchmark so the episodes rows are exercised. */
 internal const val SERIES_MEDIA_KEY = "show_1396"

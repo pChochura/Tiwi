@@ -4,7 +4,6 @@ import com.pointlessapps.filman.data.model.ActorInfo
 import com.pointlessapps.filman.data.model.ActorRole
 import com.pointlessapps.filman.data.model.FilterOption
 import com.pointlessapps.filman.data.model.MovieItem
-import com.pointlessapps.filman.ui.components.sections.THEME_CARD_FOCUS_PREFIX
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.CREW
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.Companion.moviesRowPrefix
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.EPISODES
@@ -21,6 +20,9 @@ import com.pointlessapps.filman.ui.xml.common.RowKind
 import com.pointlessapps.filman.ui.xml.common.ScreenItem
 import com.pointlessapps.filman.ui.xml.common.episodeCard
 import com.pointlessapps.filman.ui.xml.common.movieCard
+
+/** Focus restoration prefix of the theme cards in the details screen. */
+private const val THEME_CARD_FOCUS_PREFIX = "theme_card_"
 
 /** Strings resolved by the host so the builder stays free of Android resources. */
 internal data class DetailsTexts(

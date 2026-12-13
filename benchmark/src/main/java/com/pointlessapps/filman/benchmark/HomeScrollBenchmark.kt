@@ -27,7 +27,7 @@ class HomeScrollBenchmark {
         iterations = 5,
         setupBlock = {
             pressHome()
-            launchWithVariant()
+            launchApp()
             device.wait(Until.hasObject(By.focusable(true)), 15_000)
             Thread.sleep(2_000)
         },

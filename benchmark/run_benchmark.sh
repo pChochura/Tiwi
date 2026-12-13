@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Usage: benchmark/run_benchmark.sh <compose|xml> <ClassName> [run-label]
+# Usage: benchmark/run_benchmark.sh <ClassName> [run-label]
 # Runs one Macrobenchmark class on the connected device and stores the JSON under
-# benchmark/results/<variant>/<ClassName>-<run-label>.json (results/ is git-ignored).
+# benchmark/results/xml/<ClassName>-<run-label>.json (results/ is git-ignored). The app only has
+# the XML UI; the `xml` folder keeps new runs comparable with older results (see compare.py).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VARIANT="${1:?variant compose|xml}"
-CLASS="${2:?class name}"
-LABEL="${3:-run1}"
+VARIANT="xml"
+CLASS="${1:?class name}"
+LABEL="${2:-run1}"
 OUT_DIR="benchmark/build/outputs/connected_android_test_additional_output/benchmarkRelease/connected"
 
 rm -rf "$OUT_DIR"
 ./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR \
-  -Pandroid.testInstrumentationRunnerArguments.variant="$VARIANT" \
   -Pandroid.testInstrumentationRunnerArguments.class="com.pointlessapps.filman.benchmark.$CLASS" \
   > "/tmp/bench-$VARIANT-$CLASS-$LABEL.log" 2>&1 || { tail -30 "/tmp/bench-$VARIANT-$CLASS-$LABEL.log"; exit 1; }
 

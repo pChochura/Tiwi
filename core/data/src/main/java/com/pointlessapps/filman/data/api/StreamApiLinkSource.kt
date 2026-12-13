@@ -8,10 +8,14 @@ import com.pointlessapps.filman.data.api.extractors.ByseFrontendExtractor
 import com.pointlessapps.filman.data.api.extractors.ByseStreamExtractor
 import com.pointlessapps.filman.data.local.SettingsConstants
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -192,14 +196,14 @@ class StreamApiLinkSource(
         timestamps[key] = now()
         scope.launch {
             val result = try {
-                val cached = synchronized(this@StreamApiLinkSource) {
-                    if (requestGeneration != generation) return@launch
-                    if (force) {
-                        diskCache.remove(baseUrl.trim(), key)
-                        null
-                    } else {
-                        diskCache.read(baseUrl.trim(), key, now(), CACHE_TTL_MS)
-                    }
+                // Disk access stays outside the lock: getLinks() is called from the main thread.
+                val stillCurrent = synchronized(this@StreamApiLinkSource) { requestGeneration == generation }
+                if (!stillCurrent) return@launch
+                val cached = if (force) {
+                    diskCache.remove(baseUrl.trim(), key)
+                    null
+                } else {
+                    diskCache.read(baseUrl.trim(), key, now(), CACHE_TTL_MS)
                 }
                 if (cached != null) {
                     synchronized(this@StreamApiLinkSource) {
@@ -236,6 +240,7 @@ class StreamApiLinkSource(
                 }
                 val request = requestBuilder.build()
                 val links = mutableListOf<VideoLink>()
+                val slots = mutableListOf<Deferred<VideoLink?>>()
                 client.newCall(request).execute().use { response ->
                     check(response.isSuccessful) { "Stream API returned HTTP ${response.code}" }
                     check(
@@ -258,16 +263,18 @@ class StreamApiLinkSource(
                                         val provider =
                                             json.decodeFromString<StreamApiProvider>(payload)
                                         if (provider.success) {
-                                            links.addAll(provider.streams.mapNotNull(::toVideoLink))
-                                            synchronized(this@StreamApiLinkSource) {
-                                                if (inFlight[key] == requestGeneration && generation == requestGeneration) {
-                                                    cache[key] = LinksResponse(
-                                                        status = "PARTIAL",
-                                                        links = links.toList(),
-                                                    )
-                                                    timestamps[key] = now()
+                                            // Byse embeds need their own network round trips. They resolve in the
+                                            // background so they never hold up the next provider event.
+                                            // Slots keep the order of the provider response.
+                                            provider.streams.forEach { stream ->
+                                                slots += if (stream.byseEmbed != null) {
+                                                    async { resolveEmbedStream(stream) }
+                                                } else {
+                                                    CompletableDeferred(toVideoLink(stream))
                                                 }
                                             }
+                                            syncFinishedLinks(slots, links)
+                                            publishPartial(key, requestGeneration, links)
                                         }
                                     }
 
@@ -275,6 +282,8 @@ class StreamApiLinkSource(
                                         check(json.decodeFromString<StreamApiComplete>(payload).success) {
                                             "Stream API reported an error"
                                         }
+                                        slots.awaitAll()
+                                        syncFinishedLinks(slots, links)
                                         complete = true
                                     }
 
@@ -330,23 +339,48 @@ class StreamApiLinkSource(
                     totalSources = 1,
                 )
             }
-            synchronized(this@StreamApiLinkSource) {
+            val timestamp = now()
+            val applied = synchronized(this@StreamApiLinkSource) {
                 if (inFlight[key] == requestGeneration && generation == requestGeneration) {
-                    val timestamp = now()
-                    if (result.status == "READY") {
-                        diskCache.write(
-                            baseUrl.trim(),
-                            key,
-                            CachedStreamResponse(timestamp, result),
-                        )
-                    }
                     cache[key] = result
                     timestamps[key] = timestamp
                     inFlight.remove(key)
+                    true
+                } else {
+                    false
                 }
+            }
+            if (applied && result.status == "READY") {
+                diskCache.write(baseUrl.trim(), key, CachedStreamResponse(timestamp, result))
             }
         }
         return pending
+    }
+
+    private fun resolveEmbedStream(stream: StreamApiStream): VideoLink? = try {
+        toVideoLink(stream)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Diag.e("StreamApiLinkSource", "Resolving an embedded stream failed", e)
+        null
+    }
+
+    /** Rebuilds [links] from the slots that have finished, in provider order. */
+    private fun syncFinishedLinks(slots: List<Deferred<VideoLink?>>, links: MutableList<VideoLink>) {
+        links.clear()
+        slots.forEach { slot ->
+            if (slot.isCompleted && !slot.isCancelled) slot.getCompleted()?.let(links::add)
+        }
+    }
+
+    private fun publishPartial(key: String, requestGeneration: Long, links: List<VideoLink>) {
+        synchronized(this) {
+            if (inFlight[key] == requestGeneration && generation == requestGeneration) {
+                cache[key] = LinksResponse(status = "PARTIAL", links = links.toList())
+                timestamps[key] = now()
+            }
+        }
     }
 
     private fun toVideoLink(stream: StreamApiStream): VideoLink? {

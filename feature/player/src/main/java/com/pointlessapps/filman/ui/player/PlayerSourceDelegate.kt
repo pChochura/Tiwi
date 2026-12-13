@@ -433,6 +433,7 @@ internal class PlayerSourceDelegate(
                 currentPositionMs = 0,
                 isTimerCancelled = false,
                 isInitialPhaseDismissed = false,
+                isIntroDismissed = false,
                 isSecondaryPhaseDismissed = false,
                 downloadedLektorVoices = lektorModelManager.getDownloadedVoices(),
                 isPolishProduction = false,

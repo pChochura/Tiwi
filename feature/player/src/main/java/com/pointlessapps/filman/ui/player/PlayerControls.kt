@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import com.pointlessapps.filman.data.model.DetailedMedia
 import com.pointlessapps.filman.ui.components.TiwiFullscreenLoader
+import com.pointlessapps.filman.ui.player.model.IntroSkipUIState
 import com.pointlessapps.filman.ui.player.model.NextEpisodeButtonUIState
 import kotlinx.coroutines.launch
 
@@ -44,6 +45,9 @@ fun PlayerControls(
     onControlsVisibilityChanged: (Boolean) -> Unit,
     onNextEpisodePromptDismissed: () -> Unit,
     onCancelTimerRequested: () -> Unit,
+    introSkipUIState: IntroSkipUIState = IntroSkipUIState(),
+    onSkipIntroRequested: () -> Unit = {},
+    onIntroPromptDismissed: () -> Unit = {},
     isMovieCredits: Boolean = false,
     loadKey: Any? = null,
 ) {
@@ -51,6 +55,7 @@ fun PlayerControls(
     val lastUserKeyAt = remember { LongArray(1) }
     val backButtonFocusRequester = remember { FocusRequester() }
     val nextEpisodeButtonFocusRequester = remember { FocusRequester() }
+    val skipIntroButtonFocusRequester = remember { FocusRequester() }
     var controlsVisibilityTimeoutFlag by remember { mutableStateOf(false) }
     var areControlsVisible by remember { mutableStateOf(true) }
     val animatedAlpha by animateFloatAsState(if (areControlsVisible) 1f else 0f)
@@ -62,9 +67,10 @@ fun PlayerControls(
             onControlsVisibilityChanged(visible)
         }
         // Keep focus on the next episode prompt so OK on it is not redirected to the play button
-        if (!wasVisible && visible && !nextEpisodeButtonUIState.isVisible) {
+        val isPromptVisible = nextEpisodeButtonUIState.isVisible || introSkipUIState.isVisible
+        if (!wasVisible && visible && !isPromptVisible) {
             playButtonFocusRequester.requestFocus()
-        } else if (!visible && !nextEpisodeButtonUIState.isVisible) {
+        } else if (!visible && !isPromptVisible) {
             playButtonFocusRequester.requestFocus()
         }
         if (visible || wasVisible != visible) {
@@ -107,6 +113,16 @@ fun PlayerControls(
                 playButtonFocusRequester.requestFocus()
             }
             wasNextEpisodeVisible = isVisible
+        }
+    }
+
+    var wasIntroSkipVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { introSkipUIState.isVisible }.collect { isVisible ->
+            if (wasIntroSkipVisible && !isVisible && !currentIsOverlayMenuOpen) {
+                playButtonFocusRequester.requestFocus()
+            }
+            wasIntroSkipVisible = isVisible
         }
     }
 
@@ -233,11 +249,23 @@ fun PlayerControls(
             playButtonFocusRequester = playButtonFocusRequester,
             backButtonFocusRequester = backButtonFocusRequester,
             nextEpisodeButtonFocusRequester = nextEpisodeButtonFocusRequester,
+            skipIntroButtonFocusRequester = skipIntroButtonFocusRequester,
             isNextEpisodeVisible = detailedMedia?.baseItem?.nextEpisodeUrl != null && nextEpisodeButtonUIState.isVisible,
+            isSkipIntroVisible = introSkipUIState.isVisible,
             onUserInteraction = { lastUserKeyAt[0] = SystemClock.uptimeMillis() },
             areControlsVisible = areControlsVisible && !isMovieCredits,
             animatedAlpha = if (isMovieCredits) 0f else animatedAlpha,
             nextEpisodeBox = { progressBarFocusRequester ->
+                PlayerControlsSkipIntroBox(
+                    areControlsVisible = areControlsVisible,
+                    playButtonFocusRequester = playButtonFocusRequester,
+                    skipIntroButtonFocusRequester = skipIntroButtonFocusRequester,
+                    backButtonFocusRequester = backButtonFocusRequester,
+                    progressBarFocusRequester = progressBarFocusRequester,
+                    uiState = introSkipUIState,
+                    onSkipIntroRequested = onSkipIntroRequested,
+                    onDismissRequested = onIntroPromptDismissed,
+                )
                 if (detailedMedia?.baseItem?.nextEpisodeUrl != null) {
                     PlayerControlsNextEpisodeBox(
                         areControlsVisible = areControlsVisible,

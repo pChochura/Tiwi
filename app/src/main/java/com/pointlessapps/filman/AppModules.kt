@@ -18,6 +18,9 @@ import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SearchHistoryManager
 import com.pointlessapps.filman.data.local.SessionManager
 import com.pointlessapps.filman.data.local.SettingsManager
+import com.pointlessapps.filman.data.intro.IntroMemoryManager
+import com.pointlessapps.filman.data.intro.IntroSegmentAggregator
+import com.pointlessapps.filman.data.intro.okHttpIntroFetch
 import com.pointlessapps.filman.data.local.TvShowSettingsManager
 import com.pointlessapps.filman.data.local.DiagnosticsPreferences
 import com.pointlessapps.filman.data.local.DislikedManager
@@ -77,6 +80,7 @@ private val networkModule = module {
         )
     }
     single { SubtitleRepository(httpClient = get()) }
+    single { IntroSegmentAggregator(okHttpIntroFetch { get() }) }
     single { DiagnosticsPreferences.get(androidContext()) }
 }
 
@@ -84,6 +88,7 @@ private val dataModule = module {
     singleOf(::SessionManager)
     singleOf(::SettingsManager)
     singleOf(::TvShowSettingsManager)
+    single { IntroMemoryManager(androidContext()) }
     singleOf(::FavoritesManager)
     singleOf(::WatchlistManager)
     singleOf(::DislikedManager)

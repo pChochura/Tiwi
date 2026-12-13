@@ -208,6 +208,7 @@
     <string name="player_audio_track_default">Ścieżka %1$d</string>
     <string name="player_download_subtitles">Pobierz napisy</string>
     <string name="player_next_episode">Następny odcinek</string>
+    <string name="player_skip_intro">Pomiń intro</string>
     <string name="common_no_alternative_sources">Nie znaleziono alternatywnych źródeł</string>
     <string name="player_pause">Pauzuj</string>
     <string name="player_play">Odwtórz</string>

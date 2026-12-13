@@ -189,6 +189,7 @@ export const STRINGS_PL = {
   player_audio_track_default: 'Ścieżka %1$d',
   player_download_subtitles: 'Pobierz napisy',
   player_next_episode: 'Następny odcinek',
+  player_skip_intro: 'Pomiń intro',
   common_no_alternative_sources: 'Nie znaleziono alternatywnych źródeł',
   player_pause: 'Pauzuj',
   player_play: 'Odtwórz',

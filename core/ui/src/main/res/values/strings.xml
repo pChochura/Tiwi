@@ -206,6 +206,7 @@
     <string name="player_audio_track_default">Track %1$d</string>
     <string name="player_download_subtitles">Download subtitles</string>
     <string name="player_next_episode">Next Episode</string>
+    <string name="player_skip_intro">Skip intro</string>
     <string name="common_no_alternative_sources">No alternative sources found</string>
     <string name="player_pause">Pause</string>
     <string name="player_play">Play</string>

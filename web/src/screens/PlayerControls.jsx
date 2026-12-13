@@ -50,6 +50,22 @@ export function NextEpisodeButton({
   );
 }
 
+// Same look as the next-episode button, without the timer.
+export function SkipIntroButton({ onClick, focusZone = 'player' }) {
+  return (
+    <button
+      type="button"
+      className="player-next-ep-btn selectable-pulse"
+      data-focusable="true"
+      data-focus-zone={focusZone}
+      data-testid="skip-intro"
+      onClick={onClick}
+    >
+      <span className="player-next-ep-btn__label">{t('player_skip_intro')}</span>
+    </button>
+  );
+}
+
 export default function PlayerControls({
   hudVisible,
   isEmbed = false,
@@ -81,6 +97,8 @@ export default function PlayerControls({
   onOpenSettings,
   onOpenSourcesMenu,
   onNextEpisodeClick,
+  introSkipVisible = false,
+  onSkipIntroClick,
   onToggleFullscreen,
   isMovieCredits = false,
 }) {
@@ -98,6 +116,9 @@ export default function PlayerControls({
     !hudVisible &&
     (appearance === NextEpisodeAppearance.SHOW ||
       appearance === NextEpisodeAppearance.SHOW_WITH_TIMER);
+
+  const showIntroInOverlay = introSkipVisible && hudVisible;
+  const showIntroFloating = introSkipVisible && !hudVisible;
 
   const isTvShow = Boolean(mediaItem?.isTvShow);
   const mainTitle = isTvShow
@@ -205,6 +226,19 @@ export default function PlayerControls({
         </div>
       )}
 
+      {!isEmbed && showIntroFloating && (
+        <div
+          style={{
+            position: 'absolute',
+            right: 'var(--spacing-xl)',
+            bottom: 'var(--spacing-xl)',
+            zIndex: 35,
+          }}
+        >
+          <SkipIntroButton onClick={onSkipIntroClick} />
+        </div>
+      )}
+
       {!isEmbed && hudVisible && !isMovieCredits && (
         <div className="player-bottom-controls">
           <div className="player-details-and-next">
@@ -227,6 +261,8 @@ export default function PlayerControls({
                 </div>
               )}
             </div>
+
+            {showIntroInOverlay && <SkipIntroButton onClick={onSkipIntroClick} />}
 
             {showNextInOverlay && (
               <NextEpisodeButton

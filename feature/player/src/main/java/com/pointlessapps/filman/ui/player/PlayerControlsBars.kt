@@ -134,7 +134,9 @@ internal fun PlayerControlsBottomBar(
     playButtonFocusRequester: FocusRequester,
     backButtonFocusRequester: FocusRequester,
     nextEpisodeButtonFocusRequester: FocusRequester,
+    skipIntroButtonFocusRequester: FocusRequester = nextEpisodeButtonFocusRequester,
     isNextEpisodeVisible: Boolean,
+    isSkipIntroVisible: Boolean = false,
     areControlsVisible: Boolean,
     animatedAlpha: Float,
     modifier: Modifier = Modifier,
@@ -234,7 +236,7 @@ internal fun PlayerControlsBottomBar(
                     modifier =
                         Modifier.focusProperties {
                             up =
-                                if (isNextEpisodeVisible) nextEpisodeButtonFocusRequester else backButtonFocusRequester
+                                if (isSkipIntroVisible) skipIntroButtonFocusRequester else if (isNextEpisodeVisible) nextEpisodeButtonFocusRequester else backButtonFocusRequester
                             left = playButtonFocusRequester
                             down = currentModeFocusRequester
                             right = progressBarFocusRequester
@@ -258,7 +260,7 @@ internal fun PlayerControlsBottomBar(
                             .focusRequester(progressBarFocusRequester)
                             .focusProperties {
                                 up =
-                                    if (isNextEpisodeVisible) nextEpisodeButtonFocusRequester else backButtonFocusRequester
+                                    if (isSkipIntroVisible) skipIntroButtonFocusRequester else if (isNextEpisodeVisible) nextEpisodeButtonFocusRequester else backButtonFocusRequester
                                 left = playButtonFocusRequester
                                 down = currentModeFocusRequester
                             },

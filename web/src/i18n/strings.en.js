@@ -187,6 +187,7 @@ export const STRINGS_EN = {
   player_audio_track_default: 'Track %1$d',
   player_download_subtitles: 'Download subtitles',
   player_next_episode: 'Next Episode',
+  player_skip_intro: 'Skip intro',
   common_no_alternative_sources: 'No alternative sources found',
   player_pause: 'Pause',
   player_play: 'Play',

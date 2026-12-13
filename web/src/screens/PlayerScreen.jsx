@@ -54,6 +54,23 @@ import {
   saveTvShowSourceSettings,
 } from '../data/local/tvShowSettingsStore.js';
 import { getMediaKey, getTvShowKey, parseMediaRef } from '../data/models/mediaRef.js';
+import { IntroSource, fetchIntroSegment } from '../data/api/introSegments.js';
+import {
+  alignSegmentToSubtitles,
+  createLearnedEntry,
+  isIntroButtonVisible,
+  isIntroSeekCandidate,
+  isNearLearnedEntry,
+  pickLearnedEntry,
+  registerLearnedAccept,
+  registerLearnedMiss,
+  resolveLearnedSegment,
+} from '../data/api/introMemory.js';
+import {
+  clearLearnedIntro,
+  saveLearnedIntro,
+  useIntroMemory,
+} from '../data/local/introMemoryStore.js';
 import {
   AudioPreferenceMode,
   ContentCategory,
@@ -113,6 +130,7 @@ const STILL_WATCHING_INACTIVITY_MS = 2 * 60 * 60 * 1000;
 const STILL_WATCHING_COUNTDOWN_SECONDS = 30;
 const PROGRESS_SAVE_INTERVAL_MS = 30_000;
 const PREFETCH_THRESHOLD_MS = 180_000;
+const NO_PROVIDER_INTRO = Object.freeze({ segment: null, confirmedNone: false });
 
 function isHlsUrl(rawUrl) {
   if (!rawUrl) return false;
@@ -370,6 +388,7 @@ function VideoPlayerCore({
 
   const [nextEpisodeTimerProgress, setNextEpisodeTimerProgress] = useState(null);
   const [nextEpisodeCancelled, setNextEpisodeCancelled] = useState(false);
+  const [introDismissed, setIntroDismissed] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [stillWatchingOpen, setStillWatchingOpen] = useState(false);
   const [stillWatchingSeconds, setStillWatchingSeconds] = useState(STILL_WATCHING_COUNTDOWN_SECONDS);
@@ -647,6 +666,7 @@ function VideoPlayerCore({
     setDurationMs(0);
     setNextEpisodeTimerProgress(null);
     setNextEpisodeCancelled(false);
+    setIntroDismissed(false);
     setMovieCreditsDismissed(false);
     setStillWatchingOpen(false);
     setStillWatchingSeconds(STILL_WATCHING_COUNTDOWN_SECONDS);
@@ -1470,10 +1490,81 @@ function VideoPlayerCore({
     findPolishSubtitleFor(activeSource);
   }, [activeSource?.url, isEmbed, detailedMedia, findPolishSubtitleFor]);
 
+  // Intro skip: the services (TheIntroDB, IntroDB, SkipDB) are asked first; when none of them knows the
+  // episode, the jump the user made in an earlier episode of the show is offered again near the same time.
+  const introMemory = useIntroMemory();
+  const introMedia = detailedMedia?.baseItem || null;
+  const introSeason = introMedia?.isTvShow ? introMedia.seasonNumber : null;
+  const introEpisode = introMedia?.isTvShow ? introMedia.episodeNumber : null;
+  const introShowKey = introMedia?.isTvShow ? getTvShowKey(introMedia) : null;
+  const introEligible =
+    !isEmbed && introSeason != null && introEpisode != null && !introMedia?.isTrailer;
+  const introDurationKey = durationMs > 0 ? Math.round(durationMs / 5000) : 0;
+  const [providerIntro, setProviderIntro] = useState(NO_PROVIDER_INTRO);
+
+  useEffect(() => {
+    if (!introEligible || introDurationKey === 0) {
+      setProviderIntro(NO_PROVIDER_INTRO);
+      return undefined;
+    }
+    const controller = new AbortController();
+    const accept = (result) => {
+      if (!controller.signal.aborted) setProviderIntro(result);
+    };
+    fetchIntroSegment({
+      tmdbId: detailedMedia?.tmdbId,
+      imdbId: detailedMedia?.imdbId,
+      season: introSeason,
+      episode: introEpisode,
+      durationMs: durationRef.current,
+      signal: controller.signal,
+      onUpdate: accept,
+    })
+      .then(accept)
+      .catch(() => {});
+    return () => controller.abort();
+  }, [introEligible, detailedMedia?.tmdbId, detailedMedia?.imdbId, introSeason, introEpisode, introDurationKey]);
+
+  const introHasProviderSegment = Boolean(providerIntro.segment);
+  const learnedIntroEntry =
+    introEligible && introShowKey && !introHasProviderSegment && !providerIntro.confirmedNone
+      ? pickLearnedEntry(introMemory[introShowKey], introSeason)
+      : null;
+  const introTimeline = resolveNextEpisodeTimeline(subtitleTimelineRef.current, timingTimelineRef.current);
+  const learnedIntroCacheRef = useRef({ entry: null, timeline: null, durationMs: 0, value: null });
+  const introSegment = useMemo(() => {
+    if (!introEligible) return null;
+    if (providerIntro.segment) return alignSegmentToSubtitles(providerIntro.segment, introTimeline);
+    if (!learnedIntroEntry) return null;
+    const cache = learnedIntroCacheRef.current;
+    if (cache.entry === learnedIntroEntry && cache.timeline === introTimeline && cache.durationMs === durationMs) {
+      return cache.value;
+    }
+    const value = resolveLearnedSegment(learnedIntroEntry, introTimeline, durationMs);
+    learnedIntroCacheRef.current = { entry: learnedIntroEntry, timeline: introTimeline, durationMs, value };
+    return value;
+  }, [introEligible, providerIntro, learnedIntroEntry, introTimeline, durationMs]);
+  const introSkipVisible = introEligible && !introDismissed && isIntroButtonVisible(introSegment, positionMs);
+
+  // Latest intro state for callbacks that must not be recreated on every position tick.
+  const introCtxRef = useRef(null);
+  introCtxRef.current = {
+    eligible: introEligible,
+    showKey: introShowKey,
+    season: introSeason,
+    hasProvider: introHasProviderSegment,
+    confirmedNone: providerIntro.confirmedNone,
+    entry: learnedIntroEntry,
+    segment: introSegment,
+    visible: introSkipVisible,
+  };
+  const introSkipInFlightRef = useRef(false);
+
   // Timing-only subtitle for the next-episode button. Original audio, built-in voice-over and dubbing select no
   // subtitle, so one is fetched silently (Polish first, then English or any other language) just to find the
   // last spoken line. Never selected or displayed, so Lektor is unaffected. TV shows with a next episode only.
-  const hasNextEpisodeForTiming = Boolean(detailedMedia?.baseItem?.nextEpisodeUrl);
+  const hasNextEpisodeForTiming =
+    Boolean(detailedMedia?.baseItem?.nextEpisodeUrl) || Boolean(learnedIntroEntry) || introHasProviderSegment;
   const isTrailerForTiming = Boolean(detailedMedia?.baseItem?.isTrailer);
   useEffect(() => {
     const videoUrl = activeSource?.url || null;
@@ -1862,6 +1953,23 @@ function VideoPlayerCore({
       lektorRef.current?.unlockAudio();
       const dur = durationRef.current;
       const clamped = dur > 0 ? Math.max(0, Math.min(dur - 500, targetMs)) : Math.max(0, targetMs);
+      const fromMs = positionRef.current;
+      if (introSkipInFlightRef.current) {
+        introSkipInFlightRef.current = false;
+      } else {
+        // A manual forward jump of 15 s to 3 min early in an episode no service knows is remembered as the intro.
+        const intro = introCtxRef.current;
+        if (
+          intro?.eligible &&
+          intro.showKey &&
+          !intro.hasProvider &&
+          !intro.confirmedNone &&
+          isIntroSeekCandidate({ fromMs, toMs: clamped, durationMs: dur }) &&
+          (!intro.entry || isNearLearnedEntry(intro.entry, fromMs))
+        ) {
+          saveLearnedIntro(intro.showKey, intro.season, createLearnedEntry({ fromMs, toMs: clamped }));
+        }
+      }
       setSeekTargetMs(clamped);
       setIsScrubbing(false);
 
@@ -1878,6 +1986,29 @@ function VideoPlayerCore({
     },
     [revealHud],
   );
+
+  const skipIntro = useCallback(() => {
+    const intro = introCtxRef.current;
+    if (!intro?.segment) return;
+    introSkipInFlightRef.current = true;
+    setIntroDismissed(true);
+    if (intro.segment.source === IntroSource.LEARNED && intro.entry) {
+      saveLearnedIntro(intro.showKey, intro.season, registerLearnedAccept(intro.entry));
+    }
+    commitSeekMs(intro.segment.endMs);
+  }, [commitSeekMs]);
+
+  // Back or Escape while the button is up: hide it for this episode. A remembered intro that is
+  // ignored twice in a row is forgotten.
+  const dismissIntro = useCallback(() => {
+    const intro = introCtxRef.current;
+    setIntroDismissed(true);
+    if (intro?.segment?.source === IntroSource.LEARNED && intro.entry) {
+      const next = registerLearnedMiss(intro.entry);
+      if (next) saveLearnedIntro(intro.showKey, intro.season, next);
+      else clearLearnedIntro(intro.showKey);
+    }
+  }, []);
 
   const cancelQuickSeek = useCallback(() => {
     clearTimeout(quickSeekTimerRef.current);
@@ -2039,6 +2170,10 @@ function VideoPlayerCore({
           setNextEpisodeCancelled(true);
           return;
         }
+        if (introCtxRef.current?.visible) {
+          dismissIntro();
+          return;
+        }
         if (hudVisible && !fatalError && !(streamsSettled && alternativeSources.length === 0)) {
           setHudVisible(false);
           return;
@@ -2131,6 +2266,7 @@ function VideoPlayerCore({
     streamsSettled,
     alternativeSources.length,
     nextEpisodeTimerProgress,
+    dismissIntro,
     cancelQuickSeek,
     exitBrowserFullscreen,
     handleExitPlayer,
@@ -2955,6 +3091,8 @@ function VideoPlayerCore({
             setMenuOpenTarget(MENU_SOURCES_ID);
           }}
           onNextEpisodeClick={navigateNextEpisode}
+          introSkipVisible={introSkipVisible}
+          onSkipIntroClick={skipIntro}
           onToggleFullscreen={toggleFullscreen}
           isMovieCredits={isMovieCredits}
         />

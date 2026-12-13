@@ -18,6 +18,7 @@ import com.pointlessapps.filman.ui.base.StateWithShared
 import com.pointlessapps.filman.ui.base.TiwiEvent
 import com.pointlessapps.filman.ui.core.PlayerConstants
 import com.pointlessapps.filman.ui.core.TextValue
+import com.pointlessapps.filman.ui.player.model.IntroSkipUIState
 import com.pointlessapps.filman.ui.player.model.NextEpisodeButtonUIState
 
 sealed interface PlayerEvent : TiwiEvent {
@@ -65,6 +66,18 @@ sealed interface PlayerEvent : TiwiEvent {
     ) : PlayerEvent
 
     data object NextEpisodePromptDismissed : PlayerEvent
+
+    /** The skip-intro button was pressed. The screen performs the seek to [IntroSkipUIState.skipToMs]. */
+    data object SkipIntroRequested : PlayerEvent
+
+    /** Back while the skip-intro button is shown. */
+    data object IntroPromptDismissed : PlayerEvent
+
+    /** The user moved the playback position by hand (progress bar or quick seek), not the skip button. */
+    data class SeekCommitted(
+        val fromMs: Long,
+        val toMs: Long,
+    ) : PlayerEvent
 
     data object DismissMovieCredits : PlayerEvent
 
@@ -219,6 +232,8 @@ data class PlayerState(
     val nextEpisodeButtonUIState: NextEpisodeButtonUIState = NextEpisodeButtonUIState(),
     val isInitialPhaseDismissed: Boolean = false,
     val isSecondaryPhaseDismissed: Boolean = false,
+    val introSkipUIState: IntroSkipUIState = IntroSkipUIState(),
+    val isIntroDismissed: Boolean = false,
     val isMovieCreditsDismissed: Boolean = false,
     val isTimerCancelled: Boolean = false,
     val autoPlayNextEpisode: Boolean = true,

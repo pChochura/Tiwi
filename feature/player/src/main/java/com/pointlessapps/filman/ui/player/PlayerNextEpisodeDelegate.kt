@@ -70,7 +70,7 @@ internal class PlayerNextEpisodeDelegate(
 
     // Called from the UI state collector (off the main thread) and from position updates.
     @Synchronized
-    private fun getTimeline(state: PlayerState): com.pointlessapps.filman.player.lektor.model.SubtitleTimeline? {
+    internal fun getTimeline(state: PlayerState): com.pointlessapps.filman.player.lektor.model.SubtitleTimeline? {
         // Priority: selected subtitle, then the silently loaded timing-only one (no offset or scale applied).
         val selected = state.rawSubtitleContent
         val raw = selected ?: state.timingSubtitleContent ?: return null

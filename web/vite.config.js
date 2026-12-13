@@ -7,6 +7,7 @@ import { handleSyncRequest } from './server/syncHandler.js';
 import { handleSubtitlesRequest } from './server/subtitlesHandler.js';
 import { handleTtsRequest } from './server/ttsHandler.js';
 import { handleDevicesRequest } from './server/devicesHandler.js';
+import { handleIntroDbRequest } from './server/introDbHandler.js';
 
 function attachApiMiddleware(middlewares, viteEnv) {
   middlewares.use('/env.js', (req, res) => {
@@ -28,6 +29,7 @@ function attachApiMiddleware(middlewares, viteEnv) {
   middlewares.use('/api/subtitles', (req, res) => handleSubtitlesRequest(req, res, viteEnv));
   middlewares.use('/api/tts', (req, res) => handleTtsRequest(req, res));
   middlewares.use('/api/devices', (req, res) => handleDevicesRequest(req, res, viteEnv));
+  middlewares.use('/api/introdb', (req, res) => handleIntroDbRequest(req, res));
 }
 
 export default defineConfig(({ mode }) => {

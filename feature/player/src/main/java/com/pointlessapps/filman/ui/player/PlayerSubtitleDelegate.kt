@@ -34,6 +34,8 @@ internal class PlayerSubtitleDelegate(
     private val sendEffect: (PlayerEffect) -> Unit,
     private val updateTvShowSettings: ((TvShowSourceSettings) -> TvShowSourceSettings) -> Unit,
     private val refreshOverlayMenu: (String?) -> Unit,
+    /** True when something besides the next-episode button needs a timing-only subtitle (a remembered intro). */
+    private val needsTimingSubtitle: () -> Boolean = { false },
     private val launchWork: (
         context: CoroutineContext,
         onError: ((Throwable) -> Unit)?,
@@ -364,7 +366,8 @@ internal class PlayerSubtitleDelegate(
             if (state.timingSubtitleContent != null) updateState { it.copy(timingSubtitleContent = null) }
         }
         val baseItem = state.detailedMedia?.baseItem ?: return
-        if (videoUrl == null || !baseItem.isTvShow || baseItem.nextEpisodeUrl == null || baseItem.isTrailer) return
+        if (videoUrl == null || !baseItem.isTvShow || baseItem.isTrailer) return
+        if (baseItem.nextEpisodeUrl == null && !needsTimingSubtitle()) return
 
         val candidates = state.subtitles + state.openSubtitles
         val picked = subtitleRepository.pickTimingSubtitle(candidates)

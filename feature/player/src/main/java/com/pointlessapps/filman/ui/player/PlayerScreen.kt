@@ -659,6 +659,7 @@ private fun PlayerContent(
                 onSelectWatchMode = { onEvent(PlayerEvent.SelectWatchMode(it)) },
                 onPlayButtonClicked = { onEvent(PlayerEvent.IsPlayingChanged(!state.isPlaying)) },
                 onSeekCommited = {
+                    onEvent(PlayerEvent.SeekCommitted(fromMs = positionHolder.longValue, toMs = it))
                     playerReference?.get()?.seekTo(it)
                 },
                 onNextEpisodeRequested = { onEvent(PlayerEvent.NextEpisodeRequested) },
@@ -672,6 +673,16 @@ private fun PlayerContent(
                 onControlsVisibilityChanged = { onEvent(PlayerEvent.ControlsVisibilityChanged(it)) },
                 onNextEpisodePromptDismissed = { onEvent(PlayerEvent.NextEpisodePromptDismissed) },
                 onCancelTimerRequested = { onEvent(PlayerEvent.CancelNextEpisodeTimer) },
+                introSkipUIState = state.introSkipUIState,
+                onSkipIntroRequested = {
+                    val target = state.introSkipUIState.skipToMs
+                    onEvent(PlayerEvent.SkipIntroRequested)
+                    val duration = state.duration
+                    playerReference?.get()?.seekTo(
+                        if (duration > 0) target.coerceIn(0L, (duration - 500).coerceAtLeast(0L)) else target,
+                    )
+                },
+                onIntroPromptDismissed = { onEvent(PlayerEvent.IntroPromptDismissed) },
                 isMovieCredits = isMovieCredits,
             )
         }

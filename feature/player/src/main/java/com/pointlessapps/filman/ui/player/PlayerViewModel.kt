@@ -9,6 +9,8 @@ import com.pointlessapps.filman.data.api.YoutubeSearchService
 import com.pointlessapps.filman.data.api.VideoHasher
 import com.pointlessapps.filman.data.api.VideoUrlResolver
 import com.pointlessapps.filman.data.api.WyzieSubsClient
+import com.pointlessapps.filman.data.intro.IntroMemoryManager
+import com.pointlessapps.filman.data.intro.IntroSegmentAggregator
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SettingsManager
 import com.pointlessapps.filman.data.local.TvShowSettingsManager
@@ -34,6 +36,8 @@ class PlayerViewModel(
     private val youtubeSearchService: YoutubeSearchService = YoutubeSearchService(),
     /** The app-wide instance, so downloaded reference subtitles stay cached between episodes. */
     private val subtitleRepository: SubtitleRepository = SubtitleRepository(),
+    introAggregator: IntroSegmentAggregator = IntroSegmentAggregator(),
+    introMemoryManager: IntroMemoryManager = IntroMemoryManager(),
 ) : BaseViewModel<PlayerState, PlayerEvent, PlayerEffect>(
     initialState = PlayerState(
         isLektorEnabled = settingsManager.isLektorEnabled.value,
@@ -101,6 +105,14 @@ class PlayerViewModel(
         launchPrefetch = { onError, block -> launchHandled(onError = onError, block = block) },
     )
 
+    private val introDelegate = PlayerIntroDelegate(
+        aggregator = introAggregator,
+        memoryManager = introMemoryManager,
+        timelineProvider = nextEpisodeDelegate::getTimeline,
+        stateProvider = { state.value },
+        updateState = ::updateState,
+    )
+
     private val playbackAnalytics = PlaybackAnalytics()
     private val sourceDelegate: PlayerSourceDelegate
     private val watchModeDelegate: PlayerWatchModeDelegate
@@ -112,6 +124,7 @@ class PlayerViewModel(
         sendEffect = ::sendEffect,
         updateTvShowSettings = { transform -> sourceDelegate.updateTvShowSettings(transform) },
         refreshOverlayMenu = { initialMenuId -> refreshOverlayMenu(initialMenuId) },
+        needsTimingSubtitle = { state.value.introSkipUIState.needsTimingSubtitle },
         launchWork = { context, onError, block ->
             launchHandled(context = context, onError = onError, block = block)
         },
@@ -196,6 +209,15 @@ class PlayerViewModel(
                 updateState { it.copy(nextEpisodeButtonUIState = uiState) }
             }
         }
+
+        viewModelScope.launch {
+            introDelegate.observeUiState(state).collect { uiState ->
+                val hadTimingNeed = state.value.introSkipUIState.needsTimingSubtitle
+                updateState { it.copy(introSkipUIState = uiState) }
+                // A remembered intro snaps to a gap between spoken lines, which needs a subtitle.
+                if (uiState.needsTimingSubtitle && !hadTimingNeed) subtitleDelegate.refreshTimingSubtitle()
+            }
+        }
     }
 
     override fun getAuthErrorEffect(): PlayerEffect = PlayerEffect.NavigateToAuth
@@ -245,6 +267,9 @@ class PlayerViewModel(
             }
 
             is PlayerEvent.NextEpisodePromptDismissed -> handleNextEpisodePromptDismissed()
+            is PlayerEvent.SkipIntroRequested -> introDelegate.onSkip()
+            is PlayerEvent.IntroPromptDismissed -> introDelegate.onDismiss()
+            is PlayerEvent.SeekCommitted -> introDelegate.onSeekCommitted(event.fromMs, event.toMs)
             is PlayerEvent.DismissMovieCredits -> updateState { it.copy(isMovieCreditsDismissed = true) }
             is PlayerEvent.CancelNextEpisodeTimer -> updateState { it.copy(isTimerCancelled = true) }
             is PlayerEvent.NextEpisodeRequested -> {

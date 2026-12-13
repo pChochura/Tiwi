@@ -30,6 +30,13 @@ internal fun selectPrefetchCandidates(
     .take(limit)
     .toList()
 
+/**
+ * Whether the player must rebuild and re-prepare its media source. Only the video itself or the request
+ * headers matter; the subtitle list is deliberately not part of the decision.
+ */
+internal fun needsReprepare(currentUri: String?, videoUrl: String, headersChanged: Boolean): Boolean =
+    currentUri != videoUrl || headersChanged
+
 internal fun resolvePlaybackHeaders(
     headers: Map<String, String>,
     defaultUserAgent: String,

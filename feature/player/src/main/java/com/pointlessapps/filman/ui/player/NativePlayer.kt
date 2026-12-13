@@ -7,6 +7,7 @@ import android.util.Log
 import android.view.View
 import com.pointlessapps.filman.data.api.redactUrl
 import com.pointlessapps.filman.data.telemetry.Telemetry
+import com.pointlessapps.filman.data.telemetry.runCatchingReporting
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
@@ -273,7 +274,7 @@ fun Player(
     val defaultUserAgent = remember(context) {
         Util.getUserAgent(context, "Tiwi")
     }
-    val playbackHeaders = resolvePlaybackHeaders(headers, defaultUserAgent)
+    val playbackHeaders = remember(headers, defaultUserAgent) { resolvePlaybackHeaders(headers, defaultUserAgent) }
     val playbackHeaderRef = remember { AtomicReference(playbackHeaders) }
     SideEffect {
         playbackHeaderRef.set(playbackHeaders)
@@ -295,7 +296,7 @@ fun Player(
 
         launch(Dispatchers.IO) {
             candidates.forEach { source ->
-                val success = runCatching {
+                val success = runCatchingReporting("PlayerPrefetch", "Warming an alternative source failed") {
                     val warmHeaders = source.headers.ifEmpty { playbackHeaders }
                     val warmClient = createPlaybackOkHttpClient { warmHeaders }
                     val request = Request.Builder()
@@ -541,14 +542,12 @@ fun Player(
 
             val currentPlayer = view.player as? ExoPlayer
             val currentUri = currentPlayer?.currentMediaItem?.localConfiguration?.uri?.toString()
-            val currentSubtitles =
-                currentPlayer?.currentMediaItem?.localConfiguration?.subtitleConfigurations
-                    ?.map { it.uri.toString() } ?: emptyList()
-            val newSubtitles = subtitles.map { it.url }
             val headersChanged = appliedPlaybackHeaders != playbackHeaders
             dataSourceFactory.setDefaultRequestProperties(playbackHeaders)
 
-            if (currentPlayer != null && (currentUri != videoUrl || currentSubtitles != newSubtitles || headersChanged)) {
+            // Subtitles that arrive later (downloaded, prefetched) are drawn from the SubtitleTimeline, so a
+            // change of the subtitle list must never rebuild and re-prepare the video.
+            if (currentPlayer != null && needsReprepare(currentUri, videoUrl, headersChanged)) {
                 val currentPosition =
                     if (currentUri == videoUrl) currentPlayer.currentPosition else startPositionMs
                 val playWhenReady = currentPlayer.playWhenReady

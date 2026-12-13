@@ -137,4 +137,13 @@ class AudioTrackReferencesTest {
 
         assertEquals(listOf("https://cdn.example/next.m3u8"), candidates.map { it.url })
     }
+
+    @Test
+    fun `re-prepare depends on the video and headers only`() {
+        val url = "https://cdn.example/video.mp4"
+        assertFalse(needsReprepare(currentUri = url, videoUrl = url, headersChanged = false))
+        assertTrue(needsReprepare(currentUri = url, videoUrl = "https://cdn.example/other.mp4", headersChanged = false))
+        assertTrue(needsReprepare(currentUri = url, videoUrl = url, headersChanged = true))
+        assertTrue(needsReprepare(currentUri = null, videoUrl = url, headersChanged = false))
+    }
 }

@@ -1,5 +1,6 @@
 package com.pointlessapps.filman.ui.player
 
+import android.os.SystemClock
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,6 +11,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -18,6 +21,7 @@ import androidx.compose.ui.focus.FocusRequester
 import com.pointlessapps.filman.data.model.DetailedMedia
 import com.pointlessapps.filman.ui.components.TiwiFullscreenLoader
 import com.pointlessapps.filman.ui.player.model.NextEpisodeButtonUIState
+import kotlinx.coroutines.launch
 
 @Composable
 fun PlayerControls(
@@ -43,6 +47,7 @@ fun PlayerControls(
     isMovieCredits: Boolean = false,
 ) {
     val playButtonFocusRequester = remember { FocusRequester() }
+    val lastUserKeyAt = remember { LongArray(1) }
     val backButtonFocusRequester = remember { FocusRequester() }
     val nextEpisodeButtonFocusRequester = remember { FocusRequester() }
     var controlsVisibilityTimeoutFlag by remember { mutableStateOf(false) }
@@ -80,24 +85,38 @@ fun PlayerControls(
         wasOverlayMenuOpen = isOverlayMenuOpen
     }
 
-    var wasBuffering by remember { mutableStateOf(false) }
+    // The loader (buffering or a source/mode switch) can hold focus through its "still waiting" button. When it
+    // goes away the focus must return to the play button, also while the controls are hidden. Otherwise the
+    // system hands it to the first focusable item, the back button.
+    val currentIsOverlayMenuOpen by rememberUpdatedState(isOverlayMenuOpen)
+    var wasLoaderVisible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        snapshotFlow { isBufferingProvider() }.collect { isBuffering ->
-            if (wasBuffering && !isBuffering && !isOverlayMenuOpen && areControlsVisible) {
+        snapshotFlow { isLoaderVisibleProvider() }.collect { isLoaderVisible ->
+            if (wasLoaderVisible && !isLoaderVisible && !currentIsOverlayMenuOpen) {
                 playButtonFocusRequester.requestFocus()
             }
-            wasBuffering = isBuffering
+            wasLoaderVisible = isLoaderVisible
         }
     }
 
     var wasNextEpisodeVisible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         snapshotFlow { nextEpisodeButtonUIState.isVisible }.collect { isVisible ->
-            if (wasNextEpisodeVisible && !isVisible && !isOverlayMenuOpen && areControlsVisible) {
+            if (wasNextEpisodeVisible && !isVisible && !currentIsOverlayMenuOpen) {
                 playButtonFocusRequester.requestFocus()
             }
             wasNextEpisodeVisible = isVisible
         }
+    }
+
+    // Focus only reaches the back button through the user's own key press. Anything else (a source change,
+    // a recomposition, a removed focused item) is redirected to the play button.
+    val scope = rememberCoroutineScope()
+    val onBackButtonFocused = {
+        if (SystemClock.uptimeMillis() - lastUserKeyAt[0] > USER_NAVIGATION_WINDOW_MS && !currentIsOverlayMenuOpen) {
+            scope.launch { playButtonFocusRequester.requestFocus() }
+        }
+        Unit
     }
 
     PlayerControlsVisibilityEffect(
@@ -106,7 +125,17 @@ fun PlayerControls(
         isBufferingProvider = isBufferingProvider,
         playButtonFocusRequester = playButtonFocusRequester,
         isOverlayMenuOpen = isOverlayMenuOpen,
-        onHideControls = { if (!isOverlayMenuOpen) toggleUiVisibility(false) },
+        onHideControls = {
+            if (!isOverlayMenuOpen) {
+                // Never hide while the user is still pressing keys (e.g. holding an arrow on the progress bar);
+                // wait for another full timeout instead.
+                if (SystemClock.uptimeMillis() - lastUserKeyAt[0] < CONTROLS_IDLE_BEFORE_HIDE_MS) {
+                    controlsVisibilityTimeoutFlag = !controlsVisibilityTimeoutFlag
+                } else {
+                    toggleUiVisibility(false)
+                }
+            }
+        },
         onShowControls = { if (!areControlsVisible) toggleUiVisibility(true) },
         visibilityTimeoutTrigger = controlsVisibilityTimeoutFlag,
     )
@@ -139,6 +168,7 @@ fun PlayerControls(
                 .fillMaxSize()
                 .playerControlsKeyEvent(
                     areControlsVisible = areControlsVisible,
+                    onUserKey = { lastUserKeyAt[0] = SystemClock.uptimeMillis() },
                     onToggleUiVisibility = { toggleUiVisibility(true) },
                     onQuickSeek = { direction ->
                         if (quickSeekDirection != 0 && quickSeekDirection != direction) {
@@ -183,6 +213,7 @@ fun PlayerControls(
             backButtonFocusRequester = backButtonFocusRequester,
             onBackClicked = onBackClicked,
             onNextEpisodeRequested = onNextEpisodeRequested,
+            onBackButtonFocused = onBackButtonFocused,
         )
 
         PlayerControlsBottomBar(
@@ -201,6 +232,7 @@ fun PlayerControls(
             backButtonFocusRequester = backButtonFocusRequester,
             nextEpisodeButtonFocusRequester = nextEpisodeButtonFocusRequester,
             isNextEpisodeVisible = detailedMedia?.baseItem?.nextEpisodeUrl != null && nextEpisodeButtonUIState.isVisible,
+            onUserInteraction = { lastUserKeyAt[0] = SystemClock.uptimeMillis() },
             areControlsVisible = areControlsVisible && !isMovieCredits,
             animatedAlpha = if (isMovieCredits) 0f else animatedAlpha,
             nextEpisodeBox = { progressBarFocusRequester ->
@@ -221,3 +253,9 @@ fun PlayerControls(
         )
     }
 }
+
+/** A focus change this soon after a key press is the user's navigation. */
+private const val USER_NAVIGATION_WINDOW_MS = 400L
+
+/** Controls stay up while a key was pressed this recently. */
+private const val CONTROLS_IDLE_BEFORE_HIDE_MS = 1_500L

@@ -117,6 +117,7 @@ internal fun PlayerControlsProgressBar(
     onSeekDiscarded: () -> Unit,
     modifier: Modifier = Modifier,
     isPlayingProvider: () -> Boolean = { true },
+    onInteraction: () -> Unit = {},
 ) {
     var scrubPosition by remember { mutableStateOf<Long?>(null) }
     var seekTargetPosition by remember { mutableStateOf<Long?>(null) }
@@ -202,6 +203,7 @@ internal fun PlayerControlsProgressBar(
                 scrubPosition = null
                 onSeekDiscarded()
             },
+            onInteraction = onInteraction,
             modifier = Modifier.fillMaxWidth(),
         )
 

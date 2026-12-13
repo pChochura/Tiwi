@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -51,6 +52,7 @@ internal fun BoxScope.PlayerControlsTopBar(
     backButtonFocusRequester: FocusRequester,
     onBackClicked: () -> Unit,
     onNextEpisodeRequested: () -> Unit,
+    onBackButtonFocused: () -> Unit = {},
 ) {
     AnimatedVisibility(
         modifier =
@@ -81,6 +83,7 @@ internal fun BoxScope.PlayerControlsTopBar(
                 modifier =
                     Modifier
                         .focusRequester(backButtonFocusRequester)
+                        .onFocusChanged { if (it.isFocused) onBackButtonFocused() }
                         .focusProperties {
                             up = backButtonFocusRequester
                             left = backButtonFocusRequester
@@ -136,6 +139,7 @@ internal fun PlayerControlsBottomBar(
     animatedAlpha: Float,
     modifier: Modifier = Modifier,
     nextEpisodeBox: @Composable (FocusRequester) -> Unit,
+    onUserInteraction: () -> Unit = {},
 ) {
     val progressBarFocusRequester = remember { FocusRequester() }
     Box(
@@ -247,6 +251,7 @@ internal fun PlayerControlsBottomBar(
                         playButtonFocusRequester.requestFocus()
                     },
                     onSeekDiscarded = { playButtonFocusRequester.requestFocus() },
+                    onInteraction = onUserInteraction,
                     modifier =
                         Modifier
                             .weight(1f)
@@ -280,7 +285,7 @@ internal fun PlayerControlsBottomBar(
                             Modifier
                                 .focusRequester(modeFocusRequesters[index])
                                 .focusProperties {
-                                    up = progressBarFocusRequester
+                                    up = playButtonFocusRequester
                                     down = playButtonFocusRequester
                                     if (index == 0) {
                                         left = playButtonFocusRequester
@@ -300,7 +305,7 @@ internal fun PlayerControlsBottomBar(
                         Modifier
                             .focusRequester(moreButtonFocusRequester)
                             .focusProperties {
-                                up = progressBarFocusRequester
+                                up = playButtonFocusRequester
                                 down = playButtonFocusRequester
                                 left = modeFocusRequesters.lastOrNull() ?: playButtonFocusRequester
                                 right = moreButtonFocusRequester

@@ -1,5 +1,6 @@
 package com.pointlessapps.filman.ui.components
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -60,6 +61,7 @@ fun TiwiSeekBar(
     onSeekCommited: () -> Unit,
     onFocusLost: () -> Unit,
     onSeekDiscarded: () -> Unit = {},
+    onInteraction: () -> Unit = {},
     modifier: Modifier = Modifier,
     height: Dp = PROGRESS_BAR_HEIGHT,
     trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
@@ -69,23 +71,26 @@ fun TiwiSeekBar(
     var isFocused by remember { mutableStateOf(false) }
     var scrubStartTime by remember { mutableLongStateOf(0L) }
     var lastScrubDirection by remember { mutableStateOf<Boolean?>(null) }
+    var lastScrubAt by remember { mutableLongStateOf(0L) }
 
-    fun handleScrub(forward: Boolean) {
-        val now = System.currentTimeMillis()
-        if (lastScrubDirection != forward) {
+    // A tap jumps by a fixed step. While a key is held, the position moves at a speed that grows with the
+    // hold time and depends on the elapsed time, not on how many key events the remote happens to send.
+    fun handleScrub(forward: Boolean, repeatCount: Int) {
+        val now = SystemClock.uptimeMillis()
+        val isHold = repeatCount > 0 ||
+                (lastScrubDirection == forward && now - lastScrubAt < SCRUB_HOLD_GAP_MS)
+        val offsetMs = if (isHold) {
+            val holdDuration = now - scrubStartTime
+            val elapsed = (now - lastScrubAt).coerceIn(0L, SCRUB_MAX_FRAME_MS)
+            scrubSpeedMsPerSecond(holdDuration) * elapsed / 1000L
+        } else {
             scrubStartTime = now
-            lastScrubDirection = forward
+            SCRUB_TAP_STEP_MS
         }
-
-        val holdDuration = now - scrubStartTime
-        val stepMs =
-            when {
-                holdDuration > 5000L -> 300_000L
-                holdDuration > 2500L -> 60_000L
-                holdDuration > 1000L -> 30_000L
-                else -> 10_000L
-            }
-        onScrub(if (forward) stepMs else -stepMs)
+        lastScrubDirection = forward
+        lastScrubAt = now
+        onInteraction()
+        if (offsetMs > 0L) onScrub(if (forward) offsetMs else -offsetMs)
     }
 
     BackHandler(isFocused) {
@@ -106,18 +111,14 @@ fun TiwiSeekBar(
                     when (it.key) {
                         Key.DirectionLeft -> {
                             if (it.type == KeyEventType.KeyDown) {
-                                handleScrub(false)
-                            } else if (it.type == KeyEventType.KeyUp) {
-                                lastScrubDirection = null
+                                handleScrub(false, it.nativeKeyEvent.repeatCount)
                             }
                             true
                         }
 
                         Key.DirectionRight -> {
                             if (it.type == KeyEventType.KeyDown) {
-                                handleScrub(true)
-                            } else if (it.type == KeyEventType.KeyUp) {
-                                lastScrubDirection = null
+                                handleScrub(true, it.nativeKeyEvent.repeatCount)
                             }
                             true
                         }
@@ -312,6 +313,20 @@ private fun FilmanSeekBarPopup(
         }
     }
 }
+
+/** How fast the position moves while a direction key is held: faster the longer it is held. */
+internal fun scrubSpeedMsPerSecond(holdDurationMs: Long): Long = when {
+    holdDurationMs > 5_000L -> 300_000L
+    holdDurationMs > 2_500L -> 120_000L
+    holdDurationMs > 1_000L -> 60_000L
+    else -> 30_000L
+}
+
+private const val SCRUB_TAP_STEP_MS = 10_000L
+private const val SCRUB_HOLD_GAP_MS = 350L
+
+/** Caps the time one event counts for, so the first repeat after the initial delay does not jump. */
+private const val SCRUB_MAX_FRAME_MS = 150L
 
 private val emptyConstraints = Constraints()
 private val PROGRESS_BAR_HEIGHT = 4.dp

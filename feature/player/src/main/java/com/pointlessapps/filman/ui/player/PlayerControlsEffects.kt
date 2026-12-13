@@ -73,7 +73,9 @@ internal fun Modifier.playerControlsKeyEvent(
     areControlsVisible: Boolean,
     onToggleUiVisibility: () -> Boolean,
     onQuickSeek: (direction: Int) -> Unit,
+    onUserKey: () -> Unit = {},
 ) = onPreviewKeyEvent {
+    onUserKey()
     if (it.key == Key.Back) return@onPreviewKeyEvent false
 
     if (!areControlsVisible) {

@@ -89,7 +89,19 @@ class StreamApiLinkSource(
     private val diskCache = StreamResponseDiskCache(cacheDirectory)
     private var generation = 0L
 
-    fun wakeUp(): Job = scope.launch {
+    private var wakeUpJob: Job? = null
+    private var lastWakeUpAt = 0L
+
+    /** Wakes the server. A wake-up that is running, or finished less than a minute ago, is reused. */
+    @Synchronized
+    fun wakeUp(): Job {
+        val running = wakeUpJob
+        if (running != null && (running.isActive || now() - lastWakeUpAt < WAKE_UP_REUSE_MS)) return running
+        lastWakeUpAt = now()
+        return launchWakeUp().also { wakeUpJob = it }
+    }
+
+    private fun launchWakeUp(): Job = scope.launch {
         try {
             val url = validatedBaseUrl().newBuilder()
                 .addPathSegment("api")
@@ -436,5 +448,6 @@ class StreamApiLinkSource(
         const val CACHE_TTL_MS = 5 * 60 * 1000L
         const val ERROR_CACHE_TTL_MS = 5 * 1000L
         const val MAX_CACHE_SIZE = 100
+        const val WAKE_UP_REUSE_MS = 60_000L
     }
 }

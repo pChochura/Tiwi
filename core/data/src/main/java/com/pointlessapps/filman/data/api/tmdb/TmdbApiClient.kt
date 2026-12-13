@@ -247,25 +247,64 @@ class TmdbApiClient(
 
         val permits = Semaphore(SEASON_PARALLELISM)
         val seasonNumbers = root.parseSeasonNumbers()
-            .sortedByDescending { it == prioritySeason }
-        val populatedSeasons = seasonNumbers.map { sNum ->
+        val priority = prioritySeason?.takeIf { it in seasonNumbers }
+        val others = seasonNumbers.filter { it != priority }
+
+        // The season the user opened is a single small request that goes first. The rest are loaded
+        // SEASON_BATCH_SIZE at a time through append_to_response instead of one request each.
+        val priorityJob = priority?.let { number ->
             async(start = CoroutineStart.UNDISPATCHED) {
-                permits.withPermit {
-                    try {
-                        val seasonUrl =
-                            TmdbUrlBuilder.seasonDetailsUrl(apiKey, id, sNum, resolvedLanguage)
-                        executeGet(seasonUrl).jsonObject.parseSeason(sNum)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Diag.e("TmdbApiClient", "Failed to fetch season $sNum for show $id", e)
-                        Season(name = "Season $sNum", seasonNumber = sNum, episodes = emptyList())
-                    }
-                }
+                permits.withPermit { listOf(fetchSeasonSafely(apiKey, id, number, resolvedLanguage)) }
             }
-        }.awaitAll().sortedBy { it.seasonNumber }
+        }
+        val batchJobs = others.chunked(SEASON_BATCH_SIZE).map { batch ->
+            async(start = CoroutineStart.UNDISPATCHED) {
+                permits.withPermit { fetchSeasonBatch(apiKey, id, batch, resolvedLanguage) }
+            }
+        }
+        val populatedSeasons = (priorityJob?.let { listOf(it) }.orEmpty() + batchJobs)
+            .awaitAll()
+            .flatten()
+            .sortedBy { it.seasonNumber }
 
         rawShow.copy(seasons = populatedSeasons)
+    }
+
+    private suspend fun fetchSeasonSafely(
+        apiKey: String,
+        id: Int,
+        seasonNumber: Int,
+        language: String,
+    ): Season = try {
+        val seasonUrl = TmdbUrlBuilder.seasonDetailsUrl(apiKey, id, seasonNumber, language)
+        executeGet(seasonUrl).jsonObject.parseSeason(seasonNumber)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Diag.e("TmdbApiClient", "Failed to fetch season $seasonNumber for show $id", e)
+        Season(name = "Season $seasonNumber", seasonNumber = seasonNumber, episodes = emptyList())
+    }
+
+    /** One request for several seasons. A season missing from the response is fetched on its own. */
+    private suspend fun fetchSeasonBatch(
+        apiKey: String,
+        id: Int,
+        seasonNumbers: List<Int>,
+        language: String,
+    ): List<Season> {
+        if (seasonNumbers.size == 1) return listOf(fetchSeasonSafely(apiKey, id, seasonNumbers.single(), language))
+        val root = try {
+            executeGet(TmdbUrlBuilder.seasonsBatchUrl(apiKey, id, seasonNumbers, language)).jsonObject
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Diag.e("TmdbApiClient", "Failed to fetch seasons $seasonNumbers for show $id", e)
+            null
+        }
+        return seasonNumbers.map { number ->
+            val season = root?.get("season/$number") as? kotlinx.serialization.json.JsonObject
+            season?.parseSeason(number) ?: fetchSeasonSafely(apiKey, id, number, language)
+        }
     }
 
     suspend fun getActorDetails(
@@ -303,6 +342,9 @@ class TmdbApiClient(
 
     companion object {
         const val SEASON_PARALLELISM = 4
+
+        /** TMDB allows 20 appended sub-requests per call. */
+        const val SEASON_BATCH_SIZE = 10
         const val POSTER_BASE_URL = "https://image.tmdb.org/t/p/w500"
         const val BACKDROP_BASE_URL = "https://image.tmdb.org/t/p/w1280"
         const val PROFILE_BASE_URL = "https://image.tmdb.org/t/p/w342"

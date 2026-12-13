@@ -91,23 +91,22 @@ class TiwiRepository(
     suspend fun getProfileEntry(ref: MediaRef): ProfileEntry? {
         val parent = ref.parentRef
         val key = parent.canonicalKey to language()
-        profileCache[key]?.let { return it }
         return try {
-            val details = tmdbApiClient.getProfileDetails(parent)
-            val entry = ProfileEntry(
-                key = details.key,
-                isTvShow = details.isTvShow,
-                title = details.title,
-                keywords = details.keywords,
-                directors = details.directors,
-                cast = details.cast,
-                recommendations = details.recommendations
-                    .filter { !it.posterPath.isNullOrBlank() }.map { it.toMovieItem() },
-                similar = details.similar
-                    .filter { !it.posterPath.isNullOrBlank() }.map { it.toMovieItem() },
-            )
-            profileCache.put(key, entry)
-            entry
+            profileCache.getOrLoad(key) {
+                val details = tmdbApiClient.getProfileDetails(parent)
+                ProfileEntry(
+                    key = details.key,
+                    isTvShow = details.isTvShow,
+                    title = details.title,
+                    keywords = details.keywords,
+                    directors = details.directors,
+                    cast = details.cast,
+                    recommendations = details.recommendations
+                        .filter { !it.posterPath.isNullOrBlank() }.map { it.toMovieItem() },
+                    similar = details.similar
+                        .filter { !it.posterPath.isNullOrBlank() }.map { it.toMovieItem() },
+                )
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -201,18 +200,16 @@ class TiwiRepository(
                 }
             }
 
-            val key = id to language()
-            val cachedShow = tvShowCache[key]
-            val show = if (cachedShow != null) {
-                prewarm(cachedShow)
-                cachedShow
-            } else {
-                tmdbApiClient.getTvShowDetails(
-                    id,
-                    prioritySeason = season,
-                    onMetadata = ::prewarm,
-                ).also { tvShowCache.put(key, it) }
+            // One load per show, shared by the details screen, the player and the next-episode prefetch.
+            // Callers that joined a load someone else started, or hit the cache, start the extraction themselves.
+            var prewarmed = false
+            val show = tvShowCache.getOrLoad(id to language()) {
+                tmdbApiClient.getTvShowDetails(id, prioritySeason = season) {
+                    prewarmed = true
+                    prewarm(it)
+                }
             }
+            if (!prewarmed) prewarm(show)
 
             show.toDetailedMedia(ref)
         } catch (e: CancellationException) {

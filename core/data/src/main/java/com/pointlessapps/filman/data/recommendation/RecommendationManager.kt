@@ -1,6 +1,8 @@
 package com.pointlessapps.filman.data.recommendation
 
 import com.pointlessapps.filman.data.api.dto.MediaSummary
+import com.pointlessapps.filman.data.api.dto.PaginatedResponse
+import com.pointlessapps.filman.data.cache.TtlLruCache
 import com.pointlessapps.filman.data.api.tmdb.TmdbApiClient
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.ProgressManager
@@ -27,6 +29,17 @@ class RecommendationManager(
     private val progressManager: ProgressManager,
     private val tmdbApiClient: TmdbApiClient,
 ) {
+    // Seeds repeat between refreshes and screens, so pages are cached and concurrent loads are shared.
+    private val feedCache = TtlLruCache<Triple<TmdbFeed, Int, String>, PaginatedResponse<MediaSummary>>(
+        maxEntries = FEED_CACHE_MAX,
+        ttlMs = FEED_CACHE_TTL_MS,
+    )
+
+    private suspend fun fetchFeedCached(feed: TmdbFeed, page: Int): PaginatedResponse<MediaSummary> =
+        feedCache.getOrLoad(Triple(feed, page, tmdbApiClient.currentLanguageTag())) {
+            tmdbApiClient.fetchFeed(feed, page)
+        }
+
     private data class SeedEntry(val ref: MediaRef, val weight: Double)
 
     private data class ProgressAggregate(
@@ -78,7 +91,7 @@ class RecommendationManager(
             val seedDeferreds = seedEntries.map { entry ->
                 async {
                     val result = runCatchingReporting("RecommendationManager", "Recommendation seed failed") {
-                        tmdbApiClient.fetchFeed(TmdbFeed.Recommendations(entry.ref), page)
+                        fetchFeedCached(TmdbFeed.Recommendations(entry.ref), page)
                     }.getOrNull()
                     entry.weight to result
                 }
@@ -86,7 +99,7 @@ class RecommendationManager(
             val discoverDeferred = discoverFeed?.let { feed ->
                 async {
                     runCatchingReporting("RecommendationManager", "Discover feed failed") {
-                        tmdbApiClient.fetchFeed(feed, page)
+                        fetchFeedCached(feed, page)
                     }.getOrNull()
                 }
             }
@@ -263,6 +276,8 @@ class RecommendationManager(
         if (summary.mediaType == "TV_SHOW") "show_${summary.id}" else "movie_${summary.id}"
 
     private companion object {
+        const val FEED_CACHE_MAX = 60
+        const val FEED_CACHE_TTL_MS = 10 * 60_000L
         const val MAX_SEEDS = 8
         const val MAX_FAV_SEEDS = 6
         const val MAX_ITEMS_PER_SEED = 4

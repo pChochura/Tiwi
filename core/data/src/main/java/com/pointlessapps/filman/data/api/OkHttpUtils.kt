@@ -22,6 +22,7 @@ private const val HOUR = 60L * MIN
 private const val LIST_TTL_SECONDS = 15 * MIN
 private const val GENRE_TTL_SECONDS = 24 * HOUR
 private const val DETAIL_TTL_SECONDS = 6 * HOUR
+private val API_VERSION_SEGMENT = Regex("\\d+")
 
 /**
  * Returns the cache lifetime in seconds for a TMDB API path (e.g. `/3/movie/popular`),
@@ -29,7 +30,7 @@ private const val DETAIL_TTL_SECONDS = 6 * HOUR
  */
 fun tmdbCacheTtlSeconds(path: String): Long? {
     val segments = path.trim('/').split('/').filter { it.isNotEmpty() }
-        .let { if (it.firstOrNull()?.matches(Regex("\\d+")) == true) it.drop(1) else it }
+        .let { if (it.firstOrNull()?.matches(API_VERSION_SEGMENT) == true) it.drop(1) else it }
     if (segments.isEmpty()) return null
     val first = segments[0]
     val last = segments.last()
@@ -39,7 +40,8 @@ fun tmdbCacheTtlSeconds(path: String): Long? {
         last in setOf("recommendations", "similar") -> LIST_TTL_SECONDS
         last in setOf("popular", "top_rated", "now_playing", "on_the_air", "upcoming", "airing_today") ->
             LIST_TTL_SECONDS
-        first in setOf("movie", "tv", "person") -> DETAIL_TTL_SECONDS
+        first in setOf("movie", "tv", "person", "collection", "find") -> DETAIL_TTL_SECONDS
+        first == "configuration" -> GENRE_TTL_SECONDS
         else -> null
     }
 }

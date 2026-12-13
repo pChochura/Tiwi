@@ -22,7 +22,7 @@ class RecommendationManagerTest {
 
     private val favoritesManager: FavoritesManager = mockk()
     private val progressManager: ProgressManager = mockk()
-    private val tmdbApiClient: TmdbApiClient = mockk()
+    private val tmdbApiClient: TmdbApiClient = mockk { every { currentLanguageTag() } returns "en-US" }
 
     private val manager = RecommendationManager(
         favoritesManager = favoritesManager,

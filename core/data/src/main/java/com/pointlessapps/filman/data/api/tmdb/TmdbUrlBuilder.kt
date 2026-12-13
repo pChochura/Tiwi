@@ -265,6 +265,10 @@ internal object TmdbUrlBuilder {
     fun seasonDetailsUrl(apiKey: String, tvId: Int, seasonNumber: Int, language: String): String =
         "$BASE_URL/tv/$tvId/season/$seasonNumber?api_key=$apiKey&language=$language"
 
+    fun seasonsBatchUrl(apiKey: String, tvId: Int, seasonNumbers: List<Int>, language: String): String =
+        "$BASE_URL/tv/$tvId?api_key=$apiKey&language=$language&append_to_response=" +
+            seasonNumbers.joinToString(",") { "season/$it" }
+
     fun actorDetailsUrl(apiKey: String, id: Int, language: String): String =
         "$BASE_URL/person/$id?api_key=$apiKey&language=$language&append_to_response=combined_credits"
 

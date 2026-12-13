@@ -2,6 +2,7 @@ package com.pointlessapps.filman.player.lektor.engine
 
 import com.pointlessapps.filman.data.model.LektorEdgeVoiceOptions
 import com.pointlessapps.filman.player.lektor.model.LektorVoice
+import com.pointlessapps.filman.data.api.NetworkClient
 import com.pointlessapps.filman.data.telemetry.Diag
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -76,7 +77,7 @@ private data class EdgeMetadataData(
     @SerialName("Duration") val duration: Long? = null,
 )
 
-class EdgeTtsClient(private val client: OkHttpClient = OkHttpClient()) {
+class EdgeTtsClient(private val client: OkHttpClient = NetworkClient.derived { ttsTimeouts() }) {
     private val synthesisMutex = Mutex()
 
     @Volatile

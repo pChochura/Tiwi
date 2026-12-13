@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.pointlessapps.filman.data.api.NetworkClient
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
@@ -65,10 +66,10 @@ data class LektorModelPaths(
 
 class LektorModelManager(
     private val context: Context? = null,
-    private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .build(),
+    private val okHttpClient: OkHttpClient = NetworkClient.derived {
+        connectTimeout(30, TimeUnit.SECONDS)
+        readTimeout(60, TimeUnit.SECONDS)
+    },
 ) {
     private val _downloadState = MutableStateFlow<ModelDownloadState>(ModelDownloadState.Idle)
     val downloadState: StateFlow<ModelDownloadState> = _downloadState.asStateFlow()

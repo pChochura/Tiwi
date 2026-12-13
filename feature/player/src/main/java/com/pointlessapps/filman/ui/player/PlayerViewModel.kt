@@ -32,6 +32,8 @@ class PlayerViewModel(
     val systemVoiceCatalog: SystemVoiceCatalog? = null,
     val voiceTester: LektorVoiceTester? = null,
     private val youtubeSearchService: YoutubeSearchService = YoutubeSearchService(),
+    /** The app-wide instance, so downloaded reference subtitles stay cached between episodes. */
+    private val subtitleRepository: SubtitleRepository = SubtitleRepository(),
 ) : BaseViewModel<PlayerState, PlayerEvent, PlayerEffect>(
     initialState = PlayerState(
         isLektorEnabled = settingsManager.isLektorEnabled.value,
@@ -48,8 +50,6 @@ class PlayerViewModel(
     ),
     progressManager = progressManager,
 ) {
-    private val subtitleRepository = SubtitleRepository()
-
     var openSubtitlesClient: OpenSubtitlesClient
         get() = subtitleRepository.openSubtitlesClient
         set(value) {

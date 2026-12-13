@@ -4,13 +4,14 @@ import com.pointlessapps.filman.core.data.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
+import com.pointlessapps.filman.data.api.NetworkClient
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 
 class PiperTtsClient(
-    private val client: OkHttpClient = OkHttpClient(),
+    private val client: OkHttpClient = NetworkClient.derived { ttsTimeouts() },
 ) {
     suspend fun synthesize(text: String): ByteArray {
         if (text.isBlank()) return ByteArray(0)
@@ -44,4 +45,11 @@ class PiperTtsClient(
             .replace("\n", "\\n")
             .replace("\r", "\\r")
             .replace("\t", "\\t") + "\""
+}
+
+/** The timeouts of a default `OkHttpClient()`, which the TTS clients used before they shared the app pool. */
+internal fun okhttp3.OkHttpClient.Builder.ttsTimeouts() {
+    connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+    readTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+    writeTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
 }

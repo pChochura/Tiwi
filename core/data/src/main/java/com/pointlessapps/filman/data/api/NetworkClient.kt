@@ -32,4 +32,11 @@ object NetworkClient {
                 chain.proceed(newRequest)
             }.build()
     }
+
+    /**
+     * A client with its own timeouts that still shares the connection pool, dispatcher and interceptors
+     * (telemetry, user agent) of [okHttpClient], instead of a stand-alone `OkHttpClient()`.
+     */
+    fun derived(configure: OkHttpClient.Builder.() -> Unit): OkHttpClient =
+        okHttpClient.newBuilder().apply(configure).build()
 }

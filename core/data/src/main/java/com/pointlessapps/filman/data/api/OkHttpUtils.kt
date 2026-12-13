@@ -129,10 +129,19 @@ fun applyPlaybackHeadersToRequest(
     return if (changed) builder.build() else request
 }
 
+/**
+ * One base for every playback client (player, source prefetch, trailers), so they share a connection pool
+ * and dispatcher. A connection warmed by the prefetch can then be reused by the player.
+ */
+private val playbackBaseClient: OkHttpClient by lazy {
+    baseBuilder()
+        .protocols(listOf(Protocol.HTTP_1_1))
+        .build()
+}
+
 fun createPlaybackOkHttpClient(
     headerProvider: () -> Map<String, String>,
-): OkHttpClient = baseBuilder()
-    .protocols(listOf(Protocol.HTTP_1_1))
+): OkHttpClient = playbackBaseClient.newBuilder()
     .addNetworkInterceptor { chain ->
         chain.proceed(applyPlaybackHeadersToRequest(chain.request(), headerProvider()))
     }

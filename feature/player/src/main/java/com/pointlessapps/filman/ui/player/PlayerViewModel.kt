@@ -101,6 +101,7 @@ class PlayerViewModel(
         launchPrefetch = { onError, block -> launchHandled(onError = onError, block = block) },
     )
 
+    private val playbackAnalytics = PlaybackAnalytics()
     private val sourceDelegate: PlayerSourceDelegate
     private val watchModeDelegate: PlayerWatchModeDelegate
 
@@ -131,6 +132,7 @@ class PlayerViewModel(
             updateState = ::updateState,
             refreshOverlayMenu = { refreshOverlayMenu() },
             handleError = ::handleError,
+            playbackAnalytics = playbackAnalytics,
             launchWork = { context, onError, block ->
                 launchHandled(context = context, onError = onError, block = block)
             },
@@ -209,7 +211,10 @@ class PlayerViewModel(
                 titleEn = event.titleEn,
             )
 
-            is PlayerEvent.IsPlayingChanged -> updateState { it.copy(isPlaying = event.isPlaying) }
+            is PlayerEvent.IsPlayingChanged -> {
+                updateState { it.copy(isPlaying = event.isPlaying) }
+                playbackAnalytics.onPlaying(state.value)
+            }
             is PlayerEvent.IsBufferingChanged -> updateState { it.copy(isBuffering = event.isBuffering) }
             is PlayerEvent.DurationProvided -> {
                 if (sourceDelegate.validateDuration(event.duration)) {
@@ -235,19 +240,27 @@ class PlayerViewModel(
             is PlayerEvent.CurrentPositionChanged -> {
                 updateState { it.copy(currentPositionMs = event.positionMs) }
                 nextEpisodeDelegate.checkPrefetchNextEpisode(event.positionMs, state.value.duration)
+                playbackAnalytics.onPlaying(state.value)
+                playbackAnalytics.onPosition(state.value)
             }
 
             is PlayerEvent.NextEpisodePromptDismissed -> handleNextEpisodePromptDismissed()
             is PlayerEvent.DismissMovieCredits -> updateState { it.copy(isMovieCreditsDismissed = true) }
             is PlayerEvent.CancelNextEpisodeTimer -> updateState { it.copy(isTimerCancelled = true) }
-            is PlayerEvent.NextEpisodeRequested -> sourceDelegate.loadNextEpisode()
+            is PlayerEvent.NextEpisodeRequested -> {
+                playbackAnalytics.onNextEpisode(state.value)
+                sourceDelegate.loadNextEpisode()
+            }
             is PlayerEvent.SaveProgress -> sourceDelegate.saveProgress(event.url, event.positionMs)
             is PlayerEvent.OpenSettingsMenu -> openSettingsMenu(
                 event.currentPositionMs,
                 event.initialMenuId,
             )
 
-            is PlayerEvent.ChangeVideoSource -> sourceDelegate.changeVideoSource(event.source)
+            is PlayerEvent.ChangeVideoSource -> {
+                playbackAnalytics.onSourceSwitched(state.value, reason = "user")
+                sourceDelegate.changeVideoSource(event.source)
+            }
             is PlayerEvent.AudioTracksChanged -> {
                 subtitleDelegate.onAudioTracksChanged(event.audioTracks)
                 sourceDelegate.onAudioTracksResolved()
@@ -277,6 +290,7 @@ class PlayerViewModel(
             }
 
             is PlayerEvent.SelectSubtitle -> {
+                playbackAnalytics.onSubtitleSelected(state.value, selected = event.subtitleUrl != null)
                 subtitleDelegate.selectSubtitle(event.subtitleUrl)
                 refreshOverlayMenu()
             }
@@ -323,6 +337,7 @@ class PlayerViewModel(
     private fun handleLektorEvent(event: PlayerEvent) {
         when (event) {
             is PlayerEvent.ToggleLektor -> {
+                playbackAnalytics.onLektorToggled(state.value, event.enabled)
                 lektorController.setEnabled(event.enabled)
                 updateState { it.copy(isLektorEnabled = event.enabled) }
                 if (event.enabled) subtitleDelegate.onLektorEnabled()

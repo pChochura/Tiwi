@@ -15,8 +15,8 @@ import io.sentry.SentryLogLevel
 import io.sentry.logger.SentryLogParameters
 
 /**
- * Sends diagnostics to GlitchTip through the Sentry SDK: breadcrumbs, messages, tags, extras and structured
- * logs (GlitchTip 6.1+ Logs tab). Every breadcrumb, event and error is also written as a log line so the
+ * Sends diagnostics to Rustrak through the Sentry SDK: breadcrumbs, messages, tags, extras and structured
+ * logs (Rustrak's Logs view). Every breadcrumb, event and error is also written as a log line so the
  * whole stream can be searched. Tracing is not used. Nothing is sent while [isEnabled] is false.
  */
 class SentryTelemetry(

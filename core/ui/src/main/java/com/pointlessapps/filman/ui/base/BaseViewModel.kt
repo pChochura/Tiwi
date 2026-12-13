@@ -13,7 +13,10 @@ import com.pointlessapps.filman.data.model.ProgressItem
 import com.pointlessapps.filman.data.rows.RowScope
 import com.pointlessapps.filman.data.rows.buildSeenSet
 import com.pointlessapps.filman.data.telemetry.IoFailures
+import com.pointlessapps.filman.data.telemetry.Analytics
+import com.pointlessapps.filman.data.telemetry.AnalyticsEvent
 import com.pointlessapps.filman.data.telemetry.Telemetry
+import com.pointlessapps.filman.data.telemetry.contentData
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.ui.components.sections.MoviesSection
 import com.pointlessapps.filman.ui.core.AppToaster
@@ -159,6 +162,7 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
     protected open fun handleBaseEvent(event: BaseEvent) {
         when (event) {
             is BaseEvent.OpenMovieDetails -> {
+                trackItemOpened(event.url)
                 getNavigateToDetailsEffect(
                     event.url,
                     event.autoplay,
@@ -169,26 +173,37 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
 
             is BaseEvent.RemoveFromFavorites -> {
                 favoritesManager?.removeFavorite(event.url)
+                Analytics.instance.track(AnalyticsEvent.FAVORITE_REMOVED, contentData(event.url))
                 AppToaster.show(R.string.toast_removed_from_favorites)
             }
 
             is BaseEvent.AddToFavorites -> {
                 favoritesManager?.addFavorite(event.movie)
+                Analytics.instance.track(
+                    AnalyticsEvent.FAVORITE_ADDED,
+                    contentData(event.movie.url, event.movie.isTvShow),
+                )
                 AppToaster.show(R.string.toast_added_to_favorites)
             }
 
             is BaseEvent.RemoveFromWatchlist -> {
                 watchlistManager?.removeFromWatchlist(event.url)
+                Analytics.instance.track(AnalyticsEvent.WATCHLIST_REMOVED, contentData(event.url))
                 AppToaster.show(R.string.toast_removed_from_watchlist)
             }
 
             is BaseEvent.AddToWatchlist -> {
                 watchlistManager?.addToWatchlist(event.movie)
+                Analytics.instance.track(
+                    AnalyticsEvent.WATCHLIST_ADDED,
+                    contentData(event.movie.url, event.movie.isTvShow),
+                )
                 AppToaster.show(R.string.toast_added_to_watchlist)
             }
 
             is BaseEvent.RemoveFromContinueWatching -> {
                 progressManager?.removeProgress(event.url)
+                Analytics.instance.track(AnalyticsEvent.HISTORY_ITEM_REMOVED, contentData(event.url))
                 AppToaster.show(R.string.toast_removed_from_continue_watching)
             }
 
@@ -205,6 +220,11 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
 
             is BaseEvent.DontRecommend -> {
                 dislikedManager?.addDisliked(event.movie)
+                Analytics.instance.track(
+                    AnalyticsEvent.DONT_RECOMMEND,
+                    contentData(event.movie.url, event.movie.isTvShow) +
+                        (infiniteRows?.describeItem(event.movie.url) ?: emptyMap()),
+                )
                 AppToaster.show(R.string.toast_dont_recommend)
             }
 
@@ -242,6 +262,35 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
     }
 
     protected abstract fun handleEvent(event: Event)
+
+    /** Screen-specific rows (e.g. Home's continue watching) that are not in [SharedState]. */
+    protected open fun describeOpenSource(url: String): Map<String, Any?>? = null
+
+    /** Where a title was opened from: a generated row (with its kind and position) or a fixed section. */
+    private fun trackItemOpened(url: String) {
+        val shared = currentState.shared
+        val source = infiniteRows?.describeItem(url)
+            ?: shared.moviesSections.withIndex().firstNotNullOfOrNull { (index, section) ->
+                val position = section.movies.indexOfFirst { it.movieItem.url == url }
+                if (position < 0) {
+                    null
+                } else {
+                    mapOf(
+                        "source" to "fixed_row",
+                        "row_id" to section.rowId,
+                        "row_index" to index + 1,
+                        "position" to position + 1,
+                    )
+                }
+            }
+            ?: if (shared.featuredItems.any { it.url == url }) mapOf("source" to "featured") else null
+            ?: describeOpenSource(url)
+            ?: mapOf("source" to "other")
+        Analytics.instance.track(
+            AnalyticsEvent.ROW_ITEM_OPENED,
+            mapOf("screen" to this::class.java.simpleName.removeSuffix("ViewModel")) + source + contentData(url),
+        )
+    }
 
     protected open fun getNavigateToDetailsEffect(
         url: String,

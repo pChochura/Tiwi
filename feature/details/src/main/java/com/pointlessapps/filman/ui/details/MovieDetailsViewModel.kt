@@ -1,5 +1,8 @@
 package com.pointlessapps.filman.ui.details
 
+import com.pointlessapps.filman.data.telemetry.Analytics
+import com.pointlessapps.filman.data.telemetry.AnalyticsEvent
+import com.pointlessapps.filman.data.telemetry.contentData
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.api.VideoUrlResolver
@@ -238,6 +241,7 @@ class MovieDetailsViewModel(
         if (current.mediaDetails?.baseItem?.url == url && !current.shared.isLoading) {
             return
         }
+        Analytics.instance.track(AnalyticsEvent.DETAILS_OPENED, contentData(url, ref?.isTvShow))
 
         updateState {
             it.copy(

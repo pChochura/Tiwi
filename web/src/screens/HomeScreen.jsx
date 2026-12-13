@@ -8,6 +8,7 @@ import { createRng, getSessionSeed } from '../data/api/rowRandom.js';
 import { fetchRandomFeedPage, prepareRowItems } from '../data/api/randomFeedPage.js';
 import { RowScope } from '../data/api/rowRecipes.js';
 import { useInfiniteRows } from '../hooks/useInfiniteRows.js';
+import { trackItemOpened } from '../telemetry/analyticsEvents.js';
 import GeneratedRowsSection from '../components/sections/GeneratedRowsSection.jsx';
 import { getPersonalizedRecommendations } from '../data/api/recommendationManager.js';
 import { favoritesStore, useFavorites } from '../data/local/favoritesStore.js';
@@ -66,8 +67,15 @@ const HomeGridSection = memo(function HomeGridSection({
 }) {
   const prefix = `home_${sec.titleKey}_`;
   const handleClick = useCallback(
-    (m) => onOpen(m.detailsRequest || { url: m.url, isTvShow: m.isTvShow }, false, null, `${prefix}${m.url}`),
-    [onOpen, prefix],
+    (m) => {
+      trackItemOpened('home', m, {
+        source: 'fixed_row',
+        row_id: sec.titleKey,
+        position: sec.movies.indexOf(m) + 1,
+      });
+      onOpen(m.detailsRequest || { url: m.url, isTvShow: m.isTvShow }, false, null, `${prefix}${m.url}`);
+    },
+    [onOpen, prefix, sec],
   );
   const handleLong = useCallback((m) => onMenu(m, `${prefix}${m.url}`), [onMenu, prefix]);
   const handleLoadNext = useCallback(() => onLoadMore(sec.titleKey), [onLoadMore, sec.titleKey]);
@@ -427,24 +435,27 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
     );
   });
 
-  const handleFeaturedClick = useStableCallback((item) =>
-    openDetails(
+  const handleFeaturedClick = useStableCallback((item) => {
+    trackItemOpened('home', item, { source: 'featured' });
+    return openDetails(
       item.detailsRequest || { url: item.url, isTvShow: item.isTvShow },
       false,
       null,
       `${SectionFocusPrefix.FEATURED}${item.url}`,
-    ),
-  );
+    );
+  });
   const handleFeaturedLong = useStableCallback((item) =>
     openStandardContextMenu(item, `${SectionFocusPrefix.FEATURED}${item.url}`),
   );
-  const handleContinueClick = useStableCallback((item) =>
-    handleContinueWatchingClick(item, SectionFocusPrefix.CONTINUE_WATCHING),
-  );
+  const handleContinueClick = useStableCallback((item) => {
+    trackItemOpened('home', item, { source: 'continue_watching' });
+    return handleContinueWatchingClick(item, SectionFocusPrefix.CONTINUE_WATCHING);
+  });
   const handleContinueLong = useStableCallback((item) =>
     openContinueContextMenu(item, SectionFocusPrefix.CONTINUE_WATCHING, continueWatching),
   );
   const handleNewEpisodeClick = useStableCallback((item) => {
+    trackItemOpened('home', item, { source: 'new_episodes' });
     clearNewEpisode(item.url);
     openDetails(
       item.detailsRequest || { url: item.seriesUrl || item.url, isTvShow: true },
@@ -458,29 +469,32 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
       `${SectionFocusPrefix.moviesRowPrefix(t('common_new_episodes'))}${item.url}`,
     ),
   );
-  const handleWatchlistClick = useStableCallback((item) =>
-    openDetails(
+  const handleWatchlistClick = useStableCallback((item) => {
+    trackItemOpened('home', item, { source: 'watchlist' });
+    return openDetails(
       item.detailsRequest || { url: item.url, isTvShow: item.isTvShow },
       false,
       null,
       `${SectionFocusPrefix.moviesRowPrefix(t('common_watchlist'))}${item.url}`,
-    ),
-  );
+    );
+  });
   const handleWatchlistLong = useStableCallback((item) =>
     openStandardContextMenu(
       item,
       `${SectionFocusPrefix.moviesRowPrefix(t('common_watchlist'))}${item.url}`,
     ),
   );
-  const handleJumpClick = useStableCallback((item) =>
-    handleContinueWatchingClick(item, SectionFocusPrefix.JUMP_BACK_IN),
-  );
+  const handleJumpClick = useStableCallback((item) => {
+    trackItemOpened('home', item, { source: 'jump_back_in' });
+    return handleContinueWatchingClick(item, SectionFocusPrefix.JUMP_BACK_IN);
+  });
   const handleJumpLong = useStableCallback((item) =>
     openContinueContextMenu(item, SectionFocusPrefix.JUMP_BACK_IN, jumpBackIn),
   );
-  const handleGeneratedClick = useStableCallback((m, focusKey) =>
-    openDetails(m.detailsRequest || { url: m.url, isTvShow: m.isTvShow }, false, null, focusKey),
-  );
+  const handleGeneratedClick = useStableCallback((m, focusKey) => {
+    trackItemOpened('home', m, infinite.describeItem(m.url) || { source: 'generated_row' });
+    return openDetails(m.detailsRequest || { url: m.url, isTvShow: m.isTvShow }, false, null, focusKey);
+  });
   const handleGeneratedLong = useStableCallback((m, focusKey) => openStandardContextMenu(m, focusKey));
 
   if (isLoading) return <CatalogSkeleton />;

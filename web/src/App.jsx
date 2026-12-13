@@ -35,6 +35,7 @@ import { handleOverlayPopstate, resetOverlayHistory } from './components/overlay
 import HomeScreen from './screens/HomeScreen.jsx';
 import { ForKidsScreen, MoviesScreen, TvShowsScreen } from './screens/CatalogScreen.jsx';
 import { diag, describeNavigation, telemetry } from './telemetry/telemetry.js';
+import { analytics } from './telemetry/analytics.js';
 import { useDiagnosticsEnabled } from './telemetry/diagnostics.js';
 
 const TOP_LEVEL_TABS = new Set(['search', 'home', 'movies', 'tvshows', 'forkids']);
@@ -204,6 +205,10 @@ export default function App() {
       telemetry.breadcrumb('navigation', action, { screen: names[names.length - 1], depth: names.length });
     }
     telemetry.setContext('screen', names[names.length - 1]);
+    const top = names[names.length - 1];
+    if (top && top !== previousRouteNamesRef.current[previousRouteNamesRef.current.length - 1]) {
+      analytics.screen(top);
+    }
     previousRouteNamesRef.current = names;
   }, [stack]);
 

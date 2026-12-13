@@ -1,5 +1,7 @@
 package com.pointlessapps.filman.ui.login
 
+import com.pointlessapps.filman.data.telemetry.Analytics
+import com.pointlessapps.filman.data.telemetry.AnalyticsEvent
 import androidx.compose.runtime.Immutable
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.TiwiRepository
@@ -171,6 +173,7 @@ class LoginViewModel(
 
     private fun handlePairingAuthorized(token: String, user: SyncUser?) {
         Telemetry.instance.breadcrumb("auth", "pairing_authorized")
+        Analytics.instance.track(AnalyticsEvent.DEVICE_PAIRED, mapOf("method" to "qr_code"))
         sessionManager.saveAuthToken(
             token = token,
             userId = user?.id,
@@ -238,11 +241,22 @@ class LoginViewModel(
                                 username = cleanUser,
                             )
                             syncManager.triggerSync()
+                            Analytics.instance.track(
+                                AnalyticsEvent.LOGIN_SUCCESS,
+                                mapOf("method" to if (event.isRegister) "register" else "password"),
+                            )
 
                             updateState { it.copy(isLoginLoading = false) }
                             sendEffect(LoginEffect.NavigateBack)
                         },
                         onFailure = { error ->
+                            Analytics.instance.track(
+                                AnalyticsEvent.LOGIN_FAILED,
+                                mapOf(
+                                    "method" to if (event.isRegister) "register" else "password",
+                                    "type" to error::class.java.simpleName,
+                                ),
+                            )
                             val message = error.message
                             val errorTextValue = if (message != null && message.isNotBlank()) {
                                 TextValue.DynamicString(message)

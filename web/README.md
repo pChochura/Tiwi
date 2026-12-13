@@ -66,9 +66,11 @@ npm run build
 npm run preview
 ```
 
-## Diagnostics
+## Diagnostics and analytics
 
-Errors and breadcrumbs (navigation, playback failures, sync, subtitle alignment) are sent to GlitchTip by the
-small client in `src/telemetry/`. The ingest DSN can be overridden at build time with `VITE_GLITCHTIP_DSN`.
-Users can turn it off in Settings > Advanced > "Send diagnostics" (stored per browser, not synced). URLs are
-stripped of query strings before sending. See `docs/ARCHITECTURE.md` (Telemetry) for the event catalogue.
+Errors and breadcrumbs (navigation, playback failures, sync, subtitle alignment) are sent to Rustrak (Sentry
+protocol) by the small client in `src/telemetry/telemetry.js`. Usage analytics (screen views, generated rows,
+playback, search, library actions) are sent to Umami by `src/telemetry/analytics.js`. Build-time overrides:
+`VITE_RUSTRAK_DSN`, `VITE_UMAMI_URL`, `VITE_UMAMI_WEBSITE_ID`. Users can turn both off in Settings > Advanced >
+"Send diagnostics and usage statistics" (stored per browser, not synced). URLs are stripped of query strings
+before sending. See `docs/ARCHITECTURE.md` (Telemetry) for the event catalogue.

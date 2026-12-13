@@ -173,6 +173,19 @@ class HomeViewModel(
 
     override fun getAuthErrorEffect(): HomeEffect = HomeEffect.NavigateToAuth
 
+    override fun describeOpenSource(url: String): Map<String, Any?>? {
+        val state = currentState
+        fun List<ProgressItem>.has() = any { it.url == url || it.parentUrl == url }
+        val source = when {
+            state.progressItems.has() -> "continue_watching"
+            state.jumpBackInItems.has() -> "jump_back_in"
+            state.newEpisodes.any { it.url == url } -> "new_episodes"
+            state.watchlist.any { it.url == url } -> "watchlist"
+            else -> return null
+        }
+        return mapOf("source" to source)
+    }
+
     override fun getNavigateToDetailsEffect(
         url: String,
         autoplay: Boolean,

@@ -1,4 +1,6 @@
 import { t, tp } from '../i18n/index.js';
+import { analytics } from '../telemetry/analytics.js';
+import { AnalyticsEvent } from '../telemetry/analyticsEvents.js';
 import { isPolish } from '../i18n/locale.js';
 import {
   NextEpisodeAppearance,
@@ -695,6 +697,7 @@ export function buildAppSettingsMenu({
           type: 'button',
           label: t('overlay_menu_yes'),
           onClick: () => {
+            analytics.track(AnalyticsEvent.LOGOUT);
             logoutAccount();
             onClose?.();
           },
@@ -749,7 +752,7 @@ export function buildAppSettingsMenu({
   items.push({
     id: 'footer_version',
     type: 'footer',
-    label: t('overlay_menu_app_version', '2.109 (web)'),
+    label: t('overlay_menu_app_version', '2.110 (web)'),
   });
 
   return {

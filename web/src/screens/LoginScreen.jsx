@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { analytics } from '../telemetry/analytics.js';
+import { AnalyticsEvent } from '../telemetry/analyticsEvents.js';
 import { t } from '../i18n/index.js';
 import { TmdbFeed, fetchFeedPage } from '../data/api/tmdbClient.js';
 import { loginAccount, registerAccount } from '../data/sync/syncManager.js';
@@ -47,8 +49,10 @@ export default function LoginScreen({ onSuccess, onBack }) {
       } else {
         await registerAccount(u, p);
       }
+      analytics.track(AnalyticsEvent.LOGIN_SUCCESS, { method: tab === 0 ? 'password' : 'register' });
       onSuccess?.();
     } catch (err) {
+      analytics.track(AnalyticsEvent.LOGIN_FAILED, { method: tab === 0 ? 'password' : 'register', type: err?.name || 'Error' });
       setErrorMessage(err?.message || t('login_error_server'));
     } finally {
       setIsLoading(false);

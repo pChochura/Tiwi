@@ -1,5 +1,7 @@
 package com.pointlessapps.filman.data.local
 
+import com.pointlessapps.filman.data.telemetry.Analytics
+import com.pointlessapps.filman.data.telemetry.AnalyticsEvent
 import android.content.Context
 import android.content.res.Resources
 import androidx.datastore.preferences.core.Preferences
@@ -170,6 +172,10 @@ class SettingsManager(
         Telemetry.instance.breadcrumb(
             "settings",
             "changed",
+            mapOf("key" to key.name, "value" to value.toString().takeIf { it.length <= 20 }),
+        )
+        Analytics.instance.track(
+            AnalyticsEvent.SETTING_CHANGED,
             mapOf("key" to key.name, "value" to value.toString().takeIf { it.length <= 20 }),
         )
         scope.launch {

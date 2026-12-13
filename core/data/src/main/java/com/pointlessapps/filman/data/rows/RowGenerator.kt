@@ -16,6 +16,10 @@ data class GeneratedRow(
     val feed: TmdbFeed?,
     val page: Int,
     val hasMore: Boolean,
+    /** Recipe kind (e.g. `genre`, `because_you_watched`), for analytics. */
+    val kind: String = "",
+    /** Recipes tried for this row, including the ones dropped for too few titles. */
+    val attempts: Int = 1,
 )
 
 /**
@@ -68,6 +72,7 @@ class RowGenerator(
 
     suspend fun next(): GeneratedRow? {
         if (isExhausted) return null
+        val firstAttempt = attempt
         repeat(maxAttempts) {
             val rng: Random = createRng(seed, scope, attempt)
             attempt += 1
@@ -95,6 +100,8 @@ class RowGenerator(
                 feed = recipe.feed,
                 page = page,
                 hasMore = hasMore,
+                kind = recipe.kind,
+                attempts = attempt - firstAttempt,
             )
         }
         isExhausted = true

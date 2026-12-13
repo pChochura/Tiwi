@@ -1,4 +1,6 @@
 import { t } from '../i18n/index.js';
+import { analytics } from '../telemetry/analytics.js';
+import { AnalyticsEvent, contentData } from '../telemetry/analyticsEvents.js';
 import { dislikeTitle } from '../data/local/dislikedStore.js';
 import { showAppToast } from '../data/local/toaster.js';
 import { isFavorite, toggleFavorite } from '../data/local/favoritesStore.js';
@@ -70,6 +72,7 @@ export function buildMediaContextMenu({
       quickOrder: -1,
       run: () => {
         removeProgress(movie.url);
+        analytics.track(AnalyticsEvent.HISTORY_ITEM_REMOVED, contentData(movie.url, movie.isTvShow));
         showAppToast(t('toast_removed_from_continue_watching'));
         onAfterMutate?.('remove_continue', movie);
       },
@@ -133,6 +136,7 @@ export function buildMediaContextMenu({
       quickOrder: 0,
       run: () => {
         toggleFavorite(movie);
+        analytics.track(fav ? AnalyticsEvent.FAVORITE_REMOVED : AnalyticsEvent.FAVORITE_ADDED, contentData(movie.url, movie.isTvShow));
         showAppToast(t(fav ? 'toast_removed_from_favorites' : 'toast_added_to_favorites'));
         onAfterMutate?.('toggle_favorite', movie);
       },
@@ -147,6 +151,10 @@ export function buildMediaContextMenu({
       quickOrder: 1,
       run: () => {
         toggleWatchlist(movie);
+        analytics.track(
+          inWatchlist ? AnalyticsEvent.WATCHLIST_REMOVED : AnalyticsEvent.WATCHLIST_ADDED,
+          contentData(movie.url, movie.isTvShow),
+        );
         showAppToast(t(inWatchlist ? 'toast_removed_from_watchlist' : 'toast_added_to_watchlist'));
         onAfterMutate?.('toggle_watchlist', movie);
       },
@@ -160,7 +168,10 @@ export function buildMediaContextMenu({
       label: t('common_dont_recommend'),
       quickOrder: 4,
       run: () => {
-        if (dislikeTitle(movie)) showAppToast(t('toast_dont_recommend'));
+        if (dislikeTitle(movie)) {
+          analytics.track(AnalyticsEvent.DONT_RECOMMEND, contentData(movie.url, movie.isTvShow));
+          showAppToast(t('toast_dont_recommend'));
+        }
         onAfterMutate?.('dont_recommend', movie);
       },
     });

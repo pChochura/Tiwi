@@ -1,4 +1,6 @@
 import { createPersistedStore, useStore, useStoreSelector } from './createStore.js';
+import { analytics } from '../../telemetry/analytics.js';
+import { AnalyticsEvent } from '../../telemetry/analyticsEvents.js';
 import { telemetry } from '../../telemetry/telemetry.js';
 import {
   DEFAULT_LEKTOR_VOICE_ID,
@@ -92,7 +94,9 @@ export function useSettings() {
 
 export function updateSetting(key, value) {
   const shortValue = typeof value === 'object' ? undefined : String(value);
-  telemetry.breadcrumb('settings', 'changed', { key, value: shortValue && shortValue.length <= 20 ? shortValue : undefined });
+  const data = { key, value: shortValue && shortValue.length <= 20 ? shortValue : undefined };
+  telemetry.breadcrumb('settings', 'changed', data);
+  analytics.track(AnalyticsEvent.SETTING_CHANGED, data);
   settingsStore.set((prev) => ({ ...prev, [key]: value }));
 }
 

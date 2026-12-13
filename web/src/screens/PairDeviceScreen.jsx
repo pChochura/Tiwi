@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { analytics } from '../telemetry/analytics.js';
+import { AnalyticsEvent } from '../telemetry/analyticsEvents.js';
 import { t } from '../i18n/index.js';
 import { TmdbFeed, fetchFeedPage } from '../data/api/tmdbClient.js';
 import { useSession } from '../data/local/sessionStore.js';
@@ -93,6 +95,7 @@ export default function PairDeviceScreen({ initialCode, onSuccess, onBack, onNav
 
     try {
       await authorizeDevicePair(target);
+      analytics.track(AnalyticsEvent.DEVICE_PAIRED, { method: 'code' });
       setIsSuccess(true);
       onSuccess?.();
     } catch (err) {
@@ -119,11 +122,13 @@ export default function PairDeviceScreen({ initialCode, onSuccess, onBack, onNav
       } else {
         await registerAccount(u, p);
       }
+      analytics.track(AnalyticsEvent.LOGIN_SUCCESS, { method: tab === 0 ? 'password' : 'register', from: 'pairing' });
       // If code was present, ensure it is validated
       if (code && !deviceInfo) {
         handleCheck(code);
       }
     } catch (err) {
+      analytics.track(AnalyticsEvent.LOGIN_FAILED, { method: tab === 0 ? 'password' : 'register', from: 'pairing', type: err?.name || 'Error' });
       setLoginError(err?.message || t('login_error_server'));
     } finally {
       setIsLoggingIn(false);

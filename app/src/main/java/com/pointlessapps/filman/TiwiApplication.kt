@@ -15,8 +15,12 @@ import coil.request.ImageResult
 import com.pointlessapps.filman.config.DevicePerformanceTier
 import com.pointlessapps.filman.data.api.AlignmentTelemetry
 import com.pointlessapps.filman.data.local.DiagnosticsPreferences
+import com.pointlessapps.filman.data.telemetry.Analytics
+import com.pointlessapps.filman.data.telemetry.AnalyticsEvent
 import com.pointlessapps.filman.data.telemetry.IoFailures
 import com.pointlessapps.filman.data.telemetry.Telemetry
+import com.pointlessapps.filman.data.telemetry.UmamiAnalytics
+import com.pointlessapps.filman.data.telemetry.UmamiClientInfo
 import com.pointlessapps.filman.data.telemetry.scrubUrls
 import com.pointlessapps.filman.data.api.NetworkClient
 import com.pointlessapps.filman.data.api.extractors.NewPipeInitializer
@@ -99,8 +103,8 @@ class TiwiApplication :
         val diagnostics = DiagnosticsPreferences.get(this)
         val telemetry = SentryTelemetry(isEnabled = { diagnostics.enabled.value })
         SentryAndroid.init(this) { options ->
-            options.dsn =
-                "https://45df68d3b6da409a8383b152bc750de5@pipistrelus-glitchtip-a927ea-89-168-108-145.sslip.io/1"
+            // Rustrak (Sentry protocol). Override with RUSTRAK_DSN in local.properties.
+            options.dsn = BuildConfig.RUSTRAK_DSN
             options.isAnrEnabled = true
             options.isSendDefaultPii = false
             options.maxBreadcrumbs = 100
@@ -138,12 +142,16 @@ class TiwiApplication :
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             private var started = 0
             override fun onActivityStarted(activity: android.app.Activity) {
-                if (started++ == 0) telemetry.breadcrumb("lifecycle", "foreground")
+                if (started++ == 0) {
+                    telemetry.breadcrumb("lifecycle", "foreground")
+                    Analytics.instance.track(AnalyticsEvent.APP_FOREGROUND)
+                }
             }
 
             override fun onActivityStopped(activity: android.app.Activity) {
                 if (--started == 0) {
                     telemetry.breadcrumb("lifecycle", "background")
+                    Analytics.instance.track(AnalyticsEvent.APP_BACKGROUND)
                     applicationScope.launch { IoFailures.flush() }
                 }
             }
@@ -161,6 +169,8 @@ class TiwiApplication :
             modules(appModule)
         }
 
+
+        installAnalytics(diagnostics)
 
         NetworkClient.init(okHttpClient)
         // Only YouTube search needs NewPipe (it awaits this), and it forces the OkHttpClient to be
@@ -215,6 +225,38 @@ class TiwiApplication :
         if (appSession.isLoggedIn()) {
             syncManager.triggerSync()
         }
+    }
+
+    /** Usage analytics (Umami), behind the same "Send diagnostics" switch. Needs Koin for the OkHttpClient. */
+    private fun installAnalytics(diagnostics: DiagnosticsPreferences) {
+        val metrics = resources.displayMetrics
+        val formFactor = deviceFormFactor()
+        Analytics.instance = UmamiAnalytics(
+            baseUrl = BuildConfig.UMAMI_URL,
+            websiteId = BuildConfig.UMAMI_WEBSITE_ID,
+            // Debug builds land on their own hostname, so Umami can filter them out.
+            hostname = if (BuildConfig.DEBUG) "android.debug" else "android",
+            installId = { diagnostics.installId },
+            clientInfo = UmamiClientInfo(
+                device = formFactor,
+                os = "Android ${Build.VERSION.RELEASE}",
+                browser = "Tiwi ${BuildConfig.VERSION_NAME}",
+                screen = "${maxOf(metrics.widthPixels, metrics.heightPixels)}x${minOf(metrics.widthPixels, metrics.heightPixels)}",
+                language = Locale.getDefault().toLanguageTag(),
+            ),
+            isEnabled = { diagnostics.enabled.value },
+            client = { okHttpClient },
+        )
+        Analytics.instance.track(
+            AnalyticsEvent.APP_OPEN,
+            mapOf(
+                "form_factor" to formFactor,
+                "app_version" to BuildConfig.VERSION_NAME,
+                "sdk_int" to Build.VERSION.SDK_INT,
+                "device_tier" to if (DevicePerformanceTier.of(this).isLow) "low" else "normal",
+                "debug" to BuildConfig.DEBUG,
+            ),
+        )
     }
 
     private fun deviceFormFactor(): String {

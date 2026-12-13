@@ -1,10 +1,12 @@
 package com.pointlessapps.filman
 
+import com.pointlessapps.filman.data.telemetry.AnalyticsEvent
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.snapshotFlow
 import com.pointlessapps.filman.data.local.DiagnosticsPreferences
+import com.pointlessapps.filman.data.telemetry.Analytics
 import com.pointlessapps.filman.data.telemetry.Telemetry
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -176,7 +178,19 @@ internal class MainViewModel(
                     )
                 }
                 Telemetry.instance.setContext("screen", current.lastOrNull())
+                // A screen view only when the top route changes (a pop back to it counts again).
+                current.lastOrNull()?.takeIf { it != previous.lastOrNull() }?.let(Analytics.instance::screen)
                 previous = current
+            }
+        }
+        viewModelScope.launch {
+            // Categories open as a Theme route; the TMDB keyword id is public, the label is not sent.
+            snapshotFlow { backStack.lastOrNull() as? Route.Theme }.collect { theme ->
+                theme ?: return@collect
+                Analytics.instance.track(
+                    AnalyticsEvent.CATEGORY_OPENED,
+                    mapOf("keyword_id" to theme.keywordId, "media_type" to if (theme.isTvShow) "tv" else "movie"),
+                )
             }
         }
         remoteDeviceManager?.let { rdm ->
@@ -315,6 +329,7 @@ internal class MainViewModel(
     }
 
     fun onLogoutClicked() {
+        Analytics.instance.track(AnalyticsEvent.LOGOUT)
         viewModelScope.launch {
             sessionManager.clearSession()
         }

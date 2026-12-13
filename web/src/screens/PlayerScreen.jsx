@@ -92,6 +92,7 @@ import { IconBack, IconClose, IconStar } from '../components/Icons.jsx';
 import ErrorSection from '../components/sections/ErrorSection.jsx';
 import PlayerControls from './PlayerControls.jsx';
 import { diag, redactUrl, telemetry } from '../telemetry/telemetry.js';
+import { createPlaybackAnalytics } from '../telemetry/playbackAnalytics.js';
 
 function sourceTags(source) {
   const path = String(source?.url || '').split('?')[0].toLowerCase();
@@ -498,6 +499,20 @@ function VideoPlayerCore({
   };
 
   // Mode the player aims for: the user's pick, the saved per-title pick, or the content rule's start mode.
+  // Playback analytics: one tracker per player screen; the context is rebuilt from the latest render.
+  const playbackAnalyticsRef = useRef(null);
+  if (!playbackAnalyticsRef.current) playbackAnalyticsRef.current = createPlaybackAnalytics();
+  const playbackCtxRef = useRef(() => ({}));
+  playbackCtxRef.current = () => ({
+    item: baseItemRef.current || detailedMedia?.baseItem || null,
+    source: activeSource || null,
+    positionMs: positionRef.current,
+    durationMs: durationRef.current,
+    watchMode: effectiveModeRef.current?.(alternativeSources) || null,
+    lektor: isLektorActive,
+  });
+  const playbackCtx = () => playbackCtxRef.current();
+
   const effectiveModeRef = useRef(null);
   effectiveModeRef.current = (sources) => {
     if (watchModeRef.current) return watchModeRef.current;
@@ -825,11 +840,13 @@ function VideoPlayerCore({
       contentContextRef.current(current, alternativeSources).isPolishProduction,
     );
     if (nextCandidate) {
+      playbackAnalyticsRef.current.onSourceSwitched(playbackCtx(), 'error');
       selectSourceInternal(nextCandidate, true);
       return;
     }
 
     if (streamsSettled) {
+      playbackAnalyticsRef.current.onAllSourcesFailed(playbackCtx(), alternativeSources.length);
       telemetry.event('playback_all_sources_failed', 'error', sourceTags(current), {
         sources: alternativeSources.length,
         failed: failedUrlsRef.current.size,
@@ -859,6 +876,7 @@ function VideoPlayerCore({
     );
     if (!next) return;
     failedUrlsRef.current.add(current.url);
+    playbackAnalyticsRef.current.onSourceSwitched(playbackCtx(), sameGroupOnly ? 'unhealthy' : 'load_timeout');
     selectSourceInternal(next, true);
   };
 
@@ -1187,6 +1205,7 @@ function VideoPlayerCore({
   const navigateNextEpisode = useCallback(() => {
     const nextUrl = detailedMedia?.baseItem?.nextEpisodeUrl;
     if (!nextUrl) return;
+    playbackAnalyticsRef.current.onNextEpisode(playbackCtx());
     if (baseItemRef.current) {
       markAsWatched(baseItemRef.current);
     }
@@ -1201,6 +1220,7 @@ function VideoPlayerCore({
     const onPlay = () => {
       isPlayingRef.current = true;
       setIsPlaying(true);
+      playbackAnalyticsRef.current.onPlaying(playbackCtx());
     };
     const onPause = () => {
       isPlayingRef.current = false;
@@ -1277,6 +1297,7 @@ function VideoPlayerCore({
 
         positionRef.current = ms;
         setPositionMs(ms);
+        playbackAnalyticsRef.current.onPosition(playbackCtx());
       }
     };
     const onEnded = () => {
@@ -2122,6 +2143,7 @@ function VideoPlayerCore({
   // Menu action handlers
   const handleSelectSubtitle = useCallback(
     (subUrl) => {
+      playbackAnalyticsRef.current.onSubtitleSelected(playbackCtx(), Boolean(subUrl));
       autoAlignedKeyRef.current = null;
       lektorRef.current?.unlockAudio();
       userDisabledSubtitlesRef.current = !subUrl;
@@ -2631,6 +2653,7 @@ function VideoPlayerCore({
       onCastToDevice: handleCastToDevice,
       onReportSource: handleReportSource,
       onSelectSource: (src) => {
+        playbackAnalyticsRef.current.onSourceSwitched(playbackCtx(), 'user');
         failedUrlsRef.current.delete(src.url);
         modeSwitchRef.current?.cleanup();
         modeSwitchRef.current = null;
@@ -2689,6 +2712,7 @@ function VideoPlayerCore({
       onSetSubtitleOffset: updateOffset,
       onSetSubtitleFpsScale: setSubtitleFpsScale,
       onToggleLektorEnabled: (nextEnabled) => {
+        playbackAnalyticsRef.current.onLektorToggled(playbackCtx(), nextEnabled);
         updateSetting('lektorEnabled', nextEnabled);
         setIsLektorActive(nextEnabled);
         lektorRef.current?.unlockAudio();

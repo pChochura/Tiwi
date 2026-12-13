@@ -95,6 +95,7 @@ export function createRowGenerator({
 
     async next() {
       if (exhausted) return null;
+      const firstAttempt = attempt;
       for (let i = 0; i < maxAttempts; i += 1) {
         const rng = createRng(seed, scope, attempt);
         attempt += 1;
@@ -122,6 +123,8 @@ export function createRowGenerator({
           feed: recipe.spec,
           page: built.page,
           hasMore: built.hasMore,
+          kind: recipe.kind,
+          attempts: attempt - firstAttempt,
         };
       }
       exhausted = true;

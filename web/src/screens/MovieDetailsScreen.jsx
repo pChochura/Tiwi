@@ -15,6 +15,8 @@ import {
 import { useFavorites } from '../data/local/favoritesStore.js';
 import { useWatchlist } from '../data/local/watchlistStore.js';
 import { parseMediaRef } from '../data/models/mediaRef.js';
+import { analytics } from '../telemetry/analytics.js';
+import { AnalyticsEvent, contentData } from '../telemetry/analyticsEvents.js';
 import { WatchTargetKind, pickSeriesWatchTarget } from '../data/models/watchTargetResolver.js';
 import { SectionFocusPrefix, pushFocusKey } from '../focus/focusRestoration.js';
 import {
@@ -189,6 +191,12 @@ export default function MovieDetailsScreen({
   useEffect(() => {
     loadDetails();
   }, [loadDetails]);
+
+  const requestUrl = typeof request === 'string' ? request : request?.url;
+  const requestIsTv = typeof request === 'string' ? null : (request?.isTvShow ?? null);
+  useEffect(() => {
+    if (requestUrl) analytics.track(AnalyticsEvent.DETAILS_OPENED, contentData(requestUrl, requestIsTv));
+  }, [requestUrl, requestIsTv]);
 
   // Prewarm movie streams live
   useEffect(() => {

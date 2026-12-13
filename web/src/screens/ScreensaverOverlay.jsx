@@ -6,6 +6,8 @@ import { canonicalUrl } from '../data/models/mediaRef.js';
 import TiwiButton from '../components/TiwiButton.jsx';
 import { IconAdd, IconRemove } from '../components/Icons.jsx';
 import { diag } from '../telemetry/telemetry.js';
+import { analytics } from '../telemetry/analytics.js';
+import { AnalyticsEvent, contentData } from '../telemetry/analyticsEvents.js';
 
 export default function ScreensaverOverlay({
   slideDurationMs = 10_000,
@@ -20,6 +22,10 @@ export default function ScreensaverOverlay({
   const watchlist = useWatchlist();
   const watchlistBtnRef = useRef(null);
   const detailsBtnRef = useRef(null);
+
+  useEffect(() => {
+    analytics.track(AnalyticsEvent.SCREENSAVER_SHOWN);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -166,6 +172,10 @@ export default function ScreensaverOverlay({
     e?.stopPropagation?.();
     if (!current) return;
     const added = toggleWatchlist(current);
+    analytics.track(added ? AnalyticsEvent.WATCHLIST_ADDED : AnalyticsEvent.WATCHLIST_REMOVED, {
+      ...contentData(current.url, current.isTvShow),
+      source: 'screensaver',
+    });
     onToast?.(
       added
         ? t('screensaver_toast_added_to_watchlist')

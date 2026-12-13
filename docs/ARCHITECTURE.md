@@ -626,17 +626,35 @@ The **"Watch on YouTube"** feature (available under the Movie Details overlay co
 
 Consequently, "Watch on YouTube" remains an Android-specific feature taking advantage of Android's native runtime environment.
 
-## Telemetry (diagnostics)
+## Telemetry (diagnostics and analytics)
 
-Android and web report to a self-hosted GlitchTip through the Sentry SDKs. GlitchTip handles errors, messages,
-breadcrumbs, tags and extras. It does not reliably handle Sentry Logs, metrics or tracing, so those are not used.
+Two self-hosted services on the Dokploy server, both behind one per-device switch:
 
-**Entry point.** `Telemetry` (`core:data`, `data/telemetry`) is a facade with `breadcrumb`, `event`, `error` and
-`setContext`. The default is a no-op. `TiwiApplication` installs `SentryTelemetry`. Web uses
-`web/src/telemetry/telemetry.js` with the same shape. `Diag.e` / `Diag.w` replace `Log.e` / `Log.w` and feed it
-(`e` with a throwable becomes an error, except `IOException`, which is a breadcrumb; `w` is always a breadcrumb).
+- **Rustrak** (Sentry protocol): errors, messages, breadcrumbs, tags, extras and structured logs. Android uses the
+  Sentry Android SDK; web uses the small envelope client in `web/src/telemetry/telemetry.js`. Both report to the
+  `tiwi` project and are told apart by the `platform` tag. Rustrak shows logs in its Logs view.
+- **Umami**: usage analytics (screen views and named events) through `/api/send`. Both platforms report to the
+  `tiwi` website and are told apart by `hostname` (`android`, the web host; debug builds add `.debug`).
 
-**What is reported**
+The ingest endpoints are public values, not secrets. Android reads them from `BuildConfig` (`RUSTRAK_DSN`,
+`UMAMI_URL`, `UMAMI_WEBSITE_ID`), which `local.properties` can override. Web reads `VITE_RUSTRAK_DSN`,
+`VITE_UMAMI_URL` and `VITE_UMAMI_WEBSITE_ID` at build time (`VITE_GLITCHTIP_DSN` is still read for one release).
+
+**Entry points.**
+- `Telemetry` (`core:data`, `data/telemetry`) is the diagnostics facade with `breadcrumb`, `event`, `error` and
+  `setContext`. `TiwiApplication` installs `SentryTelemetry`. `Diag.e` / `Diag.w` replace `Log.e` / `Log.w` and
+  feed it (`e` with a throwable becomes an error, except `IOException`, which is a breadcrumb; `w` is always a
+  breadcrumb). Web: `telemetry.js` with the same shape and `diag`.
+- `Analytics` (`core:data`, `data/telemetry/Analytics.kt`) is the analytics facade with `screen(route)` and
+  `track(name, data)`. `TiwiApplication` installs `UmamiAnalytics`. Web: `analytics.js`. Event names live in
+  `AnalyticsEvent` / `analyticsEvents.js`; keep the two lists identical.
+- Both defaults are no-ops, so tests and previews never send anything.
+
+**One device in both tools.** The random per-install UUID (`DiagnosticsPreferences.installId`, web
+`tiwi_install_id`) is the Sentry `user.id` in Rustrak and the Umami distinct id (`payload.id`, stored as
+`session.distinct_id`). Search for the same id in both.
+
+**What is reported (diagnostics, Rustrak)**
 
 | Area | Breadcrumbs | Events |
 |---|---|---|
@@ -651,17 +669,54 @@ breadcrumbs, tags and extras. It does not reliably handle Sentry Logs, metrics o
 | Settings | changed key and short value | none |
 | Lektor | engine and TTS failures through `Diag` | `lektor_download_failed` |
 
+**What is reported (analytics, Umami)**
+
+Screen views: one per change of the top route, as `/<route-name>` (`/home`, `/details`, `/player`,
+`/watch-history`). Route arguments never reach the URL.
+
+| Area | Event | Data |
+|---|---|---|
+| Session | `app_open`, `app_foreground`, `app_background` | `form_factor`, `app_version`, `sdk_int`, `device_tier`, `debug` |
+| Generated rows | `row_generated` | `scope` (home/movies/tv/kids), `kind` (recipe), `media_type`, `row_index`, `trigger` (initial/scroll), `items`, `attempts`, `ms`, `has_more` |
+| | `row_page_loaded` | `scope`, `kind`, `row_index`, `page`, `items`, `has_more` |
+| | `rows_exhausted` | `scope`, `reason` (`cap` at 40 rows, `no_recipes`), `rows` |
+| | `row_generation_failed` | `scope`, `stage` (context/initial/scroll/row_page), `type` |
+| Opening titles | `row_item_opened` | `screen`, `source` (generated_row, fixed_row, featured, continue_watching, jump_back_in, new_episodes, watchlist, search, catalog), `kind`, `row_index`, `position`, content |
+| Browse | `category_opened` | `keyword_id`, `media_type` |
+| Details | `details_opened` | content |
+| Search | `search_performed` | `query_length`, `movies`, `tv_shows`, `empty` (the query text is never sent) |
+| Library | `favorite_added` / `_removed`, `watchlist_added` / `_removed`, `history_item_removed`, `dont_recommend` | content (+ generated row data for `dont_recommend`) |
+| Playback | `play_started` (`resumed`), `play_progress` (`percent` 25/50/75/90, once each), `play_completed` (95 % or next episode), `play_failed` (`sources`), `source_switched` (`reason`: user/error/load_timeout/unhealthy), `next_episode_played`, `subtitles_selected`, `lektor_toggled` | content, `provider`, `quality`, `watch_mode`, `lektor` |
+| Account | `login_success`, `login_failed` (`type`), `logout`, `device_paired` | `method` |
+| Other | `setting_changed` (`key`, short value), `screensaver_shown` | |
+
+"Content" is `content_type` (movie/show/episode) and `content_id`, the public TMDB key (`movie_603`, `show_1399`;
+episodes report their show). Trailers are not tracked as playback.
+
+**Section generation in Umami.** `row_generated` with `trigger=scroll` counts rows created by scrolling. Compare
+`row_item_opened` with `source=generated_row`, grouped by `kind` and `row_index`, against `row_generated` to see
+which recipes get clicked and how deep people scroll. `attempts` above 1 means recipes were dropped for too few
+titles; `rows_exhausted` with `no_recipes` means the generator ran dry before the 40-row cap.
+
 **Privacy rules**
 - Never send raw video URLs. `redactUrl` keeps `scheme://host/….ext`. `scrubUrls` strips query strings and
-  fragments from any text and runs on every message, tag, extra and exception value before sending.
-- No account name, e-mail or tokens. The Sentry user id is a random per-install UUID (`DiagnosticsPreferences`).
+  fragments from any text and runs on every diagnostics message, tag, extra and exception value, and on every
+  analytics string value, before sending.
+- No account name, e-mail, tokens, titles or search text. Analytics data holds enums, counts and public TMDB keys.
 - `sendDefaultPii = false`. Request data is dropped in `beforeSend`.
-- Settings > Advanced > "Send diagnostics" (default on) stops all reporting at once. It is stored per device
-  and is not synced. Web has the same switch in its settings menu.
-- Debug builds report too, with `environment = debug`. Filter on `environment` in GlitchTip.
+- Settings > Advanced > "Send diagnostics and usage statistics" (default on) stops all reporting to both services
+  at once. It is stored per device and is not synced. Web has the same switch in its settings menu.
+- Debug builds report too: `environment = debug` in Rustrak, a `.debug` hostname in Umami.
 
-**Quota protection.** `EventThrottle` allows at most 5 identical events per minute. `maxBreadcrumbs = 100`.
-Noisy retry loops (for example the SSE reconnect) log with `Log`, not `Diag`.
+**Readable release stack traces.** The Sentry Gradle plugin (`app/build.gradle.kts`, `sentry { }`) uploads the
+R8 mapping and a source bundle to Rustrak on every release build, using `RUSTRAK_AUTH_TOKEN` from
+`local.properties` or the environment (a token with `source-maps:create` on the `tiwi` project). Only the upload is
+used: SDK auto-install, bytecode tracing and plugin telemetry are off. Without the token nothing is uploaded.
 
-**Adding telemetry.** Prefer a breadcrumb. Add an event only when someone would act on its count. Pass
-`redactUrl(url)` for URLs, class names or opaque ids for everything else.
+**Quota protection.** `EventThrottle` allows at most 5 identical diagnostics events per minute and 60 identical
+analytics events per minute. `maxBreadcrumbs = 100`. Noisy retry loops (for example the SSE reconnect) log with
+`Log`, not `Diag`.
+
+**Adding telemetry.** For diagnostics prefer a breadcrumb, and add an event only when someone would act on its
+count. For analytics add the name to both `AnalyticsEvent` lists and the table above, and pass
+`contentData(url)` for titles. Pass `redactUrl(url)` for URLs, class names or opaque ids for everything else.

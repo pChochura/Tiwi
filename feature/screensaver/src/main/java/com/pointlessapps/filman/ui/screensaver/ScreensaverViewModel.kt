@@ -1,5 +1,8 @@
 package com.pointlessapps.filman.ui.screensaver
 
+import com.pointlessapps.filman.data.telemetry.contentData
+import com.pointlessapps.filman.data.telemetry.Analytics
+import com.pointlessapps.filman.data.telemetry.AnalyticsEvent
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -70,6 +73,7 @@ class ScreensaverViewModel(
         ?: YoutubeTrailerResolver(language = { repository.currentLanguageTag().substringBefore('-') })
 
     init {
+        Analytics.instance.track(AnalyticsEvent.SCREENSAVER_SHOWN)
         viewModelScope.launch {
             loadSlides()
         }
@@ -180,13 +184,18 @@ class ScreensaverViewModel(
     }
 
     fun toggleWatchlist(movie: MovieItem): Boolean {
-        return if (watchlistManager.isInWatchlist(movie.url)) {
+        val added = if (watchlistManager.isInWatchlist(movie.url)) {
             watchlistManager.removeFromWatchlist(movie.url)
             false
         } else {
             watchlistManager.addToWatchlist(movie)
             true
         }
+        Analytics.instance.track(
+            if (added) AnalyticsEvent.WATCHLIST_ADDED else AnalyticsEvent.WATCHLIST_REMOVED,
+            contentData(movie.url, movie.isTvShow) + mapOf("source" to "screensaver"),
+        )
+        return added
     }
 
     private companion object {

@@ -44,6 +44,7 @@ espressoCore = "3.7.0"
 commonsCompress = "1.28.0"
 sherpaOnnx = "1.13.8"
 sentry = "8.67.0"
+sentryGradlePlugin = "6.29.0"
 
 [libraries]
 commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commonsCompress" }
@@ -148,3 +149,4 @@ kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", versi
 kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }
 androidx-baselineprofile = { id = "androidx.baselineprofile", version.ref = "benchmarkMacroJunit4" }
 android-test = { id = "com.android.test", version.ref = "androidGradlePlugin" }
+sentry-android = { id = "io.sentry.android.gradle", version.ref = "sentryGradlePlugin" }

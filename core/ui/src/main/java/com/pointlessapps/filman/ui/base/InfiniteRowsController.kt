@@ -14,6 +14,8 @@ import com.pointlessapps.filman.data.rows.TasteProfile
 import com.pointlessapps.filman.data.rows.TasteProfileBuilder
 import com.pointlessapps.filman.data.rows.buildSeenSet
 import com.pointlessapps.filman.data.rows.excludeSeen
+import com.pointlessapps.filman.data.telemetry.Analytics
+import com.pointlessapps.filman.data.telemetry.AnalyticsEvent
 import com.pointlessapps.filman.data.telemetry.Diag
 import com.pointlessapps.filman.data.telemetry.runCatchingReporting
 import com.pointlessapps.filman.ui.components.sections.MoviesGridItem
@@ -44,6 +46,10 @@ class InfiniteRowsController(
     private var generation = 0
     private val mutex = Mutex()
 
+    /** Analytics facts per generated row, by row id: recipe kind and 1-based position in the feed. */
+    private val rowInfo = mutableMapOf<String, Pair<String, Int>>()
+    private val scopeName = rowScope.name.lowercase()
+
     private val mixedMedia get() = rowScope == RowScope.HOME || rowScope == RowScope.KIDS
 
     /** (Re)starts the generator. [alreadyShown] are the titles on screen, so rows do not repeat them. */
@@ -51,6 +57,7 @@ class InfiniteRowsController(
         startJob?.cancel()
         val token = ++generation
         generator = null
+        rowInfo.clear()
         updateShared { it.copy(generatedRows = emptyList(), generatorDone = false, isGeneratingRow = false) }
 
         startJob = coroutineScope.launch {
@@ -60,6 +67,7 @@ class InfiniteRowsController(
                 throw e
             } catch (e: Exception) {
                 Diag.e(TAG, "Building the row context failed", e)
+                trackFailure("context", e)
                 updateShared { it.copy(generatorDone = true) }
                 return@launch
             }
@@ -76,11 +84,12 @@ class InfiniteRowsController(
             newGenerator.markShown(alreadyShown)
             generator = newGenerator
             try {
-                repeat(INITIAL_ROWS) { loadNext(token) }
+                repeat(INITIAL_ROWS) { loadNext(token, trigger = TRIGGER_INITIAL) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Diag.e(TAG, "Loading the initial rows failed", e)
+                trackFailure("initial", e)
                 updateShared { it.copy(generatorDone = true) }
             }
         }
@@ -93,11 +102,12 @@ class InfiniteRowsController(
         if (state.generatorDone || state.generatedRows.size >= MAX_GENERATED_ROWS) return
         coroutineScope.launch {
             try {
-                loadNext(token)
+                loadNext(token, trigger = TRIGGER_SCROLL)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Diag.e(TAG, "Loading the next row failed", e)
+                trackFailure("scroll", e)
                 updateShared { it.copy(generatorDone = true) }
             }
         }
@@ -114,8 +124,21 @@ class InfiniteRowsController(
                 throw e
             } catch (e: Exception) {
                 Diag.e(TAG, "Loading more movies in a row failed", e)
+                trackFailure("row_page", e)
                 return@launch
             }
+            val (kind, index) = rowInfo[rowId] ?: ("" to 0)
+            Analytics.instance.track(
+                AnalyticsEvent.ROW_PAGE_LOADED,
+                mapOf(
+                    "scope" to scopeName,
+                    "kind" to kind,
+                    "row_index" to index,
+                    "page" to row.page + 1,
+                    "items" to next.movies.size,
+                    "has_more" to next.hasMore,
+                ),
+            )
             updateShared { shared ->
                 shared.copy(
                     generatedRows = shared.generatedRows.map { r ->
@@ -135,15 +158,18 @@ class InfiniteRowsController(
         }
     }
 
-    private suspend fun loadNext(token: Int) {
+    private suspend fun loadNext(token: Int, trigger: String) {
         val gen = generator ?: return
         mutex.withLock {
             if (token != generation) return
-            if (sharedState().generatedRows.size >= MAX_GENERATED_ROWS) {
+            val shownRows = sharedState().generatedRows.size
+            if (shownRows >= MAX_GENERATED_ROWS) {
+                trackExhausted(reason = "cap", rows = shownRows)
                 updateShared { it.copy(generatorDone = true) }
                 return
             }
             updateShared { it.copy(isGeneratingRow = true) }
+            val startedAt = System.currentTimeMillis()
             val row = try {
                 gen.next()
             } finally {
@@ -151,11 +177,64 @@ class InfiniteRowsController(
             }
             if (token != generation) return
             if (row == null) {
+                trackExhausted(reason = "no_recipes", rows = shownRows)
                 updateShared { it.copy(generatorDone = true) }
             } else {
+                val index = rowInfo.size + 1
+                rowInfo[row.rowId] = row.kind to index
+                Analytics.instance.track(
+                    AnalyticsEvent.ROW_GENERATED,
+                    mapOf(
+                        "scope" to scopeName,
+                        "kind" to row.kind,
+                        "media_type" to row.mediaType.name.lowercase(),
+                        "row_index" to index,
+                        "trigger" to trigger,
+                        "items" to row.movies.size,
+                        "attempts" to row.attempts,
+                        "ms" to System.currentTimeMillis() - startedAt,
+                        "has_more" to row.hasMore,
+                    ),
+                )
                 updateShared { it.copy(generatedRows = it.generatedRows + row.toSection()) }
             }
         }
+    }
+
+    /**
+     * Analytics data for a title opened from a generated row: scope, row kind, row position and the
+     * title's position in the row. Null when [url] is not in a generated row.
+     */
+    fun describeItem(url: String): Map<String, Any?>? {
+        val rows = sharedState().generatedRows
+        rows.forEach { section ->
+            val position = section.movies.indexOfFirst { it.movieItem.url == url }
+            if (position >= 0) {
+                val (kind, index) = rowInfo[section.rowId] ?: return@forEach
+                return mapOf(
+                    "source" to "generated_row",
+                    "scope" to scopeName,
+                    "kind" to kind,
+                    "row_index" to index,
+                    "position" to position + 1,
+                )
+            }
+        }
+        return null
+    }
+
+    private fun trackExhausted(reason: String, rows: Int) {
+        Analytics.instance.track(
+            AnalyticsEvent.ROWS_EXHAUSTED,
+            mapOf("scope" to scopeName, "reason" to reason, "rows" to rows),
+        )
+    }
+
+    private fun trackFailure(stage: String, e: Exception) {
+        Analytics.instance.track(
+            AnalyticsEvent.ROW_GENERATION_FAILED,
+            mapOf("scope" to scopeName, "stage" to stage, "type" to e::class.java.simpleName),
+        )
     }
 
     private suspend fun buildContext(): RowContext {
@@ -197,5 +276,7 @@ class InfiniteRowsController(
         const val TAG = "InfiniteRows"
         const val INITIAL_ROWS = 2
         const val MAX_GENERATED_ROWS = 40
+        const val TRIGGER_INITIAL = "initial"
+        const val TRIGGER_SCROLL = "scroll"
     }
 }

@@ -1,5 +1,7 @@
 package com.pointlessapps.filman.ui.search
 
+import com.pointlessapps.filman.data.telemetry.Analytics
+import com.pointlessapps.filman.data.telemetry.AnalyticsEvent
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.local.FavoritesManager
@@ -232,12 +234,26 @@ class SearchViewModel(
                 handleError(t)
             },
         ) {
+            var movies = 0
+            var tvShows = 0
             repository.searchMovies(query)
                 .onCompletion { error ->
                     updateState { it.copy(isSearching = false) }
                     updateSharedState { it.copy(isLoadingNextPage = false) }
                     if (error != null) throw error
+                    // Length only: the query text itself never leaves the device.
+                    Analytics.instance.track(
+                        AnalyticsEvent.SEARCH_PERFORMED,
+                        mapOf(
+                            "query_length" to query.length,
+                            "movies" to movies,
+                            "tv_shows" to tvShows,
+                            "empty" to (movies + tvShows == 0),
+                        ),
+                    )
                 }.collect { results ->
+                    movies = results.movies.size
+                    tvShows = results.tvShows.size
                     if (results.errorMessage != null && results.movies.isEmpty() && results.tvShows.isEmpty()) {
                         updateSharedState {
                             it.copy(errorMessage = results.errorMessage?.let(TextValue::DynamicString))

@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { analytics } from '../telemetry/analytics.js';
+import { AnalyticsEvent, trackItemOpened } from '../telemetry/analyticsEvents.js';
 import { t } from '../i18n/index.js';
 import {
   TmdbFeed,
@@ -113,6 +115,13 @@ export default function SearchScreen({
 
       const res = await searchMulti(trimmed, 1);
       if (token !== searchTokenRef.current) return;
+      // Length only: the query text itself never leaves the device.
+      analytics.track(AnalyticsEvent.SEARCH_PERFORMED, {
+        query_length: trimmed.length,
+        movies: res.movies.length,
+        tv_shows: res.tvShows.length,
+        empty: res.movies.length + res.tvShows.length === 0,
+      });
       if (res.errorMessage && res.movies.length === 0 && res.tvShows.length === 0) {
         setErrorMessage(res.errorMessage);
         setRawSearchResults([]);
@@ -322,6 +331,7 @@ export default function SearchScreen({
   };
 
   const openDetails = (movie, focusKey) => {
+    trackItemOpened('search', movie, { source: 'search' });
     if (focusKey) pushFocusKey(focusKey);
     onNavigate?.({
       name: 'details',

@@ -9,6 +9,9 @@ import { favoritesStore } from '../data/local/favoritesStore.js';
 import { watchlistStore } from '../data/local/watchlistStore.js';
 import { progressStore } from '../data/local/progressStore.js';
 import { useDislikedKeys, withoutDislikedSections } from '../data/local/dislikedStore.js';
+import { analytics } from '../telemetry/analytics.js';
+import { telemetry } from '../telemetry/telemetry.js';
+import { AnalyticsEvent } from '../telemetry/analyticsEvents.js';
 
 const INITIAL_ROWS = 2;
 const MAX_GENERATED_ROWS = 40;
@@ -37,23 +40,47 @@ export function useInfiniteRows({ scope, enabled, initialItems = [], resetToken 
   const initialItemsRef = useRef(initialItems);
   initialItemsRef.current = initialItems;
   const sentinelRef = useRef(null);
+  // Analytics facts per generated row id: recipe kind and 1-based position in the feed.
+  const rowInfoRef = useRef(new Map());
+  const scopeName = String(scope).toLowerCase();
 
-  const loadNext = useCallback(async (token) => {
+  const loadNext = useCallback(async (token, trigger = 'scroll') => {
     const generator = generatorRef.current;
     if (!generator || busyRef.current) return;
     if (countRef.current >= MAX_GENERATED_ROWS) {
+      analytics.track(AnalyticsEvent.ROWS_EXHAUSTED, { scope: scopeName, reason: 'cap', rows: countRef.current });
       setDone(true);
       return;
     }
     busyRef.current = true;
     setIsLoading(true);
+    const startedAt = Date.now();
     try {
       const row = await generator.next();
       if (token !== tokenRef.current) return;
       if (row) {
         countRef.current += 1;
+        rowInfoRef.current.set(row.rowId, { kind: row.kind, index: countRef.current });
+        analytics.track(AnalyticsEvent.ROW_GENERATED, {
+          scope: scopeName,
+          kind: row.kind,
+          media_type: row.mediaType ? String(row.mediaType).toLowerCase() : undefined,
+          row_index: countRef.current,
+          trigger,
+          items: row.movies.length,
+          attempts: row.attempts,
+          ms: Date.now() - startedAt,
+          has_more: Boolean(row.hasMore),
+        });
         setRows((prev) => [...prev, row]);
       } else {
+        analytics.track(AnalyticsEvent.ROWS_EXHAUSTED, { scope: scopeName, reason: 'no_recipes', rows: countRef.current });
+        setDone(true);
+      }
+    } catch (e) {
+      telemetry.error(e, { source: 'useInfiniteRows', scope: scopeName });
+      if (token === tokenRef.current) {
+        analytics.track(AnalyticsEvent.ROW_GENERATION_FAILED, { scope: scopeName, stage: trigger, type: e?.name || 'Error' });
         setDone(true);
       }
     } finally {
@@ -70,18 +97,28 @@ export function useInfiniteRows({ scope, enabled, initialItems = [], resetToken 
     generatorRef.current = null;
     busyRef.current = false;
     countRef.current = 0;
+    rowInfoRef.current = new Map();
     setRows([]);
     setDone(false);
     setReady(false);
 
     (async () => {
       const seed = getSessionSeed();
-      const ctx = await buildRowContext({
-        scope,
-        seed,
-        favorites: favoritesStore.get(),
-        progress: progressStore.get(),
-      });
+      let ctx;
+      try {
+        ctx = await buildRowContext({
+          scope,
+          seed,
+          favorites: favoritesStore.get(),
+          progress: progressStore.get(),
+        });
+      } catch (e) {
+        telemetry.error(e, { source: 'useInfiniteRows', scope: scopeName });
+        if (token !== tokenRef.current) return;
+        analytics.track(AnalyticsEvent.ROW_GENERATION_FAILED, { scope: scopeName, stage: 'context', type: e?.name || 'Error' });
+        setDone(true);
+        return;
+      }
       if (token !== tokenRef.current) return;
       const generator = createRowGenerator({
         scope,
@@ -101,14 +138,14 @@ export function useInfiniteRows({ scope, enabled, initialItems = [], resetToken 
       for (let i = 0; i < INITIAL_ROWS; i += 1) {
         if (token !== tokenRef.current) return;
         // eslint-disable-next-line no-await-in-loop
-        await loadNext(token);
+        await loadNext(token, 'initial');
       }
     })();
 
     return () => {
       tokenRef.current += 1;
     };
-  }, [enabled, scope, resetToken, loadNext]);
+  }, [enabled, scope, scopeName, resetToken, loadNext]);
 
   useEffect(() => {
     if (!ready || done || isLoading) return undefined;
@@ -117,7 +154,7 @@ export function useInfiniteRows({ scope, enabled, initialItems = [], resetToken 
     const token = tokenRef.current;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) loadNext(token);
+        if (entries.some((e) => e.isIntersecting)) loadNext(token, 'scroll');
       },
       { rootMargin: '600px' },
     );
@@ -131,6 +168,15 @@ export function useInfiniteRows({ scope, enabled, initialItems = [], resetToken 
     loadingSetter?.(rowId);
     try {
       const next = await fetchFeedPage(row.feed, row.page + 1);
+      const info = rowInfoRef.current.get(rowId);
+      analytics.track(AnalyticsEvent.ROW_PAGE_LOADED, {
+        scope: scopeName,
+        kind: info?.kind,
+        row_index: info?.index,
+        page: row.page + 1,
+        items: next.movies.length,
+        has_more: Boolean(next.hasMore),
+      });
       setRows((prev) =>
         prev.map((r) => {
           if (r.rowId !== rowId) return r;
@@ -144,5 +190,17 @@ export function useInfiniteRows({ scope, enabled, initialItems = [], resetToken 
     }
   });
 
-  return { rows: visibleRows, isLoading, done, sentinelRef, loadMoreInRow };
+  /** Analytics data for a title in a generated row (scope, kind, row and item position), or null. */
+  const describeItem = useStableCallback((url) => {
+    for (const row of rows) {
+      const position = row.movies.findIndex((m) => m.url === url);
+      if (position < 0) continue;
+      const info = rowInfoRef.current.get(row.rowId);
+      if (!info) return null;
+      return { source: 'generated_row', scope: scopeName, kind: info.kind, row_index: info.index, position: position + 1 };
+    }
+    return null;
+  });
+
+  return { rows: visibleRows, isLoading, done, sentinelRef, loadMoreInRow, describeItem };
 }

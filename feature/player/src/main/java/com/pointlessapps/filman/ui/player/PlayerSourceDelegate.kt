@@ -57,6 +57,7 @@ internal class PlayerSourceDelegate(
     private val updateState: ((PlayerState) -> PlayerState) -> Unit,
     private val refreshOverlayMenu: () -> Unit,
     private val handleError: (Throwable) -> Unit,
+    private val playbackAnalytics: PlaybackAnalytics = PlaybackAnalytics(),
     private val launchWork: (
         context: CoroutineContext,
         onError: ((Throwable) -> Unit)?,
@@ -800,6 +801,7 @@ internal class PlayerSourceDelegate(
             isPolishProduction = state.isPolishProduction,
         ) ?: return
         updateState { it.copy(failedUrls = it.failedUrls + url) }
+        playbackAnalytics.onSourceSwitched(state, reason = if (sameGroupOnly) "unhealthy" else "load_timeout")
         changeVideoSource(next, persistChoice = false, forcedMode = state.activeWatchMode)
         if (stateProvider().shared.overlayMenuData != null) {
             refreshOverlayMenu()
@@ -859,6 +861,7 @@ internal class PlayerSourceDelegate(
             isPolishProduction = currentState.isPolishProduction,
         )
         if (nextSource != null) {
+            playbackAnalytics.onSourceSwitched(currentState, reason = "error")
             changeVideoSource(nextSource, persistChoice = false, forcedMode = currentState.activeWatchMode)
         } else if (currentState.isFetchingMoreSources) {
             updateState {
@@ -876,6 +879,7 @@ internal class PlayerSourceDelegate(
                 sourceTags(currentState),
                 mapOf("sources" to alternatives.size.toString(), "failed" to newFailedUrls.size.toString()),
             )
+            playbackAnalytics.onAllSourcesFailed(currentState, sources = alternatives.size)
             updateState {
                 it.copy(
                     shared = it.shared.copy(

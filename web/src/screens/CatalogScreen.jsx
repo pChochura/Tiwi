@@ -22,6 +22,7 @@ import { loadRandomizedFeedCatalog } from '../data/api/randomFeedPage.js';
 import { RowScope } from '../data/api/rowRecipes.js';
 import { HeroScreen } from '../data/api/heroPlanner.js';
 import { useInfiniteRows } from '../hooks/useInfiniteRows.js';
+import { trackItemOpened } from '../telemetry/analyticsEvents.js';
 import GeneratedRowsSection from '../components/sections/GeneratedRowsSection.jsx';
 import { favoritesStore } from '../data/local/favoritesStore.js';
 import { watchlistStore } from '../data/local/watchlistStore.js';
@@ -316,7 +317,12 @@ export function CatalogScreen({
     }
   };
 
-  const handleItemClick = (movie, focusKey) => {
+  const handleItemClick = (movie, focusKey, source) => {
+    trackItemOpened(
+      String(scope).toLowerCase(),
+      movie,
+      source || infinite.describeItem(movie.url) || { source: 'catalog' },
+    );
     if (focusKey) pushFocusKey(focusKey);
     onNavigate?.({
       name: 'details',
@@ -344,7 +350,7 @@ export function CatalogScreen({
         <FeaturedSection
           items={featuredItems}
           progressMap={progressMap}
-          onItemClick={(item) => handleItemClick(item, `featured_${item.url}`)}
+          onItemClick={(item) => handleItemClick(item, `featured_${item.url}`, { source: 'featured' })}
           onItemLongClick={(item) => openContextMenu(item, `featured_${item.url}`)}
         />
       ) : (
@@ -381,7 +387,7 @@ export function CatalogScreen({
               isLoadingMore={loadingMoreKey === 'filtered'}
               showLoadMoreButton={showLoadMoreButton}
               focusPrefix="filtered_"
-              onItemClick={(m) => handleItemClick(m, `filtered_${m.url}`)}
+              onItemClick={(m) => handleItemClick(m, `filtered_${m.url}`, { source: 'filtered' })}
               onItemLongClick={(m) => openContextMenu(m, `filtered_${m.url}`)}
               onLoadNextPage={handleLoadMoreFiltered}
             />
@@ -407,7 +413,14 @@ export function CatalogScreen({
             isLoadingMore={loadingMoreKey === sec.titleKey}
             showLoadMoreButton={showLoadMoreButton}
             focusPrefix={`grid_${sec.titleKey}_`}
-            onItemClick={(m) => handleItemClick(m, `grid_${sec.titleKey}_${m.url}`)}
+            onItemClick={(m) =>
+              handleItemClick(m, `grid_${sec.titleKey}_${m.url}`, {
+                source: 'fixed_row',
+                row_id: sec.titleKey,
+                row_index: idx + 1,
+                position: sec.movies.indexOf(m) + 1,
+              })
+            }
             onItemLongClick={(m) => openContextMenu(m, `grid_${sec.titleKey}_${m.url}`)}
             onLoadNextPage={() => handleLoadMoreSection(sec.titleKey)}
           />

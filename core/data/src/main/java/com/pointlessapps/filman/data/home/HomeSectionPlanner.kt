@@ -68,32 +68,47 @@ object HomeSectionPlanner {
 
     private fun ProgressItem.subjectUrl() = parentUrl ?: url
 
-    private fun ProgressItem.toSubject(): MovieItem = MovieItem(
-        url = subjectUrl(),
-        titlePl = (if (isSeries()) seriesTitle else null) ?: titlePl,
-        posterUrl = posterUrl,
-        isTvShow = isSeries(),
-    )
+    /**
+     * The movie, or the whole series of an episode, a card is about. [known] (loaded rows,
+     * favorites, watchlist) supplies the full title, poster and backdrop when it has the title;
+     * the progress entry only knows the episode.
+     */
+    private fun ProgressItem.toSubject(known: Map<String, MovieItem>): MovieItem {
+        val url = subjectUrl()
+        val fallbackTitle = (if (isSeries()) seriesTitle else null) ?: titlePl
+        val match = known[url.canonicalUrl()]
+        return match?.copy(url = url, isTvShow = isSeries() || match.isTvShow)
+            ?: MovieItem(url = url, titlePl = fallbackTitle, posterUrl = posterUrl, isTvShow = isSeries())
+    }
+
+    private fun knownTitles(titles: List<MovieItem>): Map<String, MovieItem> =
+        titles.filter { it.url.isNotBlank() }.associateBy { it.url.canonicalUrl() }
 
     private fun isBlocked(urls: List<String>, dislikedKeys: Set<String>): Boolean =
         dislikedKeys.isNotEmpty() && urls.any { DislikedManager.keyOf(it) in dislikedKeys }
 
-    /** Titles finished recently (a movie, or the last episode of a series). Newest first. */
+    /**
+     * Titles finished recently: a movie, or a whole series whose latest watched episode was its
+     * last one. A series still being watched (its latest entry in progress, or with a next
+     * episode) never gets the question. Newest first.
+     */
     fun planDidYouLike(
         now: Long,
         progress: List<ProgressItem>,
         favorites: List<MovieItem>,
         dislikedKeys: Set<String>,
         promptState: PromptState,
+        known: List<MovieItem> = emptyList(),
     ): List<HomePrompt> {
         val favoriteUrls = favorites.mapTo(HashSet()) { it.url.canonicalUrl() }
+        val titles = knownTitles(known + favorites)
         val seen = HashSet<String>()
         val out = mutableListOf<HomePrompt>()
-        for (item in progress) {
+        for (item in progress.distinctBySeries()) {
             if (item !is ProgressItem.Watched) continue
             if (now - item.timestamp > DID_YOU_LIKE_WINDOW_MS) continue
             if (item.isSeries() && item.hasNextEpisode) continue
-            val subject = item.toSubject()
+            val subject = item.toSubject(titles)
             if (subject.url in seen) continue
             if (isBlocked(listOf(subject.url, item.url), dislikedKeys)) continue
             if (subject.url.canonicalUrl() in favoriteUrls) continue
@@ -116,7 +131,9 @@ object HomeSectionPlanner {
         progress: List<ProgressItem>,
         dislikedKeys: Set<String>,
         promptState: PromptState,
+        known: List<MovieItem> = emptyList(),
     ): List<HomePrompt> {
+        val titles = knownTitles(known)
         val out = mutableListOf<HomePrompt>()
         for (item in progress.distinctBySeries()) {
             if (item !is ProgressItem.InProgress) continue
@@ -125,7 +142,7 @@ object HomeSectionPlanner {
             if (pct < FINISH_MIN_PROGRESS || pct > FINISH_MAX_PROGRESS) continue
             val idle = now - item.timestamp
             if (idle < FINISH_MIN_IDLE_MS || idle > FINISH_MAX_IDLE_MS) continue
-            val subject = item.toSubject()
+            val subject = item.toSubject(titles)
             if (isBlocked(listOf(subject.url, item.url), dislikedKeys)) continue
             if (promptState.isSnoozed(PromptType.FINISH_STARTED.key, subject.url, now)) continue
             out += HomePrompt(
@@ -244,6 +261,29 @@ object HomeSectionPlanner {
         return source[rng.nextInt(source.size)]
     }
 
+    /**
+     * Takes up to [limit] cards from [queues] (one queue per type, in priority order), so the
+     * types share the slots evenly: each pick is the type used least so far, never the type of
+     * the card right before it ([previousType] for the first pick) while another type is left.
+     */
+    private fun mixByType(queues: List<List<HomePrompt>>, previousType: PromptType?, limit: Int): List<HomePrompt> {
+        val pending = queues.map { ArrayDeque(it) }
+        val used = IntArray(pending.size)
+        val out = mutableListOf<HomePrompt>()
+        var last = previousType
+        while (out.size < limit) {
+            val available = pending.indices.filter { pending[it].isNotEmpty() }
+            if (available.isEmpty()) break
+            val varied = available.filter { pending[it].first().type != last }.ifEmpty { available }
+            val pick = varied.minBy { used[it] }
+            val card = pending[pick].removeFirst()
+            used[pick] += 1
+            out += card
+            last = card.type
+        }
+        return out
+    }
+
     /** Row indexes after which an inline card goes. */
     fun inlineSlots(count: Int): List<Int> =
         List(count) { FIRST_INLINE_AFTER_ROW + it * INLINE_ROW_SPACING }
@@ -270,14 +310,17 @@ object HomeSectionPlanner {
         rng: Random,
         previous: HomePromptPlan? = null,
     ): HomePromptPlan {
-        val important =
-            planDidYouLike(now, progress, favorites, dislikedKeys, promptState) +
-                planFinishStarted(now, progress, dislikedKeys, promptState)
+        val known = candidates + favorites + watchlist
+        val important = (
+            planDidYouLike(now, progress, favorites, dislikedKeys, promptState, known) +
+                planFinishStarted(now, progress, dislikedKeys, promptState, known)
+            ).sortedByDescending { it.timestamp }
         val pinnedImportant = important.take(MAX_PINNED_IMPORTANT)
         val overflow = important.drop(MAX_PINNED_IMPORTANT)
 
         val exclude = important.mapNotNullTo(HashSet()) { it.movie?.url?.canonicalUrl() }
-        val thinkCount = (MAX_INLINE_PROMPTS - overflow.size).coerceAtLeast(0)
+        // Enough "what do you think" titles to fill every inline slot; the mix below takes what fits.
+        val thinkCount = MAX_INLINE_PROMPTS
         val seen = buildSeenSet(favorites, watchlist, progress)
         val kept = previous?.inline.orEmpty()
             .filter { it.type == PromptType.WHAT_THINK }
@@ -303,16 +346,15 @@ object HomeSectionPlanner {
             .filterNotNull()
             .take(thinkCount)
 
-        // Alternate leftovers and "what do you think" so two cards of one type never sit side by side.
-        val a = ArrayDeque(overflow)
-        val b = ArrayDeque(think)
-        val mixed = mutableListOf<HomePrompt>()
-        var fromOverflow = true
-        while ((a.isNotEmpty() || b.isNotEmpty()) && mixed.size < MAX_INLINE_PROMPTS) {
-            val source = if ((fromOverflow && a.isNotEmpty()) || b.isEmpty()) a else b
-            mixed += source.removeFirst()
-            fromOverflow = !fromOverflow
-        }
+        val mixed = mixByType(
+            queues = listOf(
+                overflow.filter { it.type == PromptType.DID_YOU_LIKE },
+                overflow.filter { it.type == PromptType.FINISH_STARTED },
+                think,
+            ),
+            previousType = pinnedImportant.firstOrNull()?.type,
+            limit = MAX_INLINE_PROMPTS,
+        )
         val surprise = HomePrompt(type = PromptType.SURPRISE, id = PromptType.SURPRISE.key)
         if (pinnedImportant.isEmpty()) {
             val slots = inlineSlots(mixed.size)
@@ -329,3 +371,21 @@ object HomeSectionPlanner {
         )
     }
 }
+
+/**
+ * Where a card sits on Home: below the hero, or after a given row. A dismissed spot stays empty
+ * for the rest of the app session ([PromptSessionDismissals]).
+ */
+val HomePrompt.spotKey: String
+    get() = if (afterRow < 0) "pinned" else "row_$afterRow"
+
+/** The plan without the cards in [dismissedSpots]. */
+fun HomePromptPlan.withoutDismissed(dismissedSpots: Set<String>): HomePromptPlan =
+    if (dismissedSpots.isEmpty()) {
+        this
+    } else {
+        HomePromptPlan(
+            pinned = pinned.filter { it.spotKey !in dismissedSpots },
+            inline = inline.filter { it.spotKey !in dismissedSpots },
+        )
+    }

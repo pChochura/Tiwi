@@ -194,20 +194,78 @@ class HomeSectionPlannerTest {
     }
 
     @Test
-    fun `overflow important cards alternate with what do you think`() {
+    fun `inline types are spread out, never two of one type in a row`() {
         val result = plan(
-            progress = listOf(watched(1, 1), watched(2, 2), watched(3, 3), inProgress(4, 0.4f, 5)),
+            progress = listOf(watched(1, 1), watched(2, 2), watched(3, 3), watched(5, 4), inProgress(4, 0.4f, 5)),
             candidates = (200 until 210).map { movie(it) },
         )
-        assertEquals(1, result.pinned.size)
+        assertEquals(PromptType.DID_YOU_LIKE, result.pinned.single().type)
         assertEquals(MAX_INLINE_PROMPTS + 1, result.inline.size)
         val types = result.inline.map { it.type }
-        assertEquals(PromptType.DID_YOU_LIKE, types[0])
-        assertEquals(PromptType.WHAT_THINK, types[1])
-        assertEquals(PromptType.DID_YOU_LIKE, types[2])
-        assertEquals(PromptType.FINISH_STARTED, types[3])
+        assertTrue(types.first() != PromptType.DID_YOU_LIKE)
+        assertTrue(PromptType.WHAT_THINK in types)
+        assertTrue(PromptType.FINISH_STARTED in types)
         assertEquals(PromptType.SURPRISE, types.last())
         for (i in 1 until types.size) assertTrue(types[i] != types[i - 1])
+    }
+
+    @Test
+    fun `many finished titles still leave room for what do you think`() {
+        val result = plan(
+            progress = (1..8).map { watched(it, it) },
+            candidates = (200 until 210).map { movie(it) },
+        )
+        val questions = result.inline.filter { it.type != PromptType.SURPRISE }
+        assertEquals(2, questions.count { it.type == PromptType.WHAT_THINK })
+        assertEquals(2, questions.count { it.type == PromptType.DID_YOU_LIKE })
+    }
+
+    @Test
+    fun `a series still being watched is not asked about`() {
+        fun episode(ep: Int, daysAgo: Int, done: Boolean) = if (done) {
+            ProgressItem.Watched(
+                url = "show_9_1_$ep", parentUrl = "show_9", titlePl = "Ep $ep", seriesTitle = "Show",
+                season = 1, episode = ep, hasNextEpisode = false, timestamp = now - daysAgo * day,
+            )
+        } else {
+            ProgressItem.InProgress(
+                progressPercentage = 0.3f, url = "show_9_1_$ep", parentUrl = "show_9", progressMs = 1_000_000L,
+                titlePl = "Ep $ep", seriesTitle = "Show", season = 1, episode = ep, timestamp = now - daysAgo * day,
+            )
+        }
+        val progress = listOf(episode(2, 1, done = false), episode(1, 3, done = true))
+        assertTrue(HomeSectionPlanner.planDidYouLike(now, progress, emptyList(), emptySet(), PromptState()).isEmpty())
+    }
+
+    @Test
+    fun `a finished series is shown as the whole series`() {
+        val finale = ProgressItem.Watched(
+            url = "show_9_2_10", parentUrl = "show_9", posterUrl = "episode_still", titlePl = "Finale",
+            seriesTitle = null, season = 2, episode = 10, hasNextEpisode = false, timestamp = now - day,
+        )
+        val series = MovieItem(
+            url = "show_9", titlePl = "The Show", posterUrl = "show_poster", backgroundUrl = "show_backdrop",
+            isTvShow = true, year = 2020,
+        )
+        val result = HomeSectionPlanner.planDidYouLike(
+            now, listOf(finale), emptyList(), emptySet(), PromptState(), known = listOf(series),
+        )
+        val subject = result.single().movie!!
+        assertEquals("show_9", subject.url)
+        assertEquals("The Show", subject.titlePl)
+        assertEquals("show_backdrop", subject.backgroundUrl)
+        assertTrue(subject.isTvShow)
+    }
+
+    @Test
+    fun `dismissed spots stay empty`() {
+        val result = plan(
+            progress = listOf(watched(1, 1)),
+            candidates = (200 until 210).map { movie(it) },
+        )
+        val filtered = result.withoutDismissed(setOf(result.pinned.single().spotKey, result.inline[0].spotKey))
+        assertTrue(filtered.pinned.isEmpty())
+        assertEquals(result.inline.drop(1), filtered.inline)
     }
 
     @Test

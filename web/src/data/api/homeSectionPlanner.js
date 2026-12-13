@@ -48,25 +48,51 @@ function isSeries(item) {
   return Boolean(item.parentUrl) && item.parentUrl !== item.url;
 }
 
-function toSubject(item) {
+/**
+ * The movie, or the whole series of an episode, a card is about. `known` (canonical url to title,
+ * from the loaded rows, favorites and watchlist) supplies the full title, poster and backdrop when
+ * it has the title; the progress entry only knows the episode.
+ */
+function toSubject(item, known = new Map()) {
   const series = isSeries(item);
+  const url = subjectKey(item);
+  const match = known.get(canonicalUrl(url));
+  if (match) return { ...match, url, isTvShow: series || Boolean(match.isTvShow) };
   return {
-    url: subjectKey(item),
+    url,
     isTvShow: series,
     titlePl: (series ? item.seriesTitle : null) || item.titlePl,
     posterUrl: item.posterUrl,
   };
 }
 
-/** Titles finished recently (a movie, or the last episode of a series). Newest first. */
-export function planDidYouLike({ now, progress, favorites, dislikedKeys, promptState }) {
+function knownTitles(titles = []) {
+  const map = new Map();
+  for (const t of titles) if (t?.url) map.set(canonicalUrl(t.url), t);
+  return map;
+}
+
+/**
+ * Titles finished recently: a movie, or a whole series whose latest watched episode was its last
+ * one. A series still being watched (its latest entry in progress, or with a next episode) never
+ * gets the question. Newest first.
+ */
+export function planDidYouLike({
+  now,
+  progress,
+  favorites,
+  dislikedKeys,
+  promptState,
+  known = [],
+}) {
+  const titles = knownTitles([...known, ...favorites]);
   const out = [];
   const seen = new Set();
-  for (const item of progress) {
+  for (const item of distinctBySeries(progress)) {
     if (item.kind !== 'Watched') continue;
     if (now - (item.timestamp || 0) > DID_YOU_LIKE_WINDOW_MS) continue;
     if (isSeries(item) && item.hasNextEpisode) continue;
-    const subject = toSubject(item);
+    const subject = toSubject(item, titles);
     if (seen.has(subject.url)) continue;
     if (isBlocked([subject.url, item.url], dislikedKeys)) continue;
     if (isFavoriteSubject(favorites, subject.url)) continue;
@@ -84,7 +110,8 @@ export function planDidYouLike({ now, progress, favorites, dislikedKeys, promptS
 }
 
 /** Started but dropped for a few days. One entry per series. Newest first. */
-export function planFinishStarted({ now, progress, dislikedKeys, promptState }) {
+export function planFinishStarted({ now, progress, dislikedKeys, promptState, known = [] }) {
+  const titles = knownTitles(known);
   const out = [];
   for (const item of distinctBySeries(progress)) {
     if (item.kind !== 'InProgress') continue;
@@ -93,7 +120,7 @@ export function planFinishStarted({ now, progress, dislikedKeys, promptState }) 
     if (pct < FINISH_MIN_PROGRESS || pct > FINISH_MAX_PROGRESS) continue;
     const idle = now - (item.timestamp || 0);
     if (idle < FINISH_MIN_IDLE_MS || idle > FINISH_MAX_IDLE_MS) continue;
-    const subject = toSubject(item);
+    const subject = toSubject(item, titles);
     if (isBlocked([subject.url, item.url], dislikedKeys)) continue;
     if (isPromptSnoozed(promptState, PromptType.FINISH_STARTED, subject.url, now)) continue;
     out.push({
@@ -216,6 +243,30 @@ export function pickSurprise({
   return source[Math.floor(rng() * source.length)];
 }
 
+/**
+ * Takes up to `limit` cards from `queues` (one queue per type, in priority order), so the types
+ * share the slots evenly: each pick is the type used least so far, never the type of the card
+ * right before it (`previousType` for the first pick) while another type is left.
+ */
+function mixByType({ queues, previousType, limit }) {
+  const pending = queues.map((q) => [...q]);
+  const used = pending.map(() => 0);
+  const out = [];
+  let last = previousType;
+  while (out.length < limit) {
+    const available = pending.map((_, i) => i).filter((i) => pending[i].length > 0);
+    if (available.length === 0) break;
+    const varied = available.filter((i) => pending[i][0].type !== last);
+    const choices = varied.length > 0 ? varied : available;
+    const pick = choices.reduce((best, i) => (used[i] < used[best] ? i : best), choices[0]);
+    const card = pending[pick].shift();
+    used[pick] += 1;
+    out.push(card);
+    last = card.type;
+  }
+  return out;
+}
+
 /** Row indexes (zero-based, among the rows the plan covers) after which an inline card goes. */
 export function inlineSlots(count) {
   return Array.from({ length: count }, (_, i) => FIRST_INLINE_AFTER_ROW + i * INLINE_ROW_SPACING);
@@ -244,15 +295,17 @@ export function planHomePrompts({
   rng,
   previous = null,
 }) {
+  const known = [...candidates, ...favorites, ...watchlist];
   const important = [
-    ...planDidYouLike({ now, progress, favorites, dislikedKeys, promptState }),
-    ...planFinishStarted({ now, progress, dislikedKeys, promptState }),
-  ];
+    ...planDidYouLike({ now, progress, favorites, dislikedKeys, promptState, known }),
+    ...planFinishStarted({ now, progress, dislikedKeys, promptState, known }),
+  ].sort((a, b) => b.timestamp - a.timestamp);
   const pinnedImportant = important.slice(0, MAX_PINNED_IMPORTANT);
   const overflow = important.slice(MAX_PINNED_IMPORTANT);
 
   const exclude = new Set(important.map((p) => canonicalUrl(p.item.url)));
-  const thinkCount = Math.max(0, MAX_INLINE_PROMPTS - overflow.length);
+  // Enough "what do you think" titles to fill every inline slot; the mix below takes what fits.
+  const thinkCount = MAX_INLINE_PROMPTS;
   const library = { favorites, watchlist, progress };
   const kept = (previous?.inline || [])
     .filter((p) => p.type === PromptType.WHAT_THINK)
@@ -278,16 +331,15 @@ export function planHomePrompts({
     .filter(Boolean)
     .slice(0, thinkCount);
 
-  // Alternate leftovers and "what do you think" so two cards of one type never sit side by side.
-  const mixed = [];
-  const a = [...overflow];
-  const b = [...think];
-  let fromOverflow = true;
-  while ((a.length > 0 || b.length > 0) && mixed.length < MAX_INLINE_PROMPTS) {
-    const source = (fromOverflow && a.length > 0) || b.length === 0 ? a : b;
-    mixed.push(source.shift());
-    fromOverflow = !fromOverflow;
-  }
+  const mixed = mixByType({
+    queues: [
+      overflow.filter((p) => p.type === PromptType.DID_YOU_LIKE),
+      overflow.filter((p) => p.type === PromptType.FINISH_STARTED),
+      think,
+    ],
+    previousType: pinnedImportant[0]?.type ?? null,
+    limit: MAX_INLINE_PROMPTS,
+  });
   const surprise = { type: PromptType.SURPRISE, id: PromptType.SURPRISE, item: null };
   const placeInline = (cards) => {
     const slots = inlineSlots(cards.length);
@@ -295,4 +347,21 @@ export function planHomePrompts({
   };
   if (pinnedImportant.length === 0) return { pinned: [surprise], inline: placeInline(mixed) };
   return { pinned: pinnedImportant, inline: placeInline([...mixed, surprise]) };
+}
+
+/**
+ * Where a card sits on Home: below the hero, or after a given row. A dismissed spot stays empty
+ * for the rest of the app session.
+ */
+export function spotKey(prompt) {
+  return prompt.afterRow == null || prompt.afterRow < 0 ? 'pinned' : `row_${prompt.afterRow}`;
+}
+
+/** The plan without the cards in `dismissedSpots`. */
+export function withoutDismissed(plan, dismissedSpots) {
+  if (!dismissedSpots || dismissedSpots.size === 0) return plan;
+  return {
+    pinned: plan.pinned.filter((p) => !dismissedSpots.has(spotKey(p))),
+    inline: plan.inline.filter((p) => !dismissedSpots.has(spotKey(p))),
+  };
 }

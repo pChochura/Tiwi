@@ -11,10 +11,11 @@ const {
   inlineSlots,
   MAX_INLINE_PROMPTS,
   MAX_PINNED_IMPORTANT,
+  spotKey,
+  withoutDismissed,
 } = await import('../src/data/api/homeSectionPlanner.js');
-const { sanitizePromptState, isPromptSnoozed, PROMPT_SNOOZE_MS } = await import(
-  '../src/data/local/promptStateStore.js'
-);
+const { sanitizePromptState, isPromptSnoozed, PROMPT_SNOOZE_MS } =
+  await import('../src/data/local/promptStateStore.js');
 const { createRng } = await import('../src/data/api/rowRandom.js');
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -59,7 +60,10 @@ test('did you like: recently finished movies only, newest first', () => {
     dislikedKeys: new Set(),
     promptState: null,
   });
-  assert.deepEqual(plan.map((p) => p.item.url), ['movie_2', 'movie_1']);
+  assert.deepEqual(
+    plan.map((p) => p.item.url),
+    ['movie_2', 'movie_1'],
+  );
   assert.equal(plan[0].daysAgo, 1);
 });
 
@@ -71,7 +75,10 @@ test('did you like: skips favorites, disliked and answered titles', () => {
     dislikedKeys: new Set(['movie_2']),
     promptState: { entries: [{ type: PromptType.DID_YOU_LIKE, url: 'movie_3', until: NOW + DAY }] },
   });
-  assert.deepEqual(plan.map((p) => p.item.url), ['movie_4']);
+  assert.deepEqual(
+    plan.map((p) => p.item.url),
+    ['movie_4'],
+  );
 });
 
 test('did you like: a series counts only after its last episode', () => {
@@ -106,7 +113,10 @@ test('finish started: progress and idle windows', () => {
     dislikedKeys: new Set(),
     promptState: null,
   });
-  assert.deepEqual(plan.map((p) => p.item.url), ['movie_5', 'movie_1']);
+  assert.deepEqual(
+    plan.map((p) => p.item.url),
+    ['movie_5', 'movie_1'],
+  );
   assert.equal(plan[1].percent, 40);
 });
 
@@ -115,9 +125,14 @@ test('finish started: skips disliked and snoozed titles', () => {
     now: NOW,
     progress: [inProgress(1, 0.4, 5), inProgress(2, 0.4, 5), inProgress(3, 0.4, 5)],
     dislikedKeys: new Set(['movie_1']),
-    promptState: { entries: [{ type: PromptType.FINISH_STARTED, url: 'movie_2', until: NOW + DAY }] },
+    promptState: {
+      entries: [{ type: PromptType.FINISH_STARTED, url: 'movie_2', until: NOW + DAY }],
+    },
   });
-  assert.deepEqual(plan.map((p) => p.item.url), ['movie_3']);
+  assert.deepEqual(
+    plan.map((p) => p.item.url),
+    ['movie_3'],
+  );
 });
 
 test('one important card below the hero, Surprise me moves after the inline questions', () => {
@@ -131,7 +146,10 @@ test('one important card below the hero, Surprise me moves after the inline ques
   assert.equal(pinned[0].type, PromptType.DID_YOU_LIKE);
   assert.equal(inline.filter((p) => p.type !== PromptType.SURPRISE).length, MAX_INLINE_PROMPTS);
   assert.equal(inline[inline.length - 1].type, PromptType.SURPRISE);
-  assert.deepEqual(inline.map((p) => p.afterRow), inlineSlots(MAX_INLINE_PROMPTS + 1));
+  assert.deepEqual(
+    inline.map((p) => p.afterRow),
+    inlineSlots(MAX_INLINE_PROMPTS + 1),
+  );
 });
 
 test('Surprise me takes the slot below the hero once every important card is answered', () => {
@@ -142,13 +160,19 @@ test('Surprise me takes the slot below the hero once every important card is ans
     candidates: Array.from({ length: 10 }, (_, i) => movie(600 + i)),
     rng: rng(),
   });
-  assert.deepEqual(pinned.map((p) => p.type), [PromptType.SURPRISE]);
+  assert.deepEqual(
+    pinned.map((p) => p.type),
+    [PromptType.SURPRISE],
+  );
   assert.ok(inline.every((p) => p.type !== PromptType.SURPRISE));
 });
 
 test('Surprise me is available with an empty library', () => {
   const { pinned, inline } = planHomePrompts({ now: NOW, candidates: [], rng: rng() });
-  assert.deepEqual(pinned.map((p) => p.type), [PromptType.SURPRISE]);
+  assert.deepEqual(
+    pinned.map((p) => p.type),
+    [PromptType.SURPRISE],
+  );
   assert.equal(inline.length, 0);
 });
 
@@ -163,7 +187,10 @@ test('inline: capped, spaced by rows, never seen or disliked, no duplicates', ()
     rng: rng(),
   });
   assert.equal(inline.length, MAX_INLINE_PROMPTS);
-  assert.deepEqual(inline.map((p) => p.afterRow), inlineSlots(MAX_INLINE_PROMPTS));
+  assert.deepEqual(
+    inline.map((p) => p.afterRow),
+    inlineSlots(MAX_INLINE_PROMPTS),
+  );
   const urls = inline.map((p) => p.item.url);
   assert.equal(new Set(urls).size, urls.length);
   for (const bad of ['movie_100', 'movie_101', 'movie_102']) assert.ok(!urls.includes(bad));
@@ -182,7 +209,10 @@ test('dismissing a "what do you think" card replaces only that card, in its plac
     previous: first,
   });
   assert.equal(second.inline.length, first.inline.length);
-  assert.deepEqual(second.inline.map((p) => p.afterRow), first.inline.map((p) => p.afterRow));
+  assert.deepEqual(
+    second.inline.map((p) => p.afterRow),
+    first.inline.map((p) => p.afterRow),
+  );
   first.inline.forEach((p, i) => {
     if (i !== 1) assert.equal(second.inline[i].id, p.id);
   });
@@ -190,23 +220,113 @@ test('dismissing a "what do you think" card replaces only that card, in its plac
   assert.equal(second.inline[1].type, PromptType.WHAT_THINK);
 });
 
-test('inline: overflow important cards alternate with "what do you think"', () => {
-  const progress = [watched(1, 1), watched(2, 2), watched(3, 3), inProgress(4, 0.4, 5)];
+test('inline: types are spread out, never two of one type in a row', () => {
+  const progress = [
+    watched(1, 1),
+    watched(2, 2),
+    watched(3, 3),
+    watched(5, 4),
+    inProgress(4, 0.4, 5),
+  ];
   const { pinned, inline } = planHomePrompts({
     now: NOW,
     progress,
     candidates: Array.from({ length: 10 }, (_, i) => movie(200 + i)),
     rng: rng(),
   });
-  assert.equal(pinned.length, 1);
+  assert.equal(pinned[0].type, PromptType.DID_YOU_LIKE);
   assert.equal(inline.length, MAX_INLINE_PROMPTS + 1);
-  assert.equal(inline[0].type, PromptType.DID_YOU_LIKE);
-  assert.equal(inline[1].type, PromptType.WHAT_THINK);
-  assert.equal(inline[2].type, PromptType.DID_YOU_LIKE);
-  assert.equal(inline[3].type, PromptType.FINISH_STARTED);
-  assert.equal(inline[inline.length - 1].type, PromptType.SURPRISE);
   const types = inline.map((p) => p.type);
+  assert.notEqual(types[0], PromptType.DID_YOU_LIKE);
+  assert.ok(types.includes(PromptType.WHAT_THINK));
+  assert.ok(types.includes(PromptType.FINISH_STARTED));
+  assert.equal(types[types.length - 1], PromptType.SURPRISE);
   for (let i = 1; i < types.length; i += 1) assert.notEqual(types[i], types[i - 1]);
+});
+
+test('inline: many finished titles still leave room for "what do you think"', () => {
+  const { inline } = planHomePrompts({
+    now: NOW,
+    progress: Array.from({ length: 8 }, (_, i) => watched(i + 1, i + 1)),
+    candidates: Array.from({ length: 10 }, (_, i) => movie(200 + i)),
+    rng: rng(),
+  });
+  const questions = inline.filter((p) => p.type !== PromptType.SURPRISE);
+  assert.equal(questions.filter((p) => p.type === PromptType.WHAT_THINK).length, 2);
+  assert.equal(questions.filter((p) => p.type === PromptType.DID_YOU_LIKE).length, 2);
+});
+
+test('did you like: a series still being watched is not asked about', () => {
+  const ep = (n, daysAgo, done) => ({
+    kind: done ? 'Watched' : 'InProgress',
+    url: `show_9_1_${n}`,
+    parentUrl: 'show_9',
+    titlePl: `Ep ${n}`,
+    seriesTitle: 'Show',
+    season: 1,
+    episode: n,
+    hasNextEpisode: false,
+    progressPercentage: done ? 1 : 0.3,
+    progressMs: 1_000_000,
+    timestamp: NOW - daysAgo * DAY,
+  });
+  const plan = planDidYouLike({
+    now: NOW,
+    progress: [ep(2, 1, false), ep(1, 3, true)],
+    favorites: [],
+    dislikedKeys: new Set(),
+    promptState: null,
+  });
+  assert.equal(plan.length, 0);
+});
+
+test('did you like: a finished series is shown as the whole series', () => {
+  const finale = {
+    kind: 'Watched',
+    url: 'show_9_2_10',
+    parentUrl: 'show_9',
+    titlePl: 'Finale',
+    posterUrl: 'episode_still',
+    season: 2,
+    episode: 10,
+    hasNextEpisode: false,
+    progressPercentage: 1,
+    timestamp: NOW - DAY,
+  };
+  const series = {
+    url: 'show_9',
+    titlePl: 'The Show',
+    posterUrl: 'show_poster',
+    backgroundUrl: 'show_backdrop',
+    isTvShow: true,
+  };
+  const [prompt] = planDidYouLike({
+    now: NOW,
+    progress: [finale],
+    favorites: [],
+    dislikedKeys: new Set(),
+    promptState: null,
+    known: [series],
+  });
+  assert.equal(prompt.item.url, 'show_9');
+  assert.equal(prompt.item.titlePl, 'The Show');
+  assert.equal(prompt.item.backgroundUrl, 'show_backdrop');
+  assert.equal(prompt.item.isTvShow, true);
+});
+
+test('dismissed spots stay empty', () => {
+  const plan = planHomePrompts({
+    now: NOW,
+    progress: [watched(1, 1)],
+    candidates: Array.from({ length: 10 }, (_, i) => movie(200 + i)),
+    rng: rng(),
+  });
+  const filtered = withoutDismissed(
+    plan,
+    new Set([spotKey(plan.pinned[0]), spotKey(plan.inline[0])]),
+  );
+  assert.equal(filtered.pinned.length, 0);
+  assert.deepEqual(filtered.inline, plan.inline.slice(1));
 });
 
 test('inline: leans towards the favorite genres', () => {

@@ -548,7 +548,8 @@ class StreamApiLinkSourceTest {
                 ),
             )
             val extractor = object : ByseStreamExtractor {
-                val calls = mutableListOf<String>()
+                // Byse embeds are extracted concurrently, so calls can arrive in any order and from any thread.
+                val calls = java.util.concurrent.CopyOnWriteArrayList<String>()
                 override fun extract(embedUrl: String): ByseExtractedStream? {
                     calls += embedUrl
                     if (embedUrl.endsWith("/missing")) return null
@@ -581,9 +582,10 @@ class StreamApiLinkSourceTest {
                 links.map { it.url },
             )
             assertEquals(
-                listOf("https://byse.test/e/video123", "https://byse.test/e/missing"),
-                extractor.calls,
+                setOf("https://byse.test/e/video123", "https://byse.test/e/missing"),
+                extractor.calls.toSet(),
             )
+            assertEquals(2, extractor.calls.size)
         } finally {
             server.shutdown()
         }

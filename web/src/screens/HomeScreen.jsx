@@ -44,6 +44,16 @@ import ContinueWatchingSection from '../components/sections/ContinueWatchingSect
 import MoviesRowSection from '../components/sections/MoviesRowSection.jsx';
 import MoviesGridSection from '../components/sections/MoviesGridSection.jsx';
 import ErrorSection from '../components/sections/ErrorSection.jsx';
+import PromptCard from '../components/PromptCard.jsx';
+import {
+  IconBlock,
+  IconBookmarkBorder,
+  IconDice,
+  IconFavorite,
+  IconPlay,
+} from '../components/Icons.jsx';
+import { PromptType } from '../data/api/homeSectionPlanner.js';
+import { useHomePrompts } from '../hooks/useHomePrompts.js';
 
 function appendUniqueMovies(existing, incoming) {
   const seen = new Set(existing.map((m) => m.url));
@@ -56,6 +66,29 @@ function appendUniqueMovies(existing, incoming) {
   }
   return out;
 }
+
+const SURPRISE_BACKDROP_COUNT = 4;
+
+/** The Surprise me backdrops, kept for the whole session (Home unmounts on navigation). */
+let sessionSurpriseBackdrops = [];
+
+/** A shuffled copy of [list] (Fisher–Yates). */
+function shuffled(list) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** Icon on each prompt card's first button, by prompt type. */
+const PROMPT_PRIMARY_ICONS = {
+  [PromptType.DID_YOU_LIKE]: () => <IconFavorite size={18} />,
+  [PromptType.FINISH_STARTED]: () => <IconPlay size={18} />,
+  [PromptType.WHAT_THINK]: () => <IconBookmarkBorder size={18} />,
+  [PromptType.SURPRISE]: () => <IconDice size={18} />,
+};
 
 const HomeGridSection = memo(function HomeGridSection({
   sec,
@@ -497,6 +530,59 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
   });
   const handleGeneratedLong = useStableCallback((m, focusKey) => openStandardContextMenu(m, focusKey));
 
+  // Prompt cards ask about titles from the fixed rows only, so scrolling never reshuffles them.
+  const promptCandidates = useMemo(() => sections.flatMap((sec) => sec.movies), [sections]);
+  const handlePromptResume = useStableCallback((item) =>
+    handleContinueWatchingClick(item, 'prompt_resume_'),
+  );
+  // A few random backdrops for the Surprise me card. TMDB has no collage endpoint, so the card
+  // blurs these side by side into one mashup. Picked once per session, when the first titles
+  // arrive, so the background never changes under the user.
+  const surpriseBackdrops = useMemo(() => {
+    if (sessionSurpriseBackdrops.length === 0) {
+      sessionSurpriseBackdrops = shuffled(
+        [...new Set([...featuredItems, ...promptCandidates].map((m) => m.backgroundUrl).filter(Boolean))],
+      ).slice(0, SURPRISE_BACKDROP_COUNT);
+    }
+    return sessionSurpriseBackdrops;
+  }, [featuredItems, promptCandidates]);
+  const prompts = useHomePrompts({
+    candidates: promptCandidates,
+    progressItems,
+    favorites,
+    watchlist,
+    dislikedKeys,
+    onOpenDetails: openDetails,
+    onResume: handlePromptResume,
+  });
+  const renderPrompt = (prompt) => {
+    const text = prompts.describe(prompt);
+    const isSurprise = prompt.type === PromptType.SURPRISE;
+    const imageUrl = isSurprise ? '' : prompt.item?.backgroundUrl || prompt.item?.posterUrl || '';
+    return (
+      <PromptCard
+        key={prompt.id}
+        id={prompt.id.replace(/[^a-zA-Z0-9_]/g, '_')}
+        title={text.title}
+        subtitle={text.subtitle}
+        description={text.description}
+        imageUrl={imageUrl}
+        backgroundUrls={isSurprise ? surpriseBackdrops : imageUrl ? [imageUrl] : []}
+        centered={isSurprise}
+        primaryLabel={text.primaryLabel}
+        primaryIcon={PROMPT_PRIMARY_ICONS[prompt.type]?.()}
+        secondaryLabel={text.secondaryLabel}
+        secondaryIcon={text.secondaryLabel ? <IconBlock size={18} /> : null}
+        isBusy={isSurprise && prompts.surpriseBusy}
+        onPrimary={() => prompts.primary(prompt)}
+        onSecondary={() => prompts.secondary(prompt)}
+        onOpen={prompt.item ? () => prompts.open(prompt) : undefined}
+      />
+    );
+  };
+  const inlineAfter = (rowIndex) =>
+    prompts.inline.filter((p) => p.afterRow === rowIndex).map(renderPrompt);
+
   if (isLoading) return <CatalogSkeleton />;
   if (errorMessage) {
     return (
@@ -519,6 +605,8 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
       ) : (
         <div className="screen-top-spacer" />
       )}
+
+      {prompts.pinned.map(renderPrompt)}
 
       <ContinueWatchingSection
         title={t('common_continue_watching')}
@@ -552,16 +640,18 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
         onItemLongClick={handleJumpLong}
       />
 
-      {sections.map((sec) => (
-        <HomeGridSection
-          key={sec.titleKey}
-          sec={sec}
-          progressMap={progressMap}
-          isLoadingMore={loadingMoreKey === sec.titleKey}
-          onOpen={openDetails}
-          onMenu={openStandardContextMenu}
-          onLoadMore={handleLoadMoreSection}
-        />
+      {sections.map((sec, index) => (
+        <React.Fragment key={sec.titleKey}>
+          <HomeGridSection
+            sec={sec}
+            progressMap={progressMap}
+            isLoadingMore={loadingMoreKey === sec.titleKey}
+            onOpen={openDetails}
+            onMenu={openStandardContextMenu}
+            onLoadMore={handleLoadMoreSection}
+          />
+          {inlineAfter(index)}
+        </React.Fragment>
       ))}
 
       <GeneratedRowsSection
@@ -575,6 +665,7 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
         onItemClick={handleGeneratedClick}
         onItemLongClick={handleGeneratedLong}
         onLoadMoreInRow={infinite.loadMoreInRow}
+        renderAfterRow={(rowIndex) => inlineAfter(sections.length + rowIndex)}
       />
     </div>
   );

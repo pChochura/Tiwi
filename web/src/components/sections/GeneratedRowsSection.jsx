@@ -52,24 +52,27 @@ function GeneratedRowsSection({
   onItemClick,
   onItemLongClick,
   onLoadMoreInRow,
+  renderAfterRow = null,
 }) {
   const [loadingRowId, setLoadingRowId] = useState(null);
 
   return (
     <>
-      {rows.map((row) => (
-        <GeneratedRow
-          key={row.rowId}
-          row={row}
-          focusScope={focusScope}
-          mixedMedia={mixedMedia}
-          progressMap={progressMap}
-          isLoadingMore={loadingRowId === row.rowId}
-          onItemClick={onItemClick}
-          onItemLongClick={onItemLongClick}
-          onLoadMoreInRow={onLoadMoreInRow}
-          setLoadingRowId={setLoadingRowId}
-        />
+      {rows.map((row, index) => (
+        <React.Fragment key={row.rowId}>
+          <GeneratedRow
+            row={row}
+            focusScope={focusScope}
+            mixedMedia={mixedMedia}
+            progressMap={progressMap}
+            isLoadingMore={loadingRowId === row.rowId}
+            onItemClick={onItemClick}
+            onItemLongClick={onItemLongClick}
+            onLoadMoreInRow={onLoadMoreInRow}
+            setLoadingRowId={setLoadingRowId}
+          />
+          {renderAfterRow?.(index)}
+        </React.Fragment>
       ))}
       {isLoading && <LoadingMoreFooter />}
       {!done && <div ref={sentinelRef} style={{ height: 1 }} aria-hidden="true" />}

@@ -1,0 +1,183 @@
+import { useMemo, useRef, useCallback, useState } from 'react';
+import { t, tp } from '../i18n/index.js';
+import { planHomePrompts, PromptType } from '../data/api/homeSectionPlanner.js';
+import { chooseSurpriseTitle } from '../data/api/surprisePool.js';
+import { createRng, getSessionSeed } from '../data/api/rowRandom.js';
+import { favoritesStore, isFavorite, toggleFavorite } from '../data/local/favoritesStore.js';
+import { isInWatchlist, toggleWatchlist, watchlistStore } from '../data/local/watchlistStore.js';
+import { progressStore } from '../data/local/progressStore.js';
+import { dislikeTitle, dislikedStore, dislikedKeyOf } from '../data/local/dislikedStore.js';
+import { snoozePrompt, usePromptState } from '../data/local/promptStateStore.js';
+import { showAppToast } from '../data/local/toaster.js';
+import { analytics } from '../telemetry/analytics.js';
+import { AnalyticsEvent, contentData } from '../telemetry/analyticsEvents.js';
+
+/**
+ * Plans the Home prompt cards and builds their text and actions.
+ * `pinned` goes right below the hero, `inline` cards carry `afterRow`.
+ */
+export function useHomePrompts({
+  candidates,
+  progressItems,
+  favorites,
+  watchlist,
+  dislikedKeys,
+  onOpenDetails,
+  onResume,
+}) {
+  const promptState = usePromptState();
+  const [surpriseBusy, setSurpriseBusy] = useState(false);
+  const surpriseRound = useRef(0);
+
+  // The plan on screen: still valid "what do you think" cards keep their place in the next one.
+  const previousPlan = useRef(null);
+  const plan = useMemo(() => {
+    const next = planHomePrompts({
+      now: Date.now(),
+      progress: progressItems,
+      favorites,
+      watchlist,
+      dislikedKeys,
+      promptState,
+      candidates,
+      rng: createRng(getSessionSeed(), 'home', 'prompts'),
+      previous: previousPlan.current,
+    });
+    previousPlan.current = next;
+    return next;
+  }, [progressItems, favorites, watchlist, dislikedKeys, promptState, candidates]);
+
+  const describe = useCallback((prompt) => {
+    const { item } = prompt;
+    switch (prompt.type) {
+      case PromptType.DID_YOU_LIKE:
+        return {
+          title: t('home_prompt_did_you_like_title', item.titlePl),
+          description:
+            prompt.daysAgo === 0
+              ? t('home_prompt_finished_today')
+              : tp('home_prompt_finished_days_ago', prompt.daysAgo),
+          primaryLabel: t('home_prompt_like_it'),
+          secondaryLabel: t('common_dont_recommend'),
+        };
+      case PromptType.FINISH_STARTED:
+        return {
+          title: t('home_prompt_finish_title', item.titlePl),
+          description:
+            prompt.season != null && prompt.episode != null
+              ? t('home_prompt_finish_desc_episode', prompt.season, prompt.episode, prompt.percent)
+              : t('home_prompt_finish_desc', prompt.percent),
+          primaryLabel: t('home_prompt_resume'),
+          secondaryLabel: t('common_dont_recommend'),
+        };
+      case PromptType.WHAT_THINK:
+        return {
+          title: t('home_prompt_think_title'),
+          subtitle: [item.titlePl, item.year ? `(${item.year})` : ''].filter(Boolean).join(' '),
+          description: item.description || t('home_prompt_think_fallback'),
+          primaryLabel: t('common_add_to_watchlist'),
+          secondaryLabel: t('common_dont_recommend'),
+        };
+      default:
+        return {
+          title: t('home_prompt_surprise_title'),
+          description: t('home_prompt_surprise_desc'),
+          primaryLabel: t('home_prompt_surprise_button'),
+          secondaryLabel: null,
+        };
+    }
+  }, []);
+
+  const dislike = useCallback((prompt) => {
+    const { item } = prompt;
+    const movie = { ...item, url: dislikedKeyOf(item.url, item.isTvShow) };
+    if (dislikeTitle(movie)) {
+      analytics.track(AnalyticsEvent.DONT_RECOMMEND, contentData(movie.url, movie.isTvShow));
+      showAppToast(t('toast_dont_recommend'));
+    }
+    if (prompt.type !== PromptType.WHAT_THINK) snoozePrompt(prompt.type, item.url);
+  }, []);
+
+  const runSurprise = useCallback(async () => {
+    if (surpriseBusy) return;
+    setSurpriseBusy(true);
+    try {
+      surpriseRound.current += 1;
+      const rng = createRng((Math.random() * 4294967296) >>> 0, 'surprise', surpriseRound.current);
+      const pick = await chooseSurpriseTitle({
+        favorites: favoritesStore.get(),
+        watchlist: watchlistStore.get(),
+        progress: progressStore.get(),
+        dislikedKeys: new Set(dislikedStore.get().items.map((i) => i.url)),
+        rng,
+        extra: candidates,
+      });
+      if (!pick) {
+        showAppToast(t('home_prompt_surprise_failed'));
+        return;
+      }
+      onOpenDetails(
+        pick.detailsRequest || { url: pick.url, isTvShow: pick.isTvShow },
+        false,
+        null,
+        null,
+      );
+    } finally {
+      setSurpriseBusy(false);
+    }
+  }, [surpriseBusy, candidates, onOpenDetails]);
+
+  const primary = useCallback(
+    (prompt) => {
+      const { item } = prompt;
+      switch (prompt.type) {
+        case PromptType.DID_YOU_LIKE:
+          if (!isFavorite(item.url)) {
+            toggleFavorite(item);
+            analytics.track(AnalyticsEvent.FAVORITE_ADDED, contentData(item.url, item.isTvShow));
+            showAppToast(t('toast_added_to_favorites'));
+          }
+          snoozePrompt(prompt.type, item.url);
+          break;
+        case PromptType.FINISH_STARTED:
+          onResume(prompt.progressItem);
+          break;
+        case PromptType.WHAT_THINK:
+          if (!isInWatchlist(item.url)) {
+            toggleWatchlist(item);
+            analytics.track(AnalyticsEvent.WATCHLIST_ADDED, contentData(item.url, item.isTvShow));
+            showAppToast(t('toast_added_to_watchlist'));
+          }
+          break;
+        default:
+          runSurprise();
+      }
+    },
+    [onResume, runSurprise],
+  );
+
+  const secondary = useCallback((prompt) => dislike(prompt), [dislike]);
+
+  const open = useCallback(
+    (prompt) => {
+      if (!prompt.item) return;
+      onOpenDetails(
+        prompt.item.detailsRequest || { url: prompt.item.url, isTvShow: prompt.item.isTvShow },
+        false,
+        null,
+        null,
+      );
+    },
+    [onOpenDetails],
+  );
+
+  return {
+    pinned: plan.pinned,
+    inline: plan.inline,
+    describe,
+    primary,
+    secondary,
+    open,
+    surpriseBusy,
+  };
+}

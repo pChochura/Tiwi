@@ -1772,3 +1772,146 @@ body.has-overlay-open .tiwi-bottom-nav {
   background: var(--color-on-surface);
   color: var(--color-surface);
 }
+
+/* PromptCard: a question about one title. With an image: blurred backdrop behind the card,
+   horizontal image left, text and a row of buttons right. Without one: no background. */
+.prompt {
+  margin: var(--spacing-lg) 0;
+}
+
+.prompt__question {
+  margin: 0 0 var(--spacing-md);
+  color: var(--color-on-background);
+}
+
+.prompt-card {
+  position: relative;
+  display: flex;
+  gap: var(--spacing-xl);
+  align-items: center;
+  padding: 0;
+  border-radius: var(--shape-large);
+  color: var(--color-on-background);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* One tile per backdrop, side by side; blurred together they read as one mashup. */
+.prompt-card__blur {
+  position: absolute;
+  inset: -40px;
+  z-index: -2;
+  display: flex;
+  filter: blur(32px) saturate(1.2);
+  transform: scale(1.1);
+}
+
+.prompt-card__blur-tile {
+  flex: 1;
+  background-size: cover;
+  background-position: center;
+}
+
+.prompt-card--centered {
+  justify-content: center;
+  text-align: center;
+}
+
+.prompt-card--centered.prompt-card--backdrop {
+  padding: var(--spacing-xxl) var(--spacing-lg);
+}
+
+.prompt-card--centered .prompt-card__body {
+  flex: 0 1 auto;
+  align-items: center;
+}
+
+.prompt-card--centered .prompt__question {
+  margin-bottom: var(--spacing-xs);
+}
+
+.prompt-card--centered .prompt-card__actions {
+  justify-content: center;
+}
+
+.prompt-card--backdrop {
+  padding: var(--spacing-lg);
+}
+
+.prompt-card--backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.prompt-card__image {
+  flex: 0 0 auto;
+  width: 288px;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--shape-medium);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-on-background);
+}
+
+.prompt-card__image--clickable {
+  cursor: pointer;
+}
+
+.prompt-card__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.prompt-card__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--spacing-sm);
+}
+
+.prompt-card__desc {
+  margin: 0;
+  opacity: 0.75;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.prompt-card__actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-md);
+  margin-top: var(--spacing-md);
+}
+
+.prompt-card__actions .tiwi-btn svg {
+  flex-shrink: 0;
+}
+
+@media (max-width: 700px) {
+  .prompt-card__image {
+    width: 160px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .prompt-card__image {
+    width: 352px;
+  }
+}
+
+.prompt-card__subtitle {
+  margin: 0;
+}

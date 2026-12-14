@@ -1,5 +1,6 @@
 package com.pointlessapps.filman
 
+import com.pointlessapps.filman.data.home.PromptVisit
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
@@ -139,6 +140,16 @@ class MainActivity : ComponentActivity() {
 
     fun resetInteractionTime() {
         _lastInteractionTime.value = System.currentTimeMillis()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        PromptVisit.start()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        PromptVisit.pause()
     }
 
     override fun onResume() {

@@ -9,6 +9,7 @@ import com.pointlessapps.filman.data.home.HomePromptPlan
 import com.pointlessapps.filman.data.home.HomeSectionPlanner
 import com.pointlessapps.filman.data.home.PromptSessionDismissals
 import com.pointlessapps.filman.data.home.PromptType
+import com.pointlessapps.filman.data.home.PromptVisit
 import com.pointlessapps.filman.data.home.chooseSurpriseTitle
 import com.pointlessapps.filman.data.home.withoutDismissed
 import com.pointlessapps.filman.data.local.PromptState
@@ -116,6 +117,13 @@ class HomeViewModel(
         observePrompts()
     }
 
+    private data class PromptInputs(
+        val library: PromptLibrary,
+        val candidates: List<MovieItem>,
+        val dismissedSpots: Set<String>,
+        val seed: Long,
+    )
+
     private data class PromptLibrary(
         val progress: List<ProgressItem>,
         val favorites: List<MovieItem>,
@@ -124,13 +132,18 @@ class HomeViewModel(
         val promptState: PromptState,
     )
 
-    /**
-     * Plans the prompt cards again whenever the library, the answered prompts or the loaded rows
-     * change. Only the fixed rows feed the candidates, so scrolling never reshuffles the cards.
-     */
     /** The last plan before dismissed spots are removed; the next plan keeps its cards in place. */
     private var plannedPrompts: HomePromptPlan? = null
+    private var plannedSeed: Long? = null
 
+    /** Titles shown on the previous visit; the next visit draws them less often. */
+    private var shownBefore: Set<String> = emptySet()
+
+    /**
+     * Plans the prompt cards again whenever the library, the answered prompts, the loaded rows or
+     * the visit change. Only the fixed rows feed the candidates, so scrolling never reshuffles the
+     * cards; a new visit ([PromptVisit]) draws new ones.
+     */
     private fun observePrompts() {
         val library = combine(
             progressManager?.progressItemsFlow ?: flowOf(emptyList()),
@@ -145,8 +158,16 @@ class HomeViewModel(
             .map { s -> s.moviesSections.flatMap { section -> section.movies.map { it.movieItem } } }
             .distinctUntilChanged()
         launchHandled {
-            combine(library, candidates, PromptSessionDismissals.spots) { lib, movies, dismissed -> Triple(lib, movies, dismissed) }
-                .collect { (lib, movies, dismissed) ->
+            combine(library, candidates, PromptSessionDismissals.spots, PromptVisit.seed) { lib, movies, dismissed, seed ->
+                PromptInputs(lib, movies, dismissed, seed)
+            }
+                .collect { (lib, movies, dismissed, seed) ->
+                    if (seed != plannedSeed) {
+                        // A new visit: forget the cards on screen and draw new ones.
+                        if (plannedSeed != null) shownBefore = HomeSectionPlanner.titlesOf(plannedPrompts)
+                        plannedPrompts = null
+                        plannedSeed = seed
+                    }
                     val plan = HomeSectionPlanner.planHomePrompts(
                         now = System.currentTimeMillis(),
                         progress = lib.progress,
@@ -155,8 +176,9 @@ class HomeViewModel(
                         dislikedKeys = lib.dislikedKeys,
                         promptState = lib.promptState,
                         candidates = movies,
-                        rng = createRng(SessionSeed.value, "home", "prompts"),
+                        rng = createRng(seed, "home", "prompts"),
                         previous = plannedPrompts,
+                        shownBefore = shownBefore,
                     )
                     plannedPrompts = plan
                     updateState { it.copy(prompts = plan.withoutDismissed(dismissed)) }
@@ -193,6 +215,20 @@ class HomeViewModel(
             }
 
             PromptType.SURPRISE -> surpriseMe()
+        }
+    }
+
+    /**
+     * The card's close button. A card about a title hides that title from every prompt card for a
+     * while (it stays in the rows; this is not "Don't recommend"); Surprise me keeps its spot
+     * empty for the visit.
+     */
+    private fun dismissPrompt(prompt: HomePrompt) {
+        val movie = prompt.movie
+        if (movie == null) {
+            PromptSessionDismissals.dismiss(prompt)
+        } else {
+            promptStateManager?.snooze(HomeSectionPlanner.DISMISSED_KEY, movie.url.canonicalUrl())
         }
     }
 
@@ -340,7 +376,7 @@ class HomeViewModel(
             is HomeEvent.PromptPrimary -> onPromptPrimary(event.prompt)
             is HomeEvent.PromptSecondary -> onPromptSecondary(event.prompt)
             is HomeEvent.OpenPrompt -> openPrompt(event.prompt)
-            is HomeEvent.DismissPrompt -> PromptSessionDismissals.dismiss(event.prompt)
+            is HomeEvent.DismissPrompt -> dismissPrompt(event.prompt)
         }
     }
 

@@ -1,13 +1,16 @@
-import { useMemo, useRef, useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t, tp } from '../i18n/index.js';
 import {
   planHomePrompts,
   PromptType,
+  DISMISSED_KEY,
   spotKey,
+  titlesOf,
   withoutDismissed,
 } from '../data/api/homeSectionPlanner.js';
+import { canonicalUrl } from '../data/models/mediaRef.js';
 import { chooseSurpriseTitle } from '../data/api/surprisePool.js';
-import { createRng, getSessionSeed } from '../data/api/rowRandom.js';
+import { createRng } from '../data/api/rowRandom.js';
 import { favoritesStore, isFavorite, toggleFavorite } from '../data/local/favoritesStore.js';
 import { isInWatchlist, toggleWatchlist, watchlistStore } from '../data/local/watchlistStore.js';
 import { progressStore } from '../data/local/progressStore.js';
@@ -26,8 +29,53 @@ function titleLine(item) {
   return [item?.titlePl, item?.year ? `(${item.year})` : ''].filter(Boolean).join(' ');
 }
 
-/** Spots dismissed with a card's close button; kept until the page is reloaded (the session). */
+/**
+ * Spots dismissed with a card's close button (cards without a title, like Surprise me; title cards
+ * snooze their title instead). Kept until the next visit.
+ */
 const sessionDismissedSpots = new Set();
+
+/** Shorter trips away (another tab for a moment) keep the visit and its cards. */
+const MIN_AWAY_MS = 5 * 60 * 1000;
+
+/**
+ * One visit: from opening the page (or coming back after MIN_AWAY_MS hidden) until it is hidden
+ * again. Each visit draws its prompt cards with a new seed, so the questions differ every time the
+ * app is opened, while staying put during the visit. Mirrors PromptVisit.kt.
+ */
+const visit = { seed: newSeed(), hiddenAt: null, listeners: new Set() };
+
+function newSeed() {
+  return Math.floor(Math.random() * 4294967296) >>> 0;
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      visit.hiddenAt = Date.now();
+      return;
+    }
+    const away = visit.hiddenAt == null ? 0 : Date.now() - visit.hiddenAt;
+    visit.hiddenAt = null;
+    if (away < MIN_AWAY_MS) return;
+    sessionDismissedSpots.clear();
+    visit.seed = newSeed();
+    visit.listeners.forEach((listener) => listener(visit.seed));
+  });
+}
+
+function useVisitSeed() {
+  const [seed, setSeed] = useState(visit.seed);
+  useEffect(() => {
+    visit.listeners.add(setSeed);
+    setSeed(visit.seed);
+    return () => visit.listeners.delete(setSeed);
+  }, []);
+  return seed;
+}
+
+/** Plan state kept across Home mounts within a visit (Home unmounts on navigation). */
+const planMemory = { seed: null, plan: null, shownBefore: new Set() };
 
 export function useHomePrompts({
   candidates,
@@ -42,10 +90,18 @@ export function useHomePrompts({
   const [surpriseBusy, setSurpriseBusy] = useState(false);
   const surpriseRound = useRef(0);
   const [dismissedSpots, setDismissedSpots] = useState(() => new Set(sessionDismissedSpots));
+  const seed = useVisitSeed();
+  // A new visit clears the dismissed spots.
+  useEffect(() => setDismissedSpots(new Set(sessionDismissedSpots)), [seed]);
 
   // The plan on screen: still valid "what do you think" cards keep their place in the next one.
-  const previousPlan = useRef(null);
+  // A new visit forgets it and draws titles of the previous visit less often.
   const plan = useMemo(() => {
+    if (planMemory.seed !== seed) {
+      if (planMemory.seed !== null) planMemory.shownBefore = titlesOf(planMemory.plan);
+      planMemory.plan = null;
+      planMemory.seed = seed;
+    }
     const next = planHomePrompts({
       now: Date.now(),
       progress: progressItems,
@@ -54,16 +110,23 @@ export function useHomePrompts({
       dislikedKeys,
       promptState,
       candidates,
-      rng: createRng(getSessionSeed(), 'home', 'prompts'),
-      previous: previousPlan.current,
+      rng: createRng(seed, 'home', 'prompts'),
+      previous: planMemory.plan,
+      shownBefore: planMemory.shownBefore,
     });
-    previousPlan.current = next;
+    planMemory.plan = next;
     return next;
-  }, [progressItems, favorites, watchlist, dislikedKeys, promptState, candidates]);
+  }, [progressItems, favorites, watchlist, dislikedKeys, promptState, candidates, seed]);
 
   const visible = useMemo(() => withoutDismissed(plan, dismissedSpots), [plan, dismissedSpots]);
 
+  // A card about a title hides that title from every prompt card for a while (it stays in the
+  // rows; this is not "Don't recommend"); Surprise me keeps its spot empty for the visit.
   const dismiss = useCallback((prompt) => {
+    if (prompt.item?.url) {
+      snoozePrompt(DISMISSED_KEY, canonicalUrl(prompt.item.url));
+      return;
+    }
     sessionDismissedSpots.add(spotKey(prompt));
     setDismissedSpots(new Set(sessionDismissedSpots));
   }, []);

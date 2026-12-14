@@ -86,6 +86,11 @@ class SentryTelemetry(
     override fun captureAttempt(outcome: String, data: Map<String, String?>) {
         if (!isEnabled()) return
         log(levelFor(outcome).let { if (it == SentryLevel.INFO) SentryLogLevel.INFO else if (it == SentryLevel.WARNING) SentryLogLevel.WARN else SentryLogLevel.ERROR }, "Subtitle alignment: $outcome", data + ("outcome" to outcome))
+        // A successful alignment is context for later errors, not an incident.
+        if (levelFor(outcome) == SentryLevel.INFO) {
+            breadcrumb(ALIGNMENT_CATEGORY, "outcome_$outcome", data)
+            return
+        }
         val key = "alignment:$outcome"
         if (!throttle.allow(key)) return
         val dropped = throttle.takeDropped(key)

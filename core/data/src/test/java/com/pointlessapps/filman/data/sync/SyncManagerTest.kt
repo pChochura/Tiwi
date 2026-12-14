@@ -66,6 +66,7 @@ class SyncManagerTest {
         val result = syncManager.syncNow()
         assertTrue(result.isFailure)
         assertEquals("User is not logged in", result.exceptionOrNull()?.message)
+        assertTrue(result.exceptionOrNull() is NotLoggedInException)
     }
 
     @Test

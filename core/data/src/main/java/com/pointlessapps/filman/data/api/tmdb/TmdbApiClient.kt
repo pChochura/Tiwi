@@ -28,6 +28,7 @@ import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.jsonObject
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import com.pointlessapps.filman.data.telemetry.Diag
 import com.pointlessapps.filman.data.telemetry.runCatchingReporting
@@ -55,7 +56,10 @@ class TmdbApiClient(
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
                 val body = response.body.string()
-                throw IllegalStateException("TMDB request failed with code ${response.code}: $body")
+                val message = "TMDB request failed with code ${response.code}: $body"
+                // Gateway timeouts and outages are transient: aggregated as IO failures, not issues.
+                if (response.code >= 500) throw IOException(message)
+                throw IllegalStateException(message)
             }
             // Decode straight from the byte stream instead of materialising a String first.
             response.body.byteStream().use { json.decodeFromStream<JsonElement>(it) }

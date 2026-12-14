@@ -777,9 +777,9 @@ internal class PlayerSourceDelegate(
     fun switchSilently(sameGroupOnly: Boolean) {
         val state = stateProvider()
         val url = state.videoUrl ?: return
-        Telemetry.instance.event(
+        Telemetry.instance.breadcrumb(
+            "playback",
             if (sameGroupOnly) "playback_unhealthy" else "playback_load_timeout",
-            TelemetryLevel.WARNING,
             sourceTags(state),
         )
         val current = state.alternativeSources.find { it.url == url } ?: return
@@ -846,7 +846,7 @@ internal class PlayerSourceDelegate(
         if (reportable) {
             reportBroken(currentState.alternativeSources.find { it.url == currentUrl }, automatic = true)
         }
-        Telemetry.instance.event("playback_source_failed", TelemetryLevel.WARNING, sourceTags(currentState))
+        Telemetry.instance.breadcrumb("playback", "playback_source_failed", sourceTags(currentState))
         val alternatives = currentState.alternativeSources.ifEmpty {
             currentState.detailedMedia?.let { videoUrlResolver.getAlternativeUrls(it) }.orEmpty()
         }

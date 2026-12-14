@@ -1,5 +1,7 @@
 package com.pointlessapps.filman.data.api
 
+import com.pointlessapps.filman.data.telemetry.FailureAggregator
+import com.pointlessapps.filman.data.telemetry.IoFailures
 import com.pointlessapps.filman.data.telemetry.Telemetry
 import com.pointlessapps.filman.data.telemetry.TelemetryLevel
 import okhttp3.OkHttpClient
@@ -17,11 +19,15 @@ import java.io.IOException
 class TelemetryInterceptorTest {
     private val crumbs = mutableListOf<String>()
     private val events = mutableListOf<Pair<String, Map<String, String?>>>()
+    private val recorded = mutableListOf<String>()
+    private val previousAggregator = IoFailures.aggregator
     private lateinit var server: MockWebServer
 
     @Before
     fun setUp() {
         server = MockWebServer().also { it.start() }
+        // A zero window sends every failure straight to the sink.
+        IoFailures.aggregator = FailureAggregator(windowMs = 0L) { recorded += it.keys }
         Telemetry.instance = object : Telemetry {
             override fun breadcrumb(category: String, message: String, data: Map<String, String?>) {
                 crumbs += "$category:$message"
@@ -43,6 +49,7 @@ class TelemetryInterceptorTest {
     @After
     fun tearDown() {
         server.shutdown()
+        IoFailures.aggregator = previousAggregator
         Telemetry.instance = Telemetry.NoOp
     }
 
@@ -64,14 +71,12 @@ class TelemetryInterceptorTest {
     }
 
     @Test
-    fun `server error on monitored host is an event without path or query`() {
+    fun `server error on monitored host is a breadcrumb and an aggregated failure, never an event`() {
         server.enqueue(MockResponse().setResponseCode(503))
         call(monitored = true)
         assertEquals(listOf("network:http_5xx"), crumbs)
-        val (name, tags) = events.single()
-        assertEquals("http_server_error", name)
-        assertEquals("503", tags["status"])
-        assertTrue(tags.values.none { it?.contains("secret") == true || it?.contains("token") == true })
+        assertTrue(events.isEmpty())
+        assertEquals(listOf("http|${server.hostName}|HTTP 503"), recorded)
     }
 
     @Test
@@ -79,14 +84,16 @@ class TelemetryInterceptorTest {
         server.enqueue(MockResponse().setResponseCode(500))
         call(monitored = false)
         assertEquals(listOf("network:http_5xx"), crumbs)
-        assertTrue(events.isEmpty())
+        assertTrue(events.isEmpty() && recorded.isEmpty())
     }
 
     @Test
-    fun `io failure on monitored host is an event and is rethrown`() {
+    fun `io failure is aggregated and rethrown without an event`() {
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
         val result = call(monitored = true)
         assertTrue(result.exceptionOrNull() is IOException)
-        assertEquals("network_failure", events.single().first)
+        assertTrue(events.isEmpty())
+        assertEquals(1, recorded.size)
+        assertTrue(recorded.single().startsWith("http|${server.hostName}|"))
     }
 }

@@ -47,6 +47,11 @@ object IoFailures {
         aggregator.record("$source|${host.orEmpty()}|${throwable::class.java.simpleName}")
     }
 
+    /** Counts a failure that has no exception, e.g. an HTTP 5xx response. */
+    fun record(source: String, label: String, host: String? = null) {
+        aggregator.record("$source|${host.orEmpty()}|$label")
+    }
+
     fun flush() = aggregator.flush()
 
     internal fun report(counts: Map<String, Int>) {

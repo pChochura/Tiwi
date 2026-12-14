@@ -9,6 +9,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.pointlessapps.filman.data.sync.NotLoggedInException
 import com.pointlessapps.filman.data.sync.SyncManager
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -25,6 +26,8 @@ class SyncWorker(
         return syncManager.syncNow().fold(
             onSuccess = { Result.success() },
             onFailure = { error ->
+                // Nothing to sync without a session; retrying or reporting would only add noise.
+                if (error is NotLoggedInException) return Result.success()
                 if (runAttemptCount >= 2) {
                     Telemetry.instance.error(
                         error,

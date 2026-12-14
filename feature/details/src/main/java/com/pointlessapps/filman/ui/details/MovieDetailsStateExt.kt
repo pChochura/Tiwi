@@ -54,11 +54,7 @@ val MovieDetailsState.watchButtonState: WatchButtonState
             }
 
         if (!isSeries) {
-            if (mediaDetails.embeds.isEmpty()) {
-                if (isExtractingLinks) return WatchButtonState.Loading
-                return WatchButtonState.Unavailable
-            }
-
+            // Always playable: the player resolves the sources itself and shows its own loading.
             return when (mostRecent) {
                 is ProgressItem.InProgress -> WatchButtonState.Continue(baseItem.url)
                 is ProgressItem.Watched -> WatchButtonState.WatchAgain(baseItem.url)
@@ -74,7 +70,7 @@ val MovieDetailsState.watchButtonState: WatchButtonState
             } ?: emptyList()
 
         if (flatEpisodes.isEmpty()) {
-            return WatchButtonState.Unavailable
+            return WatchButtonState.Default(baseItem.url)
         }
 
         return pickSeriesWatchButtonState(flatEpisodes, progressList, baseItem.url)
@@ -104,7 +100,7 @@ internal fun pickSeriesWatchButtonState(
     progressList: List<ProgressItem>,
     showUrl: String,
 ): WatchButtonState {
-    val first = flatEpisodes.firstOrNull() ?: return WatchButtonState.Unavailable
+    val first = flatEpisodes.firstOrNull() ?: return WatchButtonState.Default(showUrl)
     val default = WatchButtonState.Default(first.third)
 
     val current = pickCurrentProgress(progressList, showUrl) ?: return default

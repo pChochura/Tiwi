@@ -49,12 +49,7 @@ function computeWatchButtonState({
   const mostRecent = progressItems.find((p) => p.parentUrl === base.url) || null;
 
   if (!base.isTvShow) {
-    if (movieStreams.length === 0 && isExtractingLinks) {
-      return { label: t('common_loading'), enabled: false, isLoading: true, url: '' };
-    }
-    if (movieStreams.length === 0 && !isExtractingLinks) {
-      return { label: t('details_unavailable'), enabled: false, isLoading: false, url: '' };
-    }
+    // Always playable: the player resolves the sources itself and shows its own loading.
     if (mostRecent?.kind === 'InProgress') {
       return { label: t('details_continue'), enabled: true, isLoading: false, url: base.url };
     }
@@ -71,7 +66,7 @@ function computeWatchButtonState({
     }
   }
   if (flatEpisodes.length === 0) {
-    return { label: t('details_unavailable'), enabled: false, isLoading: false, url: '' };
+    return { label: t('details_watch_now'), enabled: true, isLoading: false, url: base.url };
   }
 
   const target = pickSeriesWatchTarget(flatEpisodes, progressItems, base.url);

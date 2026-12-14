@@ -385,7 +385,7 @@ class HomeViewModelTest {
 
         state = viewModel.state.value
         assertFalse(state.isShowingStaleData)
-        assertEquals(listOf("hero_new"), state.featuredItems.map { it.url })
+        assertEquals(listOf("hero_old"), state.featuredItems.map { it.url })
         assertTrue(state.moviesSections.flatMap { it.movies }.none { it.movieItem.url.startsWith("old") })
         // A successful load refreshes the persisted snapshot.
         assertEquals("hero_new", snapshotStore.load("pl")?.hero?.single()?.url)

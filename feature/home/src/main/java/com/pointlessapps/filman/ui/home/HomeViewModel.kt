@@ -114,7 +114,6 @@ class HomeViewModel(
             }
         }
         observeFavoritesChanges()
-        observePrompts()
     }
 
     private data class PromptInputs(
@@ -138,6 +137,11 @@ class HomeViewModel(
 
     /** Titles shown on the previous visit; the next visit draws them less often. */
     private var shownBefore: Set<String> = emptySet()
+
+    // After the fields above: the collector can run right away (immediate dispatcher) and reads them.
+    init {
+        observePrompts()
+    }
 
     /**
      * Plans the prompt cards again whenever the library, the answered prompts, the loaded rows or
@@ -504,7 +508,10 @@ class HomeViewModel(
             // The hero falls back to the popular feed, and every row's de-duplication depends on
             // the final hero, so wait for it only in that case.
             val popularEarly = if (heroItems.isEmpty()) popularMoviesDeferred.await() else null
-            val hero = heroItems.ifEmpty { popularEarly?.featuredItems.orEmpty() }
+            val freshHero = heroItems.ifEmpty { popularEarly?.featuredItems.orEmpty() }
+            // The hero of the snapshot on screen stays for this launch, so it does not change under
+            // the user when the fresh trending list arrives; the fresh one is saved for the next.
+            val hero = if (showingSnapshot) currentState.featuredItems.ifEmpty { freshHero } else freshHero
             if (publishedHero != hero) {
                 publishedHero = hero
                 publishPartial()
@@ -595,7 +602,7 @@ class HomeViewModel(
 
             snapshotStore.save(
                 language = language,
-                hero = hero,
+                hero = freshHero,
                 sections = slotSections.map { (slot, section) -> section.toSnapshotSection(slot) },
             )
         }

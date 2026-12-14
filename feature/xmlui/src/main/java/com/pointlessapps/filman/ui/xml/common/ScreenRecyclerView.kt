@@ -151,6 +151,10 @@ internal class ScreenRecyclerView(
     }
 
     fun scrollToTop() {
+        // Focus sits in the first item (the hero carousel): it is already aligned for its focus, so
+        // scrolling to the very top would only nudge the page.
+        val firstKey = screenAdapter.currentList.firstOrNull()?.key
+        if (firstKey != null && lastFocus?.itemKey == firstKey && gridManager.findFirstVisibleItemPosition() == 0) return
         if (gridManager.findFirstVisibleItemPosition() > 0) scrollToPosition(1)
         smoothScrollToPosition(0)
     }

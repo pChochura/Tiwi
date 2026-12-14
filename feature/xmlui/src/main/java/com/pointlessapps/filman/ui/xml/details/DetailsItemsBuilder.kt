@@ -82,8 +82,7 @@ internal fun buildDetailsItems(
                 description = base.description,
                 descriptionExpanded = descriptionExpanded,
                 watchText = watchButtonText(buttonState, texts),
-                watchEnabled = buttonState !is WatchButtonState.Unavailable &&
-                    buttonState !is WatchButtonState.Loading,
+                watchEnabled = true,
             ),
         )
     }

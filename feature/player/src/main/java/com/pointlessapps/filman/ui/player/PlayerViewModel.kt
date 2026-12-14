@@ -98,14 +98,15 @@ class PlayerViewModel(
         },
     )
 
-    private val nextEpisodeDelegate = PlayerNextEpisodeDelegate(
+    private val nextEpisodeDelegate: PlayerNextEpisodeDelegate = PlayerNextEpisodeDelegate(
         settingsManager = settingsManager,
         videoUrlResolver = videoUrlResolver,
         stateProvider = { state.value },
         launchPrefetch = { onError, block -> launchHandled(onError = onError, block = block) },
+        creditsStartProvider = { introDelegate.creditsStartMs },
     )
 
-    private val introDelegate = PlayerIntroDelegate(
+    private val introDelegate: PlayerIntroDelegate = PlayerIntroDelegate(
         aggregator = introAggregator,
         memoryManager = introMemoryManager,
         timelineProvider = nextEpisodeDelegate::getTimeline,

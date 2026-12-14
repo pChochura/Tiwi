@@ -50,16 +50,29 @@ data class IntroSegment(
     val snapped: Boolean = false,
 )
 
+/** End credits (outro). Unlike an intro, a service may leave the end open ("until the end of the media"). */
+data class CreditsSegment(
+    val startMs: Long,
+    val endMs: Long?,
+    val source: IntroSource,
+    val confidence: Double? = null,
+)
+
+enum class SegmentKind { INTRO, CREDITS }
+
+/** [endMs] is null only for credits; intro candidates always carry an end. */
 data class IntroCandidate(
     val source: IntroSource,
     val tier: Int,
     val startMs: Long,
-    val endMs: Long,
+    val endMs: Long?,
     val confidence: Double?,
 )
 
 data class IntroLookupResult(
     val segment: IntroSegment? = null,
+    /** Where the end credits start according to a service; drives the next-episode button. */
+    val credits: CreditsSegment? = null,
     /** The community confirmed that the episode has no intro (IntroDB `no_intro`). */
     val confirmedNone: Boolean = false,
 )
@@ -108,23 +121,52 @@ object IntroParsers {
         return true
     }
 
+    const val CREDITS_MIN_START_FRACTION = 0.5
+    const val CREDITS_MIN_REMAINING_MS = 5_000L
+
+    /**
+     * True when the range is plausible end credits: they start in the second half of the episode and
+     * leave some runtime. A null [endMs] means "until the end of the media".
+     */
+    fun isValidCreditsRange(startMs: Long?, endMs: Long?, durationMs: Long = 0): Boolean {
+        if (startMs == null || startMs <= 0) return false
+        if (endMs != null && endMs <= startMs) return false
+        if (durationMs > 0) {
+            if (startMs < durationMs * CREDITS_MIN_START_FRACTION) return false
+            if (startMs > durationMs - CREDITS_MIN_REMAINING_MS) return false
+        }
+        return true
+    }
+
+    private fun isValidRange(kind: SegmentKind, startMs: Long?, endMs: Long?, durationMs: Long) =
+        if (kind == SegmentKind.CREDITS) {
+            isValidCreditsRange(startMs, endMs, durationMs)
+        } else {
+            isValidIntroRange(startMs, endMs, durationMs)
+        }
+
     private fun candidate(
         source: IntroSource,
         tier: Int,
         startMs: Long,
-        endMs: Long,
+        endMs: Long?,
         confidence: Double?,
     ) = IntroCandidate(source, tier, startMs, endMs, confidence)
 
     /** TheIntroDB v2 `/media?details=true`: `intro` is an array, a null start means "from the beginning". */
-    fun parseTheIntroDb(json: JsonElement?, durationMs: Long = 0): List<IntroCandidate> {
+    fun parseTheIntroDb(
+        json: JsonElement?,
+        durationMs: Long = 0,
+        kind: SegmentKind = SegmentKind.INTRO,
+    ): List<IntroCandidate> {
         val root = json as? JsonObject ?: return emptyList()
-        val intro = root["intro"] as? JsonArray ?: return emptyList()
+        val intro = root[if (kind == SegmentKind.CREDITS) "credits" else "intro"] as? JsonArray
+            ?: return emptyList()
         val group = toMs(root["group_duration_ms"])
         if (group != null && durationMs > 0 && abs(group - durationMs) > MAX_RELEASE_DURATION_DRIFT_MS) {
             return emptyList()
         }
-        // Like SkipDB's "conservative" shift: a shorter stream (missing logo or scene up front) moves the intro earlier.
+        // Like SkipDB's "conservative" shift: a shorter stream (missing logo or scene up front) moves the segment earlier.
         val shiftMs = if (group != null && durationMs > 0) min(0L, durationMs - group) else 0L
         val out = mutableListOf<IntroCandidate>()
         for (element in intro) {
@@ -134,16 +176,21 @@ object IntroParsers {
             val endMs = toMs(item?.get("end_ms"))?.let { it + shiftMs }
             val confidence = toConfidence(item?.get("confidence"))
             if (confidence == 0.0) continue
-            if (!isValidIntroRange(startMs, endMs, durationMs)) continue
+            if (!isValidRange(kind, startMs, endMs, durationMs)) continue
             val tier = if (confidence == null || confidence >= THE_INTRO_DB_MIN_CONFIDENCE) 1 else 4
-            out += candidate(IntroSource.THE_INTRO_DB, tier, startMs!!, endMs!!, confidence)
+            out += candidate(IntroSource.THE_INTRO_DB, tier, startMs!!, endMs, confidence)
         }
         return out
     }
 
     /** IntroDB `/segments`: a single `intro` object, `no_intro` means the community confirmed there is none. */
-    fun parseIntroDb(json: JsonElement?, durationMs: Long = 0): List<IntroCandidate> {
-        val intro = (json as? JsonObject)?.get("intro") as? JsonObject ?: return emptyList()
+    fun parseIntroDb(
+        json: JsonElement?,
+        durationMs: Long = 0,
+        kind: SegmentKind = SegmentKind.INTRO,
+    ): List<IntroCandidate> {
+        val intro = (json as? JsonObject)?.get(if (kind == SegmentKind.CREDITS) "outro" else "intro") as? JsonObject
+            ?: return emptyList()
         val startMs = if (!intro["start_ms"].isNullish()) {
             toMs(intro["start_ms"])
         } else {
@@ -155,22 +202,27 @@ object IntroParsers {
             jsNumber(intro["end_sec"])?.let { (it * 1000).roundToLong() }
         }
         val confidence = toConfidence(intro["confidence"])
-        if (confidence == 0.0 || !isValidIntroRange(startMs, endMs, durationMs)) return emptyList()
-        return listOf(candidate(IntroSource.INTRO_DB, 2, startMs!!, endMs!!, confidence))
+        if (confidence == 0.0 || !isValidRange(kind, startMs, endMs, durationMs)) return emptyList()
+        return listOf(candidate(IntroSource.INTRO_DB, 2, startMs!!, endMs, confidence))
     }
 
     /** SkipDB `/api/segments`: only exact or shifted duration matches with confidence >= 0.8 are trusted. */
-    fun parseSkipDb(json: JsonElement?, durationMs: Long = 0): List<IntroCandidate> {
+    fun parseSkipDb(
+        json: JsonElement?,
+        durationMs: Long = 0,
+        kind: SegmentKind = SegmentKind.INTRO,
+    ): List<IntroCandidate> {
         val segments = (json as? JsonObject)?.get("segments") as? JsonObject ?: return emptyList()
-        val intro = segments["intro"] as? JsonObject ?: return emptyList()
+        val intro = segments[if (kind == SegmentKind.CREDITS) "outro" else "intro"] as? JsonObject
+            ?: return emptyList()
         val match = (intro["match"] as? JsonPrimitive)?.takeIf { it.isString }?.content
         if (match != "exact" && match != "shifted") return emptyList()
         val confidence = toConfidence(intro["confidence"])
         if (confidence == null || confidence < SKIP_DB_MIN_CONFIDENCE) return emptyList()
         val startMs = toMs(intro["start_ms"])
         val endMs = toMs(intro["end_ms"])
-        if (!isValidIntroRange(startMs, endMs, durationMs)) return emptyList()
-        return listOf(candidate(IntroSource.SKIP_DB, 3, startMs!!, endMs!!, confidence))
+        if (!isValidRange(kind, startMs, endMs, durationMs)) return emptyList()
+        return listOf(candidate(IntroSource.SKIP_DB, 3, startMs!!, endMs, confidence))
     }
 
     /** True when the community confirmed that the episode has no intro (IntroDB `no_intro`). */
@@ -184,13 +236,21 @@ object IntroParsers {
      * then the earliest start.
      */
     fun selectIntroSegment(candidates: List<IntroCandidate>): IntroSegment? {
-        val best = candidates.sortedWith(
-            compareBy<IntroCandidate> { it.tier }
-                .thenByDescending { it.confidence ?: -1.0 }
-                .thenBy { it.startMs },
-        ).firstOrNull() ?: return null
-        return IntroSegment(best.startMs, best.endMs, best.source, best.confidence)
+        val best = pickBest(candidates.filter { it.endMs != null }) ?: return null
+        return IntroSegment(best.startMs, best.endMs!!, best.source, best.confidence)
     }
+
+    /** Same ordering as [selectIntroSegment], for end credits (the end may be open). */
+    fun selectCreditsSegment(candidates: List<IntroCandidate>): CreditsSegment? {
+        val best = pickBest(candidates) ?: return null
+        return CreditsSegment(best.startMs, best.endMs, best.source, best.confidence)
+    }
+
+    private fun pickBest(candidates: List<IntroCandidate>): IntroCandidate? = candidates.sortedWith(
+        compareBy<IntroCandidate> { it.tier }
+            .thenByDescending { it.confidence ?: -1.0 }
+            .thenBy { it.startMs },
+    ).firstOrNull()
 }
 
 class IntroSegmentAggregator(
@@ -245,12 +305,17 @@ class IntroSegmentAggregator(
         }
 
         val candidates = mutableListOf<IntroCandidate>()
+        val creditsCandidates = mutableListOf<IntroCandidate>()
         var confirmedNone = false
         var failed = false
 
         val publish = {
             val update = synchronized(lock) {
-                IntroLookupResult(IntroParsers.selectIntroSegment(candidates), confirmedNone)
+                IntroLookupResult(
+                    segment = IntroParsers.selectIntroSegment(candidates),
+                    credits = IntroParsers.selectCreditsSegment(creditsCandidates),
+                    confirmedNone = confirmedNone,
+                )
             }
             onUpdate?.invoke(update)
         }
@@ -267,6 +332,18 @@ class IntroSegmentAggregator(
             }
         }
 
+        fun collect(
+            parse: (JsonElement?, Long, SegmentKind) -> List<IntroCandidate>,
+            json: JsonElement?,
+        ) {
+            val intro = parse(json, durationMs, SegmentKind.INTRO)
+            val credits = parse(json, durationMs, SegmentKind.CREDITS)
+            synchronized(lock) {
+                candidates += intro
+                creditsCandidates += credits
+            }
+        }
+
         coroutineScope {
             val tasks = mutableListOf<kotlinx.coroutines.Deferred<Unit>>()
             if (tmdb != null) {
@@ -279,10 +356,7 @@ class IntroSegmentAggregator(
                     "merge_unknown" to false,
                 )
                 tasks += async {
-                    run(url) { json ->
-                        val parsed = IntroParsers.parseTheIntroDb(json, durationMs)
-                        synchronized(lock) { candidates += parsed }
-                    }
+                    run(url) { json -> collect(IntroParsers::parseTheIntroDb, json) }
                 }
             }
             if (imdb != null) {
@@ -294,11 +368,8 @@ class IntroSegmentAggregator(
                 )
                 tasks += async {
                     run(url) { json ->
-                        val parsed = IntroParsers.parseIntroDb(json, durationMs)
-                        synchronized(lock) {
-                            candidates += parsed
-                            if (IntroParsers.isConfirmedNoIntro(json)) confirmedNone = true
-                        }
+                        collect(IntroParsers::parseIntroDb, json)
+                        if (IntroParsers.isConfirmedNoIntro(json)) synchronized(lock) { confirmedNone = true }
                     }
                 }
                 if (durationMs > 0) {
@@ -307,14 +378,10 @@ class IntroSegmentAggregator(
                         "imdb_id" to imdb,
                         "season" to season,
                         "episode" to episode,
-                        "type" to "intro",
                         "duration" to String.format(Locale.US, "%.1f", durationMs / 1000.0),
                     )
                     tasks += async {
-                        run(skipUrl) { json ->
-                            val parsed = IntroParsers.parseSkipDb(json, durationMs)
-                            synchronized(lock) { candidates += parsed }
-                        }
+                        run(skipUrl) { json -> collect(IntroParsers::parseSkipDb, json) }
                     }
                 }
             }
@@ -323,7 +390,11 @@ class IntroSegmentAggregator(
 
         val result = synchronized(lock) {
             val segment = IntroParsers.selectIntroSegment(candidates)
-            IntroLookupResult(segment, if (segment != null) false else confirmedNone)
+            IntroLookupResult(
+                segment = segment,
+                credits = IntroParsers.selectCreditsSegment(creditsCandidates),
+                confirmedNone = if (segment != null) false else confirmedNone,
+            )
         }
         if (!synchronized(lock) { failed }) {
             synchronized(cache) { cache[cacheKey] = result to now() + CACHE_TTL_MS }

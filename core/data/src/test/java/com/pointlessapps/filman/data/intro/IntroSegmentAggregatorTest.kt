@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.data.intro
 
 import com.pointlessapps.filman.data.intro.IntroParsers.isConfirmedNoIntro
+import com.pointlessapps.filman.data.intro.IntroParsers.isValidCreditsRange
 import com.pointlessapps.filman.data.intro.IntroParsers.isValidIntroRange
 import com.pointlessapps.filman.data.intro.IntroParsers.parseIntroDb
 import com.pointlessapps.filman.data.intro.IntroParsers.parseSkipDb
@@ -249,5 +250,80 @@ class IntroSegmentAggregatorTest {
         assertEquals(listOf(50_000L, 110_000L), listOf(shorter[0].startMs, shorter[0].endMs))
         val longer = parseTheIntroDb(body, 2_840_000)
         assertEquals(listOf(60_000L, 120_000L), listOf(longer[0].startMs, longer[0].endMs))
+    }
+}
+
+class CreditsSegmentsTest {
+    private val credits = SegmentKind.CREDITS
+
+    @Test
+    fun `validates credits ranges`() {
+        assertTrue(isValidCreditsRange(2_500_000, null, EPISODE_MS))
+        assertTrue(isValidCreditsRange(2_500_000, 2_800_000, EPISODE_MS))
+        assertFalse(isValidCreditsRange(0, null, EPISODE_MS))
+        assertFalse(isValidCreditsRange(600_000, null, EPISODE_MS))
+        assertFalse(isValidCreditsRange(2_818_000, null, EPISODE_MS))
+        assertFalse(isValidCreditsRange(2_500_000, 2_400_000, EPISODE_MS))
+    }
+
+    @Test
+    fun `parses credits from all three services`() {
+        val tidb = parseTheIntroDb(
+            json("""{"credits":[{"start_ms":2600000,"end_ms":null,"confidence":0.85}]}"""),
+            EPISODE_MS,
+            credits,
+        )
+        assertEquals(2_600_000L, tidb[0].startMs)
+        assertNull(tidb[0].endMs)
+        val idb = parseIntroDb(json("""{"outro":{"start_ms":2610000,"end_ms":2820000}}"""), EPISODE_MS, credits)
+        assertEquals(2_610_000L, idb[0].startMs)
+        val sk = parseSkipDb(
+            json("""{"segments":{"outro":{"start_ms":2620000,"end_ms":2820000,"match":"exact","confidence":0.9}}}"""),
+            EPISODE_MS,
+            credits,
+        )
+        assertEquals(2_620_000L, sk[0].startMs)
+        assertTrue(
+            parseTheIntroDb(json("""{"credits":[{"start_ms":100000,"end_ms":null}]}"""), EPISODE_MS, credits).isEmpty(),
+        )
+        // Intro parsing never picks up the credits and ignores an open-ended intro.
+        assertTrue(parseTheIntroDb(json("""{"credits":[{"start_ms":2600000,"end_ms":null}]}"""), EPISODE_MS).isEmpty())
+    }
+
+    @Test
+    fun `TheIntroDB shift applies to credits too`() {
+        val body = json("""{"group_duration_ms":2830000,"credits":[{"start_ms":2600000,"end_ms":null}]}""")
+        assertEquals(2_590_000L, parseTheIntroDb(body, 2_820_000, credits)[0].startMs)
+    }
+
+    @Test
+    fun `selects credits by tier and allows an open end`() {
+        val picked = IntroParsers.selectCreditsSegment(
+            listOf(
+                IntroCandidate(IntroSource.SKIP_DB, 3, 2_600_000, 2_800_000, 0.9),
+                IntroCandidate(IntroSource.THE_INTRO_DB, 1, 2_610_000, null, 0.8),
+            ),
+        )
+        assertEquals(CreditsSegment(2_610_000, null, IntroSource.THE_INTRO_DB, 0.8), picked)
+        assertNull(IntroParsers.selectIntroSegment(listOf(IntroCandidate(IntroSource.THE_INTRO_DB, 1, 2_610_000, null, 0.8))))
+    }
+
+    @Test
+    fun `fetch returns the credits next to the intro and SkipDB is asked without a type`() = runBlocking {
+        val calls = CopyOnWriteArrayList<String>()
+        val fetch: IntroJsonFetch = { url ->
+            calls += url
+            if (url.contains("theintrodb")) {
+                json("""{"intro":[{"start_ms":3000,"end_ms":63000}],"credits":[{"start_ms":2600000,"end_ms":null}]}""")
+            } else {
+                json("""{"intro":null}""")
+            }
+        }
+        val result = IntroSegmentAggregator(fetch).fetchIntroSegment(
+            tmdbId = 7, imdbId = "tt0000007", season = 1, episode = 1, durationMs = EPISODE_MS,
+        )
+        assertEquals(3_000L, result.segment!!.startMs)
+        assertEquals(2_600_000L, result.credits!!.startMs)
+        assertTrue(calls.filter { it.contains("skipdb") }.none { it.contains("type=") })
     }
 }

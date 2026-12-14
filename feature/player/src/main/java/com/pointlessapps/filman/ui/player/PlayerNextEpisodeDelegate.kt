@@ -33,6 +33,8 @@ internal class PlayerNextEpisodeDelegate(
     private val videoUrlResolver: VideoUrlResolver,
     private val stateProvider: () -> PlayerState,
     private val launchPrefetch: (onError: (Throwable) -> Unit, suspend CoroutineScope.() -> Unit) -> Job,
+    /** Where a service says the end credits start, or null when no service knows. */
+    private val creditsStartProvider: () -> Long? = { null },
 ) {
     @Volatile
     private var nextEpisodeButtonModel: NextEpisodeButtonModel = NextEpisodeButtonModel()
@@ -139,13 +141,34 @@ internal class PlayerNextEpisodeDelegate(
         }.flowOn(PlayerDispatchers.compute)
     }
 
+    /**
+     * A credits start earlier than this before the last spoken line is not trusted (wrong release or bad
+     * data). Twin of CREDITS_TRUST_MARGIN_MS in web/src/data/api/subtitleTimeline.js.
+     */
+    private fun trustedCreditsStart(creditsStartMs: Long?, duration: Long, lastDialogueEndMs: Long?): Long? {
+        if (creditsStartMs == null || creditsStartMs <= 0 || duration <= 0) return null
+        if (creditsStartMs >= duration - 1_000L) return null
+        if (lastDialogueEndMs != null && creditsStartMs < lastDialogueEndMs - CREDITS_TRUST_MARGIN_MS) return null
+        return creditsStartMs
+    }
+
     private fun computeThreshold(
         appearance: AppearanceModel?,
         duration: Long,
         lastDialogueEndMs: Long?,
         isSecondary: Boolean,
+        creditsStartMs: Long? = null,
+        initialDelayMs: Long = 0L,
     ): Long? {
         if (appearance == null || duration <= 0) return null
+        if (creditsStartMs != null) {
+            return if (isSecondary) {
+                (creditsStartMs + (appearance.delayAfterLastLineMs - initialDelayMs).coerceAtLeast(0L))
+                    .coerceAtMost(duration - 2_000L)
+            } else {
+                creditsStartMs.coerceAtMost(duration - 1_000L)
+            }
+        }
         return if (lastDialogueEndMs != null) {
             (lastDialogueEndMs + appearance.delayAfterLastLineMs)
                 .coerceAtMost(duration - if (isSecondary) 2_000L else 1_000L)
@@ -165,11 +188,14 @@ internal class PlayerNextEpisodeDelegate(
 
         val timeline = getTimeline(currentState)
         val lastDialogueEndMs = cachedLastDialogueEndMs(timeline, duration)
-        val isSpokenDialogueActive = timeline?.hasSpokenDialogueAt(currentPosition) == true
+        val creditsStartMs = trustedCreditsStart(creditsStartProvider(), duration, lastDialogueEndMs)
+        // With a service credits start the button does not wait for the dialogue to go quiet.
+        val isSpokenDialogueActive = creditsStartMs == null && timeline?.hasSpokenDialogueAt(currentPosition) == true
+        val initialDelayMs = model.initialAppearanceModel?.delayAfterLastLineMs ?: 0L
 
         fun isPastThreshold(appearance: AppearanceModel?, isSecondary: Boolean): Boolean {
             val effectiveThreshold =
-                computeThreshold(appearance, duration, lastDialogueEndMs, isSecondary)
+                computeThreshold(appearance, duration, lastDialogueEndMs, isSecondary, creditsStartMs, initialDelayMs)
                     ?: return false
             return currentPosition >= effectiveThreshold
         }
@@ -235,18 +261,25 @@ internal class PlayerNextEpisodeDelegate(
         val timeline = getTimeline(stateProvider())
         val lastDialogueEndMs = cachedLastDialogueEndMs(timeline, duration)
 
+        val creditsStartMs = trustedCreditsStart(creditsStartProvider(), duration, lastDialogueEndMs)
+        val initialDelayMs = nextEpisodeButtonModel.initialAppearanceModel?.delayAfterLastLineMs ?: 0L
+
         val earliestButtonThreshold = listOfNotNull(
             computeThreshold(
                 nextEpisodeButtonModel.initialAppearanceModel,
                 duration,
                 lastDialogueEndMs,
                 isSecondary = false,
+                creditsStartMs = creditsStartMs,
+                initialDelayMs = initialDelayMs,
             ),
             computeThreshold(
                 nextEpisodeButtonModel.appearanceModel,
                 duration,
                 lastDialogueEndMs,
                 isSecondary = true,
+                creditsStartMs = creditsStartMs,
+                initialDelayMs = initialDelayMs,
             ),
         ).minOrNull()
 
@@ -302,5 +335,9 @@ internal class PlayerNextEpisodeDelegate(
 
     fun clear() {
         prefetchJob?.cancel()
+    }
+
+    companion object {
+        const val CREDITS_TRUST_MARGIN_MS = 120_000L
     }
 }

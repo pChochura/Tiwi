@@ -100,3 +100,25 @@ describe('next-episode timeline and stage', () => {
     assert.equal(stage(resolveNextEpisodeTimeline(null, timing), 2_405_000), NextEpisodeStage.HIDDEN);
   });
 });
+
+describe('next episode stage with service credits', () => {
+  const durationMs = 2_700_000;
+  const timeline = createSubtitleTimeline([
+    { index: 1, startMs: 10_000, endMs: 15_000, text: 'First spoken line.' },
+    { index: 2, startMs: 2_560_000, endMs: 2_570_000, text: 'Last spoken line.' },
+  ]);
+  const stage = (positionMs, creditsStartMs) =>
+    computeNextEpisodeStage({ timeline, durationMs, positionMs, initialDelaySec: 2, secondaryDelaySec: 15, creditsStartMs });
+
+  it('shows the initial stage right at the credits and the secondary one later', () => {
+    assert.equal(stage(2_579_000, 2_580_000), NextEpisodeStage.HIDDEN);
+    assert.equal(stage(2_580_000, 2_580_000), NextEpisodeStage.INITIAL);
+    assert.equal(stage(2_593_000, 2_580_000), NextEpisodeStage.SECONDARY);
+  });
+
+  it('ignores credits that start long before the last spoken line', () => {
+    assert.equal(stage(2_450_000, 2_400_000), NextEpisodeStage.HIDDEN);
+    assert.equal(stage(2_571_000, null), NextEpisodeStage.HIDDEN);
+    assert.equal(stage(2_573_000, null), NextEpisodeStage.INITIAL);
+  });
+});

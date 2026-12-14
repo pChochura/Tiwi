@@ -98,13 +98,42 @@ export function resolveNextEpisodeTimeline(selectedTimeline, timingTimeline) {
 
 export const NextEpisodeStage = Object.freeze({ HIDDEN: 'hidden', INITIAL: 'initial', SECONDARY: 'secondary' });
 
+/** An API credits start earlier than this before the last spoken line is not trusted (wrong release or bad data). */
+export const CREDITS_TRUST_MARGIN_MS = 120_000;
+
 /**
- * Which next-episode phase is active. With a usable timeline the phases start `initialDelaySec` and
- * `secondaryDelaySec` after the last spoken line; otherwise 90s / 30s before the end.
+ * Which next-episode phase is active. When a service knows where the credits start, the initial phase
+ * begins right there and the secondary one `secondaryDelaySec - initialDelaySec` later. Otherwise, with a
+ * usable timeline, the phases start `initialDelaySec` and `secondaryDelaySec` after the last spoken line,
+ * and without one 90s / 30s before the end.
  */
-export function computeNextEpisodeStage({ timeline, durationMs, positionMs, initialDelaySec, secondaryDelaySec }) {
+export function computeNextEpisodeStage({
+  timeline,
+  durationMs,
+  positionMs,
+  initialDelaySec,
+  secondaryDelaySec,
+  creditsStartMs = null,
+}) {
   if (durationMs <= 10_000) return NextEpisodeStage.HIDDEN;
   const lastDialogueEndMs = timeline ? getLastDialogueEndMs(timeline, durationMs) : null;
+
+  const creditsTrusted =
+    Number.isFinite(creditsStartMs) &&
+    creditsStartMs > 0 &&
+    creditsStartMs < durationMs - 1000 &&
+    (lastDialogueEndMs == null || creditsStartMs >= lastDialogueEndMs - CREDITS_TRUST_MARGIN_MS);
+  if (creditsTrusted) {
+    const initialThreshold = Math.min(durationMs - 1000, creditsStartMs);
+    const secondaryThreshold = Math.min(
+      durationMs - 2000,
+      creditsStartMs + Math.max(0, secondaryDelaySec - initialDelaySec) * 1000,
+    );
+    if (positionMs >= secondaryThreshold) return NextEpisodeStage.SECONDARY;
+    if (positionMs >= initialThreshold) return NextEpisodeStage.INITIAL;
+    return NextEpisodeStage.HIDDEN;
+  }
+
   if (timeline && hasSpokenDialogueAt(timeline, positionMs)) return NextEpisodeStage.HIDDEN;
 
   let isSecondary;

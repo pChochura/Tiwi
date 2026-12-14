@@ -263,7 +263,11 @@ fun PlayerControls(
                     backButtonFocusRequester = backButtonFocusRequester,
                     progressBarFocusRequester = progressBarFocusRequester,
                     uiState = introSkipUIState,
-                    onSkipIntroRequested = onSkipIntroRequested,
+                    onSkipIntroRequested = {
+                        onSkipIntroRequested()
+                        // The key press that hit the button revealed the controls; skipping must not leave them up.
+                        if (areControlsVisible) toggleUiVisibility(false)
+                    },
                     onDismissRequested = onIntroPromptDismissed,
                 )
                 if (detailedMedia?.baseItem?.nextEpisodeUrl != null) {

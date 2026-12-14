@@ -161,6 +161,46 @@ describe('fetchIntroSegment', () => {
     await fetchIntroSegment({ tmdbId: 5, imdbId: 'tt0000005', season: 1, episode: 2, durationMs: 0, fetchImpl: impl });
     assert.ok(!calls.some((u) => u.includes('skipdb')));
     const none = await fetchIntroSegment({ tmdbId: 5, season: null, episode: null, fetchImpl: impl });
-    assert.deepEqual(none, { segment: null, confirmedNone: false });
+    assert.deepEqual(none, { segment: null, credits: null, confirmedNone: false });
+  });
+});
+
+import { SegmentKind, isValidCreditsRange } from '../src/data/api/introSegments.js';
+
+describe('credits segments', () => {
+  it('validates credits ranges', () => {
+    assert.equal(isValidCreditsRange(2_500_000, null, EPISODE_MS), true);
+    assert.equal(isValidCreditsRange(2_500_000, 2_800_000, EPISODE_MS), true);
+    assert.equal(isValidCreditsRange(0, null, EPISODE_MS), false);
+    assert.equal(isValidCreditsRange(600_000, null, EPISODE_MS), false); // starts in the first half
+    assert.equal(isValidCreditsRange(2_818_000, null, EPISODE_MS), false); // nothing left
+    assert.equal(isValidCreditsRange(2_500_000, 2_400_000, EPISODE_MS), false);
+  });
+
+  it('parses credits from all three services', () => {
+    const tidb = parseTheIntroDb({ credits: [{ start_ms: 2_600_000, end_ms: null, confidence: 0.85 }] }, EPISODE_MS, SegmentKind.CREDITS);
+    assert.deepEqual([tidb[0].startMs, tidb[0].endMs], [2_600_000, null]);
+    const idb = parseIntroDb({ outro: { start_ms: 2_610_000, end_ms: 2_820_000 } }, EPISODE_MS, SegmentKind.CREDITS);
+    assert.equal(idb[0].startMs, 2_610_000);
+    const sk = parseSkipDb(
+      { segments: { outro: { start_ms: 2_620_000, end_ms: 2_820_000, match: 'exact', confidence: 0.9 } } },
+      EPISODE_MS,
+      SegmentKind.CREDITS,
+    );
+    assert.equal(sk[0].startMs, 2_620_000);
+    assert.deepEqual(parseTheIntroDb({ credits: [{ start_ms: 100_000, end_ms: null }] }, EPISODE_MS), []);
+  });
+
+  it('fetchIntroSegment returns the credits next to the intro', async () => {
+    const impl = async (url) => ({
+      ok: true,
+      json: async () =>
+        url.includes('theintrodb')
+          ? { intro: [{ start_ms: 3000, end_ms: 63_000 }], credits: [{ start_ms: 2_600_000, end_ms: null }] }
+          : { intro: null },
+    });
+    const result = await fetchIntroSegment({ tmdbId: 7, season: 1, episode: 1, durationMs: EPISODE_MS, fetchImpl: impl });
+    assert.equal(result.segment.startMs, 3000);
+    assert.equal(result.credits.startMs, 2_600_000);
   });
 });

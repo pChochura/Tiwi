@@ -130,7 +130,7 @@ const STILL_WATCHING_INACTIVITY_MS = 2 * 60 * 60 * 1000;
 const STILL_WATCHING_COUNTDOWN_SECONDS = 30;
 const PROGRESS_SAVE_INTERVAL_MS = 30_000;
 const PREFETCH_THRESHOLD_MS = 180_000;
-const NO_PROVIDER_INTRO = Object.freeze({ segment: null, confirmedNone: false });
+const NO_PROVIDER_INTRO = Object.freeze({ segment: null, credits: null, confirmedNone: false });
 
 function isHlsUrl(rawUrl) {
   if (!rawUrl) return false;
@@ -1844,6 +1844,7 @@ function VideoPlayerCore({
       positionMs,
       initialDelaySec: settings.initialAfterDialogueDelay,
       secondaryDelaySec: settings.secondaryAfterDialogueDelay,
+      creditsStartMs: providerIntro.credits?.startMs ?? null,
     });
 
     if (stage === NextEpisodeStage.SECONDARY) {
@@ -1853,7 +1854,7 @@ function VideoPlayerCore({
       return settings.initialAppearanceType;
     }
     return NextEpisodeAppearance.HIDE;
-  }, [nextEpisodeUrl, durationMs, positionMs, settings]);
+  }, [nextEpisodeUrl, durationMs, positionMs, settings, providerIntro.credits]);
 
   const movieRecommendations = useMemo(() => {
     if (nextEpisodeUrl || !detailedMedia?.recommendations?.length) return [];
@@ -1954,7 +1955,8 @@ function VideoPlayerCore({
       const dur = durationRef.current;
       const clamped = dur > 0 ? Math.max(0, Math.min(dur - 500, targetMs)) : Math.max(0, targetMs);
       const fromMs = positionRef.current;
-      if (introSkipInFlightRef.current) {
+      const fromIntroSkip = introSkipInFlightRef.current;
+      if (fromIntroSkip) {
         introSkipInFlightRef.current = false;
       } else {
         // A manual forward jump of 15 s to 3 min early in an episode no service knows is remembered as the intro.
@@ -1982,7 +1984,13 @@ function VideoPlayerCore({
       const scale = Math.max(0.001, subtitleFpsRef.current || 1.0);
       const adj = Math.max(0, Math.trunc((clamped - subtitleOffsetRef.current) / scale));
       lektorRef.current?.onSeek(adj);
-      revealHud();
+      if (fromIntroSkip) {
+        // Skipping the intro should not pop the overlay up over the episode.
+        clearTimeout(hudTimerRef.current);
+        setHudVisible(false);
+      } else {
+        revealHud();
+      }
     },
     [revealHud],
   );

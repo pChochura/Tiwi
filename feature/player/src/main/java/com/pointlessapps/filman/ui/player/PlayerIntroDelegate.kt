@@ -49,10 +49,15 @@ internal class PlayerIntroDelegate(
         val entry: LearnedIntroEntry? = null,
         val segment: IntroSegment? = null,
         val visible: Boolean = false,
+        val creditsStartMs: Long? = null,
     )
 
     @Volatile
     private var context = Context()
+
+    /** Start of the end credits according to a service, read by the next-episode button. */
+    val creditsStartMs: Long?
+        get() = context.creditsStartMs
 
     private data class FetchKey(
         val tmdbId: Int?,
@@ -149,6 +154,7 @@ internal class PlayerIntroDelegate(
             entry = entry,
             segment = segment,
             visible = visible,
+            creditsStartMs = if (eligible) provider.credits?.startMs else null,
         )
         return IntroSkipUIState(
             isVisible = visible,

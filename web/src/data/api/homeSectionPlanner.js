@@ -30,6 +30,69 @@ export const INLINE_ROW_SPACING = 3;
 export const SURPRISE_MIN_VOTES = 200;
 const TOP_GENRES = 3;
 
+/**
+ * Prompt-state key of titles hidden with a card's close button. Such a title gets no prompt card
+ * of any type until the snooze ends; it is not disliked, so rows still show it.
+ */
+export const DISMISSED_KEY = 'dismissed';
+
+/** Weight of a title shown on the previous visit, against 1 for the others. */
+const SHOWN_BEFORE_WEIGHT = 0.2;
+
+/** Canonical urls of the titles dismissed with a card's close button. */
+export function dismissedUrls(promptState, now) {
+  return new Set(
+    (promptState?.entries || [])
+      .filter((e) => e.type === DISMISSED_KEY && e.until > now)
+      .map((e) => canonicalUrl(e.url)),
+  );
+}
+
+/** Canonical urls of the titles the cards of `plan` are about. */
+export function titlesOf(plan) {
+  if (!plan) return new Set();
+  return new Set(
+    [...plan.pinned, ...plan.inline]
+      .filter((p) => p.item?.url)
+      .map((p) => canonicalUrl(p.item.url)),
+  );
+}
+
+/** Index drawn with probability proportional to its weight. */
+function pickWeighted(weights, rng) {
+  let roll = rng() * weights.reduce((sum, w) => sum + w, 0);
+  for (let i = 0; i < weights.length; i += 1) {
+    if (roll < weights[i]) return i;
+    roll -= weights[i];
+  }
+  return weights.length - 1;
+}
+
+/**
+ * Random order, leaning towards recent cards (weight 1 + days left in a two week window) and away
+ * from titles in `shownBefore`. So the card below the hero varies between visits.
+ */
+function shuffleImportant(cards, now, shownBefore, rng) {
+  const pool = cards.map((card) => {
+    const ageDays = Math.max(0, Math.floor((now - (card.timestamp || 0)) / DAY_MS));
+    const recency = 1 + Math.max(0, 14 - ageDays);
+    const repeat = shownBefore.has(canonicalUrl(card.item.url)) ? SHOWN_BEFORE_WEIGHT : 1;
+    return { card, weight: recency * repeat };
+  });
+  const out = [];
+  while (pool.length > 0) {
+    const [e] = pool.splice(
+      pickWeighted(
+        pool.map((p) => p.weight),
+        rng,
+      ),
+      1,
+    );
+    out.push(e.card);
+  }
+  return out;
+}
+
 function subjectKey(item) {
   return item.parentUrl || item.url;
 }
@@ -86,6 +149,7 @@ export function planDidYouLike({
   known = [],
 }) {
   const titles = knownTitles([...known, ...favorites]);
+  const dismissed = dismissedUrls(promptState, now);
   const out = [];
   const seen = new Set();
   for (const item of distinctBySeries(progress)) {
@@ -97,6 +161,7 @@ export function planDidYouLike({
     if (isBlocked([subject.url, item.url], dislikedKeys)) continue;
     if (isFavoriteSubject(favorites, subject.url)) continue;
     if (isPromptSnoozed(promptState, PromptType.DID_YOU_LIKE, subject.url, now)) continue;
+    if (dismissed.has(canonicalUrl(subject.url))) continue;
     seen.add(subject.url);
     out.push({
       type: PromptType.DID_YOU_LIKE,
@@ -112,6 +177,7 @@ export function planDidYouLike({
 /** Started but dropped for a few days. One entry per series. Newest first. */
 export function planFinishStarted({ now, progress, dislikedKeys, promptState, known = [] }) {
   const titles = knownTitles(known);
+  const dismissed = dismissedUrls(promptState, now);
   const out = [];
   for (const item of distinctBySeries(progress)) {
     if (item.kind !== 'InProgress') continue;
@@ -123,6 +189,7 @@ export function planFinishStarted({ now, progress, dislikedKeys, promptState, kn
     const subject = toSubject(item, titles);
     if (isBlocked([subject.url, item.url], dislikedKeys)) continue;
     if (isPromptSnoozed(promptState, PromptType.FINISH_STARTED, subject.url, now)) continue;
+    if (dismissed.has(canonicalUrl(subject.url))) continue;
     out.push({
       type: PromptType.FINISH_STARTED,
       id: `${PromptType.FINISH_STARTED}:${subject.url}`,
@@ -174,17 +241,19 @@ function usableCandidates(candidates, { library, dislikedKeys, exclude = new Set
 }
 
 /** Weighted draw without replacement; weight = 1 + 2 * matching top genres. */
-function drawWeighted(items, count, genres, rng) {
-  const pool = items.map((item) => ({ item, weight: 1 + 2 * genreOverlap(item, genres) }));
+function drawWeighted(items, count, genres, rng, shownBefore = new Set()) {
+  const pool = items.map((item) => ({
+    item,
+    weight:
+      (1 + 2 * genreOverlap(item, genres)) *
+      (shownBefore.has(canonicalUrl(item.url)) ? SHOWN_BEFORE_WEIGHT : 1),
+  }));
   const picked = [];
   while (picked.length < count && pool.length > 0) {
-    const total = pool.reduce((sum, e) => sum + e.weight, 0);
-    let roll = rng() * total;
-    let idx = 0;
-    while (idx < pool.length - 1 && roll >= pool[idx].weight) {
-      roll -= pool[idx].weight;
-      idx += 1;
-    }
+    const idx = pickWeighted(
+      pool.map((e) => e.weight),
+      rng,
+    );
     picked.push(pool[idx].item);
     pool.splice(idx, 1);
   }
@@ -201,12 +270,13 @@ export function planWhatThink({
   rng,
   count,
   exclude,
+  shownBefore = new Set(),
 }) {
   if (count <= 0) return [];
   const library = { favorites, watchlist, progress };
   const pool = usableCandidates(candidates, { library, dislikedKeys, exclude });
   const genres = topGenreIds(favorites, watchlist);
-  return drawWeighted(pool, count, genres, rng).map((item) => ({
+  return drawWeighted(pool, count, genres, rng, shownBefore).map((item) => ({
     type: PromptType.WHAT_THINK,
     id: `${PromptType.WHAT_THINK}:${item.url}`,
     item,
@@ -294,16 +364,21 @@ export function planHomePrompts({
   candidates = [],
   rng,
   previous = null,
+  shownBefore = new Set(),
 }) {
   const known = [...candidates, ...favorites, ...watchlist];
-  const important = [
+  const found = [
     ...planDidYouLike({ now, progress, favorites, dislikedKeys, promptState, known }),
     ...planFinishStarted({ now, progress, dislikedKeys, promptState, known }),
-  ].sort((a, b) => b.timestamp - a.timestamp);
+  ];
+  const important = shuffleImportant(found, now, shownBefore, rng);
   const pinnedImportant = important.slice(0, MAX_PINNED_IMPORTANT);
   const overflow = important.slice(MAX_PINNED_IMPORTANT);
 
-  const exclude = new Set(important.map((p) => canonicalUrl(p.item.url)));
+  const exclude = new Set([
+    ...important.map((p) => canonicalUrl(p.item.url)),
+    ...dismissedUrls(promptState, now),
+  ]);
   // Enough "what do you think" titles to fill every inline slot; the mix below takes what fits.
   const thinkCount = MAX_INLINE_PROMPTS;
   const library = { favorites, watchlist, progress };
@@ -325,6 +400,7 @@ export function planHomePrompts({
     rng,
     count: thinkCount - keptUrls.length,
     exclude: new Set([...exclude, ...keptUrls]),
+    shownBefore,
   });
   // Kept cards stay at their index; freed indexes, then new ones, take fresh titles.
   const think = [...kept.map((p) => p || fresh.shift() || null), ...fresh]

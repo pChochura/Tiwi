@@ -12,6 +12,8 @@ export const PROMPT_SNOOZE_MS = {
   did_you_like: 365 * DAY_MS,
   finish_started: 14 * DAY_MS,
   what_think: 30 * DAY_MS,
+  // Closed with a card's × button: no prompt card about the title for a while.
+  dismissed: 30 * DAY_MS,
 };
 
 const EMPTY_STATE = { updatedAt: 0, entries: [] };

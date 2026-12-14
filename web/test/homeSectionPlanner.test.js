@@ -11,6 +11,7 @@ const {
   inlineSlots,
   MAX_INLINE_PROMPTS,
   MAX_PINNED_IMPORTANT,
+  DISMISSED_KEY,
   spotKey,
   withoutDismissed,
 } = await import('../src/data/api/homeSectionPlanner.js');
@@ -143,7 +144,7 @@ test('one important card below the hero, Surprise me moves after the inline ques
     rng: rng(),
   });
   assert.equal(pinned.length, MAX_PINNED_IMPORTANT);
-  assert.equal(pinned[0].type, PromptType.DID_YOU_LIKE);
+  assert.ok([PromptType.DID_YOU_LIKE, PromptType.FINISH_STARTED].includes(pinned[0].type));
   assert.equal(inline.filter((p) => p.type !== PromptType.SURPRISE).length, MAX_INLINE_PROMPTS);
   assert.equal(inline[inline.length - 1].type, PromptType.SURPRISE);
   assert.deepEqual(
@@ -228,20 +229,70 @@ test('inline: types are spread out, never two of one type in a row', () => {
     watched(5, 4),
     inProgress(4, 0.4, 5),
   ];
+  for (let seed = 1; seed <= 30; seed += 1) {
+    const { pinned, inline } = planHomePrompts({
+      now: NOW,
+      progress,
+      candidates: Array.from({ length: 10 }, (_, i) => movie(200 + i)),
+      rng: createRng(seed, 'prompts'),
+    });
+    assert.equal(inline.length, MAX_INLINE_PROMPTS + 1);
+    const types = [...pinned, ...inline].map((p) => p.type);
+    assert.ok(types.includes(PromptType.WHAT_THINK));
+    assert.ok(types.includes(PromptType.FINISH_STARTED));
+    assert.equal(types[types.length - 1], PromptType.SURPRISE);
+    for (let i = 1; i < types.length; i += 1) assert.notEqual(types[i], types[i - 1]);
+  }
+});
+
+test('different visits ask different questions', () => {
+  const progress = Array.from({ length: 6 }, (_, i) => watched(i + 1, i + 1));
+  const candidates = Array.from({ length: 40 }, (_, i) => movie(800 + i));
+  const plans = Array.from({ length: 10 }, (_, i) =>
+    planHomePrompts({ now: NOW, progress, candidates, rng: createRng(i + 1, 'prompts') }),
+  );
+  assert.ok(new Set(plans.map((p) => p.pinned[0].id)).size > 1);
+  assert.ok(new Set(plans.map((p) => p.inline.map((c) => c.id).join())).size > 1);
+});
+
+test('titles from the previous visit are drawn less often', () => {
+  const progress = Array.from({ length: 4 }, (_, i) => watched(i + 1, 1));
+  let repeats = 0;
+  for (let seed = 1; seed <= 200; seed += 1) {
+    const { pinned } = planHomePrompts({
+      now: NOW,
+      progress,
+      candidates: [],
+      rng: createRng(seed, 'prompts'),
+      shownBefore: new Set(['movie_1']),
+    });
+    if (pinned[0].item?.url === 'movie_1') repeats += 1;
+  }
+  // Without the penalty movie_1 would lead about a quarter of the time.
+  assert.ok(repeats < 30);
+});
+
+test('a dismissed title gets no card of any type, but is not disliked', () => {
+  const until = NOW + DAY;
   const { pinned, inline } = planHomePrompts({
     now: NOW,
-    progress,
-    candidates: Array.from({ length: 10 }, (_, i) => movie(200 + i)),
+    progress: [watched(1, 1), inProgress(4, 0.4, 5)],
+    promptState: {
+      entries: ['movie_1', 'movie_4', 'movie_900'].map((url) => ({
+        type: DISMISSED_KEY,
+        url,
+        until,
+      })),
+    },
+    candidates: Array.from({ length: 10 }, (_, i) => movie(900 + i)),
     rng: rng(),
   });
-  assert.equal(pinned[0].type, PromptType.DID_YOU_LIKE);
-  assert.equal(inline.length, MAX_INLINE_PROMPTS + 1);
-  const types = inline.map((p) => p.type);
-  assert.notEqual(types[0], PromptType.DID_YOU_LIKE);
-  assert.ok(types.includes(PromptType.WHAT_THINK));
-  assert.ok(types.includes(PromptType.FINISH_STARTED));
-  assert.equal(types[types.length - 1], PromptType.SURPRISE);
-  for (let i = 1; i < types.length; i += 1) assert.notEqual(types[i], types[i - 1]);
+  const urls = [...pinned, ...inline].map((p) => p.item?.url).filter(Boolean);
+  for (const url of ['movie_1', 'movie_4', 'movie_900']) assert.ok(!urls.includes(url));
+  assert.deepEqual(
+    pinned.map((p) => p.type),
+    [PromptType.SURPRISE],
+  );
 });
 
 test('inline: many finished titles still leave room for "what do you think"', () => {

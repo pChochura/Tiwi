@@ -137,7 +137,7 @@ class HomeSectionPlannerTest {
             candidates = (500 until 520).map { movie(it) },
         )
         assertEquals(MAX_PINNED_IMPORTANT, result.pinned.size)
-        assertEquals(PromptType.DID_YOU_LIKE, result.pinned.single().type)
+        assertTrue(result.pinned.single().type in setOf(PromptType.DID_YOU_LIKE, PromptType.FINISH_STARTED))
         val questions = result.inline.filter { it.type != PromptType.SURPRISE }
         assertEquals(MAX_INLINE_PROMPTS, questions.size)
         val surprise = result.inline.last()
@@ -195,18 +195,63 @@ class HomeSectionPlannerTest {
 
     @Test
     fun `inline types are spread out, never two of one type in a row`() {
-        val result = plan(
-            progress = listOf(watched(1, 1), watched(2, 2), watched(3, 3), watched(5, 4), inProgress(4, 0.4f, 5)),
-            candidates = (200 until 210).map { movie(it) },
+        for (seed in 1L..30L) {
+            val result = plan(
+                progress = listOf(watched(1, 1), watched(2, 2), watched(3, 3), watched(5, 4), inProgress(4, 0.4f, 5)),
+                candidates = (200 until 210).map { movie(it) },
+                seed = seed,
+            )
+            assertEquals(MAX_INLINE_PROMPTS + 1, result.inline.size)
+            val types = (result.pinned + result.inline).map { it.type }
+            assertTrue(PromptType.WHAT_THINK in types)
+            assertTrue(PromptType.FINISH_STARTED in types)
+            assertEquals(PromptType.SURPRISE, types.last())
+            for (i in 1 until types.size) assertTrue(types[i] != types[i - 1])
+        }
+    }
+
+    @Test
+    fun `different visits ask different questions`() {
+        val progress = (1..6).map { watched(it, it) }
+        val candidates = (800 until 840).map { movie(it) }
+        val plans = (1L..10L).map { plan(progress = progress, candidates = candidates, seed = it) }
+        assertTrue(plans.map { it.pinned.single().id }.toSet().size > 1)
+        assertTrue(plans.map { p -> p.inline.map { it.id } }.toSet().size > 1)
+    }
+
+    @Test
+    fun `titles from the previous visit are drawn less often`() {
+        val progress = (1..4).map { watched(it, 1) }
+        val shown = setOf("movie_1")
+        var repeats = 0
+        for (seed in 1L..200L) {
+            val result = HomeSectionPlanner.planHomePrompts(
+                now, progress, emptyList(), emptyList(), emptySet(), PromptState(), emptyList(),
+                createRng(seed, "prompts"), shownBefore = shown,
+            )
+            if (result.pinned.single().movie?.url == "movie_1") repeats++
+        }
+        // Without the penalty movie_1 would lead about a quarter of the time.
+        assertTrue(repeats < 30)
+    }
+
+    @Test
+    fun `a dismissed title gets no card of any type, but is not disliked`() {
+        val state = PromptState(
+            entries = listOf(
+                PromptEntry(HomeSectionPlanner.DISMISSED_KEY, "movie_1", now + day),
+                PromptEntry(HomeSectionPlanner.DISMISSED_KEY, "movie_4", now + day),
+                PromptEntry(HomeSectionPlanner.DISMISSED_KEY, "movie_900", now + day),
+            ),
         )
-        assertEquals(PromptType.DID_YOU_LIKE, result.pinned.single().type)
-        assertEquals(MAX_INLINE_PROMPTS + 1, result.inline.size)
-        val types = result.inline.map { it.type }
-        assertTrue(types.first() != PromptType.DID_YOU_LIKE)
-        assertTrue(PromptType.WHAT_THINK in types)
-        assertTrue(PromptType.FINISH_STARTED in types)
-        assertEquals(PromptType.SURPRISE, types.last())
-        for (i in 1 until types.size) assertTrue(types[i] != types[i - 1])
+        val result = plan(
+            progress = listOf(watched(1, 1), inProgress(4, 0.4f, 5)),
+            state = state,
+            candidates = listOf(movie(900)) + (901 until 910).map { movie(it) },
+        )
+        val urls = (result.pinned + result.inline).mapNotNull { it.movie?.url }
+        listOf("movie_1", "movie_4", "movie_900").forEach { assertFalse(it in urls) }
+        assertEquals(listOf(PromptType.SURPRISE), result.pinned.map { it.type })
     }
 
     @Test

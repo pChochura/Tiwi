@@ -64,6 +64,51 @@ object HomeSectionPlanner {
     const val SURPRISE_MIN_VOTES = 200
     private const val TOP_GENRES = 3
 
+    /**
+     * Prompt-state key of titles hidden with a card's close button. Such a title gets no prompt
+     * card of any type until the snooze ends; it is not disliked, so rows still show it.
+     */
+    const val DISMISSED_KEY = "dismissed"
+
+    /** Weight of a title shown on the previous visit, against 1 for the others. */
+    private const val SHOWN_BEFORE_WEIGHT = 0.2
+
+    /** Canonical urls of the titles dismissed with a card's close button. */
+    fun dismissedUrls(promptState: PromptState, now: Long): Set<String> =
+        promptState.entries
+            .filter { it.type == DISMISSED_KEY && it.until > now }
+            .mapTo(HashSet()) { it.url.canonicalUrl() }
+
+    /** Canonical urls of the titles the cards of [plan] are about. */
+    fun titlesOf(plan: HomePromptPlan?): Set<String> =
+        plan?.let { it.pinned + it.inline }.orEmpty().mapNotNullTo(HashSet()) { it.movie?.url?.canonicalUrl() }
+
+    /**
+     * Random order, leaning towards recent cards (weight 1 + days left in a two week window) and
+     * away from titles in [shownBefore]. So the card below the hero varies between visits.
+     */
+    private fun shuffleImportant(cards: List<HomePrompt>, now: Long, shownBefore: Set<String>, rng: Random): List<HomePrompt> {
+        val pool = cards.map { card ->
+            val ageDays = ((now - card.timestamp) / DAY_MS).coerceAtLeast(0)
+            val recency = 1.0 + (14 - ageDays).coerceAtLeast(0)
+            val repeat = if (card.movie?.url?.canonicalUrl() in shownBefore) SHOWN_BEFORE_WEIGHT else 1.0
+            card to recency * repeat
+        }.toMutableList()
+        val out = mutableListOf<HomePrompt>()
+        while (pool.isNotEmpty()) out += pool.removeAt(rng.pickWeighted(pool.map { it.second })).first
+        return out
+    }
+
+    /** Index drawn with probability proportional to its weight. */
+    private fun Random.pickWeighted(weights: List<Double>): Int {
+        var roll = nextDouble() * weights.sum()
+        weights.forEachIndexed { i, w ->
+            if (roll < w) return i
+            roll -= w
+        }
+        return weights.lastIndex
+    }
+
     private fun ProgressItem.isSeries() = parentUrl != null && parentUrl != url
 
     private fun ProgressItem.subjectUrl() = parentUrl ?: url
@@ -102,6 +147,7 @@ object HomeSectionPlanner {
     ): List<HomePrompt> {
         val favoriteUrls = favorites.mapTo(HashSet()) { it.url.canonicalUrl() }
         val titles = knownTitles(known + favorites)
+        val dismissed = dismissedUrls(promptState, now)
         val seen = HashSet<String>()
         val out = mutableListOf<HomePrompt>()
         for (item in progress.distinctBySeries()) {
@@ -113,6 +159,7 @@ object HomeSectionPlanner {
             if (isBlocked(listOf(subject.url, item.url), dislikedKeys)) continue
             if (subject.url.canonicalUrl() in favoriteUrls) continue
             if (promptState.isSnoozed(PromptType.DID_YOU_LIKE.key, subject.url, now)) continue
+            if (subject.url.canonicalUrl() in dismissed) continue
             seen += subject.url
             out += HomePrompt(
                 type = PromptType.DID_YOU_LIKE,
@@ -134,6 +181,7 @@ object HomeSectionPlanner {
         known: List<MovieItem> = emptyList(),
     ): List<HomePrompt> {
         val titles = knownTitles(known)
+        val dismissed = dismissedUrls(promptState, now)
         val out = mutableListOf<HomePrompt>()
         for (item in progress.distinctBySeries()) {
             if (item !is ProgressItem.InProgress) continue
@@ -145,6 +193,7 @@ object HomeSectionPlanner {
             val subject = item.toSubject(titles)
             if (isBlocked(listOf(subject.url, item.url), dislikedKeys)) continue
             if (promptState.isSnoozed(PromptType.FINISH_STARTED.key, subject.url, now)) continue
+            if (subject.url.canonicalUrl() in dismissed) continue
             out += HomePrompt(
                 type = PromptType.FINISH_STARTED,
                 id = "${PromptType.FINISH_STARTED.key}:${subject.url}",
@@ -192,18 +241,15 @@ object HomeSectionPlanner {
         count: Int,
         genres: List<Int>,
         rng: Random,
+        shownBefore: Set<String> = emptySet(),
     ): List<MovieItem> {
-        val pool = items.map { it to (1 + 2 * it.genreOverlap(genres)) }.toMutableList()
+        val pool = items.map {
+            val repeat = if (it.url.canonicalUrl() in shownBefore) SHOWN_BEFORE_WEIGHT else 1.0
+            it to (1 + 2 * it.genreOverlap(genres)) * repeat
+        }.toMutableList()
         val picked = mutableListOf<MovieItem>()
         while (picked.size < count && pool.isNotEmpty()) {
-            val total = pool.sumOf { it.second }
-            var roll = rng.nextDouble() * total
-            var idx = 0
-            while (idx < pool.size - 1 && roll >= pool[idx].second) {
-                roll -= pool[idx].second
-                idx += 1
-            }
-            picked += pool.removeAt(idx).first
+            picked += pool.removeAt(rng.pickWeighted(pool.map { it.second })).first
         }
         return picked
     }
@@ -218,12 +264,13 @@ object HomeSectionPlanner {
         rng: Random,
         count: Int,
         exclude: Set<String> = emptySet(),
+        shownBefore: Set<String> = emptySet(),
     ): List<HomePrompt> {
         if (count <= 0) return emptyList()
         val seen = buildSeenSet(favorites, watchlist, progress)
         val pool = usableCandidates(candidates, seen, dislikedKeys, exclude)
         val genres = topGenreIds(favorites, watchlist)
-        return drawWeighted(pool, count, genres, rng).map {
+        return drawWeighted(pool, count, genres, rng, shownBefore).map {
             HomePrompt(PromptType.WHAT_THINK, "${PromptType.WHAT_THINK.key}:${it.url}", it)
         }
     }
@@ -298,6 +345,9 @@ object HomeSectionPlanner {
      * their place; only answered or no longer valid ones get a new title, drawn into the same
      * place. So dismissing one card never reshuffles the others, and focus can move to the card
      * that took its place.
+     *
+     * Important cards come in a random order leaning towards recent ones. [shownBefore] holds the
+     * titles of the previous visit; they are drawn less often, so each visit shows new questions.
      */
     fun planHomePrompts(
         now: Long,
@@ -309,16 +359,18 @@ object HomeSectionPlanner {
         candidates: List<MovieItem>,
         rng: Random,
         previous: HomePromptPlan? = null,
+        shownBefore: Set<String> = emptySet(),
     ): HomePromptPlan {
         val known = candidates + favorites + watchlist
         val important = (
             planDidYouLike(now, progress, favorites, dislikedKeys, promptState, known) +
                 planFinishStarted(now, progress, dislikedKeys, promptState, known)
-            ).sortedByDescending { it.timestamp }
+            ).let { shuffleImportant(it, now, shownBefore, rng) }
         val pinnedImportant = important.take(MAX_PINNED_IMPORTANT)
         val overflow = important.drop(MAX_PINNED_IMPORTANT)
 
-        val exclude = important.mapNotNullTo(HashSet()) { it.movie?.url?.canonicalUrl() }
+        val exclude = important.mapNotNullTo(HashSet()) { it.movie?.url?.canonicalUrl() } +
+            dismissedUrls(promptState, now)
         // Enough "what do you think" titles to fill every inline slot; the mix below takes what fits.
         val thinkCount = MAX_INLINE_PROMPTS
         val seen = buildSeenSet(favorites, watchlist, progress)
@@ -339,6 +391,7 @@ object HomeSectionPlanner {
                 rng = rng,
                 count = thinkCount - keptUrls.size,
                 exclude = exclude + keptUrls,
+                shownBefore = shownBefore,
             ),
         )
         // Kept cards stay at their index; freed indexes, then new ones, take fresh titles.

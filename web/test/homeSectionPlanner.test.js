@@ -6,6 +6,15 @@ const {
   planHomePrompts,
   planDidYouLike,
   planFinishStarted,
+  planRewatch,
+  planSimilar,
+  planNewSeason,
+  planRate,
+  planWatchlistNudge,
+  PromptScope,
+  Mood,
+  isImportant,
+  scopedSpotKey,
   pickSurprise,
   topGenreIds,
   inlineSlots,
@@ -174,7 +183,10 @@ test('Surprise me is available with an empty library', () => {
     pinned.map((p) => p.type),
     [PromptType.SURPRISE],
   );
-  assert.equal(inline.length, 0);
+  assert.deepEqual(
+    inline.map((p) => p.type),
+    [PromptType.MOOD],
+  );
 });
 
 test('inline: capped, spaced by rows, never seen or disliked, no duplicates', () => {
@@ -192,16 +204,17 @@ test('inline: capped, spaced by rows, never seen or disliked, no duplicates', ()
     inline.map((p) => p.afterRow),
     inlineSlots(MAX_INLINE_PROMPTS),
   );
-  const urls = inline.map((p) => p.item.url);
+  const urls = inline.map((p) => p.item?.url).filter(Boolean);
   assert.equal(new Set(urls).size, urls.length);
   for (const bad of ['movie_100', 'movie_101', 'movie_102']) assert.ok(!urls.includes(bad));
-  assert.ok(inline.every((p) => p.type === PromptType.WHAT_THINK));
+  assert.ok(inline.every((p) => p.type === PromptType.WHAT_THINK || p.type === PromptType.MOOD));
 });
 
 test('dismissing a "what do you think" card replaces only that card, in its place', () => {
   const candidates = Array.from({ length: 30 }, (_, i) => movie(700 + i));
   const first = planHomePrompts({ now: NOW, candidates, rng: rng() });
-  const dismissed = first.inline[1];
+  const index = first.inline.findIndex((p) => p.type === PromptType.WHAT_THINK && p.item);
+  const dismissed = first.inline[index];
   const second = planHomePrompts({
     now: NOW,
     candidates,
@@ -215,10 +228,10 @@ test('dismissing a "what do you think" card replaces only that card, in its plac
     first.inline.map((p) => p.afterRow),
   );
   first.inline.forEach((p, i) => {
-    if (i !== 1) assert.equal(second.inline[i].id, p.id);
+    if (i !== index) assert.equal(second.inline[i].id, p.id);
   });
-  assert.notEqual(second.inline[1].id, dismissed.id);
-  assert.equal(second.inline[1].type, PromptType.WHAT_THINK);
+  assert.notEqual(second.inline[index].id, dismissed.id);
+  assert.equal(second.inline[index].type, PromptType.WHAT_THINK);
 });
 
 test('inline: types are spread out, never two of one type in a row', () => {
@@ -303,8 +316,11 @@ test('inline: many finished titles still leave room for "what do you think"', ()
     rng: rng(),
   });
   const questions = inline.filter((p) => p.type !== PromptType.SURPRISE);
-  assert.equal(questions.filter((p) => p.type === PromptType.WHAT_THINK).length, 2);
-  assert.equal(questions.filter((p) => p.type === PromptType.DID_YOU_LIKE).length, 2);
+  assert.ok(questions.filter((p) => p.type === PromptType.WHAT_THINK).length >= 1);
+  assert.ok(questions.filter((p) => p.type === PromptType.DID_YOU_LIKE).length >= 1);
+  for (let i = 1; i < questions.length; i += 1) {
+    assert.notEqual(questions[i].type, questions[i - 1].type);
+  }
 });
 
 test('did you like: a series still being watched is not asked about', () => {
@@ -374,7 +390,7 @@ test('dismissed spots stay empty', () => {
   });
   const filtered = withoutDismissed(
     plan,
-    new Set([spotKey(plan.pinned[0]), spotKey(plan.inline[0])]),
+    new Set([scopedSpotKey(plan.pinned[0], PromptScope.HOME), scopedSpotKey(plan.inline[0], PromptScope.HOME)]),
   );
   assert.equal(filtered.pinned.length, 0);
   assert.deepEqual(filtered.inline, plan.inline.slice(1));
@@ -394,7 +410,7 @@ test('inline: leans towards the favorite genres', () => {
     });
     for (const p of inline) {
       total += 1;
-      if (p.item.genreIds.includes(27)) horrorPicks += 1;
+      if ((p.item?.genreIds || []).includes(27)) horrorPicks += 1;
     }
   }
   assert.ok(horrorPicks / total > 0.6, `horror share ${horrorPicks / total}`);
@@ -471,6 +487,20 @@ test('prompt state: expired and malformed entries are dropped', () => {
   assert.equal(isPromptSnoozed(state, 'did_you_like', 'movie_1', NOW), true);
   assert.equal(isPromptSnoozed(state, 'finish_started', 'movie_2', NOW), false);
   assert.ok(PROMPT_SNOOZE_MS.did_you_like > PROMPT_SNOOZE_MS.finish_started);
+  const expectedDays = {
+    did_you_like: 365,
+    finish_started: 14,
+    what_think: 30,
+    rewatch: 60,
+    similar: 30,
+    new_season: 60,
+    rate: 365,
+    watchlist_nudge: 14,
+    dismissed: 30,
+  };
+  for (const [type, days] of Object.entries(expectedDays)) {
+    assert.equal(PROMPT_SNOOZE_MS[type], days * DAY, type);
+  }
 });
 
 test('surprise pool: combines fetched pages with Home titles and survives failures', async () => {
@@ -494,4 +524,296 @@ test('surprise pool: combines fetched pages with Home titles and survives failur
   assert.ok(pick);
   assert.ok(calls.some(([feed]) => feed === 'DISCOVER_BY_GENRE'));
   assert.ok(calls.some(([feed]) => feed === 'MOVIES_POPULAR'));
+});
+
+const show = (id, genreIds = []) =>
+  movie(id, { url: `show_${id}`, titlePl: `Show ${id}`, isTvShow: true, genreIds });
+const series = (id, season, episode, daysAgo, hasNext = false) => ({
+  kind: 'Watched',
+  url: `show_${id}_${season}_${episode}`,
+  parentUrl: `show_${id}`,
+  posterUrl: `poster_${id}`,
+  titlePl: 'Episode',
+  seriesTitle: `Show ${id}`,
+  season,
+  episode,
+  hasNextEpisode: hasNext,
+  progressPercentage: 1,
+  timestamp: NOW - daysAgo * DAY,
+});
+const base = { now: NOW, dislikedKeys: new Set(), promptState: null };
+
+test('rewatch suggests old titles that match what the user liked', () => {
+  const result = planRewatch({
+    ...base,
+    progress: [watched(1, 200), watched(2, 200), watched(3, 10), watched(4, 200)],
+    favorites: [movie(9, { genreIds: [878] }), movie(4)],
+    known: [
+      movie(1, { genreIds: [878] }),
+      movie(2, { genreIds: [35] }),
+      movie(3, { genreIds: [878] }),
+    ],
+  });
+  // 1 shares a genre with a favorite, 4 is a favorite itself; 2 matches nothing and 3 is recent.
+  assert.deepEqual(result.map((p) => p.item.url).sort(), ['movie_1', 'movie_4']);
+  assert.equal(result.find((p) => p.item.url === 'movie_1').relatedTitle, 'Movie 9');
+  assert.equal(result[0].item.url, 'movie_4');
+});
+
+test('rewatch skips answered and disliked titles', () => {
+  const result = planRewatch({
+    ...base,
+    progress: [watched(1, 200), watched(2, 200)],
+    favorites: [movie(1), movie(2)],
+    dislikedKeys: new Set(['movie_2']),
+    promptState: { entries: [{ type: PromptType.REWATCH, url: 'movie_1', until: NOW + DAY }] },
+  });
+  assert.equal(result.length, 0);
+});
+
+test('similar picks unseen titles that share genres with a favorite', () => {
+  const result = planSimilar({
+    ...base,
+    candidates: [
+      movie(10, { genreIds: [878, 12] }),
+      movie(11, { genreIds: [35] }),
+      movie(12, { genreIds: [878, 12] }),
+      movie(1, { genreIds: [878, 12] }),
+    ],
+    favorites: [movie(1, { genreIds: [878, 12] })],
+    watchlist: [],
+    progress: [],
+    rng: createRng(1, 'similar'),
+    count: 5,
+  });
+  assert.deepEqual(result.map((p) => p.item.url).sort(), ['movie_10', 'movie_12']);
+  assert.ok(result.every((p) => p.relatedTitle === 'Movie 1'));
+});
+
+test('new season needs an earlier season watched and this one not started', () => {
+  const episodes = [
+    { ...show(1), url: 'show_1_3_1', seriesUrl: 'show_1', titlePl: 'Show 1 - Episode' },
+    { ...show(2), url: 'show_2_2_1', seriesUrl: 'show_2' },
+    { ...show(3), url: 'show_3_2_5', seriesUrl: 'show_3' },
+    { ...show(4), url: 'show_4_2_1', seriesUrl: 'show_4' },
+  ];
+  const progress = [
+    series(1, 2, 8, 5),
+    series(2, 1, 8, 5),
+    series(2, 2, 3, 1),
+    series(3, 1, 8, 5),
+  ];
+  const result = planNewSeason({ ...base, newEpisodes: episodes, progress });
+  // 1: watched season 2, season 3 is out. 2: already in season 2. 3: not a first episode.
+  // 4: never watched.
+  assert.deepEqual(
+    result.map((p) => p.item.url),
+    ['show_1'],
+  );
+  assert.equal(result[0].season, 3);
+  assert.equal(result[0].episodeUrl, 'show_1_3_1');
+  assert.equal(result[0].item.titlePl, 'Show 1');
+  assert.ok(isImportant(PromptType.NEW_SEASON));
+});
+
+test('rate asks about titles finished after the did you like window', () => {
+  const args = { ...base, favorites: [] };
+  const result = planRate({ ...args, progress: [watched(1, 5), watched(2, 30), watched(3, 100)] });
+  assert.deepEqual(
+    result.map((p) => p.item.url),
+    ['movie_2'],
+  );
+  const answered = planRate({
+    ...args,
+    progress: [watched(2, 30)],
+    promptState: { entries: [{ type: PromptType.DID_YOU_LIKE, url: 'movie_2', until: NOW + DAY }] },
+  });
+  assert.equal(answered.length, 0);
+});
+
+test('watchlist nudge skips started titles', () => {
+  const result = planWatchlistNudge({
+    ...base,
+    watchlist: [movie(1), movie(2), movie(3)],
+    favorites: [],
+    progress: [inProgress(2, 0.3, 2)],
+    dislikedKeys: new Set(['movie_3']),
+    rng: createRng(1, 'nudge'),
+    count: 5,
+  });
+  assert.deepEqual(
+    result.map((p) => p.item.url),
+    ['movie_1'],
+  );
+});
+
+test('scopes only ask about their kind of title', () => {
+  const progress = [watched(1, 2), series(2, 1, 8, 2)];
+  const known = [movie(1), show(2)];
+  const urls = (scope) => {
+    const { pinned, inline } = planHomePrompts({
+      now: NOW,
+      progress,
+      candidates: known,
+      rng: createRng(3, 'scope'),
+      scope,
+    });
+    return [...pinned, ...inline].map((p) => p.item?.url).filter(Boolean);
+  };
+  assert.ok(urls(PromptScope.MOVIES).includes('movie_1'));
+  assert.ok(!urls(PromptScope.MOVIES).some((u) => u.startsWith('show_')));
+  assert.ok(urls(PromptScope.TV_SHOWS).some((u) => u.startsWith('show_')));
+  assert.ok(!urls(PromptScope.TV_SHOWS).includes('movie_1'));
+});
+
+test("kids only gets children's titles from the library", () => {
+  const { pinned, inline } = planHomePrompts({
+    now: NOW,
+    progress: [watched(1, 2), watched(2, 2)],
+    candidates: [movie(1, { genreIds: [16] }), movie(2, { genreIds: [27] })],
+    rng: createRng(3, 'kids'),
+    scope: PromptScope.KIDS,
+  });
+  const urls = [...pinned, ...inline].map((p) => p.item?.url).filter(Boolean);
+  assert.ok(urls.includes('movie_1'));
+  assert.ok(!urls.includes('movie_2'));
+});
+
+test('tabs have fewer inline cards and always keep Surprise me', () => {
+  const candidates = [
+    ...Array.from({ length: 30 }, (_, i) => movie(300 + i)),
+    ...Array.from({ length: 30 }, (_, i) => show(400 + i)),
+  ];
+  for (const scope of [PromptScope.MOVIES, PromptScope.TV_SHOWS, PromptScope.KIDS]) {
+    const { pinned, inline } = planHomePrompts({
+      now: NOW,
+      candidates,
+      rng: createRng(5, scope.key),
+      scope,
+    });
+    assert.deepEqual(
+      pinned.map((p) => p.type),
+      [PromptType.SURPRISE],
+    );
+    assert.equal(inline.length, scope.maxInline);
+    assert.deepEqual(
+      inline.map((p) => p.afterRow),
+      inlineSlots(scope.maxInline, scope),
+    );
+  }
+  assert.deepEqual(inlineSlots(4), [1, 4, 7, 10]);
+  assert.deepEqual(inlineSlots(2, PromptScope.MOVIES), [1, 3]);
+});
+
+test('moods pick from the genre of the mood', () => {
+  assert.deepEqual(Mood.LAUGH, { key: 'laugh', movieGenreId: 35, tvGenreId: 35 });
+  assert.equal(Mood.THRILL.tvGenreId, 9648);
+});
+
+test('answering one card keeps the others in place', () => {
+  const candidates = Array.from({ length: 40 }, (_, i) => movie(300 + i, { genreIds: [35] }));
+  const favorites = [movie(1, { genreIds: [35] })];
+  const plan = (promptState, previous = null) =>
+    planHomePrompts({
+      now: NOW,
+      favorites,
+      promptState,
+      candidates,
+      rng: createRng(8, 'stable'),
+      previous,
+    });
+  const first = plan(null);
+  const answered = first.inline.find((p) => p.item);
+  const second = plan(
+    { entries: [{ type: answered.type, url: answered.item.url, until: NOW + DAY }] },
+    first,
+  );
+  assert.deepEqual(
+    second.inline.map((p) => p.afterRow),
+    first.inline.map((p) => p.afterRow),
+  );
+  assert.ok(!second.inline.some((p) => p.item?.url === answered.item.url));
+});
+
+test('surprise pool: scopes and moods only fetch what they cover', async () => {
+  process.env.VITE_TMDB_API_KEY = 'test_api_key';
+  const { loadSurprisePool } = await import('../src/data/api/surprisePool.js');
+  const run = async (opts) => {
+    const calls = [];
+    const pool = await loadSurprisePool({
+      favorites: [],
+      watchlist: [],
+      rng: createRng(4, 'pool'),
+      fetchPage: async (feed, page) => {
+        calls.push(typeof feed === 'string' ? feed : `${feed.type}:${feed.mediaType}:${feed.genreId}`);
+        return { movies: [movie(900 + calls.length), show(950 + calls.length)], page };
+      },
+      ...opts,
+    });
+    return { calls, pool };
+  };
+  const movies = await run({ scope: PromptScope.MOVIES });
+  assert.deepEqual(movies.calls, ['MOVIES_POPULAR']);
+  assert.ok(movies.pool.every((m) => !m.isTvShow));
+  const tv = await run({ scope: PromptScope.TV_SHOWS });
+  assert.deepEqual(tv.calls, ['TV_POPULAR']);
+  assert.ok(tv.pool.every((m) => m.isTvShow));
+  const kids = await run({ scope: PromptScope.KIDS });
+  assert.deepEqual(kids.calls, ['KIDS_POPULAR_MOVIES', 'KIDS_TV_SHOWS', 'KIDS_TOP_RATED_FAMILY']);
+  const mood = await run({ scope: PromptScope.HOME, mood: Mood.THRILL });
+  assert.ok(mood.calls.includes('DISCOVER_BY_GENRE:MOVIE:53'));
+  assert.ok(mood.calls.includes('DISCOVER_BY_GENRE:TV:9648'));
+  const movieMood = await run({ scope: PromptScope.MOVIES, mood: Mood.RELAX });
+  assert.ok(movieMood.calls.every((c) => c === 'DISCOVER_BY_GENRE:MOVIE:10751'));
+});
+
+test('session dismissals are scoped', () => {
+  const plan = planHomePrompts({ now: NOW, candidates: [], rng: rng(), scope: PromptScope.MOVIES });
+  const home = withoutDismissed(
+    plan,
+    new Set([scopedSpotKey(plan.pinned[0], PromptScope.HOME)]),
+    PromptScope.MOVIES,
+  );
+  assert.equal(home.pinned.length, 1);
+  const movies = withoutDismissed(
+    plan,
+    new Set([scopedSpotKey(plan.pinned[0], PromptScope.MOVIES)]),
+    PromptScope.MOVIES,
+  );
+  assert.equal(movies.pinned.length, 0);
+  assert.equal(scopedSpotKey(plan.pinned[0], PromptScope.TV_SHOWS), 'tv_shows:pinned');
+});
+
+test('collection banner candidates: favorite and finished movies, no series or duplicates', async () => {
+  process.env.VITE_TMDB_API_KEY = 'test_api_key';
+  const { collectionCandidates } = await import('../src/hooks/useCollectionBanner.js');
+  const result = collectionCandidates(
+    [movie(1), show(2), movie(3)],
+    [watched(3, 5), watched(4, 5), series(5, 1, 1, 2), inProgress(6, 0.5, 1)],
+  );
+  assert.deepEqual(
+    result.map((m) => m.url),
+    ['movie_1', 'movie_3', 'movie_4'],
+  );
+});
+
+test('prompt and layout strings exist in English and Polish', async () => {
+  const { STRINGS_EN } = await import('../src/i18n/strings.en.js');
+  const { STRINGS_PL } = await import('../src/i18n/strings.pl.js');
+  const keys = [
+    'common_watch_now',
+    'common_see_collection',
+    'common_collection_title',
+    'common_n_titles',
+    ...Object.keys(STRINGS_EN).filter((k) => /^home_prompt_(rewatch|similar|new_season|rate|watchlist|mood)/.test(k)),
+    'home_prompt_not_now',
+    'home_prompt_open',
+    'home_prompt_not_interested',
+    'home_prompt_later',
+    'home_prompt_remove',
+  ];
+  for (const key of keys) {
+    assert.ok(STRINGS_EN[key], `en ${key}`);
+    assert.ok(STRINGS_PL[key], `pl ${key}`);
+  }
 });

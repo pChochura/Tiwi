@@ -49,7 +49,8 @@ function focusReplacement({ parent, index, anchor }) {
  * background. A close button in the top right corner (`onDismiss`) hides the card in its spot;
  * it comes after the action buttons in the focus group, so Right from the last one reaches it,
  * while Up and Down skip it.
- * The first button is the one focus reaches first.
+ * The first button is the one focus reaches first. An optional third (tertiary) button follows
+ * the second one, before the close button.
  */
 function PromptCard({
   id,
@@ -63,9 +64,14 @@ function PromptCard({
   primaryIcon = null,
   secondaryLabel = null,
   secondaryIcon = null,
+  tertiaryLabel = null,
+  tertiaryIcon = null,
   isBusy = false,
+  isSecondaryBusy = false,
+  isTertiaryBusy = false,
   onPrimary,
   onSecondary,
+  onTertiary,
   onOpen,
   onDismiss,
 }) {
@@ -157,7 +163,19 @@ function PromptCard({
                 icon={secondaryIcon}
                 variant="secondary"
                 onClick={onSecondary}
+                isLoading={isSecondaryBusy}
                 focusKey={`${focusGroup}_secondary`}
+                focusGroup={focusGroup}
+              />
+            )}
+            {tertiaryLabel && (
+              <TiwiButton
+                text={tertiaryLabel}
+                icon={tertiaryIcon}
+                variant="secondary"
+                onClick={onTertiary}
+                isLoading={isTertiaryBusy}
+                focusKey={`${focusGroup}_tertiary`}
                 focusGroup={focusGroup}
               />
             )}

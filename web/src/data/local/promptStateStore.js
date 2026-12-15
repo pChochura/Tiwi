@@ -12,6 +12,11 @@ export const PROMPT_SNOOZE_MS = {
   did_you_like: 365 * DAY_MS,
   finish_started: 14 * DAY_MS,
   what_think: 30 * DAY_MS,
+  rewatch: 60 * DAY_MS,
+  similar: 30 * DAY_MS,
+  new_season: 60 * DAY_MS,
+  rate: 365 * DAY_MS,
+  watchlist_nudge: 14 * DAY_MS,
   // Closed with a card's × button: no prompt card about the title for a while.
   dismissed: 30 * DAY_MS,
 };

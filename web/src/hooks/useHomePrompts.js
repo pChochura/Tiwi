@@ -3,8 +3,10 @@ import { t, tp } from '../i18n/index.js';
 import {
   planHomePrompts,
   PromptType,
+  PromptScope,
+  Mood,
   DISMISSED_KEY,
-  spotKey,
+  scopedSpotKey,
   titlesOf,
   withoutDismissed,
 } from '../data/api/homeSectionPlanner.js';
@@ -20,10 +22,6 @@ import { showAppToast } from '../data/local/toaster.js';
 import { analytics } from '../telemetry/analytics.js';
 import { AnalyticsEvent, contentData } from '../telemetry/analyticsEvents.js';
 
-/**
- * Plans the Home prompt cards and builds their text and actions.
- * `pinned` goes right below the hero, `inline` cards carry `afterRow`.
- */
 /** The title (and year) of the movie or series, shown inside the card under the question. */
 function titleLine(item) {
   return [item?.titlePl, item?.year ? `(${item.year})` : ''].filter(Boolean).join(' ');
@@ -31,7 +29,8 @@ function titleLine(item) {
 
 /**
  * Spots dismissed with a card's close button (cards without a title, like Surprise me; title cards
- * snooze their title instead). Kept until the next visit.
+ * snooze their title instead), as `scopedSpotKey`: closing a card on Home leaves the same spot on
+ * Movies alone. Kept until the next visit. Mirrors PromptSessionDismissals.kt.
  */
 const sessionDismissedSpots = new Set();
 
@@ -74,11 +73,29 @@ function useVisitSeed() {
   return seed;
 }
 
-/** Plan state kept across Home mounts within a visit (Home unmounts on navigation). */
-const planMemory = { seed: null, plan: null, shownBefore: new Set() };
+/** Plan state kept across screen mounts within a visit (a screen unmounts on navigation). */
+const planMemories = new Map();
 
+function planMemoryOf(scope) {
+  if (!planMemories.has(scope.key)) {
+    planMemories.set(scope.key, { seed: null, plan: null, shownBefore: new Set() });
+  }
+  return planMemories.get(scope.key);
+}
+
+/** Whether the details of this title open straight into playback (a movie; a series has episodes). */
+const autoPlays = (item) => !item?.isTvShow;
+
+/**
+ * Plans the prompt cards of a screen (`scope`) and builds their text and actions.
+ * `pinned` goes right below the top section, `inline` cards carry `afterRow`.
+ * `candidates` are the titles the screen loaded; `newEpisodes` the series with a new episode out
+ * (Home and TV Shows only).
+ */
 export function useHomePrompts({
+  scope = PromptScope.HOME,
   candidates,
+  newEpisodes = [],
   progressItems,
   favorites,
   watchlist,
@@ -87,7 +104,8 @@ export function useHomePrompts({
   onResume,
 }) {
   const promptState = usePromptState();
-  const [surpriseBusy, setSurpriseBusy] = useState(false);
+  // Which button is waiting for a title: 'surprise' or a mood key.
+  const [busy, setBusy] = useState(null);
   const surpriseRound = useRef(0);
   const [dismissedSpots, setDismissedSpots] = useState(() => new Set(sessionDismissedSpots));
   const seed = useVisitSeed();
@@ -97,10 +115,11 @@ export function useHomePrompts({
   // The plan on screen: still valid "what do you think" cards keep their place in the next one.
   // A new visit forgets it and draws titles of the previous visit less often.
   const plan = useMemo(() => {
-    if (planMemory.seed !== seed) {
-      if (planMemory.seed !== null) planMemory.shownBefore = titlesOf(planMemory.plan);
-      planMemory.plan = null;
-      planMemory.seed = seed;
+    const memory = planMemoryOf(scope);
+    if (memory.seed !== seed) {
+      if (memory.seed !== null) memory.shownBefore = titlesOf(memory.plan);
+      memory.plan = null;
+      memory.seed = seed;
     }
     const next = planHomePrompts({
       now: Date.now(),
@@ -110,26 +129,44 @@ export function useHomePrompts({
       dislikedKeys,
       promptState,
       candidates,
-      rng: createRng(seed, 'home', 'prompts'),
-      previous: planMemory.plan,
-      shownBefore: planMemory.shownBefore,
+      rng: createRng(seed, scope.key, 'prompts'),
+      previous: memory.plan,
+      shownBefore: memory.shownBefore,
+      scope,
+      newEpisodes,
     });
-    planMemory.plan = next;
+    memory.plan = next;
     return next;
-  }, [progressItems, favorites, watchlist, dislikedKeys, promptState, candidates, seed]);
+  }, [
+    scope,
+    progressItems,
+    favorites,
+    watchlist,
+    dislikedKeys,
+    promptState,
+    candidates,
+    newEpisodes,
+    seed,
+  ]);
 
-  const visible = useMemo(() => withoutDismissed(plan, dismissedSpots), [plan, dismissedSpots]);
+  const visible = useMemo(
+    () => withoutDismissed(plan, dismissedSpots, scope),
+    [plan, dismissedSpots, scope],
+  );
 
   // A card about a title hides that title from every prompt card for a while (it stays in the
-  // rows; this is not "Don't recommend"); Surprise me keeps its spot empty for the visit.
-  const dismiss = useCallback((prompt) => {
-    if (prompt.item?.url) {
-      snoozePrompt(DISMISSED_KEY, canonicalUrl(prompt.item.url));
-      return;
-    }
-    sessionDismissedSpots.add(spotKey(prompt));
-    setDismissedSpots(new Set(sessionDismissedSpots));
-  }, []);
+  // rows; this is not "Don't recommend"); cards without a title keep their spot empty for the visit.
+  const dismiss = useCallback(
+    (prompt) => {
+      if (prompt.item?.url) {
+        snoozePrompt(DISMISSED_KEY, canonicalUrl(prompt.item.url));
+        return;
+      }
+      sessionDismissedSpots.add(scopedSpotKey(prompt, scope));
+      setDismissedSpots(new Set(sessionDismissedSpots));
+    },
+    [scope],
+  );
 
   const describe = useCallback((prompt) => {
     const { item } = prompt;
@@ -164,6 +201,59 @@ export function useHomePrompts({
           primaryLabel: t('common_add_to_watchlist'),
           secondaryLabel: t('common_dont_recommend'),
         };
+      case PromptType.REWATCH:
+        return {
+          title: t('home_prompt_rewatch_title'),
+          subtitle: titleLine(item),
+          description: prompt.relatedTitle
+            ? t('home_prompt_rewatch_desc', prompt.relatedTitle)
+            : item.description || '',
+          primaryLabel: t('home_prompt_rewatch_button'),
+          secondaryLabel: t('home_prompt_not_now'),
+        };
+      case PromptType.SIMILAR:
+        return {
+          title: prompt.relatedTitle
+            ? t('home_prompt_similar_title', prompt.relatedTitle)
+            : t('home_prompt_think_title'),
+          subtitle: titleLine(item),
+          description: item.description || t('home_prompt_similar_desc'),
+          primaryLabel: t('home_prompt_open'),
+          secondaryLabel: t('home_prompt_not_interested'),
+        };
+      case PromptType.NEW_SEASON:
+        return {
+          title: t('home_prompt_new_season_title'),
+          subtitle: titleLine(item),
+          description: t('home_prompt_new_season_desc', prompt.season),
+          primaryLabel: t('common_watch_now'),
+          secondaryLabel: t('home_prompt_later'),
+        };
+      case PromptType.RATE:
+        return {
+          title: t('home_prompt_rate_title'),
+          subtitle: titleLine(item),
+          description: t('home_prompt_rate_desc'),
+          primaryLabel: t('home_prompt_rate_loved'),
+          secondaryLabel: t('home_prompt_rate_ok'),
+          tertiaryLabel: t('home_prompt_rate_not_for_me'),
+        };
+      case PromptType.WATCHLIST_NUDGE:
+        return {
+          title: t('home_prompt_watchlist_title'),
+          subtitle: titleLine(item),
+          description: t('home_prompt_watchlist_desc'),
+          primaryLabel: t('common_watch_now'),
+          secondaryLabel: t('home_prompt_remove'),
+        };
+      case PromptType.MOOD:
+        return {
+          title: t('home_prompt_mood_title'),
+          description: t('home_prompt_mood_desc'),
+          primaryLabel: t('home_prompt_mood_laugh'),
+          secondaryLabel: t('home_prompt_mood_thrill'),
+          tertiaryLabel: t('home_prompt_mood_relax'),
+        };
       default:
         return {
           title: t('home_prompt_surprise_title'),
@@ -184,77 +274,146 @@ export function useHomePrompts({
     if (prompt.type !== PromptType.WHAT_THINK) snoozePrompt(prompt.type, item.url);
   }, []);
 
-  const runSurprise = useCallback(async () => {
-    if (surpriseBusy) return;
-    setSurpriseBusy(true);
-    try {
-      surpriseRound.current += 1;
-      const rng = createRng((Math.random() * 4294967296) >>> 0, 'surprise', surpriseRound.current);
-      const pick = await chooseSurpriseTitle({
-        favorites: favoritesStore.get(),
-        watchlist: watchlistStore.get(),
-        progress: progressStore.get(),
-        dislikedKeys: new Set(dislikedStore.get().items.map((i) => i.url)),
-        rng,
-        extra: candidates,
-      });
-      if (!pick) {
-        showAppToast(t('home_prompt_surprise_failed'));
-        return;
-      }
+  const addToFavorites = useCallback((item) => {
+    if (isFavorite(item.url)) return;
+    toggleFavorite(item);
+    analytics.track(AnalyticsEvent.FAVORITE_ADDED, contentData(item.url, item.isTvShow));
+    showAppToast(t('toast_added_to_favorites'));
+  }, []);
+
+  const addToWatchlist = useCallback((item) => {
+    if (isInWatchlist(item.url)) return;
+    toggleWatchlist(item);
+    analytics.track(AnalyticsEvent.WATCHLIST_ADDED, contentData(item.url, item.isTvShow));
+    showAppToast(t('toast_added_to_watchlist'));
+  }, []);
+
+  const openTitle = useCallback(
+    (item, autoPlay = false, episodeUrl = null) =>
       onOpenDetails(
-        pick.detailsRequest || { url: pick.url, isTvShow: pick.isTvShow },
-        false,
+        item.detailsRequest || { url: item.url, isTvShow: item.isTvShow },
+        autoPlay,
+        episodeUrl,
         null,
-        null,
-      );
-    } finally {
-      setSurpriseBusy(false);
-    }
-  }, [surpriseBusy, candidates, onOpenDetails]);
+      ),
+    [onOpenDetails],
+  );
+
+  // "Surprise me" (no mood) or a mood button: a random title of the screen's kind, opened.
+  const runSurprise = useCallback(
+    async (mood = null) => {
+      if (busy) return;
+      setBusy(mood ? mood.key : 'surprise');
+      try {
+        surpriseRound.current += 1;
+        const rng = createRng(
+          (Math.random() * 4294967296) >>> 0,
+          'surprise',
+          scope.key,
+          surpriseRound.current,
+        );
+        const pick = await chooseSurpriseTitle({
+          favorites: favoritesStore.get(),
+          watchlist: watchlistStore.get(),
+          progress: progressStore.get(),
+          dislikedKeys: new Set(dislikedStore.get().items.map((i) => i.url)),
+          rng,
+          extra: candidates,
+          scope,
+          mood,
+        });
+        if (!pick) {
+          showAppToast(t('home_prompt_surprise_failed'));
+          return;
+        }
+        openTitle(pick);
+      } finally {
+        setBusy(null);
+      }
+    },
+    [busy, candidates, openTitle, scope],
+  );
 
   const primary = useCallback(
     (prompt) => {
       const { item } = prompt;
       switch (prompt.type) {
         case PromptType.DID_YOU_LIKE:
-          if (!isFavorite(item.url)) {
-            toggleFavorite(item);
-            analytics.track(AnalyticsEvent.FAVORITE_ADDED, contentData(item.url, item.isTvShow));
-            showAppToast(t('toast_added_to_favorites'));
-          }
+          addToFavorites(item);
           snoozePrompt(prompt.type, item.url);
           break;
         case PromptType.FINISH_STARTED:
           onResume(prompt.progressItem);
           break;
         case PromptType.WHAT_THINK:
-          if (!isInWatchlist(item.url)) {
-            toggleWatchlist(item);
-            analytics.track(AnalyticsEvent.WATCHLIST_ADDED, contentData(item.url, item.isTvShow));
-            showAppToast(t('toast_added_to_watchlist'));
-          }
+          addToWatchlist(item);
+          break;
+        case PromptType.REWATCH:
+        case PromptType.WATCHLIST_NUDGE:
+          openTitle(item, autoPlays(item));
+          break;
+        case PromptType.SIMILAR:
+          openTitle(item);
+          break;
+        case PromptType.NEW_SEASON:
+          openTitle(item, true, prompt.episodeUrl);
+          break;
+        case PromptType.RATE:
+          addToFavorites(item);
+          snoozePrompt(prompt.type, item.url);
+          break;
+        case PromptType.MOOD:
+          runSurprise(Mood.LAUGH);
           break;
         default:
           runSurprise();
       }
     },
-    [onResume, runSurprise],
+    [addToFavorites, addToWatchlist, onResume, openTitle, runSurprise],
   );
 
-  const secondary = useCallback((prompt) => dislike(prompt), [dislike]);
+  const secondary = useCallback(
+    (prompt) => {
+      const { item } = prompt;
+      switch (prompt.type) {
+        case PromptType.REWATCH:
+        case PromptType.RATE:
+          snoozePrompt(prompt.type, item.url);
+          break;
+        case PromptType.NEW_SEASON:
+          addToWatchlist(item);
+          snoozePrompt(prompt.type, item.url);
+          break;
+        case PromptType.WATCHLIST_NUDGE:
+          if (isInWatchlist(item.url)) {
+            toggleWatchlist(item);
+            showAppToast(t('toast_removed_from_watchlist'));
+          }
+          snoozePrompt(prompt.type, item.url);
+          break;
+        case PromptType.MOOD:
+          runSurprise(Mood.THRILL);
+          break;
+        default:
+          dislike(prompt);
+      }
+    },
+    [addToWatchlist, dislike, runSurprise],
+  );
+
+  const tertiary = useCallback(
+    (prompt) => {
+      if (prompt.type === PromptType.MOOD) runSurprise(Mood.RELAX);
+      else dislike(prompt);
+    },
+    [dislike, runSurprise],
+  );
 
   const open = useCallback(
     (prompt) => {
-      if (!prompt.item) return;
-      onOpenDetails(
-        prompt.item.detailsRequest || { url: prompt.item.url, isTvShow: prompt.item.isTvShow },
-        false,
-        null,
-        null,
-      );
+      if (prompt.item) openTitle(prompt.item);
     },
-    [onOpenDetails],
+    [openTitle],
   );
 
   return {
@@ -264,7 +423,8 @@ export function useHomePrompts({
     dismiss,
     primary,
     secondary,
+    tertiary,
     open,
-    surpriseBusy,
+    busy,
   };
 }

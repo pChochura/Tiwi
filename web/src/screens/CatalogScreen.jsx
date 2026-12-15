@@ -16,6 +16,7 @@ import { extractFullyWatchedUrls } from '../data/local/continueWatchingMapper.js
 import { canonicalUrl } from '../data/models/mediaRef.js';
 import { useFavorites } from '../data/local/favoritesStore.js';
 import { useWatchlist } from '../data/local/watchlistStore.js';
+import { useNewEpisodes } from '../data/local/newEpisodesStore.js';
 import { pushFocusKey } from '../focus/focusRestoration.js';
 import { createRng, getSessionSeed } from '../data/api/rowRandom.js';
 import { loadRandomizedFeedCatalog } from '../data/api/randomFeedPage.js';
@@ -44,17 +45,55 @@ import {
   FilterActionRow,
 } from '../components/sections/FilterBarSection.jsx';
 import ErrorSection from '../components/sections/ErrorSection.jsx';
+import TopTenSection from '../components/sections/TopTenSection.jsx';
+import SpotlightSection from '../components/sections/SpotlightSection.jsx';
+import CollectionBannerSection from '../components/sections/CollectionBannerSection.jsx';
+import PromptSlot, { useSurpriseBackdrops } from '../components/PromptSlot.jsx';
+import { PromptScope } from '../data/api/homeSectionPlanner.js';
+import { useHomePrompts } from '../hooks/useHomePrompts.js';
+import { useCollectionBanner } from '../hooks/useCollectionBanner.js';
+
+/** Section layouts other than the grid (no "show more" for them). */
+const SectionLayout = { TOP_TEN: 'top_ten', SPOTLIGHT: 'spotlight' };
+
+/** Where the collection banner goes: after this section (Movies only). */
+const COLLECTION_BANNER_AFTER_SECTION = 1;
+
+/** Series with a new episode are only asked about on TV Shows; the other tabs get no list. */
+const NO_NEW_EPISODES = [];
 
 const MOVIES_SPECS = [
-  { feed: TmdbFeed.MOVIES_NOW_PLAYING, titleKey: 'movies_now_playing', includeInFeatured: true },
-  { feed: TmdbFeed.MOVIES_POPULAR, titleKey: 'common_most_viewed', includeInFeatured: true, randomPageMax: 10 },
+  {
+    feed: TmdbFeed.MOVIES_NOW_PLAYING,
+    titleKey: 'movies_now_playing',
+    includeInFeatured: true,
+    layout: SectionLayout.SPOTLIGHT,
+  },
+  {
+    feed: TmdbFeed.MOVIES_POPULAR,
+    titleKey: 'common_most_viewed',
+    includeInFeatured: true,
+    randomPageMax: 10,
+    layout: SectionLayout.TOP_TEN,
+  },
   { feed: TmdbFeed.MOVIES_TOP_RATED, titleKey: 'common_highest_rating', includeInFeatured: true, randomPageMax: 15 },
   { feed: TmdbFeed.MOVIES_NEW_RELEASES, titleKey: 'common_recently_added', includeInFeatured: false },
 ];
 
 const TV_SPECS = [
-  { feed: TmdbFeed.TV_ON_THE_AIR, titleKey: 'tvshows_new_episodes', includeInFeatured: true },
-  { feed: TmdbFeed.TV_POPULAR, titleKey: 'common_most_viewed', includeInFeatured: true, randomPageMax: 10 },
+  {
+    feed: TmdbFeed.TV_ON_THE_AIR,
+    titleKey: 'tvshows_new_episodes',
+    includeInFeatured: true,
+    layout: SectionLayout.SPOTLIGHT,
+  },
+  {
+    feed: TmdbFeed.TV_POPULAR,
+    titleKey: 'common_most_viewed',
+    includeInFeatured: true,
+    randomPageMax: 10,
+    layout: SectionLayout.TOP_TEN,
+  },
   { feed: TmdbFeed.TV_TOP_RATED, titleKey: 'common_highest_rating', includeInFeatured: true, randomPageMax: 15 },
   { feed: TmdbFeed.TV_NEW_RELEASES, titleKey: 'common_recently_added', includeInFeatured: false },
 ];
@@ -83,6 +122,8 @@ export function CatalogScreen({
   specs,
   mediaType = null,
   scope = RowScope.MOVIES,
+  promptScope = PromptScope.MOVIES,
+  showCollectionBanner = false,
   hasFilters = false,
   showLoadMoreButton = true,
   heroScreen = null,
@@ -105,8 +146,8 @@ export function CatalogScreen({
   const [initialShown, setInitialShown] = useState([]);
 
   const progressItems = useProgressItems();
-  useFavorites();
-  useWatchlist();
+  const favorites = useFavorites();
+  const watchlist = useWatchlist();
   const progressMap = buildProgressMap(progressItems);
   const fullyWatchedUrls = useMemo(() => extractFullyWatchedUrls(progressItems), [progressItems]);
   // Titles hidden with "Don't recommend" never show up in the recommendation rows
@@ -157,6 +198,7 @@ export function CatalogScreen({
 
       const builtSections = catalog.entries.map(({ spec, result }) => ({
         titleKey: spec.titleKey,
+        layout: spec.layout || null,
         feed: spec.feed,
         movies: result.movies,
         page: result.page,
@@ -332,6 +374,50 @@ export function CatalogScreen({
     });
   };
 
+  const openDetails = (request, autoPlay = false, episodeUrl = null, focusKey = null) => {
+    if (focusKey) pushFocusKey(focusKey);
+    onNavigate?.({ name: 'details', request, autoPlay, episodeUrl });
+  };
+
+  // Prompt cards ask about titles from the fixed rows only, so scrolling never reshuffles them.
+  const promptCandidates = useMemo(() => visibleSections.flatMap((sec) => sec.movies), [visibleSections]);
+  const allNewEpisodes = useNewEpisodes();
+  const newEpisodes = promptScope === PromptScope.TV_SHOWS ? allNewEpisodes : NO_NEW_EPISODES;
+  const handlePromptResume = (item) => {
+    const isEpisode = item.parentUrl && item.parentUrl !== item.url;
+    openDetails(
+      { url: isEpisode ? item.parentUrl : item.url, isTvShow: Boolean(isEpisode) },
+      true,
+      isEpisode && item.kind !== 'NextEpisode' ? item.url : null,
+    );
+  };
+  const prompts = useHomePrompts({
+    scope: promptScope,
+    candidates: promptCandidates,
+    newEpisodes,
+    progressItems,
+    favorites,
+    watchlist,
+    dislikedKeys,
+    onOpenDetails: openDetails,
+    onResume: handlePromptResume,
+  });
+  const backdropTitles = useMemo(
+    () => [...featuredItems, ...promptCandidates],
+    [featuredItems, promptCandidates],
+  );
+  const surpriseBackdrops = useSurpriseBackdrops(promptScope.key, backdropTitles);
+  const renderPrompt = (prompt) => (
+    <PromptSlot key={prompt.id} prompt={prompt} prompts={prompts} backdrops={surpriseBackdrops} />
+  );
+  const inlineAfter = (sectionIndex) =>
+    prompts.inline.filter((p) => p.afterRow === sectionIndex).map(renderPrompt);
+  const collection = useCollectionBanner({
+    enabled: showCollectionBanner && !isLoading && !errorMessage,
+    favorites,
+    progress: progressItems,
+  });
+
   if (isLoading) return <CatalogSkeleton />;
   if (errorMessage) {
     return (
@@ -356,6 +442,8 @@ export function CatalogScreen({
       ) : (
         <div className="screen-top-spacer" />
       )}
+
+      {!filtersActive && prompts.pinned.map(renderPrompt)}
 
       {filtersActive ? (
         <>
@@ -394,37 +482,74 @@ export function CatalogScreen({
           )}
         </>
       ) : (
-        visibleSections.map((sec, idx) => (
-          <MoviesGridSection
-            key={sec.titleKey}
-            title={t(sec.titleKey)}
-            headerAction={
-              idx === 0 && hasFilters ? (
-                <FilterActionRow
-                  activeFilterCount={activeFilterCount(filterState)}
-                  onOpenFilterMenu={() => setIsFilterOverlayOpen(true)}
-                  onResetFilters={() => setFilterState(DEFAULT_FILTER_STATE)}
+        visibleSections.map((sec, idx) => {
+          const headerAction =
+            idx === 0 && hasFilters ? (
+              <FilterActionRow
+                activeFilterCount={activeFilterCount(filterState)}
+                onOpenFilterMenu={() => setIsFilterOverlayOpen(true)}
+                onResetFilters={() => setFilterState(DEFAULT_FILTER_STATE)}
+              />
+            ) : null;
+          const focusPrefix = `grid_${sec.titleKey}_`;
+          const handleClick = (m) =>
+            handleItemClick(m, `${focusPrefix}${m.url}`, {
+              source: 'fixed_row',
+              row_id: sec.titleKey,
+              row_index: idx + 1,
+              position: sec.movies.indexOf(m) + 1,
+            });
+          const handleLong = (m) => openContextMenu(m, `${focusPrefix}${m.url}`);
+          return (
+            <React.Fragment key={sec.titleKey}>
+              {sec.layout === SectionLayout.TOP_TEN ? (
+                <TopTenSection
+                  title={t(sec.titleKey)}
+                  headerAction={headerAction}
+                  items={sec.movies}
+                  progressMap={progressMap}
+                  focusPrefix={focusPrefix}
+                  onItemClick={handleClick}
+                  onItemLongClick={handleLong}
                 />
-              ) : null
-            }
-            items={sec.movies}
-            progressMap={progressMap}
-            hasMore={sec.hasMore}
-            isLoadingMore={loadingMoreKey === sec.titleKey}
-            showLoadMoreButton={showLoadMoreButton}
-            focusPrefix={`grid_${sec.titleKey}_`}
-            onItemClick={(m) =>
-              handleItemClick(m, `grid_${sec.titleKey}_${m.url}`, {
-                source: 'fixed_row',
-                row_id: sec.titleKey,
-                row_index: idx + 1,
-                position: sec.movies.indexOf(m) + 1,
-              })
-            }
-            onItemLongClick={(m) => openContextMenu(m, `grid_${sec.titleKey}_${m.url}`)}
-            onLoadNextPage={() => handleLoadMoreSection(sec.titleKey)}
-          />
-        ))
+              ) : sec.layout === SectionLayout.SPOTLIGHT ? (
+                <SpotlightSection
+                  title={t(sec.titleKey)}
+                  headerAction={headerAction}
+                  items={sec.movies}
+                  focusPrefix={focusPrefix}
+                  onItemClick={handleClick}
+                  onItemLongClick={handleLong}
+                />
+              ) : (
+                <MoviesGridSection
+                  title={t(sec.titleKey)}
+                  headerAction={headerAction}
+                  items={sec.movies}
+                  progressMap={progressMap}
+                  hasMore={sec.hasMore}
+                  isLoadingMore={loadingMoreKey === sec.titleKey}
+                  showLoadMoreButton={showLoadMoreButton}
+                  focusPrefix={focusPrefix}
+                  onItemClick={handleClick}
+                  onItemLongClick={handleLong}
+                  onLoadNextPage={() => handleLoadMoreSection(sec.titleKey)}
+                />
+              )}
+              {inlineAfter(idx)}
+              {collection &&
+                idx === Math.min(COLLECTION_BANNER_AFTER_SECTION, visibleSections.length - 1) && (
+                  <CollectionBannerSection
+                    movie={collection.movie}
+                    parts={collection.parts}
+                    onOpen={(movie) =>
+                      openDetails({ url: movie.url, isTvShow: false }, false, null, 'collection_banner')
+                    }
+                  />
+                )}
+            </React.Fragment>
+          );
+        })
       )}
 
       {!filtersActive && (
@@ -439,6 +564,7 @@ export function CatalogScreen({
           onItemClick={handleItemClick}
           onItemLongClick={openContextMenu}
           onLoadMoreInRow={infinite.loadMoreInRow}
+          renderAfterRow={(rowIndex) => inlineAfter(visibleSections.length + rowIndex)}
         />
       )}
     </div>
@@ -453,6 +579,8 @@ export function MoviesScreen(props) {
       heroScreen={HeroScreen.MOVIES}
       mediaType="MOVIE"
       scope={RowScope.MOVIES}
+      promptScope={PromptScope.MOVIES}
+      showCollectionBanner={true}
       hasFilters={true}
       showLoadMoreButton={true}
     />
@@ -467,6 +595,7 @@ export function TvShowsScreen(props) {
       heroScreen={HeroScreen.TV_SHOWS}
       mediaType="TV"
       scope={RowScope.TV}
+      promptScope={PromptScope.TV_SHOWS}
       hasFilters={true}
       showLoadMoreButton={true}
     />
@@ -481,6 +610,7 @@ export function ForKidsScreen(props) {
       heroScreen={HeroScreen.KIDS}
       mediaType={null}
       scope={RowScope.KIDS}
+      promptScope={PromptScope.KIDS}
       hasFilters={false}
       showLoadMoreButton={false}
     />

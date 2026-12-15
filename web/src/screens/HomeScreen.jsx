@@ -44,16 +44,13 @@ import ContinueWatchingSection from '../components/sections/ContinueWatchingSect
 import MoviesRowSection from '../components/sections/MoviesRowSection.jsx';
 import MoviesGridSection from '../components/sections/MoviesGridSection.jsx';
 import ErrorSection from '../components/sections/ErrorSection.jsx';
-import PromptCard from '../components/PromptCard.jsx';
-import {
-  IconBlock,
-  IconBookmarkBorder,
-  IconDice,
-  IconFavorite,
-  IconPlay,
-} from '../components/Icons.jsx';
-import { PromptType } from '../data/api/homeSectionPlanner.js';
+import TopTenSection from '../components/sections/TopTenSection.jsx';
+import SpotlightSection from '../components/sections/SpotlightSection.jsx';
+import CollectionBannerSection from '../components/sections/CollectionBannerSection.jsx';
+import PromptSlot, { useSurpriseBackdrops } from '../components/PromptSlot.jsx';
+import { PromptScope } from '../data/api/homeSectionPlanner.js';
 import { useHomePrompts } from '../hooks/useHomePrompts.js';
+import { useCollectionBanner } from '../hooks/useCollectionBanner.js';
 
 function appendUniqueMovies(existing, incoming) {
   const seen = new Set(existing.map((m) => m.url));
@@ -67,28 +64,12 @@ function appendUniqueMovies(existing, incoming) {
   return out;
 }
 
-const SURPRISE_BACKDROP_COUNT = 4;
+/** Sections shown in another layout than the grid: no "show more", the same data. */
+const TOP_TEN_SECTION = 'home_trending_today';
+const SPOTLIGHT_SECTION = 'home_trending_series';
 
-/** The Surprise me backdrops, kept for the whole session (Home unmounts on navigation). */
-let sessionSurpriseBackdrops = [];
-
-/** A shuffled copy of [list] (Fisher–Yates). */
-function shuffled(list) {
-  const out = [...list];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
-
-/** Icon on each prompt card's first button, by prompt type. */
-const PROMPT_PRIMARY_ICONS = {
-  [PromptType.DID_YOU_LIKE]: () => <IconFavorite size={18} />,
-  [PromptType.FINISH_STARTED]: () => <IconPlay size={18} />,
-  [PromptType.WHAT_THINK]: () => <IconBookmarkBorder size={18} />,
-  [PromptType.SURPRISE]: () => <IconDice size={18} />,
-};
+/** The collection banner follows the third section. */
+const COLLECTION_BANNER_AFTER_SECTION = 2;
 
 const HomeGridSection = memo(function HomeGridSection({
   sec,
@@ -110,8 +91,31 @@ const HomeGridSection = memo(function HomeGridSection({
     },
     [onOpen, prefix, sec],
   );
-  const handleLong = useCallback((m) => onMenu(m, `${prefix}${m.url}`), [onMenu, prefix]);
   const handleLoadNext = useCallback(() => onLoadMore(sec.titleKey), [onLoadMore, sec.titleKey]);
+  const handleLong = useCallback((m) => onMenu(m, `${prefix}${m.url}`), [onMenu, prefix]);
+  if (sec.titleKey === TOP_TEN_SECTION) {
+    return (
+      <TopTenSection
+        title={t(sec.titleKey)}
+        items={sec.movies}
+        progressMap={progressMap}
+        focusPrefix={prefix}
+        onItemClick={handleClick}
+        onItemLongClick={handleLong}
+      />
+    );
+  }
+  if (sec.titleKey === SPOTLIGHT_SECTION) {
+    return (
+      <SpotlightSection
+        title={t(sec.titleKey)}
+        items={sec.movies}
+        focusPrefix={prefix}
+        onItemClick={handleClick}
+        onItemLongClick={handleLong}
+      />
+    );
+  }
   return (
     <MoviesGridSection
       title={t(sec.titleKey)}
@@ -535,19 +539,10 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
   const handlePromptResume = useStableCallback((item) =>
     handleContinueWatchingClick(item, 'prompt_resume_'),
   );
-  // A few random backdrops for the Surprise me card. TMDB has no collage endpoint, so the card
-  // blurs these side by side into one mashup. Picked once per session, when the first titles
-  // arrive, so the background never changes under the user.
-  const surpriseBackdrops = useMemo(() => {
-    if (sessionSurpriseBackdrops.length === 0) {
-      sessionSurpriseBackdrops = shuffled(
-        [...new Set([...featuredItems, ...promptCandidates].map((m) => m.backgroundUrl).filter(Boolean))],
-      ).slice(0, SURPRISE_BACKDROP_COUNT);
-    }
-    return sessionSurpriseBackdrops;
-  }, [featuredItems, promptCandidates]);
   const prompts = useHomePrompts({
+    scope: PromptScope.HOME,
     candidates: promptCandidates,
+    newEpisodes,
     progressItems,
     favorites,
     watchlist,
@@ -555,32 +550,23 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
     onOpenDetails: openDetails,
     onResume: handlePromptResume,
   });
-  const renderPrompt = (prompt) => {
-    const text = prompts.describe(prompt);
-    const isSurprise = prompt.type === PromptType.SURPRISE;
-    const imageUrl = isSurprise ? '' : prompt.item?.backgroundUrl || prompt.item?.posterUrl || '';
-    return (
-      <PromptCard
-        key={prompt.id}
-        id={prompt.id.replace(/[^a-zA-Z0-9_]/g, '_')}
-        title={text.title}
-        subtitle={text.subtitle}
-        description={text.description}
-        imageUrl={imageUrl}
-        backgroundUrls={isSurprise ? surpriseBackdrops : imageUrl ? [imageUrl] : []}
-        centered={isSurprise}
-        primaryLabel={text.primaryLabel}
-        primaryIcon={PROMPT_PRIMARY_ICONS[prompt.type]?.()}
-        secondaryLabel={text.secondaryLabel}
-        secondaryIcon={text.secondaryLabel ? <IconBlock size={18} /> : null}
-        isBusy={isSurprise && prompts.surpriseBusy}
-        onPrimary={() => prompts.primary(prompt)}
-        onSecondary={() => prompts.secondary(prompt)}
-        onOpen={prompt.item ? () => prompts.open(prompt) : undefined}
-        onDismiss={() => prompts.dismiss(prompt)}
-      />
-    );
-  };
+  const backdropTitles = useMemo(
+    () => [...featuredItems, ...promptCandidates],
+    [featuredItems, promptCandidates],
+  );
+  const surpriseBackdrops = useSurpriseBackdrops(PromptScope.HOME.key, backdropTitles);
+  const renderPrompt = (prompt) => (
+    <PromptSlot key={prompt.id} prompt={prompt} prompts={prompts} backdrops={surpriseBackdrops} />
+  );
+  // A movie of the user's with a collection of three or more parts gets a banner.
+  const collection = useCollectionBanner({
+    enabled: !isLoading && !errorMessage,
+    favorites,
+    progress: progressItems,
+  });
+  const handleCollectionOpen = useStableCallback((movie) =>
+    openDetails({ url: movie.url, isTvShow: false }, false, null, 'collection_banner'),
+  );
   const inlineAfter = (rowIndex) =>
     prompts.inline.filter((p) => p.afterRow === rowIndex).map(renderPrompt);
 
@@ -652,6 +638,13 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
             onLoadMore={handleLoadMoreSection}
           />
           {inlineAfter(index)}
+          {collection && index === Math.min(COLLECTION_BANNER_AFTER_SECTION, sections.length - 1) && (
+            <CollectionBannerSection
+              movie={collection.movie}
+              parts={collection.parts}
+              onOpen={handleCollectionOpen}
+            />
+          )}
         </React.Fragment>
       ))}
 

@@ -1,29 +1,115 @@
-import { canonicalUrl, getParentKey } from '../models/mediaRef.js';
+import { canonicalUrl, getParentKey, parseMediaRef } from '../models/mediaRef.js';
 import { buildSeenSet } from './excludeSeen.js';
+import { mulberry32, seededShuffle } from './rowRandom.js';
 import { distinctBySeries, isSampled } from '../local/continueWatchingMapper.js';
 import { isPromptSnoozed } from '../local/promptStateStore.js';
 
 // Decides which prompt cards ("Did you like X?", "Finish what you started", "What do you think
-// about this one?", "Surprise me") appear on Home and where. Pure: stores and an rng in, plain
-// descriptors out. The Android client mirrors this file (HomeSectionPlanner.kt).
+// about this one?", "Surprise me", rewatch, similar, new season, rate, watchlist nudge and mood)
+// appear on Home and the Movies, TV Shows and Kids tabs, and where. Pure: stores and an rng in,
+// plain descriptors out. The Android client mirrors this file (HomeSectionPlanner.kt,
+// PromptScope.kt).
 
 export const PromptType = {
   DID_YOU_LIKE: 'did_you_like',
   FINISH_STARTED: 'finish_started',
   WHAT_THINK: 'what_think',
   SURPRISE: 'surprise',
+  /** "Want to watch it again?": a finished title the user would probably like again. */
+  REWATCH: 'rewatch',
+  /** "Because you liked X": an unseen title that resembles a favorite. */
+  SIMILAR: 'similar',
+  /** "A new season is out" for a series the user finished. */
+  NEW_SEASON: 'new_season',
+  /** "How would you rate it?" for a title finished a few weeks ago. */
+  RATE: 'rate',
+  /** "Still on your list": a watchlist title nobody opened. */
+  WATCHLIST_NUDGE: 'watchlist_nudge',
+  /** "What are you in the mood for?": three genre buttons. */
+  MOOD: 'mood',
+};
+
+/** Types that come first: they go right below the top section (one at a time) before anything else. */
+export function isImportant(type) {
+  return (
+    type === PromptType.DID_YOU_LIKE ||
+    type === PromptType.FINISH_STARTED ||
+    type === PromptType.NEW_SEASON
+  );
+}
+
+/**
+ * The screen a set of prompt cards belongs to. Each tab asks only about the kind of titles it
+ * shows, and "Surprise me" picks from the same kind. `maxInline` is the number of question cards
+ * between the sections, `inlineSpacing` the sections between two of them.
+ */
+export const PromptScope = {
+  HOME: { key: 'home', maxInline: 4, inlineSpacing: 3 },
+  MOVIES: { key: 'movies', maxInline: 2, inlineSpacing: 2 },
+  TV_SHOWS: { key: 'tv_shows', maxInline: 2, inlineSpacing: 2 },
+  KIDS: { key: 'kids', maxInline: 2, inlineSpacing: 2 },
+};
+
+const GENRE_ANIMATION = 16;
+const GENRE_FAMILY = 10751;
+const GENRE_KIDS = 10762;
+const KIDS_CERTIFICATIONS = new Set(['G', 'PG', 'TV-Y', 'TV-Y7', 'TV-G', '0', '6', '7', 'BO']);
+
+/** A cartoon or family title, or one with a children's age rating. */
+export function isKidsFriendly(item) {
+  const genres = item?.genreIds || [];
+  if (genres.some((g) => g === GENRE_ANIMATION || g === GENRE_FAMILY || g === GENRE_KIDS)) {
+    return true;
+  }
+  return KIDS_CERTIFICATIONS.has(String(item?.certification ?? '').toUpperCase());
+}
+
+/** Whether a title of this kind (movie or series) belongs to the screen. */
+export function acceptsMedia(scope, item) {
+  switch (scope) {
+    case PromptScope.MOVIES:
+      return item?.isTvShow !== true;
+    case PromptScope.TV_SHOWS:
+      return item?.isTvShow === true;
+    default:
+      return true;
+  }
+}
+
+/**
+ * Like acceptsMedia, for titles taken from the user's library. On Kids it also needs a sign that
+ * the title suits children, since library items are not filtered like the rows.
+ */
+export function acceptsLibrary(scope, item) {
+  return acceptsMedia(scope, item) && (scope !== PromptScope.KIDS || isKidsFriendly(item));
+}
+
+/** The section indexes after which `count` inline cards go on the screen `scope`. */
+export function scopeInlineSlots(scope, count) {
+  return Array.from({ length: count }, (_, i) => FIRST_INLINE_AFTER_ROW + i * scope.inlineSpacing);
+}
+
+/** The mood buttons of the "What are you in the mood for?" card, with the TMDB genre of each. */
+export const Mood = {
+  LAUGH: { key: 'laugh', movieGenreId: 35, tvGenreId: 35 },
+  THRILL: { key: 'thrill', movieGenreId: 53, tvGenreId: 9648 },
+  RELAX: { key: 'relax', movieGenreId: 10751, tvGenreId: 10751 },
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const DID_YOU_LIKE_WINDOW_MS = 14 * DAY_MS;
+export const RATE_WINDOW_MS = 60 * DAY_MS;
+export const REWATCH_MIN_AGE_MS = 90 * DAY_MS;
 export const FINISH_MIN_IDLE_MS = 3 * DAY_MS;
 export const FINISH_MAX_IDLE_MS = 180 * DAY_MS;
 export const FINISH_MIN_PROGRESS = 0.05;
 export const FINISH_MAX_PROGRESS = 0.85;
 /** Important cards (did you like / finish) shown right below the hero. */
 export const MAX_PINNED_IMPORTANT = 1;
-/** Prompt cards mixed between the rows while scrolling. */
+/** Prompt cards mixed between the rows while scrolling (Home; see PromptScope for the tabs). */
 export const MAX_INLINE_PROMPTS = 4;
+/** Cards of one of the optional types (rewatch, similar, rate, watchlist) per plan. */
+const MAX_PER_TYPE = 2;
 /** First inline card goes after row index 1; then every INLINE_ROW_SPACING rows. */
 export const FIRST_INLINE_AFTER_ROW = 1;
 export const INLINE_ROW_SPACING = 3;
@@ -136,6 +222,52 @@ function knownTitles(titles = []) {
 }
 
 /**
+ * Finished titles whose age (now minus the finish time) is in [minAgeMs, maxAgeMs]: a movie, or
+ * a whole series whose latest watched episode was its last one. A series still being watched
+ * (its latest entry in progress, or with a next episode) never qualifies. Newest first.
+ * `alsoAnsweredBy` is a second type whose answer hides the title too.
+ */
+function planFinished({
+  type,
+  minAgeMs,
+  maxAgeMs,
+  now,
+  progress,
+  favorites,
+  dislikedKeys,
+  promptState,
+  known,
+  alsoAnsweredBy = null,
+}) {
+  const titles = knownTitles([...known, ...favorites]);
+  const dismissed = dismissedUrls(promptState, now);
+  const out = [];
+  const seen = new Set();
+  for (const item of distinctBySeries(progress)) {
+    if (item.kind !== 'Watched') continue;
+    const age = now - (item.timestamp || 0);
+    if (age < minAgeMs || age > maxAgeMs) continue;
+    if (isSeries(item) && item.hasNextEpisode) continue;
+    const subject = toSubject(item, titles);
+    if (seen.has(subject.url)) continue;
+    if (isBlocked([subject.url, item.url], dislikedKeys)) continue;
+    if (isFavoriteSubject(favorites, subject.url)) continue;
+    if (isPromptSnoozed(promptState, type, subject.url, now)) continue;
+    if (alsoAnsweredBy && isPromptSnoozed(promptState, alsoAnsweredBy, subject.url, now)) continue;
+    if (dismissed.has(canonicalUrl(subject.url))) continue;
+    seen.add(subject.url);
+    out.push({
+      type,
+      id: `${type}:${subject.url}`,
+      item: subject,
+      daysAgo: Math.max(0, Math.floor(age / DAY_MS)),
+      timestamp: item.timestamp || 0,
+    });
+  }
+  return out.sort((a, b) => b.timestamp - a.timestamp);
+}
+
+/**
  * Titles finished recently: a movie, or a whole series whose latest watched episode was its last
  * one. A series still being watched (its latest entry in progress, or with a next episode) never
  * gets the question. Newest first.
@@ -148,30 +280,36 @@ export function planDidYouLike({
   promptState,
   known = [],
 }) {
-  const titles = knownTitles([...known, ...favorites]);
-  const dismissed = dismissedUrls(promptState, now);
-  const out = [];
-  const seen = new Set();
-  for (const item of distinctBySeries(progress)) {
-    if (item.kind !== 'Watched') continue;
-    if (now - (item.timestamp || 0) > DID_YOU_LIKE_WINDOW_MS) continue;
-    if (isSeries(item) && item.hasNextEpisode) continue;
-    const subject = toSubject(item, titles);
-    if (seen.has(subject.url)) continue;
-    if (isBlocked([subject.url, item.url], dislikedKeys)) continue;
-    if (isFavoriteSubject(favorites, subject.url)) continue;
-    if (isPromptSnoozed(promptState, PromptType.DID_YOU_LIKE, subject.url, now)) continue;
-    if (dismissed.has(canonicalUrl(subject.url))) continue;
-    seen.add(subject.url);
-    out.push({
-      type: PromptType.DID_YOU_LIKE,
-      id: `${PromptType.DID_YOU_LIKE}:${subject.url}`,
-      item: subject,
-      daysAgo: Math.max(0, Math.floor((now - (item.timestamp || 0)) / DAY_MS)),
-      timestamp: item.timestamp || 0,
-    });
-  }
-  return out.sort((a, b) => b.timestamp - a.timestamp);
+  return planFinished({
+    type: PromptType.DID_YOU_LIKE,
+    minAgeMs: 0,
+    maxAgeMs: DID_YOU_LIKE_WINDOW_MS,
+    now,
+    progress,
+    favorites,
+    dislikedKeys,
+    promptState,
+    known,
+  });
+}
+
+/**
+ * "How would you rate it?": the titles finished after the "Did you like it?" window and before
+ * RATE_WINDOW_MS, that question not answered. Newest first.
+ */
+export function planRate({ now, progress, favorites, dislikedKeys, promptState, known = [] }) {
+  return planFinished({
+    type: PromptType.RATE,
+    minAgeMs: DID_YOU_LIKE_WINDOW_MS,
+    maxAgeMs: RATE_WINDOW_MS,
+    now,
+    progress,
+    favorites,
+    dislikedKeys,
+    promptState,
+    known,
+    alsoAnsweredBy: PromptType.DID_YOU_LIKE,
+  });
 }
 
 /** Started but dropped for a few days. One entry per series. Newest first. */
@@ -225,8 +363,12 @@ function genreOverlap(item, genres) {
   return genres.filter((g) => own.includes(g)).length;
 }
 
-function usableCandidates(candidates, { library, dislikedKeys, exclude = new Set() }) {
-  const seen = buildSeenSet(library);
+function sharedGenres(a, b) {
+  const other = b.genreIds || [];
+  return (a.genreIds || []).filter((g) => other.includes(g)).length;
+}
+
+function usableCandidates(candidates, { seen, dislikedKeys, exclude = new Set() }) {
   const urls = new Set();
   const out = [];
   for (const item of candidates || []) {
@@ -273,8 +415,8 @@ export function planWhatThink({
   shownBefore = new Set(),
 }) {
   if (count <= 0) return [];
-  const library = { favorites, watchlist, progress };
-  const pool = usableCandidates(candidates, { library, dislikedKeys, exclude });
+  const seen = buildSeenSet({ favorites, watchlist, progress });
+  const pool = usableCandidates(candidates, { seen, dislikedKeys, exclude });
   const genres = topGenreIds(favorites, watchlist);
   return drawWeighted(pool, count, genres, rng, shownBefore).map((item) => ({
     type: PromptType.WHAT_THINK,
@@ -296,8 +438,8 @@ export function pickSurprise({
   rng,
   minVotes = SURPRISE_MIN_VOTES,
 }) {
-  const library = { favorites, watchlist, progress };
-  let usable = usableCandidates(pool, { library, dislikedKeys });
+  const seen = buildSeenSet({ favorites, watchlist, progress });
+  let usable = usableCandidates(pool, { seen, dislikedKeys });
   usable = usable.filter((m) => m.voteCount == null || m.voteCount >= minVotes);
   if (usable.length === 0) return null;
 
@@ -311,6 +453,205 @@ export function pickSurprise({
     else if (roll < 0.9 && other.length > 0) source = other;
   }
   return source[Math.floor(rng() * source.length)];
+}
+
+/**
+ * "Want to watch it again?": titles finished long ago that the user probably liked, because
+ * they are a favorite or share genres with favorites. Best match first.
+ */
+export function planRewatch({
+  now,
+  progress,
+  favorites,
+  dislikedKeys,
+  promptState,
+  known = [],
+}) {
+  const titles = knownTitles([...known, ...favorites]);
+  const dismissed = dismissedUrls(promptState, now);
+  const genres = topGenreIds(favorites, []);
+  const seen = new Set();
+  const scored = [];
+  for (const item of distinctBySeries(progress)) {
+    if (item.kind !== 'Watched') continue;
+    if (now - (item.timestamp || 0) < REWATCH_MIN_AGE_MS) continue;
+    if (isSeries(item) && item.hasNextEpisode) continue;
+    const subject = toSubject(item, titles);
+    const key = canonicalUrl(subject.url);
+    if (seen.has(subject.url)) continue;
+    seen.add(subject.url);
+    if (isBlocked([subject.url, item.url], dislikedKeys)) continue;
+    if (isPromptSnoozed(promptState, PromptType.REWATCH, subject.url, now)) continue;
+    if (dismissed.has(key)) continue;
+    const liked = isFavoriteSubject(favorites, subject.url);
+    let related = null;
+    for (const fav of favorites) {
+      if (canonicalUrl(fav.url) === key || sharedGenres(fav, subject) === 0) continue;
+      if (!related || sharedGenres(fav, subject) > sharedGenres(related, subject)) related = fav;
+    }
+    if (!liked && !related) continue;
+    const score = (liked ? 3 : 0) + genreOverlap(subject, genres) + (related ? 1 : 0);
+    scored.push({
+      score,
+      prompt: {
+        type: PromptType.REWATCH,
+        id: `${PromptType.REWATCH}:${subject.url}`,
+        item: subject,
+        relatedTitle: related?.titlePl ?? null,
+        daysAgo: Math.max(0, Math.floor((now - (item.timestamp || 0)) / DAY_MS)),
+        timestamp: item.timestamp || 0,
+      },
+    });
+  }
+  return scored
+    .sort((a, b) => b.score - a.score || b.prompt.timestamp - a.prompt.timestamp)
+    .map((e) => e.prompt);
+}
+
+/**
+ * "Because you liked X": unseen titles from `candidates` that share genres with a favorite, the
+ * ones sharing more genres more likely. At most `count`, each about a different title.
+ */
+export function planSimilar({
+  now,
+  candidates,
+  favorites,
+  watchlist,
+  progress,
+  dislikedKeys,
+  promptState,
+  rng,
+  count,
+  exclude = new Set(),
+  shownBefore = new Set(),
+}) {
+  const anchors = favorites.filter((f) => (f.genreIds || []).length > 0);
+  if (count <= 0 || anchors.length === 0) return [];
+  const seen = buildSeenSet({ favorites, watchlist, progress });
+  const pool = usableCandidates(candidates, {
+    seen,
+    dislikedKeys,
+    exclude: new Set([...exclude, ...dismissedUrls(promptState, now)]),
+  }).filter((c) => !isPromptSnoozed(promptState, PromptType.SIMILAR, c.url, now));
+  const matches = [];
+  for (const candidate of pool) {
+    let anchor = anchors[0];
+    for (const a of anchors) {
+      if (sharedGenres(a, candidate) > sharedGenres(anchor, candidate)) anchor = a;
+    }
+    const shared = sharedGenres(anchor, candidate);
+    if (shared > 0 && shared >= Math.min(2, anchor.genreIds.length)) {
+      matches.push({ candidate, anchor, shared });
+    }
+  }
+  const out = [];
+  const usedAnchors = new Set();
+  while (out.length < count && matches.length > 0) {
+    const weights = matches.map(({ candidate, anchor, shared }) => {
+      const repeat = shownBefore.has(canonicalUrl(candidate.url)) ? SHOWN_BEFORE_WEIGHT : 1;
+      const fresh = usedAnchors.has(anchor.url) ? 0.2 : 1;
+      return shared * repeat * fresh;
+    });
+    const [{ candidate, anchor }] = matches.splice(pickWeighted(weights, rng), 1);
+    usedAnchors.add(anchor.url);
+    out.push({
+      type: PromptType.SIMILAR,
+      id: `${PromptType.SIMILAR}:${candidate.url}`,
+      item: candidate,
+      relatedTitle: anchor.titlePl ?? null,
+    });
+  }
+  return out;
+}
+
+/**
+ * "A new season is out": a new first episode of season 2 or later of a series the user has
+ * watched an earlier season of, and not started this one.
+ */
+export function planNewSeason({
+  now,
+  newEpisodes = [],
+  progress,
+  dislikedKeys,
+  promptState,
+  known = [],
+}) {
+  const titles = knownTitles(known);
+  const dismissed = dismissedUrls(promptState, now);
+  const out = [];
+  const ids = new Set();
+  for (const episode of newEpisodes) {
+    const ref = parseMediaRef(episode.url, true);
+    if (!ref || ref.season == null) continue;
+    const season = ref.season;
+    if (!ref.isEpisode || ref.episode !== 1 || season < 2) continue;
+    const seriesUrl = episode.seriesUrl;
+    if (!seriesUrl) continue;
+    const seriesKey = canonicalUrl(seriesUrl);
+    const watched = progress.filter((p) => canonicalUrl(p.parentUrl || p.url) === seriesKey);
+    if (!watched.some((p) => (p.season || 0) >= 1 && (p.season || 0) < season)) continue;
+    if (watched.some((p) => (p.season || 0) >= season)) continue;
+    if (isBlocked([seriesUrl, episode.url], dislikedKeys)) continue;
+    if (isPromptSnoozed(promptState, PromptType.NEW_SEASON, seriesUrl, now)) continue;
+    if (dismissed.has(seriesKey)) continue;
+    const match = titles.get(seriesKey);
+    const subject = match
+      ? { ...match, url: seriesUrl, isTvShow: true }
+      : {
+          url: seriesUrl,
+          titlePl: String(episode.titlePl || '').split(' - ')[0],
+          posterUrl: episode.posterUrl,
+          isTvShow: true,
+        };
+    const id = `${PromptType.NEW_SEASON}:${seriesUrl}`;
+    if (ids.has(id)) continue;
+    ids.add(id);
+    out.push({
+      type: PromptType.NEW_SEASON,
+      id,
+      item: subject,
+      season,
+      episodeUrl: episode.url,
+      timestamp: now,
+    });
+  }
+  return out;
+}
+
+/** "Still on your list": watchlist titles that were never started, leaning towards favorite genres. */
+export function planWatchlistNudge({
+  now,
+  watchlist,
+  favorites,
+  progress,
+  dislikedKeys,
+  promptState,
+  rng,
+  count,
+  shownBefore = new Set(),
+}) {
+  if (count <= 0) return [];
+  const started = new Set();
+  for (const item of progress) {
+    started.add(canonicalUrl(item.url));
+    if (item.parentUrl) started.add(canonicalUrl(item.parentUrl));
+  }
+  const dismissed = dismissedUrls(promptState, now);
+  const pool = watchlist.filter((item) => {
+    if (!item.url || !item.posterUrl) return false;
+    const key = canonicalUrl(item.url);
+    return (
+      !started.has(key) &&
+      !dismissed.has(key) &&
+      !isBlocked([item.url], dislikedKeys) &&
+      !isPromptSnoozed(promptState, PromptType.WATCHLIST_NUDGE, item.url, now)
+    );
+  });
+  return drawWeighted(pool, count, topGenreIds(favorites, []), rng, shownBefore).map((item) => ({
+    type: PromptType.WATCHLIST_NUDGE,
+    id: `${PromptType.WATCHLIST_NUDGE}:${item.url}`,
+    item,
+  }));
 }
 
 /**
@@ -337,22 +678,35 @@ function mixByType({ queues, previousType, limit }) {
   return out;
 }
 
-/** Row indexes (zero-based, among the rows the plan covers) after which an inline card goes. */
-export function inlineSlots(count) {
-  return Array.from({ length: count }, (_, i) => FIRST_INLINE_AFTER_ROW + i * INLINE_ROW_SPACING);
+/** Row indexes (zero-based, among the sections the plan covers) after which an inline card goes. */
+export function inlineSlots(count, scope = PromptScope.HOME) {
+  return scopeInlineSlots(scope, count);
+}
+
+/** A generator of its own, seeded from `rng`, so each part of a plan draws independently. */
+function subRng(rng) {
+  return mulberry32(Math.floor(rng() * 4294967296));
 }
 
 /**
- * @returns {{ pinned: object[], inline: object[] }} `pinned` goes right below the hero: one
- * important card, or "Surprise me" once there are none left. `inline` cards carry `afterRow`, the
- * index of the row they follow. While an important card holds the pinned slot, "Surprise me"
- * takes the inline slot after the last question card, so the questions keep their count and
+ * @returns {{ pinned: object[], inline: object[] }} `pinned` goes right below the top section:
+ * one important card, or "Surprise me" once there are none left. `inline` cards carry `afterRow`,
+ * the index of the section they follow. While an important card holds the pinned slot, "Surprise
+ * me" takes the inline slot after the last question card, so the questions keep their count and
  * spacing. "Surprise me" is always shown.
+ *
+ * `scope` is the screen: its cards are only about that kind of title (Movies: movies, TV Shows:
+ * series, Kids: children's titles), and it has as many inline cards as the screen has room for.
+ * `newEpisodes` are the series with a new episode out (Home and TV Shows).
  *
  * `previous` is the plan on screen. Its "what do you think" cards that are still valid keep their
  * place; only answered or no longer valid ones get a new title, drawn into the same place. So
  * dismissing one card never reshuffles the others, and focus can move to the card that took its
  * place.
+ *
+ * Important cards come in a random order leaning towards recent ones, and the other types share
+ * the slots in a random order too. `shownBefore` holds the titles of the previous visit; they are
+ * drawn less often, so each visit shows new questions.
  */
 export function planHomePrompts({
   now = Date.now(),
@@ -365,41 +719,95 @@ export function planHomePrompts({
   rng,
   previous = null,
   shownBefore = new Set(),
+  scope = PromptScope.HOME,
+  newEpisodes = [],
 }) {
+  // One generator per part, taken up front, so a part's draws do not move when another part's
+  // pool changes (answering a card must not reshuffle the others).
+  const importantRng = subRng(rng);
+  const orderRng = subRng(rng);
+  const nudgeRng = subRng(rng);
+  const similarRng = subRng(rng);
+  const thinkRng = subRng(rng);
   const known = [...candidates, ...favorites, ...watchlist];
+  const inLibrary = (prompt) => acceptsLibrary(scope, prompt.item);
   const found = [
     ...planDidYouLike({ now, progress, favorites, dislikedKeys, promptState, known }),
     ...planFinishStarted({ now, progress, dislikedKeys, promptState, known }),
-  ];
-  const important = shuffleImportant(found, now, shownBefore, rng);
+    ...planNewSeason({ now, newEpisodes, progress, dislikedKeys, promptState, known }),
+  ].filter(inLibrary);
+  const important = shuffleImportant(found, now, shownBefore, importantRng);
   const pinnedImportant = important.slice(0, MAX_PINNED_IMPORTANT);
   const overflow = important.slice(MAX_PINNED_IMPORTANT);
 
-  const exclude = new Set([
+  const taken = new Set([
     ...important.map((p) => canonicalUrl(p.item.url)),
     ...dismissedUrls(promptState, now),
   ]);
+  const untaken = (cards) => {
+    const out = cards.filter((p) => !p.item?.url || !taken.has(canonicalUrl(p.item.url)));
+    out.forEach((p) => p.item?.url && taken.add(canonicalUrl(p.item.url)));
+    return out;
+  };
+
+  const rewatch = untaken(
+    planRewatch({ now, progress, favorites, dislikedKeys, promptState, known }).filter(inLibrary),
+  ).slice(0, MAX_PER_TYPE);
+  const rate = untaken(
+    planRate({ now, progress, favorites, dislikedKeys, promptState, known }).filter(inLibrary),
+  ).slice(0, MAX_PER_TYPE);
+  const nudge = untaken(
+    planWatchlistNudge({
+      now,
+      watchlist,
+      favorites,
+      progress,
+      dislikedKeys,
+      promptState,
+      rng: nudgeRng,
+      count: MAX_PER_TYPE,
+      shownBefore,
+    }).filter(inLibrary),
+  );
+
+  const candidatePool = candidates.filter((c) => acceptsMedia(scope, c));
+  const seen = buildSeenSet({ favorites, watchlist, progress });
   // Enough "what do you think" titles to fill every inline slot; the mix below takes what fits.
-  const thinkCount = MAX_INLINE_PROMPTS;
-  const library = { favorites, watchlist, progress };
+  const thinkCount = scope.maxInline;
   const kept = (previous?.inline || [])
     .filter((p) => p.type === PromptType.WHAT_THINK)
     .slice(0, thinkCount)
     .map((p) =>
-      p.item && usableCandidates([p.item], { library, dislikedKeys, exclude }).length > 0
+      p.item && usableCandidates([p.item], { seen, dislikedKeys, exclude: taken }).length > 0
         ? p
         : null,
     );
   const keptUrls = kept.filter(Boolean).map((p) => canonicalUrl(p.item.url));
+  keptUrls.forEach((u) => taken.add(u));
+  const similar = untaken(
+    planSimilar({
+      now,
+      candidates: candidatePool,
+      favorites,
+      watchlist,
+      progress,
+      dislikedKeys,
+      promptState,
+      rng: similarRng,
+      count: MAX_PER_TYPE,
+      exclude: taken,
+      shownBefore,
+    }),
+  );
   const fresh = planWhatThink({
-    candidates,
+    candidates: candidatePool,
     favorites,
     watchlist,
     progress,
     dislikedKeys,
-    rng,
+    rng: thinkRng,
     count: thinkCount - keptUrls.length,
-    exclude: new Set([...exclude, ...keptUrls]),
+    exclude: taken,
     shownBefore,
   });
   // Kept cards stay at their index; freed indexes, then new ones, take fresh titles.
@@ -407,18 +815,21 @@ export function planHomePrompts({
     .filter(Boolean)
     .slice(0, thinkCount);
 
+  const mood = { type: PromptType.MOOD, id: PromptType.MOOD, item: null };
+  const optional = seededShuffle([think, rewatch, similar, rate, nudge, [mood]], orderRng);
   const mixed = mixByType({
     queues: [
       overflow.filter((p) => p.type === PromptType.DID_YOU_LIKE),
       overflow.filter((p) => p.type === PromptType.FINISH_STARTED),
-      think,
+      overflow.filter((p) => p.type === PromptType.NEW_SEASON),
+      ...optional,
     ],
     previousType: pinnedImportant[0]?.type ?? null,
-    limit: MAX_INLINE_PROMPTS,
+    limit: scope.maxInline,
   });
   const surprise = { type: PromptType.SURPRISE, id: PromptType.SURPRISE, item: null };
   const placeInline = (cards) => {
-    const slots = inlineSlots(cards.length);
+    const slots = inlineSlots(cards.length, scope);
     return cards.map((p, i) => ({ ...p, afterRow: slots[i] }));
   };
   if (pinnedImportant.length === 0) return { pinned: [surprise], inline: placeInline(mixed) };
@@ -426,18 +837,23 @@ export function planHomePrompts({
 }
 
 /**
- * Where a card sits on Home: below the hero, or after a given row. A dismissed spot stays empty
- * for the rest of the app session.
+ * Where a card sits on a screen: below the top section, or after a given section. A dismissed
+ * spot stays empty for the rest of the visit.
  */
 export function spotKey(prompt) {
   return prompt.afterRow == null || prompt.afterRow < 0 ? 'pinned' : `row_${prompt.afterRow}`;
 }
 
-/** The plan without the cards in `dismissedSpots`. */
-export function withoutDismissed(plan, dismissedSpots) {
+/** `spotKey` of the screen `scope`, as kept in the session dismissals. */
+export function scopedSpotKey(prompt, scope = PromptScope.HOME) {
+  return `${scope.key}:${spotKey(prompt)}`;
+}
+
+/** The plan without the cards in `dismissedSpots` (keys from `scopedSpotKey`). */
+export function withoutDismissed(plan, dismissedSpots, scope = PromptScope.HOME) {
   if (!dismissedSpots || dismissedSpots.size === 0) return plan;
   return {
-    pinned: plan.pinned.filter((p) => !dismissedSpots.has(spotKey(p))),
-    inline: plan.inline.filter((p) => !dismissedSpots.has(spotKey(p))),
+    pinned: plan.pinned.filter((p) => !dismissedSpots.has(scopedSpotKey(p, scope))),
+    inline: plan.inline.filter((p) => !dismissedSpots.has(scopedSpotKey(p, scope))),
   };
 }

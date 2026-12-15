@@ -532,4 +532,13 @@
         <item quantity="many">%1$d tytułów</item>
         <item quantity="other">%1$d tytułu</item>
     </plurals>
+    <string name="details_known_for">%1$s gra także w</string>
+    <string name="details_same_director">Więcej od: %1$s</string>
+    <string name="details_because_watched">Bo obejrzałeś ten tytuł</string>
+    <string name="details_surprise_title">Nie możesz się zdecydować?</string>
+    <string name="details_surprise_desc">Wylosuj tytuł podobny do tego.</string>
+    <string name="collection_empty">Ta kolekcja nie ma innych tytułów.</string>
+    <string name="details_cast_and_crew">Obsada i ekipa · %1$d</string>
+    <string name="details_role_director">Reżyser</string>
+    <string name="details_role_writer">Scenarzysta</string>
 </resources>

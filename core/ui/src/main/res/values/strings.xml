@@ -520,4 +520,13 @@
         <item quantity="one">%1$d title</item>
         <item quantity="other">%1$d titles</item>
     </plurals>
+    <string name="details_known_for">%1$s also stars in</string>
+    <string name="details_same_director">More from %1$s</string>
+    <string name="details_because_watched">Because you watched this</string>
+    <string name="details_surprise_title">Can\'t decide?</string>
+    <string name="details_surprise_desc">Pick a random title like this one.</string>
+    <string name="collection_empty">This collection has no other titles.</string>
+    <string name="details_cast_and_crew">Cast &amp; crew · %1$d</string>
+    <string name="details_role_director">Director</string>
+    <string name="details_role_writer">Writer</string>
 </resources>

@@ -75,6 +75,20 @@ sealed interface Route : Parcelable {
             get() = true
     }
 
+    /** All titles of the TMDB collection that [url] (a movie) belongs to. */
+    @Serializable
+    @Parcelize
+    data class Collection(
+        val url: String,
+        val title: String,
+    ) : Route {
+        override val showNavigationBar: Boolean
+            get() = false
+
+        override val showBackButton: Boolean
+            get() = true
+    }
+
     @Serializable
     @Parcelize
     data class Details(

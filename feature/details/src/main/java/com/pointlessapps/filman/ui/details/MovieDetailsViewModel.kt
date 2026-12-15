@@ -9,7 +9,26 @@ import com.pointlessapps.filman.data.api.VideoUrlResolver
 import com.pointlessapps.filman.data.api.YoutubeSearchService
 import com.pointlessapps.filman.data.api.pollStreamLinks
 import com.pointlessapps.filman.data.api.toEmbedLinks
+import com.pointlessapps.filman.data.home.HomePrompt
+import com.pointlessapps.filman.data.home.HomeSectionPlanner
+import com.pointlessapps.filman.data.home.PromptScope
+import com.pointlessapps.filman.data.home.PromptType
+import com.pointlessapps.filman.data.home.chooseSurpriseTitle
+import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.FavoritesManager
+import com.pointlessapps.filman.data.local.PromptState
+import com.pointlessapps.filman.data.local.PromptStateManager
+import com.pointlessapps.filman.data.local.canonicalUrl
+import com.pointlessapps.filman.data.model.ActorRole
+import com.pointlessapps.filman.data.model.DetailedMedia
+import com.pointlessapps.filman.data.rows.createRng
+import com.pointlessapps.filman.ui.core.AppToaster
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlin.random.Random
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.WatchlistManager
 import com.pointlessapps.filman.data.model.DetailsRequest
@@ -32,6 +51,8 @@ class MovieDetailsViewModel(
     favoritesManager: FavoritesManager,
     watchlistManager: WatchlistManager,
     progressManager: ProgressManager,
+    dislikedManager: DislikedManager? = null,
+    private val promptStateManager: PromptStateManager? = null,
     // Finds the trailer that plays behind the hero. Null turns the feature off.
     private val heroTrailerResolver: TrailerResolver? = null,
     // The "Trailer on the details screen" setting, read when details load.
@@ -41,8 +62,10 @@ class MovieDetailsViewModel(
     favoritesManager = favoritesManager,
     watchlistManager = watchlistManager,
     progressManager = progressManager,
+    dislikedManager = dislikedManager,
 ) {
     init {
+        observeRatePrompt()
         launchHandled {
             progressManager.progressItemsFlow.collect { progressList ->
                 updateState { state ->
@@ -228,6 +251,111 @@ class MovieDetailsViewModel(
             }
 
             is MovieDetailsEvent.LoadMoreRecommendations -> loadMoreRecommendations()
+            is MovieDetailsEvent.RatePrimary -> answerRate(like = true)
+            is MovieDetailsEvent.RateSecondary -> answerRate(like = false)
+            is MovieDetailsEvent.RateDismiss -> currentState.ratePrompt?.movie?.let {
+                promptStateManager?.snooze(HomeSectionPlanner.DISMISSED_KEY, it.url.canonicalUrl())
+            }
+
+            is MovieDetailsEvent.PickSimilar -> pickSimilar()
+            is MovieDetailsEvent.DismissSurprise -> updateState { it.copy(isSurpriseDismissed = true) }
+        }
+    }
+
+    /**
+     * Shows "Did you like it?" while the title is half watched or more and the question was not
+     * answered, closed or snoozed, the title is not a favorite and not disliked.
+     */
+    private fun observeRatePrompt() {
+        val progress = state
+            .map { it.mediaDetails?.baseItem to it.mediaDetails?.baseItem?.url?.let { url -> it.shared.progressMap[url] } }
+            .distinctUntilChanged()
+        launchHandled {
+            combine(
+                progress,
+                promptStateManager?.state ?: flowOf(PromptState()),
+                favoritesManager?.favoritesFlow ?: flowOf(emptyList()),
+                dislikedManager?.state?.map { it.keys } ?: flowOf(emptySet()),
+            ) { (base, pct), promptState, favorites, disliked ->
+                if (base == null || (pct ?: 0f) < RATE_MIN_PROGRESS) return@combine null
+                val key = base.url.canonicalUrl()
+                val due = favorites.none { it.url.canonicalUrl() == key } &&
+                    DislikedManager.keyOf(base.url, base.isTvShow) !in disliked &&
+                    !promptState.isSnoozed(PromptType.DID_YOU_LIKE.key, base.url) &&
+                    !promptState.isSnoozed(HomeSectionPlanner.DISMISSED_KEY, key)
+                if (due) HomePrompt(PromptType.DID_YOU_LIKE, "details_did_you_like", base) else null
+            }.distinctUntilChanged().collect { prompt -> updateState { it.copy(ratePrompt = prompt) } }
+        }
+    }
+
+    private fun answerRate(like: Boolean) {
+        val movie = currentState.ratePrompt?.movie ?: return
+        if (like) {
+            if (favoritesManager?.isFavorite(movie.url) != true) onEvent(BaseEvent.AddToFavorites(movie))
+        } else {
+            onEvent(BaseEvent.DontRecommend(movie))
+        }
+        promptStateManager?.snooze(PromptType.DID_YOU_LIKE.key, movie.url)
+    }
+
+    /** Opens a random title of the same kind, drawn from this title's genres (and what the page loaded). */
+    private fun pickSimilar() {
+        val details = currentState.mediaDetails ?: return
+        if (currentState.isSurpriseBusy) return
+        val base = details.baseItem
+        updateState { it.copy(isSurpriseBusy = true) }
+        launchHandled(
+            onError = { t ->
+                updateState { it.copy(isSurpriseBusy = false) }
+                handleError(t)
+            },
+        ) {
+            val pick = chooseSurpriseTitle(
+                repository = repository,
+                favorites = favoritesManager?.getFavorites().orEmpty(),
+                watchlist = watchlistManager?.getWatchlist().orEmpty(),
+                progress = progressManager?.progressItemsFlow?.value.orEmpty(),
+                dislikedKeys = dislikedManager?.state?.value?.keys.orEmpty() + DislikedManager.keyOf(base.url, base.isTvShow),
+                rng = createRng(Random.nextLong(), "similar_pick"),
+                extra = currentState.tmdbRecommendations + details.similarMovies,
+                scope = if (base.isTvShow || details.seasonsNumber != null) PromptScope.TV_SHOWS else PromptScope.MOVIES,
+                genreIds = base.genreIds,
+            )
+            updateState { it.copy(isSurpriseBusy = false) }
+            if (pick == null) {
+                AppToaster.show(R.string.home_prompt_surprise_failed)
+            } else {
+                onEvent(BaseEvent.OpenMovieDetails(pick.url, false, null, pick.detailsRequest))
+            }
+        }
+    }
+
+    /** The lead actor's and the director's other titles, loaded in the background. */
+    private fun loadCredits(details: DetailedMedia) {
+        val self = details.baseItem.url.canonicalUrl()
+        val lead = details.actors.firstOrNull { it.role == ActorRole.ACTOR }
+        val director = details.actors.firstOrNull { it.role == ActorRole.DIRECTOR }
+        fun List<MovieItem>.others() = filter { it.url.canonicalUrl() != self && it.posterUrl.isNotBlank() }
+            .distinctBy { it.url }
+            .take(CREDITS_LIMIT)
+        launchHandled(onError = {}) {
+            val knownFor = lead?.let { async { repository.getActorDetails(it.url)?.moviesCast?.others() } }
+            val directed = director?.let { async { repository.getActorDetails(it.url)?.moviesDirector?.others() } }
+            val known = knownFor?.await().orEmpty()
+            val fromDirector = directed?.await().orEmpty().takeIf { it.size >= MIN_DIRECTOR_TITLES }.orEmpty()
+            updateState {
+                // The user may have opened another title in the meantime.
+                if (it.mediaDetails?.baseItem?.url != details.baseItem.url) {
+                    it
+                } else {
+                    it.copy(
+                        knownFor = known,
+                        knownForName = lead?.name?.takeIf { known.isNotEmpty() },
+                        fromDirector = fromDirector,
+                        directorName = director?.name?.takeIf { fromDirector.isNotEmpty() },
+                    )
+                }
+            }
         }
     }
 
@@ -253,6 +381,11 @@ class MovieDetailsViewModel(
                 tmdbRecommendations = emptyList(),
                 tmdbRecommendationsPage = 1,
                 tmdbRecommendationsHasMore = false,
+                knownFor = emptyList(),
+                knownForName = null,
+                fromDirector = emptyList(),
+                directorName = null,
+                isSurpriseDismissed = false,
             )
         }
 
@@ -296,6 +429,7 @@ class MovieDetailsViewModel(
                 )
             }
             loadHeroTrailer(details.baseItem, details.trailerUrl)
+            loadCredits(details)
 
             val isTvShow = details.baseItem.isTvShow || details.seasonsNumber != null
             if (!isTvShow) {
@@ -406,3 +540,8 @@ class MovieDetailsViewModel(
         }
     }
 }
+
+/** A title is asked about once it is at least half watched. */
+private const val RATE_MIN_PROGRESS = 0.5f
+private const val CREDITS_LIMIT = 12
+private const val MIN_DIRECTOR_TITLES = 4

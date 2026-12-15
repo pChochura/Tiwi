@@ -21,6 +21,7 @@ import com.pointlessapps.filman.ui.components.TiwiNavigationItem
 import com.pointlessapps.filman.ui.login.LoginScreen
 import com.pointlessapps.filman.ui.player.PlayerScreen
 import com.pointlessapps.filman.ui.xml.actor.XmlActorScreen
+import com.pointlessapps.filman.ui.xml.collection.XmlCollectionScreen
 import com.pointlessapps.filman.ui.xml.details.XmlMovieDetailsScreen
 import com.pointlessapps.filman.ui.xml.favorites.XmlFavoritesScreen
 import com.pointlessapps.filman.ui.xml.forkids.XmlForKidsScreen
@@ -167,6 +168,15 @@ internal fun AppContent(
                     }
                     entry<Route.Favorites> {
                         XmlFavoritesScreen(
+                            onNavigateTo = onNavigateTo,
+                            contentFocusRequester = contentFocusRequester,
+                            paddingValues = paddingValues,
+                        )
+                    }
+                    entry<Route.Collection> { route ->
+                        XmlCollectionScreen(
+                            url = route.url,
+                            title = route.title,
                             onNavigateTo = onNavigateTo,
                             contentFocusRequester = contentFocusRequester,
                             paddingValues = paddingValues,

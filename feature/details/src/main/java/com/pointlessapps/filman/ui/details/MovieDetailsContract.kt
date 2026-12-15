@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.ui.details
 
 import androidx.compose.runtime.Immutable
+import com.pointlessapps.filman.data.home.HomePrompt
 import com.pointlessapps.filman.data.model.DetailedMedia
 import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.MovieItem
@@ -29,6 +30,21 @@ sealed interface MovieDetailsEvent : TiwiEvent {
     ) : MovieDetailsEvent
 
     data object LoadMoreRecommendations : MovieDetailsEvent
+
+    /** "Like it" on the question card: adds the title to favorites. */
+    data object RatePrimary : MovieDetailsEvent
+
+    /** "Don't recommend" on the question card. */
+    data object RateSecondary : MovieDetailsEvent
+
+    /** The question card's close button. */
+    data object RateDismiss : MovieDetailsEvent
+
+    /** "Surprise me" on the "Can't decide?" card: opens a random title like this one. */
+    data object PickSimilar : MovieDetailsEvent
+
+    /** The "Can't decide?" card's close button; hides it until the page is left. */
+    data object DismissSurprise : MovieDetailsEvent
 }
 
 @Immutable
@@ -47,6 +63,16 @@ data class MovieDetailsState(
     val tmdbRecommendationsHasMore: Boolean = false,
     val isLoadingMoreRecommendations: Boolean = false,
     val isSearchingYoutube: Boolean = false,
+    /** The lead actor's other titles ("<name> also stars in"). */
+    val knownFor: List<MovieItem> = emptyList(),
+    val knownForName: String? = null,
+    /** The director's other titles ("More from <name>"). */
+    val fromDirector: List<MovieItem> = emptyList(),
+    val directorName: String? = null,
+    /** "Did you like it?" for a title watched at least half; null when it is not due. */
+    val ratePrompt: HomePrompt? = null,
+    val isSurpriseBusy: Boolean = false,
+    val isSurpriseDismissed: Boolean = false,
 ) : StateWithShared<MovieDetailsState> {
     override fun copyWithShared(shared: SharedState) = copy(shared = shared)
 }

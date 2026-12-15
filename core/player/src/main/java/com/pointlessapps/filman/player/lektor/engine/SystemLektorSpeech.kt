@@ -24,6 +24,8 @@ internal class SystemLektorSpeech(
     private var released = false
     private var tts: TextToSpeech? = null
 
+    val isReady: Boolean get() = ready && !released
+
     fun initialize() {
         handler.post {
             if (released) return@post

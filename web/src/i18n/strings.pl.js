@@ -12,6 +12,7 @@ export const STRINGS_PL = {
   player_color_yellow: 'Żółty',
   common_couldnt_load_movies: 'Nie udało nam się załadować Twoich filmów. Spróbuj ponownie później',
   player_all_sources_failed: 'Nie udało się otworzyć żadnego źródła',
+  player_no_connection: 'Brak połączenia z internetem',
   error_media_not_found: 'Nie znaleziono',
   player_no_subtitles_found: 'Nie znaleziono napisów dla %1$s',
   player_subtitle_results: 'Wyniki wyszukiwania napisów',

@@ -302,6 +302,8 @@ function VideoPlayerCore({
   const [activeSource, setActiveSource] = useState(null);
   const [useProxyForSource, setUseProxyForSource] = useState(false);
   const [fatalError, setFatalError] = useState(null);
+  const [isConnectionLost, setIsConnectionLost] = useState(false);
+  const persistCurrentProgressRef = useRef(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [videoRevision, setVideoRevision] = useState(0);
@@ -731,6 +733,7 @@ function VideoPlayerCore({
     useProxyRef.current = useProxy;
     mediaErrorRecoveryUsedRef.current = false;
     setFatalError(null);
+    setIsConnectionLost(false);
     setAudioTracks([]);
     setSelectedAudioTrackId(null);
     setSelectedSubtitleUrl(null);
@@ -748,6 +751,7 @@ function VideoPlayerCore({
     setStreamsMessage(null);
     setActiveSource(null);
     setFatalError(null);
+    setIsConnectionLost(false);
     setIsBuffering(true);
 
     const unsubscribe = resolveStreamsWithUpdates({
@@ -834,13 +838,35 @@ function VideoPlayerCore({
   );
 
   const handleRetryStreams = useCallback(() => {
+    if (isConnectionLost) {
+      // Keep the viewer's place: the reload below resumes from the saved progress.
+      persistCurrentProgressRef.current?.();
+      setIsConnectionLost(false);
+    }
     failedUrlsRef.current.clear();
     setStreamAttempt((n) => n + 1);
-  }, []);
+  }, [isConnectionLost]);
+
+  // After a lost connection, reload by itself as soon as the browser reports it is back.
+  useEffect(() => {
+    if (!isConnectionLost) return undefined;
+    const onOnline = () => handleRetryStreams();
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [isConnectionLost, handleRetryStreams]);
 
   const handleSourcePlaybackFailure = useCallback(() => {
     const current = activeSource;
     if (!current) return;
+    // Offline: every source would fail the same way. Say so instead of burning through all of them
+    // and blaming the providers.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      telemetry.breadcrumb('playback', 'connection_lost');
+      setIsBuffering(false);
+      setIsConnectionLost(true);
+      setFatalError(t('player_no_connection'));
+      return;
+    }
     telemetry.event('playback_source_failed', 'warning', sourceTags(current));
 
     // Step 1: retry same source via /api/proxy if not already proxied
@@ -1291,6 +1317,7 @@ function VideoPlayerCore({
       savePlaybackProgress(base, pos, dur, verdict ? verdict.finished : null);
     }
   }, []);
+  persistCurrentProgressRef.current = persistCurrentProgress;
 
   const navigateNextEpisode = useCallback(() => {
     const nextUrl = detailedMedia?.baseItem?.nextEpisodeUrl;

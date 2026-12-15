@@ -572,6 +572,25 @@ class LektorPlaybackController(
         scope.cancel()
     }
 
+    /**
+     * True when the voice-over can speak its next cue without a gap: subtitles are parsed and the active voice has
+     * at least one cue ready (synthesized audio, or an initialized system TTS). Always false while disabled.
+     */
+    fun isReadyToSpeak(): Boolean {
+        if (!_isEnabled.value) return false
+        val parsed = cues
+        if (parsed.isEmpty()) return false
+        val voice = _selectedVoice.value
+        return when {
+            voice.isOnline -> edgePlayback.hasReadyCue()
+            voice.isSystem -> systemSpeech?.isReady == true
+            else -> ttsEngine != null && (
+                parsed.none { it.index > lastSpokenCueIndex } ||
+                    audioCache.snapshot().values.any { it.cue.index > lastSpokenCueIndex }
+                )
+        }
+    }
+
     fun onNativePlaybackChanged(positionMs: Long, playing: Boolean) {
         updatePlaybackState(positionMs, playing)
     }

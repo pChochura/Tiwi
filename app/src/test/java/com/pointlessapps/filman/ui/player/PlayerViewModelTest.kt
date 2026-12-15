@@ -257,6 +257,61 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun `lost connection shows an error and retry reloads the video`() = runTest {
+        val url = "movie_offline"
+        val movie = MovieItem(url = url, titlePl = "Movie", posterUrl = "")
+        val details = DetailedMedia(baseItem = movie)
+        val video = ExtractedVideo(url = "https://first.example/video", sourceWebsite = "stream_api")
+        coEvery { repository.getMediaDetails(url) } returns details
+        coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(video)
+        every { videoUrlResolver.findBest(any(), any()) } returns video
+        coEvery { repository.getLinks(url, false, any()) } returns null
+
+        val viewModel = createViewModel()
+        viewModel.onEvent(PlayerEvent.LoadDetails(url))
+        testScheduler.runCurrent()
+        assertEquals(video.url, viewModel.state.value.videoUrl)
+
+        viewModel.onEvent(PlayerEvent.ConnectionLost)
+        assertTrue(viewModel.state.value.isConnectionLost)
+        assertEquals(false, viewModel.state.value.isPlaying)
+        assertTrue(viewModel.state.value.shared.errorMessage != null)
+        assertEquals(emptySet<String>(), viewModel.state.value.failedUrls)
+
+        viewModel.onEvent(PlayerEvent.RetryAfterConnectionLoss)
+        testScheduler.runCurrent()
+
+        assertEquals(false, viewModel.state.value.isConnectionLost)
+        assertNull(viewModel.state.value.shared.errorMessage)
+        assertEquals(video.url, viewModel.state.value.videoUrl)
+    }
+
+    @Test
+    fun `seek made while the source loads replaces the saved position`() = runTest {
+        val url = "movie_seek_loading"
+        val movie = MovieItem(url = url, titlePl = "Movie", posterUrl = "")
+        val details = DetailedMedia(baseItem = movie)
+        val first = ExtractedVideo(url = "https://first.example/video", sourceWebsite = "stream_api")
+        val second = ExtractedVideo(url = "https://second.example/video", sourceWebsite = "stream_api")
+        coEvery { progressManager.getProgressForUrlWhenLoaded(url) } returns
+                ProgressItem.InProgress(url = url, parentUrl = url, progressMs = 120_000, progressPercentage = 0.3f)
+        coEvery { repository.getMediaDetails(url) } returns details
+        coEvery { videoUrlResolver.resolveAll(url, details) } returns listOf(first, second)
+        every { videoUrlResolver.findBest(any(), any()) } returns first
+        coEvery { repository.getLinks(url, false, any()) } returns null
+
+        val viewModel = createViewModel()
+        viewModel.onEvent(PlayerEvent.LoadDetails(url))
+        testScheduler.runCurrent()
+        assertEquals(120_000L, viewModel.state.value.startPositionMs)
+
+        viewModel.onEvent(PlayerEvent.SeekCommitted(fromMs = 120_000, toMs = 30_000))
+        viewModel.onEvent(PlayerEvent.ChangeVideoSource(second))
+
+        assertEquals(30_000L, viewModel.state.value.startPositionMs)
+    }
+
+    @Test
     fun `switching source when currentPosition is zero retains startPositionMs`() = runTest {
         val url = "movie_123"
         val movie = MovieItem(url = url, titlePl = "Movie", posterUrl = "")
@@ -813,6 +868,37 @@ class PlayerViewModelTest {
         assertEquals(plSub.url, viewModel.state.value.selectedSubtitleUrl)
         assertEquals(WatchMode.LEKTOR, viewModel.state.value.currentWatchMode)
         verify(exactly = 0) { settingsManager.setLektorEnabled(any()) }
+    }
+
+    @Test
+    fun `play pressed during a mode switch is applied after the switch, pause echo is ignored`() = runTest {
+        val url = "movie_defer"
+        val original = ExtractedVideo(url = "https://example.test/en.mp4", sourceWebsite = "stream_api", version = "ENG")
+        val lektor = ExtractedVideo(url = "https://example.test/lektor.mp4", sourceWebsite = "stream_api", version = "Lektor")
+        loadWithSources(url, foreignMovie(url), listOf(original, lektor), start = original)
+        val viewModel = createViewModel(isLektorEnabled = false)
+        viewModel.onEvent(PlayerEvent.LoadDetails(url))
+        testScheduler.runCurrent()
+        viewModel.onEvent(PlayerEvent.SelectWatchMode(WatchMode.ORIGINAL))
+        testScheduler.runCurrent()
+        viewModel.reportSourceReady()
+        testScheduler.advanceTimeBy(500)
+        testScheduler.runCurrent()
+        viewModel.onEvent(PlayerEvent.IsPlayingChanged(true))
+        assertEquals(true, viewModel.state.value.isPlaying)
+        viewModel.onEvent(PlayerEvent.SelectWatchMode(WatchMode.LEKTOR))
+        testScheduler.runCurrent()
+        assertTrue(viewModel.state.value.isSwitchingWatchMode)
+        // The native player echoes the pause back; it must not cancel the resume.
+        viewModel.onEvent(PlayerEvent.IsPlayingChanged(false))
+        assertEquals(false, viewModel.state.value.isPlaying)
+
+        viewModel.reportSourceReady()
+        testScheduler.advanceTimeBy(500)
+        testScheduler.runCurrent()
+
+        assertEquals(false, viewModel.state.value.isSwitchingWatchMode)
+        assertEquals(true, viewModel.state.value.isPlaying)
     }
 
     @Test

@@ -154,6 +154,10 @@ internal class EdgeLektorPlayback(
         timingOffsetMs = value
     }
 
+    /** True once at least one upcoming cue has audio (or is being spoken), or when no cue is left to voice. */
+    fun hasReadyCue(): Boolean =
+        cache.isNotEmpty() || activeCue != null || cues.none { it.index > lastSpoken }
+
     fun setCues(value: List<SubtitleCue>) {
         cancelPlayback()
         cache.clear()

@@ -12,6 +12,7 @@ export const STRINGS_EN = {
   player_color_yellow: 'Yellow',
   common_couldnt_load_movies: 'We could not load your movies. Please try again later',
   player_all_sources_failed: 'All sources failed to play',
+  player_no_connection: 'No internet connection',
   error_media_not_found: 'Media not found',
   player_no_subtitles_found: 'No subtitles found for %1$s',
   player_subtitle_results: 'Subtitle results',

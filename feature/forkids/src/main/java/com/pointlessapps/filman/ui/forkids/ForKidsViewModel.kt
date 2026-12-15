@@ -6,6 +6,8 @@ import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.ProgressManager
+import com.pointlessapps.filman.data.home.PromptScope
+import com.pointlessapps.filman.data.local.PromptStateManager
 import com.pointlessapps.filman.data.local.WatchlistManager
 import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.TmdbFeed
@@ -55,6 +57,7 @@ class ForKidsViewModel(
     watchlistManager: WatchlistManager,
     dislikedManager: DislikedManager,
     progressManager: ProgressManager,
+    private val promptStateManager: PromptStateManager? = null,
 ) : BaseViewModel<ForKidsState, ForKidsEvent, ForKidsEffect>(
     initialState = ForKidsState(),
     favoritesManager = favoritesManager,
@@ -62,6 +65,10 @@ class ForKidsViewModel(
     dislikedManager = dislikedManager,
     progressManager = progressManager,
 ) {
+    init {
+        createPrompts(repository, promptStateManager, PromptScope.KIDS)
+    }
+
     private var currentLoadJob: Job? = null
     private val infinite = createInfiniteRows(repository, RowScope.KIDS)
 

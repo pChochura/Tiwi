@@ -18,8 +18,11 @@ sealed interface HomeEvent : TiwiEvent {
     /** First button of a prompt card (like it / resume / save for later / surprise me). */
     data class PromptPrimary(val prompt: HomePrompt) : HomeEvent
 
-    /** "Don't recommend" on a prompt card. */
+    /** Second button of a prompt card (don't recommend, not now, later, it was OK, remove, a mood). */
     data class PromptSecondary(val prompt: HomePrompt) : HomeEvent
+
+    /** Third button of a prompt card (not for me, a mood). */
+    data class PromptTertiary(val prompt: HomePrompt) : HomeEvent
 
     /** Poster or title of a prompt card was tapped. */
     data class OpenPrompt(val prompt: HomePrompt) : HomeEvent

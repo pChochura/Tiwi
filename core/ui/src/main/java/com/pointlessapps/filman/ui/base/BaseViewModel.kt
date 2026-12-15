@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.FavoritesManager
+import com.pointlessapps.filman.data.home.PromptScope
 import com.pointlessapps.filman.data.local.ProgressManager
+import com.pointlessapps.filman.data.local.PromptStateManager
 import com.pointlessapps.filman.data.local.WatchlistManager
 import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.MovieItem
@@ -24,7 +26,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -51,6 +57,42 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
 
     /** Endless discovery rows below the screen's fixed rows. Set by screens that support them. */
     protected var infiniteRows: InfiniteRowsController? = null
+
+    /** Question cards of the screen, set by screens that show them (see [createPrompts]). */
+    var prompts: PromptController? = null
+        private set
+
+    /** The collection banner of screens that show one (see [createCollectionBanner]). */
+    var collectionBanner: CollectionBannerController? = null
+        private set
+
+    protected fun createCollectionBanner(repository: TiwiRepository): CollectionBannerController =
+        CollectionBannerController(viewModelScope, repository, favoritesManager, progressManager)
+            .also { collectionBanner = it }
+
+    /** Starts the question cards of [scope], drawing from the titles in the screen's fixed rows. */
+    protected fun createPrompts(
+        repository: TiwiRepository,
+        promptStateManager: PromptStateManager?,
+        scope: PromptScope,
+        newEpisodes: Flow<List<MovieItem>> = flowOf(emptyList()),
+    ): PromptController {
+        val rows = { s: State -> s.shared.moviesSections.flatMap { section -> section.movies.map { it.movieItem } } }
+        return PromptController(
+            coroutineScope = viewModelScope,
+            scope = scope,
+            repository = repository,
+            favoritesManager = favoritesManager,
+            watchlistManager = watchlistManager,
+            progressManager = progressManager,
+            dislikedManager = dislikedManager,
+            promptStateManager = promptStateManager,
+            candidates = state.map(rows).distinctUntilChanged(),
+            newEpisodes = newEpisodes,
+            extraPool = { rows(currentState) },
+            dispatch = ::onEvent,
+        ).also { prompts = it }
+    }
 
     protected fun currentSeenSet(): Set<String> = buildSeenSet(
         favorites = favoritesManager?.getFavorites().orEmpty(),

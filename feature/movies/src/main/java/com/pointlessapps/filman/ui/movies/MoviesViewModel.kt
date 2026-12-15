@@ -5,6 +5,8 @@ import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.ProgressManager
+import com.pointlessapps.filman.data.home.PromptScope
+import com.pointlessapps.filman.data.local.PromptStateManager
 import com.pointlessapps.filman.data.local.WatchlistManager
 import com.pointlessapps.filman.data.model.DecadeOption
 import com.pointlessapps.filman.data.model.DetailsRequest
@@ -36,6 +38,7 @@ class MoviesViewModel(
     watchlistManager: WatchlistManager,
     dislikedManager: DislikedManager,
     progressManager: ProgressManager,
+    private val promptStateManager: PromptStateManager? = null,
 ) : BaseViewModel<MoviesState, MoviesEvent, MoviesEffect>(
     initialState = MoviesState(),
     favoritesManager = favoritesManager,
@@ -43,6 +46,11 @@ class MoviesViewModel(
     dislikedManager = dislikedManager,
     progressManager = progressManager,
 ) {
+    init {
+        createPrompts(repository, promptStateManager, PromptScope.MOVIES)
+        createCollectionBanner(repository)
+    }
+
     private var currentLoadJob: Job? = null
     private val infinite = createInfiniteRows(repository, RowScope.MOVIES)
     private var currentFilterJob: Job? = null

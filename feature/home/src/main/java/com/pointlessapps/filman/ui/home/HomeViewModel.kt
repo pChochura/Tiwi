@@ -4,15 +4,7 @@ import com.pointlessapps.filman.ui.base.HeroScreen
 import com.pointlessapps.filman.ui.base.planHeroes
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.TiwiRepository
-import com.pointlessapps.filman.data.home.HomePrompt
-import com.pointlessapps.filman.data.home.HomePromptPlan
-import com.pointlessapps.filman.data.home.HomeSectionPlanner
-import com.pointlessapps.filman.data.home.PromptSessionDismissals
-import com.pointlessapps.filman.data.home.PromptType
-import com.pointlessapps.filman.data.home.PromptVisit
-import com.pointlessapps.filman.data.home.chooseSurpriseTitle
-import com.pointlessapps.filman.data.home.withoutDismissed
-import com.pointlessapps.filman.data.local.PromptState
+import com.pointlessapps.filman.data.home.PromptScope
 import com.pointlessapps.filman.data.local.PromptStateManager
 import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.FavoritesManager
@@ -47,7 +39,6 @@ import com.pointlessapps.filman.ui.base.BaseViewModel
 import com.pointlessapps.filman.ui.base.loadMoreMoviesForSection
 import com.pointlessapps.filman.ui.components.sections.MoviesGridItem
 import com.pointlessapps.filman.ui.components.sections.MoviesSection
-import com.pointlessapps.filman.ui.core.AppToaster
 import com.pointlessapps.filman.ui.core.TextValue
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -56,9 +47,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlin.random.Random
 
 class HomeViewModel(
     private val repository: TiwiRepository,
@@ -116,164 +105,12 @@ class HomeViewModel(
         observeFavoritesChanges()
     }
 
-    private data class PromptInputs(
-        val library: PromptLibrary,
-        val candidates: List<MovieItem>,
-        val dismissedSpots: Set<String>,
-        val seed: Long,
-    )
-
-    private data class PromptLibrary(
-        val progress: List<ProgressItem>,
-        val favorites: List<MovieItem>,
-        val watchlist: List<MovieItem>,
-        val dislikedKeys: Set<String>,
-        val promptState: PromptState,
-    )
-
-    /** The last plan before dismissed spots are removed; the next plan keeps its cards in place. */
-    private var plannedPrompts: HomePromptPlan? = null
-    private var plannedSeed: Long? = null
-
-    /** Titles shown on the previous visit; the next visit draws them less often. */
-    private var shownBefore: Set<String> = emptySet()
-
-    // After the fields above: the collector can run right away (immediate dispatcher) and reads them.
+    // After the fields above: the collector can run right away (immediate dispatcher).
     init {
-        observePrompts()
-    }
-
-    /**
-     * Plans the prompt cards again whenever the library, the answered prompts, the loaded rows or
-     * the visit change. Only the fixed rows feed the candidates, so scrolling never reshuffles the
-     * cards; a new visit ([PromptVisit]) draws new ones.
-     */
-    private fun observePrompts() {
-        val library = combine(
-            progressManager?.progressItemsFlow ?: flowOf(emptyList()),
-            favoritesManager?.favoritesFlow ?: flowOf(emptyList()),
-            watchlistManager?.watchlistFlow ?: flowOf(emptyList()),
-            dislikedManager?.state?.map { it.keys } ?: flowOf(emptySet()),
-            promptStateManager?.state ?: flowOf(PromptState()),
-        ) { progress, favorites, watchlist, dislikedKeys, promptState ->
-            PromptLibrary(progress, favorites, watchlist, dislikedKeys, promptState)
-        }
-        val candidates = state
-            .map { s -> s.moviesSections.flatMap { section -> section.movies.map { it.movieItem } } }
-            .distinctUntilChanged()
+        val controller = createPrompts(repository, promptStateManager, PromptScope.HOME, newEpisodesManager.newEpisodesFlow)
+        createCollectionBanner(repository)
         launchHandled {
-            combine(library, candidates, PromptSessionDismissals.spots, PromptVisit.seed) { lib, movies, dismissed, seed ->
-                PromptInputs(lib, movies, dismissed, seed)
-            }
-                .collect { (lib, movies, dismissed, seed) ->
-                    if (seed != plannedSeed) {
-                        // A new visit: forget the cards on screen and draw new ones.
-                        if (plannedSeed != null) shownBefore = HomeSectionPlanner.titlesOf(plannedPrompts)
-                        plannedPrompts = null
-                        plannedSeed = seed
-                    }
-                    val plan = HomeSectionPlanner.planHomePrompts(
-                        now = System.currentTimeMillis(),
-                        progress = lib.progress,
-                        favorites = lib.favorites,
-                        watchlist = lib.watchlist,
-                        dislikedKeys = lib.dislikedKeys,
-                        promptState = lib.promptState,
-                        candidates = movies,
-                        rng = createRng(seed, "home", "prompts"),
-                        previous = plannedPrompts,
-                        shownBefore = shownBefore,
-                    )
-                    plannedPrompts = plan
-                    updateState { it.copy(prompts = plan.withoutDismissed(dismissed)) }
-                }
-        }
-    }
-
-    private fun onPromptPrimary(prompt: HomePrompt) {
-        val movie = prompt.movie
-        when (prompt.type) {
-            PromptType.DID_YOU_LIKE -> {
-                if (movie == null) return
-                if (favoritesManager?.isFavorite(movie.url) != true) {
-                    onEvent(BaseEvent.AddToFavorites(movie))
-                }
-                promptStateManager?.snooze(prompt.type.key, movie.url)
-            }
-
-            PromptType.FINISH_STARTED -> {
-                val item = prompt.resumeItem ?: return
-                val parentUrl = item.parentUrl
-                if (parentUrl != null && parentUrl != item.url) {
-                    onEvent(BaseEvent.OpenMovieDetails(parentUrl, true, item.url, null))
-                } else {
-                    onEvent(BaseEvent.OpenMovieDetails(item.url, true, null, null))
-                }
-            }
-
-            PromptType.WHAT_THINK -> {
-                if (movie == null) return
-                if (watchlistManager?.isInWatchlist(movie.url) != true) {
-                    onEvent(BaseEvent.AddToWatchlist(movie))
-                }
-            }
-
-            PromptType.SURPRISE -> surpriseMe()
-        }
-    }
-
-    /**
-     * The card's close button. A card about a title hides that title from every prompt card for a
-     * while (it stays in the rows; this is not "Don't recommend"); Surprise me keeps its spot
-     * empty for the visit.
-     */
-    private fun dismissPrompt(prompt: HomePrompt) {
-        val movie = prompt.movie
-        if (movie == null) {
-            PromptSessionDismissals.dismiss(prompt)
-        } else {
-            promptStateManager?.snooze(HomeSectionPlanner.DISMISSED_KEY, movie.url.canonicalUrl())
-        }
-    }
-
-    private fun onPromptSecondary(prompt: HomePrompt) {
-        val movie = prompt.movie ?: return
-        onEvent(BaseEvent.DontRecommend(movie))
-        if (prompt.type != PromptType.WHAT_THINK) {
-            promptStateManager?.snooze(prompt.type.key, movie.url)
-        }
-    }
-
-    private fun openPrompt(prompt: HomePrompt) {
-        val movie = prompt.movie ?: return
-        onEvent(BaseEvent.OpenMovieDetails(movie.url, false, null, movie.detailsRequest))
-    }
-
-    /** Opens a random title that fits the user's taste. */
-    private fun surpriseMe() {
-        if (currentState.isSurpriseBusy) return
-        updateState { it.copy(isSurpriseBusy = true) }
-        launchHandled(
-            onError = { t ->
-                updateState { it.copy(isSurpriseBusy = false) }
-                handleError(t)
-            },
-        ) {
-            val pick = chooseSurpriseTitle(
-                repository = repository,
-                favorites = favoritesManager?.getFavorites().orEmpty(),
-                watchlist = watchlistManager?.getWatchlist().orEmpty(),
-                progress = progressManager?.progressItemsFlow?.value.orEmpty(),
-                dislikedKeys = dislikedManager?.state?.value?.keys.orEmpty(),
-                rng = createRng(Random.nextLong(), "surprise"),
-                extra = currentState.moviesSections.flatMap { s -> s.movies.map { it.movieItem } },
-            )
-            updateState { it.copy(isSurpriseBusy = false) }
-            if (pick == null) {
-                AppToaster.show(R.string.home_prompt_surprise_failed)
-            } else {
-                onEvent(BaseEvent.OpenMovieDetails(pick.url, false, null, pick.detailsRequest))
-            }
+            controller.state.collect { ui -> updateState { it.copy(prompts = ui.plan, isSurpriseBusy = ui.isBusy) } }
         }
     }
 
@@ -377,10 +214,11 @@ class HomeViewModel(
             is HomeEvent.LoadHomeData -> loadData()
             is HomeEvent.LoadMoreForSection -> loadMoreForSection(event.sectionTitle)
             is HomeEvent.ClearNewEpisode -> newEpisodesManager.removeNewEpisode(event.url)
-            is HomeEvent.PromptPrimary -> onPromptPrimary(event.prompt)
-            is HomeEvent.PromptSecondary -> onPromptSecondary(event.prompt)
-            is HomeEvent.OpenPrompt -> openPrompt(event.prompt)
-            is HomeEvent.DismissPrompt -> dismissPrompt(event.prompt)
+            is HomeEvent.PromptPrimary -> prompts?.primary(event.prompt)
+            is HomeEvent.PromptSecondary -> prompts?.secondary(event.prompt)
+            is HomeEvent.PromptTertiary -> prompts?.tertiary(event.prompt)
+            is HomeEvent.OpenPrompt -> prompts?.open(event.prompt)
+            is HomeEvent.DismissPrompt -> prompts?.dismiss(event.prompt)
         }
     }
 

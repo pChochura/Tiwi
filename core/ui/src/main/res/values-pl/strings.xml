@@ -499,4 +499,37 @@
     <string name="home_prompt_surprise_button">Zaskocz mnie</string>
     <string name="home_prompt_surprise_failed">Nie udało się znaleźć tytułu, spróbuj ponownie</string>
     <string name="home_prompt_dismiss">Ukryj</string>
+    <string name="common_watch_now">Oglądaj teraz</string>
+    <string name="home_prompt_rewatch_title">Obejrzeć jeszcze raz?</string>
+    <string name="home_prompt_rewatch_desc">Podobały Ci się podobne tytuły, np. %1$s.</string>
+    <string name="home_prompt_rewatch_button">Obejrzyj ponownie</string>
+    <string name="home_prompt_not_now">Nie teraz</string>
+    <string name="home_prompt_similar_title">Bo podobało Ci się %1$s</string>
+    <string name="home_prompt_similar_desc">Podobny tytuł, którego jeszcze nie widziałeś.</string>
+    <string name="home_prompt_open">Otwórz</string>
+    <string name="home_prompt_not_interested">Nie interesuje mnie</string>
+    <string name="home_prompt_new_season_title">Jest nowy sezon</string>
+    <string name="home_prompt_new_season_desc">Sezon %1$d serialu, który skończyłeś, jest już dostępny.</string>
+    <string name="home_prompt_later">Później</string>
+    <string name="home_prompt_rate_title">Jak go oceniasz?</string>
+    <string name="home_prompt_rate_desc">Twoja ocena pomoże nam lepiej dobierać tytuły.</string>
+    <string name="home_prompt_rate_loved">Uwielbiam</string>
+    <string name="home_prompt_rate_ok">Było OK</string>
+    <string name="home_prompt_rate_not_for_me">Nie dla mnie</string>
+    <string name="home_prompt_watchlist_title">Wciąż na Twojej liście</string>
+    <string name="home_prompt_remove">Usuń z listy</string>
+    <string name="home_prompt_mood_title">Na co masz ochotę?</string>
+    <string name="home_prompt_mood_desc">Wybierz nastrój, a znajdziemy coś dla Ciebie.</string>
+    <string name="home_prompt_mood_laugh">Pośmiać się</string>
+    <string name="home_prompt_mood_thrill">Dreszczyk emocji</string>
+    <string name="home_prompt_mood_relax">Odpocząć</string>
+    <string name="common_see_collection">Zobacz kolekcję</string>
+    <string name="home_prompt_watchlist_desc">Zapisane na później. Czas to obejrzeć?</string>
+    <string name="common_collection_title">Kolekcja: %1$s</string>
+    <plurals name="common_titles_count">
+        <item quantity="one">%1$d tytuł</item>
+        <item quantity="few">%1$d tytuły</item>
+        <item quantity="many">%1$d tytułów</item>
+        <item quantity="other">%1$d tytułu</item>
+    </plurals>
 </resources>

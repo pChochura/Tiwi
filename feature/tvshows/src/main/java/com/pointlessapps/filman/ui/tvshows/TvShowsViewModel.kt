@@ -5,6 +5,10 @@ import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.ProgressManager
+import com.pointlessapps.filman.data.home.PromptScope
+import com.pointlessapps.filman.data.local.PromptStateManager
+import com.pointlessapps.filman.data.local.NewEpisodesManager
+import kotlinx.coroutines.flow.flowOf
 import com.pointlessapps.filman.data.local.WatchlistManager
 import com.pointlessapps.filman.data.local.canonicalUrl
 import com.pointlessapps.filman.data.local.distinctBySeries
@@ -39,6 +43,8 @@ class TvShowsViewModel(
     watchlistManager: WatchlistManager,
     dislikedManager: DislikedManager,
     progressManager: ProgressManager,
+    private val promptStateManager: PromptStateManager? = null,
+    newEpisodesManager: NewEpisodesManager? = null,
 ) : BaseViewModel<TvShowsState, TvShowsEvent, TvShowsEffect>(
     initialState = TvShowsState(),
     favoritesManager = favoritesManager,
@@ -46,6 +52,10 @@ class TvShowsViewModel(
     dislikedManager = dislikedManager,
     progressManager = progressManager,
 ) {
+    init {
+        createPrompts(repository, promptStateManager, PromptScope.TV_SHOWS, newEpisodesManager?.newEpisodesFlow ?: flowOf(emptyList()))
+    }
+
     private var currentLoadJob: Job? = null
     private val infinite = createInfiniteRows(repository, RowScope.TV)
     private var currentFilterJob: Job? = null

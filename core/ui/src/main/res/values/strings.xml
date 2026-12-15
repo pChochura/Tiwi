@@ -489,4 +489,35 @@
     <string name="home_prompt_surprise_button">Surprise me</string>
     <string name="home_prompt_surprise_failed">Could not find a title, try again</string>
     <string name="home_prompt_dismiss">Dismiss</string>
+    <string name="common_watch_now">Watch now</string>
+    <string name="home_prompt_rewatch_title">Want to watch it again?</string>
+    <string name="home_prompt_rewatch_desc">You liked similar titles, such as %1$s.</string>
+    <string name="home_prompt_rewatch_button">Watch again</string>
+    <string name="home_prompt_not_now">Not now</string>
+    <string name="home_prompt_similar_title">Because you liked %1$s</string>
+    <string name="home_prompt_similar_desc">A similar pick you haven\'t seen yet.</string>
+    <string name="home_prompt_open">Open</string>
+    <string name="home_prompt_not_interested">Not interested</string>
+    <string name="home_prompt_new_season_title">A new season is out</string>
+    <string name="home_prompt_new_season_desc">Season %1$d of a series you finished is available.</string>
+    <string name="home_prompt_later">Later</string>
+    <string name="home_prompt_rate_title">How would you rate it?</string>
+    <string name="home_prompt_rate_desc">Your rating helps us pick better titles for you.</string>
+    <string name="home_prompt_rate_loved">Loved it</string>
+    <string name="home_prompt_rate_ok">It was OK</string>
+    <string name="home_prompt_rate_not_for_me">Not for me</string>
+    <string name="home_prompt_watchlist_title">Still on your list</string>
+    <string name="home_prompt_remove">Remove</string>
+    <string name="home_prompt_mood_title">What are you in the mood for?</string>
+    <string name="home_prompt_mood_desc">Pick a mood and we\'ll find something for it.</string>
+    <string name="home_prompt_mood_laugh">Laugh</string>
+    <string name="home_prompt_mood_thrill">Get thrilled</string>
+    <string name="home_prompt_mood_relax">Relax</string>
+    <string name="common_see_collection">See collection</string>
+    <string name="home_prompt_watchlist_desc">You saved it for later. Ready to watch it?</string>
+    <string name="common_collection_title">Collection: %1$s</string>
+    <plurals name="common_titles_count">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
 </resources>

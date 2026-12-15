@@ -140,6 +140,17 @@ export function createLektorPlaybackController({
     unlockAudio() {
       edgePlayback.unlockAudio();
     },
+    /**
+     * True when the voice-over can speak its next cue without a gap: subtitles are parsed and the active voice
+     * has at least one cue ready. Always false while disabled.
+     */
+    hasCues() {
+      return cues.length > 0;
+    },
+    isReadyToSpeak() {
+      if (!enabled || cues.length === 0) return false;
+      return selectedVoice.isOnline ? edgePlayback.hasReadyCue() : Boolean(systemSpeech);
+    },
     setEnabled(val) {
       if (enabled === val) return;
       enabled = val;

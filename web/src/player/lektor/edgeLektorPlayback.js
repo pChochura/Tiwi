@@ -477,6 +477,10 @@ export function createEdgeLektorPlayback({
     setTimingOffsetMs(val) {
       timingOffsetMs = val;
     },
+    /** True once an upcoming cue has audio (or is being spoken), or when no cue is left to voice. */
+    hasReadyCue() {
+      return cache.size > 0 || activeCue !== null || !cues.some((c) => c.index > lastSpoken);
+    },
     setCues(newCues) {
       cancelPlayback();
       cache.clear();

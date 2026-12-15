@@ -2,20 +2,24 @@ import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../../i18n/index.js';
 import { backdropImageProps } from '../../data/api/imageUrls.js';
 import SectionHeader from '../SectionHeader.jsx';
-import { IconPlay } from '../Icons.jsx';
+import { IconPlay, IconStar } from '../Icons.jsx';
 
 export const SPOTLIGHT_MAX_SLIDES = 6;
 export const SPOTLIGHT_ADVANCE_MS = 7000;
 
-/** Year and rating of a title on one line. */
+/**
+ * Rating and year of a title, like the details hero: the IMDb rating when there is one (shown with
+ * the IMDb badge), otherwise the Tiwi rating (shown with a star).
+ */
 export function spotlightMeta(item) {
-  const rating = item.tiwiRating ?? item.filmanRating;
-  return [
-    item.year || null,
-    typeof rating === 'number' && rating > 0 ? rating.toFixed(1) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const valid = (value) => (typeof value === 'number' && value > 0 ? value : null);
+  const imdb = valid(item.imdbRating);
+  const rating = imdb ?? valid(item.tiwiRating) ?? valid(item.filmanRating);
+  return {
+    rating: rating != null ? rating.toFixed(1) : null,
+    isImdb: imdb != null,
+    year: item.year || null,
+  };
 }
 
 const Slide = memo(function Slide({
@@ -71,7 +75,24 @@ const Slide = memo(function Slide({
       />
       <div className="spotlight__scrim" aria-hidden="true" />
       <div className="spotlight__content">
-        {meta && <span className="spotlight__meta type-label-large">{meta}</span>}
+        {(meta.rating || meta.year) && (
+          <span className="spotlight__meta meta-info-row type-label-large">
+            {meta.rating && (
+              <>
+                {meta.isImdb ? (
+                  <span className="imdb-badge">{t('common_imdb')}</span>
+                ) : (
+                  <span style={{ color: 'var(--color-imdb)', display: 'inline-flex' }}>
+                    <IconStar size={18} />
+                  </span>
+                )}
+                <span style={{ color: 'var(--color-on-background)', fontWeight: 600 }}>{meta.rating}</span>
+                {meta.year && <span>•</span>}
+              </>
+            )}
+            {meta.year && <span>{meta.year}</span>}
+          </span>
+        )}
         <h3 className="spotlight__title type-display-small">{item.titlePl}</h3>
         {item.description && (
           <p className="spotlight__desc type-body-large">{item.description}</p>

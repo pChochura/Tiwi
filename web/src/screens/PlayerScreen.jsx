@@ -126,6 +126,9 @@ const HUD_HIDE_DELAY_MS = 2000;
 const BUFFERING_PROMPT_DELAY_MS = 5000;
 const QUICK_SEEK_COMMIT_DELAY_MS = 1000;
 const MODE_SWITCH_TIMEOUT_MS = 20_000;
+const MAX_TRANSIENT_RETRIES = 3;
+/** Backoff before in-place retry number `attempt` (0-based): 1 s, 2 s, 4 s. */
+const transientRetryDelayMs = (attempt) => 1000 * 2 ** Math.min(Math.max(attempt, 0), 4);
 const MODE_SWITCH_SOURCE_WAIT_MS = 3_000;
 const STILL_WATCHING_INACTIVITY_MS = 2 * 60 * 60 * 1000;
 const STILL_WATCHING_COUNTDOWN_SECONDS = 30;
@@ -1052,6 +1055,9 @@ function VideoPlayerCore({
             ? initialResumeMsRef.current
             : 0;
       const startPosSec = targetResume > 0 ? targetResume / 1000 : -1;
+      let hlsHasLoadedFragment = false;
+      let hlsNetworkRetries = 0;
+      let hlsRetryTimer = null;
       const hls = new Hls({
         enableWorker: true,
         lowLatencyMode: false,
@@ -1139,9 +1145,27 @@ function VideoPlayerCore({
           hls.recoverMediaError();
           return;
         }
+        // A dropped connection mid-session is retried in place. Failing over would switch the viewer to another
+        // source and blame a healthy one.
+        if (
+          data.type === Hls.ErrorTypes.NETWORK_ERROR &&
+          hlsHasLoadedFragment &&
+          hlsNetworkRetries < MAX_TRANSIENT_RETRIES
+        ) {
+          const delayMs = transientRetryDelayMs(hlsNetworkRetries++);
+          setIsBuffering(true);
+          hlsRetryTimer = setTimeout(() => {
+            if (!cancelled) hls.startLoad();
+          }, delayMs);
+          return;
+        }
         hls.destroy();
         if (hlsRef.current === hls) hlsRef.current = null;
         handleSourcePlaybackFailure();
+      });
+      hls.on(Hls.Events.FRAG_LOADED, () => {
+        hlsHasLoadedFragment = true;
+        hlsNetworkRetries = 0;
       });
 
       hls.loadSource(playbackUrl);
@@ -1149,6 +1173,7 @@ function VideoPlayerCore({
 
       return () => {
         cancelled = true;
+        clearTimeout(hlsRetryTimer);
         hls.destroy();
         if (hlsRef.current === hls) hlsRef.current = null;
       };
@@ -1170,18 +1195,50 @@ function VideoPlayerCore({
         } catch {}
       }
     };
+    let nativeHasPlayed = false;
+    let nativeRetries = 0;
+    let nativeRetryTimer = null;
+    let nativeRetryResume = null;
+    const onNativePlaying = () => {
+      nativeHasPlayed = true;
+      nativeRetries = 0;
+    };
     const onNativeError = () => {
       telemetry.breadcrumb('playback', 'player_error', {
         type: 'MediaError',
         details: videoEl.error?.code,
         host: redactUrl(playbackUrl),
       });
-      if (!cancelled) handleSourcePlaybackFailure();
+      if (cancelled) return;
+      // MEDIA_ERR_NETWORK (2) after playback started: reload in place at the same position.
+      if (nativeHasPlayed && videoEl.error?.code === 2 && nativeRetries < MAX_TRANSIENT_RETRIES) {
+        const resumeAt = Number.isFinite(videoEl.currentTime) ? videoEl.currentTime : 0;
+        const delayMs = transientRetryDelayMs(nativeRetries++);
+        setIsBuffering(true);
+        nativeRetryTimer = setTimeout(() => {
+          if (cancelled) return;
+          nativeRetryResume = resumeAt;
+          videoEl.src = playbackUrl;
+          videoEl.load();
+        }, delayMs);
+        return;
+      }
+      handleSourcePlaybackFailure();
+    };
+    const onRetryLoadedMetadata = () => {
+      if (nativeRetryResume === null) return;
+      try {
+        videoEl.currentTime = nativeRetryResume;
+      } catch {}
+      nativeRetryResume = null;
+      videoEl.play().catch(() => {});
     };
 
     videoEl.addEventListener('loadedmetadata', onLoadedMetadata);
     videoEl.addEventListener('canplay', onCanPlayThrough);
     videoEl.addEventListener('error', onNativeError);
+    videoEl.addEventListener('playing', onNativePlaying);
+    videoEl.addEventListener('loadedmetadata', onRetryLoadedMetadata);
     videoEl.src = playbackUrl;
     videoEl.load();
 
@@ -1190,6 +1247,9 @@ function VideoPlayerCore({
       videoEl.removeEventListener('loadedmetadata', onLoadedMetadata);
       videoEl.removeEventListener('canplay', onCanPlayThrough);
       videoEl.removeEventListener('error', onNativeError);
+      videoEl.removeEventListener('playing', onNativePlaying);
+      videoEl.removeEventListener('loadedmetadata', onRetryLoadedMetadata);
+      clearTimeout(nativeRetryTimer);
       videoEl.pause();
       videoEl.removeAttribute('src');
       videoEl.load();
@@ -1991,6 +2051,14 @@ function VideoPlayerCore({
       setSeekTargetMs(clamped);
       setIsScrubbing(false);
 
+      // A seek made while the source is still loading overrides the saved resume position. Otherwise the load
+      // handlers (metadata, manifest, first timeupdate) would jump back to the saved position.
+      if (!hasResumedPlaybackRef.current || resumeMsRef.current > 0) {
+        resumeMsRef.current = clamped;
+        initialResumeMsRef.current = clamped;
+        hasResumedPlaybackRef.current = false;
+      }
+
       if (videoRef.current) {
         videoRef.current.currentTime = clamped / 1000;
       }
@@ -2045,6 +2113,13 @@ function VideoPlayerCore({
     lektorRef.current?.unlockAudio();
     const v = videoRef.current;
     if (!v || isEmbedRef.current) return;
+    const modeSwitch = modeSwitchRef.current;
+    if (modeSwitch) {
+      // Playback is held until the switch is ready; the press only changes whether it resumes afterwards.
+      modeSwitch.wasPlaying = !modeSwitch.wasPlaying;
+      revealHud();
+      return;
+    }
     if (v.paused || v.ended) {
       v.play().catch(() => {});
     } else {
@@ -2692,6 +2767,11 @@ function VideoPlayerCore({
     }
     const needsSubs = switchState.mode === WatchMode.SUBTITLES || isLektorActiveRef.current;
     if (needsSubs && (polishFetchCountRef.current > 0 || subtitleLoadingRef.current)) return false;
+    // The voice-over must have a cue ready before playback resumes, otherwise the first lines are missed.
+    const lektor = lektorRef.current;
+    if (isLektorActiveRef.current && !isEmbedRef.current && lektor?.hasCues() && !lektor.isReadyToSpeak()) {
+      return false;
+    }
     return true;
   };
   const modeSwitchStepRef = useRef(null);
@@ -2815,10 +2895,13 @@ function VideoPlayerCore({
       onSelectSource: (src) => {
         playbackAnalyticsRef.current.onSourceSwitched(playbackCtx(), 'user');
         failedUrlsRef.current.delete(src.url);
-        modeSwitchRef.current?.cleanup();
+        // A mode switch in flight had paused the video; its play intent must survive the manual pick.
+        const interruptedSwitch = modeSwitchRef.current;
+        interruptedSwitch?.cleanup();
         modeSwitchRef.current = null;
         setIsSwitchingWatchMode(false);
         setPendingWatchMode(null);
+        if (interruptedSwitch) resumePlaybackAfterRebuildRef.current = interruptedSwitch.wasPlaying;
         // A manual source pick decides the mode by what the source carries (and the rule for AI Lektor).
         const { isPolishProduction: isPolishProd, contentRule: rule } = contentContextRef.current(
           src,

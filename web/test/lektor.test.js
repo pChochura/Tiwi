@@ -230,3 +230,28 @@ test('NEURAL normalization respells words Edge mispronounces and keeps capitaliz
   assert.equal(normalizePolishText('Mutanty i pocięli.', opts), 'Mutanty i pocięli.');
   assert.equal(normalizePolishText('Mutant.', { mode: PolishNormalizationMode.OFFLINE }), 'Mutant.');
 });
+
+test('lektor controller reports ready only when enabled, with parsed cues and a ready voice', async () => {
+  const { createLektorPlaybackController } = await import(
+    '../src/player/lektor/lektorPlaybackController.js'
+  );
+  const ctrl = createLektorPlaybackController({ onDuckingVolumeChange: () => {} });
+  const srt = '1\n00:00:01,000 --> 00:00:03,000\nCześć, jak się masz?\n';
+  try {
+    ctrl.setVoiceId('system');
+    assert.equal(ctrl.isReadyToSpeak(), false); // disabled
+    ctrl.setEnabled(true);
+    assert.equal(ctrl.hasCues(), false);
+    assert.equal(ctrl.isReadyToSpeak(), false); // no cues yet
+    ctrl.setSubtitles(srt);
+    assert.equal(ctrl.hasCues(), true);
+    assert.equal(ctrl.isReadyToSpeak(), true); // system voice needs no synthesis
+    ctrl.clearSubtitles();
+    assert.equal(ctrl.isReadyToSpeak(), false);
+    ctrl.setSubtitles(srt);
+    ctrl.setEnabled(false);
+    assert.equal(ctrl.isReadyToSpeak(), false);
+  } finally {
+    ctrl.release();
+  }
+});

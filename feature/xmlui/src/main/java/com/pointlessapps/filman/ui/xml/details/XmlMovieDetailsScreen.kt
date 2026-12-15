@@ -171,11 +171,7 @@ fun XmlMovieDetailsScreen(
     }
 
     BackHandler(shouldInterceptBack(state.isLoading, isPosterSectionVisible)) {
-        coroutineScope.launch {
-            handle.view?.scrollToTop()
-            delay(300.milliseconds)
-            handle.view?.focusHero()
-        }
+        handle.view?.scrollToHero()
     }
 
     val resources = context.resources
@@ -454,6 +450,8 @@ fun XmlMovieDetailsScreen(
                                 onHeroFocus(view.isHeroFocused())
                             }
                             val layoutListener = ViewTreeObserver.OnGlobalLayoutListener {
+                                // A restored scroll position never calls onScrolled.
+                                isPosterSectionVisible = view.isAtTop()
                                 onHeroLayout(view)
                             }
                             view.viewTreeObserver.addOnGlobalFocusChangeListener(focusListener)

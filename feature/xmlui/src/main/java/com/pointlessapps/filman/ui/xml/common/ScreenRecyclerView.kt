@@ -159,6 +159,23 @@ internal class ScreenRecyclerView(
         smoothScrollToPosition(0)
     }
 
+    /**
+     * Back on the details page: returns to the top with focus on the hero's watch button.
+     *
+     * Focus moves to the hero before the list animates. Otherwise the item that still holds focus
+     * pulls the list back towards itself, or gets recycled mid-scroll and focus lands on whatever
+     * card is nearby.
+     */
+    fun scrollToHero() {
+        stopScroll()
+        val heroAttached = findViewHolderForAdapterPosition(0) != null
+        if (!heroAttached) scrollToPosition(0)
+        post {
+            focusHero()
+            if (findViewHolderForAdapterPosition(0)?.itemView?.top != 0) smoothScrollToPosition(0)
+        }
+    }
+
     /** Moves focus into the content; the equivalent of `contentFocusRequester.requestFocus()`. */
     fun focusFirst(): Boolean = requestFocus()
 

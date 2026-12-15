@@ -228,3 +228,28 @@ internal fun isStreamFailure(errorCode: Int): Boolean = when (errorCode) {
 
     else -> false
 }
+
+
+internal const val MAX_TRANSIENT_RETRIES = 3
+
+/** Connection drops that usually heal on their own; bad status, missing files or malformed data do not. */
+internal fun isTransientNetworkError(errorCode: Int): Boolean = when (errorCode) {
+    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+    -> true
+
+    else -> false
+}
+
+/** Backoff before retry number [attempt] (0-based): 1 s, 2 s, 4 s. */
+internal fun transientRetryDelayMs(attempt: Int): Long = 1_000L shl attempt.coerceIn(0, 4)
+
+/** True when the device has a validated internet connection. Unknown state counts as online. */
+internal fun isDeviceOnline(context: android.content.Context): Boolean {
+    val manager = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
+        as? android.net.ConnectivityManager ?: return true
+    val capabilities = runCatching { manager.getNetworkCapabilities(manager.activeNetwork) }.getOrNull()
+        ?: return false
+    return capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+}

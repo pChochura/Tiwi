@@ -2,6 +2,8 @@ package com.pointlessapps.filman.ui.player
 
 import android.graphics.Color
 import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
@@ -103,6 +105,7 @@ fun Player(
     onPlayerProvided: (WeakReference<ExoPlayer>) -> Unit,
     onPlayerError: (providerFault: Boolean) -> Unit,
     onLoadTimeout: () -> Unit = {},
+    onConnectionLost: () -> Unit = {},
     onUnhealthy: () -> Unit = {},
 ) {
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
@@ -111,6 +114,7 @@ fun Player(
     var mySubtitleViewRef by remember { mutableStateOf<SubtitleView?>(null) }
     val loudnessProcessor = remember { LoudnessAudioProcessor() }
     val context = LocalContext.current
+    val currentOnConnectionLost by rememberUpdatedState(onConnectionLost)
     val currentOnAudioTracksChanged by rememberUpdatedState(onAudioTracksChanged)
     val currentOnEmbeddedSubtitlesDiscovered by rememberUpdatedState(onEmbeddedSubtitlesDiscovered)
     val currentSubtitleTimelineState = rememberUpdatedState(subtitleTimeline)
@@ -449,6 +453,9 @@ fun Player(
                     if (tier.isLow) forceEnableMediaCodecAsynchronousQueueing()
                 }
                 val playerCreatedAtMs = SystemClock.elapsedRealtime()
+                var hasStartedPlayback = false
+                var transientRetries = 0
+                val retryHandler = Handler(Looper.getMainLooper())
                 val newPlayer = ExoPlayer.Builder(viewContext, renderersFactory)
                     .setMediaSourceFactory(mediaSourceFactory)
                     .setTrackSelector(trackSelector)
@@ -469,11 +476,26 @@ fun Player(
                                     }
                                 }
 
+                                override fun onMediaItemTransition(
+                                    mediaItem: androidx.media3.common.MediaItem?,
+                                    reason: Int,
+                                ) {
+                                    // A new source starts from scratch: no leftover retries, and its first
+                                    // load failure must fail over instead of being retried in place.
+                                    retryHandler.removeCallbacksAndMessages(null)
+                                    hasStartedPlayback = false
+                                    transientRetries = 0
+                                }
+
                                 override fun onPlaybackStateChanged(playbackState: Int) {
                                     PlaybackTelemetry.stateName(playbackState)?.let {
                                         Telemetry.instance.breadcrumb("playback", it)
                                     }
                                     onIsBufferingChanged(playbackState == Player.STATE_BUFFERING)
+                                    if (playbackState == Player.STATE_READY) {
+                                        hasStartedPlayback = true
+                                        transientRetries = 0
+                                    }
                                     if (playbackState == Player.STATE_ENDED) {
                                         if (hasNextEpisode && autoPlayNextEpisode) {
                                             onNextEpisodeRequested()
@@ -495,6 +517,24 @@ fun Player(
                                         "player_error",
                                         PlaybackTelemetry.errorData(error, videoUrl),
                                     )
+                                    // A dropped connection mid-session is retried in place at the same position.
+                                    // Failing over would switch the viewer to another source and blame a healthy one.
+                                    if (hasStartedPlayback && isTransientNetworkError(error.errorCode) &&
+                                        transientRetries < MAX_TRANSIENT_RETRIES
+                                    ) {
+                                        val delayMs = transientRetryDelayMs(transientRetries++)
+                                        onIsBufferingChanged(true)
+                                        retryHandler.postDelayed({
+                                            runCatching { this@apply.prepare() }
+                                        }, delayMs)
+                                        return
+                                    }
+                                    // Offline: every source would fail the same way. Say so instead of burning
+                                    // through all of them and blaming the providers.
+                                    if (isStreamFailure(error.errorCode) && !isDeviceOnline(viewContext)) {
+                                        currentOnConnectionLost()
+                                        return
+                                    }
                                     onPlayerError(isStreamFailure(error.errorCode))
                                 }
 

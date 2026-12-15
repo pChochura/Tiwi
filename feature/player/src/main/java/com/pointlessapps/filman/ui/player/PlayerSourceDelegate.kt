@@ -417,6 +417,7 @@ internal class PlayerSourceDelegate(
         updateState {
             it.copy(
                 shared = it.shared.copy(isLoading = true, errorMessage = null),
+                isConnectionLost = false,
                 detailedMedia = null,
                 videoHeaders = emptyMap(),
                 videoUrl = null,

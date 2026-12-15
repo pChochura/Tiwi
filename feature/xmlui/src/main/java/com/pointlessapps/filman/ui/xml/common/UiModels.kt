@@ -49,8 +49,11 @@ data class CardUi(
 data class SpotlightSlide(
     val card: CardUi,
     val backdropUrl: String?,
-    /** Year, rating and genres on one line. */
-    val meta: String,
+    val year: String?,
+    /** Shown with the IMDb badge; takes precedence over [tiwiRating], as in the details hero. */
+    val imdbRating: Float?,
+    /** Shown with a star when there is no IMDb rating. */
+    val tiwiRating: Float?,
     val description: String,
 )
 

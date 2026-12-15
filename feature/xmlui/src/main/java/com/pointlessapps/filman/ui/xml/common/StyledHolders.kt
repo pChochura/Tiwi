@@ -198,7 +198,15 @@ private class SpotlightAdapter(
         val b = holder.b
         b.backdrop.loadImage(slide.backdropUrl, size = 900)
         b.title.text = slide.card.title
-        b.meta.text = slide.meta
+        val rating = slide.imdbRating ?: slide.tiwiRating
+        b.imdbBadge.visibility = if (slide.imdbRating != null) View.VISIBLE else View.GONE
+        b.ratingStar.visibility = if (slide.imdbRating == null && slide.tiwiRating != null) View.VISIBLE else View.GONE
+        b.ratingValue.visibility = if (rating != null) View.VISIBLE else View.GONE
+        b.ratingValue.text = rating?.let { "%.1f".format(it) }
+        b.metaDot.visibility = if (rating != null && slide.year != null) View.VISIBLE else View.GONE
+        b.year.visibility = if (slide.year != null) View.VISIBLE else View.GONE
+        b.year.text = slide.year
+        b.meta.visibility = if (rating != null || slide.year != null) View.VISIBLE else View.GONE
         b.description.text = slide.description
         b.card.setOnClickListener { callbacks.onCardClick(slide.card) }
         b.card.setOnLongClickListener {

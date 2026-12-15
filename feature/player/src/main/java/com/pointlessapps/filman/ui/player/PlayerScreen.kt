@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import androidx.compose.material3.CircularProgressIndicator
@@ -79,6 +80,7 @@ import kotlin.time.Duration.Companion.seconds
 
 private const val STILL_WATCHING_INACTIVITY_MS = 2 * 60 * 60 * 1000L
 private const val STILL_WATCHING_COUNTDOWN_SECONDS = 30
+private const val LEKTOR_READY_POLL_MS = 100L
 
 /** The view model only needs a coarse position; the UI reads the live one from the holder. */
 private const val STATE_POSITION_INTERVAL_MS = 1_000L
@@ -121,6 +123,28 @@ fun PlayerScreen(
         }
     }
 
+    // After a lost connection, reload by itself as soon as the network is back (the Try again button does the same).
+    val appContext = LocalContext.current.applicationContext
+    DisposableEffect(state.isConnectionLost) {
+        if (!state.isConnectionLost) return@DisposableEffect onDispose {}
+        val manager = appContext.getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
+            as? android.net.ConnectivityManager
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(
+                network: android.net.Network,
+                capabilities: android.net.NetworkCapabilities,
+            ) {
+                if (capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        viewModel.onEvent(PlayerEvent.RetryAfterConnectionLoss)
+                    }
+                }
+            }
+        }
+        runCatching { manager?.registerDefaultNetworkCallback(callback) }
+        onDispose { runCatching { manager?.unregisterNetworkCallback(callback) } }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState =
@@ -137,6 +161,11 @@ fun PlayerScreen(
                 PlayerErrorContent(
                     errorMessage = errorMessage,
                     onBackClicked = { onNavigateTo(null) },
+                    onRetry = if (state.isConnectionLost) {
+                        { viewModel.onEvent(PlayerEvent.RetryAfterConnectionLoss) }
+                    } else {
+                        null
+                    },
                     onSwitchSource = if (state.alternativeSources.isNotEmpty() || state.isFetchingMoreSources) {
                         {
                             viewModel.onEvent(
@@ -197,10 +226,11 @@ private fun PlayerErrorContent(
     errorMessage: TextValue,
     onBackClicked: () -> Unit,
     onSwitchSource: (() -> Unit)?,
+    onRetry: (() -> Unit)? = null,
 ) {
     val initialFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(initialFocusRequester, onSwitchSource != null) {
+    LaunchedEffect(initialFocusRequester, onSwitchSource != null, onRetry != null) {
         initialFocusRequester.requestFocus()
     }
 
@@ -219,12 +249,21 @@ private fun PlayerErrorContent(
             style = MaterialTheme.typography.titleLarge,
         )
 
+        if (onRetry != null) {
+            TiwiButton(
+                text = stringResource(R.string.player_retry),
+                iconRes = null,
+                onClick = onRetry,
+                modifier = Modifier.focusRequester(initialFocusRequester),
+            )
+        }
+
         if (onSwitchSource != null) {
             TiwiButton(
                 text = stringResource(R.string.player_video_source),
                 iconRes = null,
                 onClick = onSwitchSource,
-                modifier = Modifier.focusRequester(initialFocusRequester),
+                modifier = if (onRetry == null) Modifier.focusRequester(initialFocusRequester) else Modifier,
             )
         }
 
@@ -232,7 +271,11 @@ private fun PlayerErrorContent(
             text = stringResource(R.string.overlay_menu_back),
             iconRes = R.drawable.ic_back,
             onClick = onBackClicked,
-            modifier = if (onSwitchSource == null) Modifier.focusRequester(initialFocusRequester) else Modifier,
+            modifier = if (onSwitchSource == null && onRetry == null) {
+                Modifier.focusRequester(initialFocusRequester)
+            } else {
+                Modifier
+            },
         )
     }
 }
@@ -420,6 +463,22 @@ private fun PlayerContent(
             lektorController.setSubtitles(state.rawSubtitleContent)
         } else {
             lektorController.clearSubtitles()
+        }
+    }
+
+    // Declared after the effects above so it restarts (and resets to "not ready") only once the controller has
+    // already been told about the new state; otherwise a stale "ready" could release a switch too early.
+    LaunchedEffect(lektorController, state.isLektorEnabled, state.rawSubtitleContent, state.lektorVoiceId) {
+        onEvent(PlayerEvent.LektorReadyChanged(false))
+        if (!state.isLektorEnabled) return@LaunchedEffect
+        var reported = false
+        while (true) {
+            val ready = lektorController.isReadyToSpeak()
+            if (ready != reported) {
+                reported = ready
+                onEvent(PlayerEvent.LektorReadyChanged(ready))
+            }
+            delay(LEKTOR_READY_POLL_MS)
         }
     }
 
@@ -639,6 +698,7 @@ private fun PlayerContent(
                             onEvent(if (providerFault) PlayerEvent.PlayerError else PlayerEvent.LocalPlayerError)
                         },
                         onLoadTimeout = { onEvent(PlayerEvent.SourceLoadTimeout) },
+                        onConnectionLost = { onEvent(PlayerEvent.ConnectionLost) },
                         onUnhealthy = { onEvent(PlayerEvent.SourceUnhealthy) },
                     )
                 }
@@ -802,7 +862,8 @@ private fun PlayerWatchModeSwitchOverlay(isVisible: Boolean) {
             text = stringResource(R.string.player_mode_switching),
             style = MaterialTheme.typography.titleMedium,
             color = Color.White,
-            modifier = Modifier.padding(top = 96.dp),
+            // Above the spinner: the loader's "still waiting" prompt appears below it and must never cover this label.
+            modifier = Modifier.offset(y = (-72).dp),
         )
     }
 }

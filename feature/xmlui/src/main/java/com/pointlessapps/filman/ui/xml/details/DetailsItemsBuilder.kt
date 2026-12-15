@@ -169,10 +169,9 @@ internal fun buildDetailsItems(
                 SpotlightSlide(
                     card = movieCard(movie, index, CardSource.DETAILS_MOVIE_ROW, prefix, progressMap[movie.url]),
                     backdropUrl = movie.backgroundUrl,
-                    meta = listOfNotNull(
-                        movie.year?.toString(),
-                        (movie.tiwiRating ?: movie.filmanRating)?.normalizedScore?.let { "%.1f".format(it) },
-                    ).joinToString(" · "),
+                    year = movie.year?.toString(),
+                    imdbRating = movie.imdbRating?.normalizedScore,
+                    tiwiRating = (movie.tiwiRating ?: movie.filmanRating)?.normalizedScore,
                     description = movie.description,
                 )
             },

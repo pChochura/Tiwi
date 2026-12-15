@@ -117,6 +117,7 @@ class PlayerViewModel(
     private val playbackAnalytics = PlaybackAnalytics()
     private val sourceDelegate: PlayerSourceDelegate
     private val watchModeDelegate: PlayerWatchModeDelegate
+    private var lastLoadEvent: PlayerEvent.LoadDetails? = null
 
     private val subtitleDelegate = PlayerSubtitleDelegate(
         subtitleRepository = subtitleRepository,
@@ -226,19 +227,48 @@ class PlayerViewModel(
 
     override fun handleEvent(event: PlayerEvent) {
         when (event) {
-            is PlayerEvent.LoadDetails -> sourceDelegate.loadDetails(
+            is PlayerEvent.LoadDetails -> {
+                lastLoadEvent = event
+                sourceDelegate.loadDetails(
                 url = event.url,
                 title = event.title,
                 description = event.description,
                 isTrailer = event.isTrailer,
                 year = event.year,
                 titleEn = event.titleEn,
-            )
+                )
+            }
+
+            is PlayerEvent.ConnectionLost -> {
+                Telemetry.instance.breadcrumb("playback", "connection_lost")
+                updateState {
+                    it.copy(
+                        isPlaying = false,
+                        isConnectionLost = true,
+                        shared = it.shared.copy(
+                            isLoading = false,
+                            errorMessage = TextValue.StringResource(R.string.player_no_connection),
+                        ),
+                    )
+                }
+            }
+
+            is PlayerEvent.RetryAfterConnectionLoss -> {
+                val load = lastLoadEvent
+                if (state.value.isConnectionLost && load != null) handleEvent(load)
+            }
 
             is PlayerEvent.IsPlayingChanged -> {
-                updateState { it.copy(isPlaying = event.isPlaying) }
-                playbackAnalytics.onPlaying(state.value)
+                if (state.value.isSwitchingWatchMode) {
+                    // Playback is held until the switch is ready. The player echoes our own pause back as `false`,
+                    // so only an explicit play request is remembered and applied once the switch finishes.
+                    if (event.isPlaying) watchModeDelegate.deferPlayback(true)
+                } else {
+                    updateState { it.copy(isPlaying = event.isPlaying) }
+                    playbackAnalytics.onPlaying(state.value)
+                }
             }
+            is PlayerEvent.LektorReadyChanged -> updateState { it.copy(isLektorReady = event.isReady) }
             is PlayerEvent.IsBufferingChanged -> updateState { it.copy(isBuffering = event.isBuffering) }
             is PlayerEvent.DurationProvided -> {
                 if (sourceDelegate.validateDuration(event.duration)) {
@@ -271,7 +301,14 @@ class PlayerViewModel(
             is PlayerEvent.NextEpisodePromptDismissed -> handleNextEpisodePromptDismissed()
             is PlayerEvent.SkipIntroRequested -> introDelegate.onSkip()
             is PlayerEvent.IntroPromptDismissed -> introDelegate.onDismiss()
-            is PlayerEvent.SeekCommitted -> introDelegate.onSeekCommitted(event.fromMs, event.toMs)
+            is PlayerEvent.SeekCommitted -> {
+                // A seek while the source is still loading replaces the saved resume position, so a source
+                // fallback or rebuild during the load restarts from where the user pointed, not from the save.
+                if (state.value.isBuffering || state.value.duration <= 0) {
+                    updateState { it.copy(startPositionMs = event.toMs, currentPositionMs = event.toMs) }
+                }
+                introDelegate.onSeekCommitted(event.fromMs, event.toMs)
+            }
             is PlayerEvent.DismissMovieCredits -> updateState { it.copy(isMovieCreditsDismissed = true) }
             is PlayerEvent.CancelNextEpisodeTimer -> updateState { it.copy(isTimerCancelled = true) }
             is PlayerEvent.NextEpisodeRequested -> {
@@ -368,6 +405,7 @@ class PlayerViewModel(
                 lektorController.setEnabled(event.enabled)
                 updateState { it.copy(isLektorEnabled = event.enabled) }
                 if (event.enabled) subtitleDelegate.onLektorEnabled()
+                if (event.enabled) watchModeDelegate.holdForLektor()
                 refreshOverlayMenu()
             }
 

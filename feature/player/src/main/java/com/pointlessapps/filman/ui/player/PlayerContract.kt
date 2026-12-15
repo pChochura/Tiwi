@@ -41,6 +41,17 @@ sealed interface PlayerEvent : TiwiEvent {
         val isBuffering: Boolean,
     ) : PlayerEvent
 
+    /** The device is offline: the player stops with a "no connection" error instead of trying other sources. */
+    data object ConnectionLost : PlayerEvent
+
+    /** Reloads the video after a lost connection, resuming from the saved position. */
+    data object RetryAfterConnectionLoss : PlayerEvent
+
+    /** The voice-over engine reports whether at least one cue is ready to be spoken. */
+    data class LektorReadyChanged(
+        val isReady: Boolean,
+    ) : PlayerEvent
+
     data class DurationProvided(
         val duration: Long,
     ) : PlayerEvent
@@ -244,6 +255,9 @@ data class PlayerState(
     /** Mode picked in the quick row while its source, audio or subtitles are still loading. */
     val pendingWatchMode: WatchMode? = null,
     val isSwitchingWatchMode: Boolean = false,
+    /** True once the voice-over has at least one cue ready to speak; false while disabled or still preparing. */
+    val isLektorReady: Boolean = false,
+    val isConnectionLost: Boolean = false,
     val isFetchingPolishSubtitles: Boolean = false,
     val isLoadingSubtitleContent: Boolean = false,
     override val shared: SharedState = SharedState(),

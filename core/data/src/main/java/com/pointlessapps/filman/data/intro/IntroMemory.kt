@@ -32,6 +32,9 @@ object IntroMemory {
     const val LEARN_MAX_START_FRACTION = 0.5
     const val MAX_LEARNED_MISSES = 2
     const val SHOW_LEAD_MS = 10_000L
+
+    /** The skip button appears this long before an intro reported by a service or snapped to subtitles. */
+    const val SERVICE_SHOW_LEAD_MS = 5_000L
     const val SNAP_LENGTH_TOLERANCE_MS = 10_000L
     const val SNAP_END_LEAD_MS = 500L
     const val ALIGN_EDGE_TOLERANCE_MS = 8_000L
@@ -163,7 +166,7 @@ object IntroMemory {
     /** Whether the skip button is shown at [positionMs] for [segment]. */
     fun isIntroButtonVisible(segment: IntroSegment?, positionMs: Long): Boolean {
         if (segment == null) return false
-        val lead = if (segment.source == IntroSource.LEARNED && !segment.snapped) SHOW_LEAD_MS else 1_000L
+        val lead = if (segment.source == IntroSource.LEARNED && !segment.snapped) SHOW_LEAD_MS else SERVICE_SHOW_LEAD_MS
         return positionMs >= segment.startMs - lead && positionMs < segment.endMs - 2_000L
     }
 

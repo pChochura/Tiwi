@@ -125,8 +125,8 @@ class IntroMemoryTest {
     @Test
     fun `shows service segments from their start until just before the end`() {
         val seg = IntroSegment(60_000, 120_000, IntroSource.INTRO_DB)
-        assertFalse(isIntroButtonVisible(seg, 58_000))
-        assertTrue(isIntroButtonVisible(seg, 59_500))
+        assertFalse(isIntroButtonVisible(seg, 54_000))
+        assertTrue(isIntroButtonVisible(seg, 55_500))
         assertTrue(isIntroButtonVisible(seg, 100_000))
         assertFalse(isIntroButtonVisible(seg, 118_500))
         assertFalse(isIntroButtonVisible(null, 100_000))

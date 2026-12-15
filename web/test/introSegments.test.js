@@ -88,11 +88,13 @@ describe('selectIntroSegment', () => {
       c(IntroSource.THE_INTRO_DB, 4, 3000, 63_000, 0.3),
     ]);
     assert.equal(picked.source, IntroSource.INTRO_DB);
+    // Weak candidates never widen a better one, the others do.
+    assert.deepEqual([picked.startMs, picked.endMs], [1000, 62_000]);
     const sameTier = selectIntroSegment([
       c(IntroSource.THE_INTRO_DB, 1, 5000, 65_000, 0.6),
       c(IntroSource.THE_INTRO_DB, 1, 9000, 69_000, 0.9),
     ]);
-    assert.equal(sameTier.startMs, 9000);
+    assert.deepEqual([sameTier.startMs, sameTier.endMs], [5000, 69_000]);
   });
 });
 
@@ -202,5 +204,61 @@ describe('credits segments', () => {
     const result = await fetchIntroSegment({ tmdbId: 7, season: 1, episode: 1, durationMs: EPISODE_MS, fetchImpl: impl });
     assert.equal(result.segment.startMs, 3000);
     assert.equal(result.credits.startMs, 2_600_000);
+  });
+});
+
+describe('merging sources', () => {
+  const c = (source, tier, startMs, endMs, confidence = null) => ({ source, tier, startMs, endMs, confidence });
+
+  it('takes the earliest start and the latest end of overlapping sources', () => {
+    const merged = selectIntroSegment([
+      c(IntroSource.THE_INTRO_DB, 1, 228_000, 246_500, 0.85),
+      c(IntroSource.INTRO_DB, 2, 226_500, 245_000),
+      c(IntroSource.SKIP_DB, 3, 229_500, 248_000, 0.9),
+    ]);
+    assert.deepEqual([merged.startMs, merged.endMs, merged.source], [226_500, 248_000, IntroSource.THE_INTRO_DB]);
+  });
+
+  it('ignores sources that describe another part of the episode', () => {
+    const merged = selectIntroSegment([
+      c(IntroSource.THE_INTRO_DB, 1, 228_000, 246_000),
+      c(IntroSource.INTRO_DB, 2, 900_000, 960_000),
+    ]);
+    assert.deepEqual([merged.startMs, merged.endMs], [228_000, 246_000]);
+  });
+
+  it('keeps an open end for credits and uses the earliest start', () => {
+    const merged = selectIntroSegment([
+      c(IntroSource.THE_INTRO_DB, 1, 2_600_000, null),
+      c(IntroSource.INTRO_DB, 2, 2_590_000, 2_820_000),
+    ]);
+    assert.deepEqual([merged.startMs, merged.endMs], [2_590_000, null]);
+  });
+
+  it('does not widen past the maximum length', () => {
+    const merged = selectIntroSegment(
+      [c(IntroSource.THE_INTRO_DB, 1, 100_000, 300_000), c(IntroSource.INTRO_DB, 2, 90_000, 400_000)],
+      { maxLengthMs: 300_000 },
+    );
+    assert.deepEqual([merged.startMs, merged.endMs], [100_000, 300_000]);
+  });
+});
+
+describe('movie lookups', () => {
+  it('asks the services for a movie without season and episode', async () => {
+    const calls = [];
+    const impl = async (url) => {
+      calls.push(url);
+      return { ok: true, json: async () => ({ credits: [{ start_ms: 2_600_000, end_ms: null }], outro: null }) };
+    };
+    const result = await fetchIntroSegment({
+      tmdbId: 603, imdbId: 'tt0133093', isMovie: true, durationMs: EPISODE_MS, fetchImpl: impl,
+    });
+    assert.equal(result.credits.startMs, 2_600_000);
+    assert.ok(calls.some((u) => u.includes('theintrodb') && u.includes('type=movie') && !u.includes('season')));
+    assert.ok(calls.some((u) => u.includes('/api/introdb') && u.includes('is_movie=true') && !u.includes('season')));
+    assert.ok(calls.some((u) => u.includes('skipdb') && !u.includes('season')));
+    const none = await fetchIntroSegment({ tmdbId: 5, season: null, episode: null, fetchImpl: impl });
+    assert.equal(none.credits, null);
   });
 });

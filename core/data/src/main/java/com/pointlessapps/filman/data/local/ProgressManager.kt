@@ -184,18 +184,27 @@ class ProgressManager(
         saveChannel.trySend(trimmedItems)
     }
 
+    /**
+     * Saves where playback stopped. [finished] is the player's own verdict (see WatchCompletion): true
+     * marks the item watched, false keeps it in progress even past the plain 95% mark (the stored share is
+     * capped just below it, so no screen shows it as watched), null falls back to the plain percentage.
+     */
     fun saveProgress(
         movie: MovieItem,
         progressMs: Long,
         durationMs: Long,
+        finished: Boolean? = null,
     ) {
-        val progressPercentage =
-            if (durationMs > 0) {
-                progressMs.toFloat() / durationMs.toFloat()
-            } else {
-                val existingProgress = getProgressForUrl(movie.url)
-                existingProgress?.progressPercentage ?: 0f
-            }
+        if (finished == true) {
+            markAsWatched(movie)
+            return
+        }
+        val progressPercentage = progressShare(
+            progressMs = progressMs,
+            durationMs = durationMs,
+            existingShare = if (durationMs > 0) 0f else getProgressForUrl(movie.url)?.progressPercentage ?: 0f,
+            finished = finished,
+        )
 
         saveProgress(movie.toInProgress(progressPercentage, progressMs))
     }
@@ -258,5 +267,18 @@ class ProgressManager(
 
     companion object {
         const val MARK_AS_WATCHED_PROGRESS_THRESHOLD = 0.95f
+
+        /** An unfinished item past the threshold is stored this far below it. */
+        const val UNFINISHED_PROGRESS_CAP = MARK_AS_WATCHED_PROGRESS_THRESHOLD - 0.01f
+
+        /** Share stored for a non-finished save; [existingShare] is used when the runtime is unknown. */
+        fun progressShare(progressMs: Long, durationMs: Long, existingShare: Float, finished: Boolean?): Float {
+            val share = if (durationMs > 0) progressMs.toFloat() / durationMs.toFloat() else existingShare
+            return if (finished == false && share >= MARK_AS_WATCHED_PROGRESS_THRESHOLD) {
+                UNFINISHED_PROGRESS_CAP
+            } else {
+                share
+            }
+        }
     }
 }

@@ -100,6 +100,18 @@ export const NextEpisodeStage = Object.freeze({ HIDDEN: 'hidden', INITIAL: 'init
 
 /** An API credits start earlier than this before the last spoken line is not trusted (wrong release or bad data). */
 export const CREDITS_TRUST_MARGIN_MS = 120_000;
+/** The next-episode button appears this long before the credits start reported by a service. */
+export const CREDITS_SHOW_LEAD_MS = 5_000;
+
+/** Whether a service's credits start can be believed for this stream. */
+export function isCreditsStartTrusted(creditsStartMs, durationMs, lastDialogueEndMs = null) {
+  return (
+    Number.isFinite(creditsStartMs) &&
+    creditsStartMs > 0 &&
+    creditsStartMs < durationMs - 1000 &&
+    (lastDialogueEndMs == null || creditsStartMs >= lastDialogueEndMs - CREDITS_TRUST_MARGIN_MS)
+  );
+}
 
 /**
  * Which next-episode phase is active. When a service knows where the credits start, the initial phase
@@ -118,16 +130,14 @@ export function computeNextEpisodeStage({
   if (durationMs <= 10_000) return NextEpisodeStage.HIDDEN;
   const lastDialogueEndMs = timeline ? getLastDialogueEndMs(timeline, durationMs) : null;
 
-  const creditsTrusted =
-    Number.isFinite(creditsStartMs) &&
-    creditsStartMs > 0 &&
-    creditsStartMs < durationMs - 1000 &&
-    (lastDialogueEndMs == null || creditsStartMs >= lastDialogueEndMs - CREDITS_TRUST_MARGIN_MS);
-  if (creditsTrusted) {
-    const initialThreshold = Math.min(durationMs - 1000, creditsStartMs);
-    const secondaryThreshold = Math.min(
-      durationMs - 2000,
-      creditsStartMs + Math.max(0, secondaryDelaySec - initialDelaySec) * 1000,
+  if (isCreditsStartTrusted(creditsStartMs, durationMs, lastDialogueEndMs)) {
+    const initialThreshold = Math.max(0, Math.min(durationMs - 1000, creditsStartMs) - CREDITS_SHOW_LEAD_MS);
+    const secondaryThreshold = Math.max(
+      0,
+      Math.min(
+        durationMs - 2000,
+        creditsStartMs + Math.max(0, secondaryDelaySec - initialDelaySec) * 1000,
+      ) - CREDITS_SHOW_LEAD_MS,
     );
     if (positionMs >= secondaryThreshold) return NextEpisodeStage.SECONDARY;
     if (positionMs >= initialThreshold) return NextEpisodeStage.INITIAL;

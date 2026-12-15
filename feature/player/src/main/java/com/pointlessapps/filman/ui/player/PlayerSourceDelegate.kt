@@ -15,6 +15,7 @@ import com.pointlessapps.filman.data.telemetry.Telemetry
 import com.pointlessapps.filman.data.telemetry.runCatchingReporting
 import com.pointlessapps.filman.data.telemetry.TelemetryLevel
 import com.pointlessapps.filman.data.api.toExtractedVideos
+import com.pointlessapps.filman.data.intro.WatchCompletion
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SettingsManager
 import com.pointlessapps.filman.data.local.TvShowSettingsManager
@@ -53,6 +54,8 @@ internal class PlayerSourceDelegate(
     private val youtubeSearchService: YoutubeSearchService,
     private val subtitleDelegate: PlayerSubtitleDelegate,
     private val nextEpisodeDelegate: PlayerNextEpisodeDelegate,
+    /** Where a service says the credits start, or null when no service knows. */
+    private val creditsStartProvider: () -> Long? = { null },
     private val stateProvider: () -> PlayerState,
     private val updateState: ((PlayerState) -> PlayerState) -> Unit,
     private val refreshOverlayMenu: () -> Unit,
@@ -921,7 +924,19 @@ internal class PlayerSourceDelegate(
         val detailedMedia = currentState.detailedMedia ?: return
         if (detailedMedia.baseItem.url != url) return
         if (detailedMedia.baseItem.isTrailer) return
-        progressManager?.saveProgress(detailedMedia.baseItem, positionMs, currentState.duration)
+        // Finished means the viewer reached the credits (or came close), not just a share of the runtime.
+        val verdict = WatchCompletion.resolvePlaybackFinished(
+            positionMs = positionMs,
+            durationMs = currentState.duration,
+            creditsStartMs = creditsStartProvider(),
+            lastDialogueEndMs = nextEpisodeDelegate.lastDialogueEndMs(currentState),
+        )
+        progressManager?.saveProgress(
+            detailedMedia.baseItem,
+            positionMs,
+            currentState.duration,
+            verdict?.finished,
+        )
     }
 
     fun loadNextEpisode() {

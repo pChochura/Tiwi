@@ -113,13 +113,15 @@ class IntroParsersTest {
             ),
         )
         assertEquals(IntroSource.INTRO_DB, picked!!.source)
+        // Weak candidates never widen a better one, the others do.
+        assertEquals(1000L to 62_000L, picked.startMs to picked.endMs)
         val sameTier = selectIntroSegment(
             listOf(
                 c(IntroSource.THE_INTRO_DB, 1, 5000, 65_000, 0.6),
                 c(IntroSource.THE_INTRO_DB, 1, 9000, 69_000, 0.9),
             ),
         )
-        assertEquals(9000L, sameTier!!.startMs)
+        assertEquals(5000L to 69_000L, sameTier!!.startMs to sameTier.endMs)
         val earliest = selectIntroSegment(
             listOf(
                 c(IntroSource.THE_INTRO_DB, 1, 9000, 69_000, null),
@@ -127,6 +129,56 @@ class IntroParsersTest {
             ),
         )
         assertEquals(5000L, earliest!!.startMs)
+    }
+
+    private fun open(source: IntroSource, tier: Int, start: Long, confidence: Double? = null) =
+        IntroCandidate(source, tier, start, null, confidence)
+
+    @Test
+    fun `merging takes the earliest start and the latest end of overlapping sources`() {
+        val merged = selectIntroSegment(
+            listOf(
+                c(IntroSource.THE_INTRO_DB, 1, 228_000, 246_500, 0.85),
+                c(IntroSource.INTRO_DB, 2, 226_500, 245_000),
+                c(IntroSource.SKIP_DB, 3, 229_500, 248_000, 0.9),
+            ),
+        )!!
+        assertEquals(Triple(226_500L, 248_000L, IntroSource.THE_INTRO_DB), Triple(merged.startMs, merged.endMs, merged.source))
+    }
+
+    @Test
+    fun `merging ignores sources that describe another part of the episode`() {
+        val merged = selectIntroSegment(
+            listOf(
+                c(IntroSource.THE_INTRO_DB, 1, 228_000, 246_000),
+                c(IntroSource.INTRO_DB, 2, 900_000, 960_000),
+            ),
+        )!!
+        assertEquals(228_000L to 246_000L, merged.startMs to merged.endMs)
+    }
+
+    @Test
+    fun `merging keeps an open end for credits and uses the earliest start`() {
+        val merged = IntroParsers.selectCreditsSegment(
+            listOf(
+                open(IntroSource.THE_INTRO_DB, 1, 2_600_000),
+                c(IntroSource.INTRO_DB, 2, 2_590_000, 2_820_000),
+            ),
+        )!!
+        assertEquals(2_590_000L, merged.startMs)
+        assertNull(merged.endMs)
+    }
+
+    @Test
+    fun `merging does not widen past the maximum length`() {
+        val merged = selectIntroSegment(
+            listOf(
+                c(IntroSource.THE_INTRO_DB, 1, 100_000, 300_000),
+                c(IntroSource.INTRO_DB, 2, 90_000, 400_000),
+            ),
+            maxLengthMs = 300_000,
+        )!!
+        assertEquals(100_000L to 300_000L, merged.startMs to merged.endMs)
     }
 }
 
@@ -304,7 +356,7 @@ class CreditsSegmentsTest {
                 IntroCandidate(IntroSource.THE_INTRO_DB, 1, 2_610_000, null, 0.8),
             ),
         )
-        assertEquals(CreditsSegment(2_610_000, null, IntroSource.THE_INTRO_DB, 0.8), picked)
+        assertEquals(CreditsSegment(2_600_000, null, IntroSource.THE_INTRO_DB, 0.8), picked)
         assertNull(IntroParsers.selectIntroSegment(listOf(IntroCandidate(IntroSource.THE_INTRO_DB, 1, 2_610_000, null, 0.8))))
     }
 
@@ -325,5 +377,24 @@ class CreditsSegmentsTest {
         assertEquals(3_000L, result.segment!!.startMs)
         assertEquals(2_600_000L, result.credits!!.startMs)
         assertTrue(calls.filter { it.contains("skipdb") }.none { it.contains("type=") })
+    }
+
+    @Test
+    fun `movie lookups ask for the movie without season and episode`() = runBlocking {
+        val calls = CopyOnWriteArrayList<String>()
+        val fetch: IntroJsonFetch = { url ->
+            calls += url
+            json("""{"credits":[{"start_ms":2600000,"end_ms":null}],"outro":null}""")
+        }
+        val aggregator = IntroSegmentAggregator(fetch)
+        val result = aggregator.fetchIntroSegment(
+            tmdbId = 603, imdbId = "tt0133093", season = null, episode = null, durationMs = EPISODE_MS, isMovie = true,
+        )
+        assertEquals(2_600_000L, result.credits!!.startMs)
+        assertTrue(calls.any { it.contains("theintrodb") && it.contains("type=movie") && !it.contains("season") })
+        assertTrue(calls.any { it.contains("introdb.app") && it.contains("is_movie=true") && !it.contains("season") })
+        assertTrue(calls.any { it.contains("skipdb") && !it.contains("season") })
+        val none = aggregator.fetchIntroSegment(tmdbId = 5, imdbId = null, season = null, episode = null)
+        assertNull(none.credits)
     }
 }

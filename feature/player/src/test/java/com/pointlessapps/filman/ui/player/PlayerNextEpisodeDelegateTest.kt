@@ -129,15 +129,16 @@ class PlayerNextEpisodeDelegateTest {
     @Test
     fun `service credits start the initial phase right there and the secondary one later`() {
         val credits = 2_580_000L
-        assertFalse(uiState(state(2_579_000, timing = lateDialogueSrt), credits).isVisible)
+        // The button appears 5 s before the credits start.
+        assertFalse(uiState(state(2_574_999, timing = lateDialogueSrt), credits).isVisible)
 
-        val initial = uiState(state(2_580_000, timing = lateDialogueSrt), credits)
+        val initial = uiState(state(2_575_000, timing = lateDialogueSrt), credits)
         assertTrue(initial.isVisible)
         assertFalse(initial.isSecondaryPhase)
 
         // Secondary delay 15 s minus initial delay 2 s = 13 s after the credits start.
-        assertFalse(uiState(state(2_592_999, timing = lateDialogueSrt), credits).isSecondaryPhase)
-        assertTrue(uiState(state(2_593_000, timing = lateDialogueSrt), credits).isSecondaryPhase)
+        assertFalse(uiState(state(2_587_999, timing = lateDialogueSrt), credits).isSecondaryPhase)
+        assertTrue(uiState(state(2_588_000, timing = lateDialogueSrt), credits).isSecondaryPhase)
     }
 
     @Test

@@ -65,6 +65,7 @@ internal class PlayerIntroDelegate(
         val season: Int,
         val episode: Int,
         val durationKey: Long,
+        val isMovie: Boolean = false,
     )
 
     private class FetchRequest(val key: FetchKey?, val durationMs: Long)
@@ -79,17 +80,32 @@ internal class PlayerIntroDelegate(
         return base.isTvShow && base.seasonNumber != null && base.episodeNumber != null && !base.isTrailer
     }
 
+    /** Movies are looked up too, only for their credits (the skip button stays TV only). */
+    private fun isMovieLookup(state: PlayerState): Boolean {
+        val base = state.detailedMedia?.baseItem ?: return false
+        return !base.isTvShow && !base.isTrailer
+    }
+
     private fun fetchRequest(state: PlayerState): FetchRequest {
         val media = state.detailedMedia
         val base = media?.baseItem
         val durationKey = IntroSegmentAggregator.durationKey(state.duration)
-        if (media == null || base == null || !isEligible(state) || state.duration <= 0 || durationKey == 0L) {
+        if (media == null || base == null || state.duration <= 0 || durationKey == 0L) {
             return FetchRequest(null, 0)
         }
-        return FetchRequest(
-            FetchKey(media.tmdbId, media.imdbId, base.seasonNumber!!, base.episodeNumber!!, durationKey),
-            state.duration,
-        )
+        if (isEligible(state)) {
+            return FetchRequest(
+                FetchKey(media.tmdbId, media.imdbId, base.seasonNumber!!, base.episodeNumber!!, durationKey),
+                state.duration,
+            )
+        }
+        if (isMovieLookup(state)) {
+            return FetchRequest(
+                FetchKey(media.tmdbId, media.imdbId, 0, 0, durationKey, isMovie = true),
+                state.duration,
+            )
+        }
+        return FetchRequest(null, 0)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -105,9 +121,10 @@ internal class PlayerIntroDelegate(
                         val result = aggregator.fetchIntroSegment(
                             tmdbId = key.tmdbId,
                             imdbId = key.imdbId,
-                            season = key.season,
-                            episode = key.episode,
+                            season = if (key.isMovie) null else key.season,
+                            episode = if (key.isMovie) null else key.episode,
                             durationMs = request.durationMs,
+                            isMovie = key.isMovie,
                             onUpdate = { trySend(it) },
                         )
                         send(result)
@@ -129,7 +146,7 @@ internal class PlayerIntroDelegate(
         val base = state.detailedMedia?.baseItem
         val season = base?.seasonNumber
         val showKey = if (eligible) base?.getTvShowKey() else null
-        val providerSegment = provider.segment
+        val providerSegment = if (eligible) provider.segment else null
         val hasProvider = providerSegment != null
         val entry = if (eligible && showKey != null && !hasProvider && !provider.confirmedNone) {
             IntroMemory.pickLearnedEntry(memory[showKey], season)
@@ -154,7 +171,7 @@ internal class PlayerIntroDelegate(
             entry = entry,
             segment = segment,
             visible = visible,
-            creditsStartMs = if (eligible) provider.credits?.startMs else null,
+            creditsStartMs = if (eligible || isMovieLookup(state)) provider.credits?.startMs else null,
         )
         return IntroSkipUIState(
             isVisible = visible,

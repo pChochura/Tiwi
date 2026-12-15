@@ -231,26 +231,54 @@ object IntroParsers {
         return !flag.isString && flag.content == "true"
     }
 
+    /** Candidates this far (or less) from the best one still describe the same segment. */
+    const val MERGE_GAP_MS = 15_000L
+
     /**
-     * Picks the best intro out of all parsed candidates: lowest tier first, then highest confidence,
-     * then the earliest start.
+     * Combines everything the services know into one segment. The best candidate (lowest tier, then highest
+     * confidence, then earliest start) anchors it. Every other valid candidate that overlaps it, or lies
+     * within [MERGE_GAP_MS] of it, widens it: the segment starts at the earliest start and ends at the
+     * latest end. Weak (tier 4) candidates only count when nothing better exists. If the merged length
+     * exceeds [maxLengthMs], the best candidate alone is used.
      */
-    fun selectIntroSegment(candidates: List<IntroCandidate>): IntroSegment? {
-        val best = pickBest(candidates.filter { it.endMs != null }) ?: return null
-        return IntroSegment(best.startMs, best.endMs!!, best.source, best.confidence)
+    fun selectIntroSegment(candidates: List<IntroCandidate>, maxLengthMs: Long? = null): IntroSegment? {
+        val merged = merge(candidates.filter { it.endMs != null }, maxLengthMs) ?: return null
+        return IntroSegment(merged.startMs, merged.endMs!!, merged.source, merged.confidence)
     }
 
-    /** Same ordering as [selectIntroSegment], for end credits (the end may be open). */
+    /** Same merging as [selectIntroSegment], for end credits (the end may be open and then wins). */
     fun selectCreditsSegment(candidates: List<IntroCandidate>): CreditsSegment? {
-        val best = pickBest(candidates) ?: return null
-        return CreditsSegment(best.startMs, best.endMs, best.source, best.confidence)
+        val merged = merge(candidates, null) ?: return null
+        return CreditsSegment(merged.startMs, merged.endMs, merged.source, merged.confidence)
     }
 
-    private fun pickBest(candidates: List<IntroCandidate>): IntroCandidate? = candidates.sortedWith(
-        compareBy<IntroCandidate> { it.tier }
-            .thenByDescending { it.confidence ?: -1.0 }
-            .thenBy { it.startMs },
-    ).firstOrNull()
+    private fun merge(candidates: List<IntroCandidate>, maxLengthMs: Long?): IntroCandidate? {
+        val sorted = candidates.sortedWith(
+            compareBy<IntroCandidate> { it.tier }
+                .thenByDescending { it.confidence ?: -1.0 }
+                .thenBy { it.startMs },
+        )
+        val best = sorted.firstOrNull() ?: return null
+        val bestEnd = best.endMs ?: Long.MAX_VALUE
+        var startMs = best.startMs
+        var endMs = best.endMs
+        for (c in sorted.drop(1)) {
+            if (c.tier == 4 && best.tier != 4) continue
+            val cEnd = c.endMs ?: Long.MAX_VALUE
+            val near = (if (bestEnd == Long.MAX_VALUE) true else c.startMs <= bestEnd + MERGE_GAP_MS) &&
+                (cEnd == Long.MAX_VALUE || cEnd >= best.startMs - MERGE_GAP_MS)
+            if (!near) continue
+            startMs = min(startMs, c.startMs)
+            val currentEnd = endMs
+            endMs = if (currentEnd == null || c.endMs == null) null else max(currentEnd, c.endMs)
+        }
+        val finalEnd = endMs
+        if (maxLengthMs != null && finalEnd != null && finalEnd - startMs > maxLengthMs) {
+            startMs = best.startMs
+            endMs = best.endMs
+        }
+        return best.copy(startMs = startMs, endMs = endMs)
+    }
 }
 
 class IntroSegmentAggregator(
@@ -291,14 +319,15 @@ class IntroSegmentAggregator(
         season: Int?,
         episode: Int?,
         durationMs: Long = 0,
+        isMovie: Boolean = false,
         onUpdate: ((IntroLookupResult) -> Unit)? = null,
     ): IntroLookupResult {
         val tmdb = tmdbId?.takeIf { it > 0 }
         val imdb = imdbId?.takeIf { it.isNotBlank() }
-        if (season == null || episode == null || (tmdb == null && imdb == null)) {
+        if ((!isMovie && (season == null || episode == null)) || (tmdb == null && imdb == null)) {
             return IntroLookupResult()
         }
-        val cacheKey = "${tmdb ?: ""}|${imdb ?: ""}|$season|$episode|${durationKey(durationMs)}"
+        val cacheKey = "${if (isMovie) "movie|" else ""}${tmdb ?: ""}|${imdb ?: ""}|$season|$episode|${durationKey(durationMs)}"
         cached(cacheKey)?.let {
             onUpdate?.invoke(it)
             return it
@@ -312,7 +341,7 @@ class IntroSegmentAggregator(
         val publish = {
             val update = synchronized(lock) {
                 IntroLookupResult(
-                    segment = IntroParsers.selectIntroSegment(candidates),
+                    segment = IntroParsers.selectIntroSegment(candidates, IntroParsers.MAX_INTRO_MS),
                     credits = IntroParsers.selectCreditsSegment(creditsCandidates),
                     confirmedNone = confirmedNone,
                 )
@@ -350,8 +379,9 @@ class IntroSegmentAggregator(
                 val url = buildUrl(
                     THE_INTRO_DB_URL,
                     "tmdb_id" to tmdb,
-                    "season" to season,
-                    "episode" to episode,
+                    "type" to if (isMovie) "movie" else null,
+                    "season" to if (isMovie) null else season,
+                    "episode" to if (isMovie) null else episode,
                     "details" to true,
                     "merge_unknown" to false,
                 )
@@ -363,8 +393,9 @@ class IntroSegmentAggregator(
                 val url = buildUrl(
                     INTRO_DB_URL,
                     "imdb_id" to imdb,
-                    "season" to season,
-                    "episode" to episode,
+                    "is_movie" to if (isMovie) "true" else null,
+                    "season" to if (isMovie) null else season,
+                    "episode" to if (isMovie) null else episode,
                 )
                 tasks += async {
                     run(url) { json ->
@@ -376,8 +407,8 @@ class IntroSegmentAggregator(
                     val skipUrl = buildUrl(
                         SKIP_DB_URL,
                         "imdb_id" to imdb,
-                        "season" to season,
-                        "episode" to episode,
+                        "season" to if (isMovie) null else season,
+                        "episode" to if (isMovie) null else episode,
                         "duration" to String.format(Locale.US, "%.1f", durationMs / 1000.0),
                     )
                     tasks += async {
@@ -389,7 +420,7 @@ class IntroSegmentAggregator(
         }
 
         val result = synchronized(lock) {
-            val segment = IntroParsers.selectIntroSegment(candidates)
+            val segment = IntroParsers.selectIntroSegment(candidates, IntroParsers.MAX_INTRO_MS)
             IntroLookupResult(
                 segment = segment,
                 credits = IntroParsers.selectCreditsSegment(creditsCandidates),

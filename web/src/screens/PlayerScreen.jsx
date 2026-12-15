@@ -55,6 +55,7 @@ import {
 } from '../data/local/tvShowSettingsStore.js';
 import { getMediaKey, getTvShowKey, parseMediaRef } from '../data/models/mediaRef.js';
 import { IntroSource, fetchIntroSegment } from '../data/api/introSegments.js';
+import { resolvePlaybackFinished } from '../data/api/watchCompletion.js';
 import {
   alignSegmentToSubtitles,
   createLearnedEntry,
@@ -411,6 +412,8 @@ function VideoPlayerCore({
   const failedUrlsRef = useRef(new Set());
   const useProxyRef = useRef(false);
   const baseItemRef = useRef(null);
+  // Where a service says the credits start, for deciding whether the viewer finished (see watchCompletion.js).
+  const creditsStartRef = useRef(null);
   const positionRef = useRef(0);
   const durationRef = useRef(0);
   const playbackSpeedRef = useRef(1.0);
@@ -1218,7 +1221,14 @@ function VideoPlayerCore({
     }
 
     if (base && dur > 0 && pos > 5000) {
-      savePlaybackProgress(base, pos, dur);
+      // Finished means the viewer reached the credits (or came close), not just a share of the runtime.
+      const verdict = resolvePlaybackFinished({
+        positionMs: pos,
+        durationMs: dur,
+        creditsStartMs: creditsStartRef.current,
+        timeline: resolveNextEpisodeTimeline(subtitleTimelineRef.current, timingTimelineRef.current),
+      });
+      savePlaybackProgress(base, pos, dur, verdict ? verdict.finished : null);
     }
   }, []);
 
@@ -1499,11 +1509,14 @@ function VideoPlayerCore({
   const introShowKey = introMedia?.isTvShow ? getTvShowKey(introMedia) : null;
   const introEligible =
     !isEmbed && introSeason != null && introEpisode != null && !introMedia?.isTrailer;
+  // Movies are looked up too, only for their credits (the skip button stays TV only).
+  const lookupEligible =
+    introEligible || (!isEmbed && Boolean(introMedia) && !introMedia.isTvShow && !introMedia.isTrailer);
   const introDurationKey = durationMs > 0 ? Math.round(durationMs / 5000) : 0;
   const [providerIntro, setProviderIntro] = useState(NO_PROVIDER_INTRO);
 
   useEffect(() => {
-    if (!introEligible || introDurationKey === 0) {
+    if (!lookupEligible || introDurationKey === 0) {
       setProviderIntro(NO_PROVIDER_INTRO);
       return undefined;
     }
@@ -1516,6 +1529,7 @@ function VideoPlayerCore({
       imdbId: detailedMedia?.imdbId,
       season: introSeason,
       episode: introEpisode,
+      isMovie: !introEligible,
       durationMs: durationRef.current,
       signal: controller.signal,
       onUpdate: accept,
@@ -1523,9 +1537,11 @@ function VideoPlayerCore({
       .then(accept)
       .catch(() => {});
     return () => controller.abort();
-  }, [introEligible, detailedMedia?.tmdbId, detailedMedia?.imdbId, introSeason, introEpisode, introDurationKey]);
+  }, [lookupEligible, introEligible, detailedMedia?.tmdbId, detailedMedia?.imdbId, introSeason, introEpisode, introDurationKey]);
 
-  const introHasProviderSegment = Boolean(providerIntro.segment);
+  creditsStartRef.current = lookupEligible ? providerIntro.credits?.startMs ?? null : null;
+
+  const introHasProviderSegment = introEligible && Boolean(providerIntro.segment);
   const learnedIntroEntry =
     introEligible && introShowKey && !introHasProviderSegment && !providerIntro.confirmedNone
       ? pickLearnedEntry(introMemory[introShowKey], introSeason)

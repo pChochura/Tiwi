@@ -49,3 +49,19 @@ test('introdb proxy forwards only the validated lookup', async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+test('introdb proxy accepts a movie lookup without season and episode', async () => {
+  const originalFetch = globalThis.fetch;
+  let upstreamUrl = '';
+  globalThis.fetch = async (url) => {
+    upstreamUrl = url;
+    return { ok: true, status: 200, json: async () => ({ outro: null }) };
+  };
+  try {
+    const res = await run('/api/introdb?imdb_id=tt0371746&is_movie=true');
+    assert.equal(res.statusCode, 200);
+    assert.equal(upstreamUrl, 'https://api.introdb.app/segments?imdb_id=tt0371746&is_movie=true');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

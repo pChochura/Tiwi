@@ -133,20 +133,43 @@ export function isConfirmedNoIntro(introDbJson) {
   return introDbJson?.no_intro === true;
 }
 
+/** Candidates this far (or less) from the best one still describe the same segment. */
+export const MERGE_GAP_MS = 15_000;
+
 /**
- * Picks the best intro out of all parsed candidates: lowest tier first, then highest confidence,
- * then the earliest start.
+ * Combines everything the services know into one segment. The best candidate (lowest tier, then highest
+ * confidence, then earliest start) anchors it. Every other valid candidate that
+ * overlaps it, or lies within 15 s of it, widens it: the segment starts at the earliest start and ends at
+ * the latest end, so the button never comes too late and the skip never lands inside the segment. A null
+ * end (credits to the end of the media) wins over any finite one. Weak (tier 4) candidates only count
+ * when nothing better exists.
  */
-export function selectIntroSegment(candidates) {
+export function selectIntroSegment(candidates, { maxLengthMs = null } = {}) {
   if (!Array.isArray(candidates) || candidates.length === 0) return null;
-  const best = [...candidates].sort((a, b) => {
+  const sorted = [...candidates].sort((a, b) => {
     if (a.tier !== b.tier) return a.tier - b.tier;
     const ca = a.confidence ?? -1;
     const cb = b.confidence ?? -1;
     if (ca !== cb) return cb - ca;
     return a.startMs - b.startMs;
-  })[0];
-  return { startMs: best.startMs, endMs: best.endMs, source: best.source, confidence: best.confidence };
+  });
+  const best = sorted[0];
+  const bestEnd = best.endMs ?? Number.POSITIVE_INFINITY;
+  let startMs = best.startMs;
+  let endMs = best.endMs;
+  for (const c of sorted.slice(1)) {
+    if (c.tier === 4 && best.tier !== 4) continue;
+    const cEnd = c.endMs ?? Number.POSITIVE_INFINITY;
+    const near = c.startMs <= bestEnd + MERGE_GAP_MS && cEnd >= best.startMs - MERGE_GAP_MS;
+    if (!near) continue;
+    startMs = Math.min(startMs, c.startMs);
+    endMs = endMs == null || c.endMs == null ? null : Math.max(endMs, c.endMs);
+  }
+  if (maxLengthMs != null && endMs != null && endMs - startMs > maxLengthMs) {
+    startMs = best.startMs;
+    endMs = best.endMs;
+  }
+  return { startMs, endMs, source: best.source, confidence: best.confidence };
 }
 
 function buildUrl(base, params) {
@@ -178,15 +201,16 @@ export async function fetchIntroSegment({
   imdbId,
   season,
   episode,
+  isMovie = false,
   durationMs = 0,
   fetchImpl = fetch,
   signal,
   onUpdate,
 }) {
-  if (season == null || episode == null || (!tmdbId && !imdbId)) {
+  if ((!isMovie && (season == null || episode == null)) || (!tmdbId && !imdbId)) {
     return { segment: null, credits: null, confirmedNone: false };
   }
-  const cacheKey = `${tmdbId || ''}|${imdbId || ''}|${season}|${episode}|${Math.round(durationMs / 5000)}`;
+  const cacheKey = `${isMovie ? 'movie|' : ''}${tmdbId || ''}|${imdbId || ''}|${season}|${episode}|${Math.round(durationMs / 5000)}`;
   const cached = resultCache.get(cacheKey);
   if (cached) {
     onUpdate?.(cached);
@@ -198,7 +222,7 @@ export async function fetchIntroSegment({
   let confirmedNone = false;
   let failed = false;
   const snapshot = () => ({
-    segment: selectIntroSegment(candidates),
+    segment: selectIntroSegment(candidates, { maxLengthMs: MAX_INTRO_MS }),
     credits: selectIntroSegment(creditsCandidates),
     confirmedNone,
   });
@@ -216,8 +240,9 @@ export async function fetchIntroSegment({
       getJson(
         buildUrl(THE_INTRO_DB_URL, {
           tmdb_id: tmdbId,
-          season,
-          episode,
+          type: isMovie ? 'movie' : null,
+          season: isMovie ? null : season,
+          episode: isMovie ? null : episode,
           details: true,
           merge_unknown: false,
         }),
@@ -228,7 +253,16 @@ export async function fetchIntroSegment({
   }
   if (imdbId) {
     tasks.push(
-      getJson(buildUrl(INTRO_DB_PROXY_URL, { imdb_id: imdbId, season, episode }), fetchImpl, signal).then((json) => {
+      getJson(
+        buildUrl(INTRO_DB_PROXY_URL, {
+          imdb_id: imdbId,
+          is_movie: isMovie ? 'true' : null,
+          season: isMovie ? null : season,
+          episode: isMovie ? null : episode,
+        }),
+        fetchImpl,
+        signal,
+      ).then((json) => {
         collect(parseIntroDb, json);
         if (isConfirmedNoIntro(json)) confirmedNone = true;
       }),
@@ -238,8 +272,8 @@ export async function fetchIntroSegment({
         getJson(
           buildUrl(SKIP_DB_URL, {
             imdb_id: imdbId,
-            season,
-            episode,
+            season: isMovie ? null : season,
+            episode: isMovie ? null : episode,
             duration: (durationMs / 1000).toFixed(1),
           }),
           fetchImpl,

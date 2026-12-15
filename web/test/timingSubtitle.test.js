@@ -111,9 +111,10 @@ describe('next episode stage with service credits', () => {
     computeNextEpisodeStage({ timeline, durationMs, positionMs, initialDelaySec: 2, secondaryDelaySec: 15, creditsStartMs });
 
   it('shows the initial stage right at the credits and the secondary one later', () => {
-    assert.equal(stage(2_579_000, 2_580_000), NextEpisodeStage.HIDDEN);
-    assert.equal(stage(2_580_000, 2_580_000), NextEpisodeStage.INITIAL);
-    assert.equal(stage(2_593_000, 2_580_000), NextEpisodeStage.SECONDARY);
+    assert.equal(stage(2_574_000, 2_580_000), NextEpisodeStage.HIDDEN);
+    assert.equal(stage(2_575_000, 2_580_000), NextEpisodeStage.INITIAL); // 5 s before the credits
+    assert.equal(stage(2_587_000, 2_580_000), NextEpisodeStage.INITIAL);
+    assert.equal(stage(2_588_000, 2_580_000), NextEpisodeStage.SECONDARY);
   });
 
   it('ignores credits that start long before the last spoken line', () => {

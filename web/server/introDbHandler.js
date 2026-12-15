@@ -39,14 +39,17 @@ export async function handleIntroDbRequest(req, res) {
   const imdbId = params.get('imdb_id') || '';
   const season = parseCount(params.get('season'));
   const episode = parseCount(params.get('episode'));
-  if (!/^tt\d{5,10}$/.test(imdbId) || season === null || episode === null) {
+  const isMovie = params.get('is_movie') === 'true';
+  if (!/^tt\d{5,10}$/.test(imdbId) || (!isMovie && (season === null || episode === null))) {
     sendJson(res, 400, { error: 'BAD_REQUEST' });
     return;
   }
 
   try {
     const upstream = await fetch(
-      `${INTRO_DB_URL}?imdb_id=${imdbId}&season=${season}&episode=${episode}`,
+      isMovie
+        ? `${INTRO_DB_URL}?imdb_id=${imdbId}&is_movie=true`
+        : `${INTRO_DB_URL}?imdb_id=${imdbId}&season=${season}&episode=${episode}`,
       { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8_000) },
     );
     if (!upstream.ok) {

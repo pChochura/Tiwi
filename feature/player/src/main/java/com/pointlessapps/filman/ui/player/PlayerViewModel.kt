@@ -142,6 +142,7 @@ class PlayerViewModel(
             youtubeSearchService = youtubeSearchService,
             subtitleDelegate = subtitleDelegate,
             nextEpisodeDelegate = nextEpisodeDelegate,
+            creditsStartProvider = { introDelegate.creditsStartMs },
             stateProvider = { state.value },
             updateState = ::updateState,
             refreshOverlayMenu = { refreshOverlayMenu() },

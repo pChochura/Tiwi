@@ -2,6 +2,7 @@ package com.pointlessapps.filman.ui.player
 
 import android.util.Log
 import com.pointlessapps.filman.data.api.VideoUrlResolver
+import com.pointlessapps.filman.data.intro.WatchCompletion
 import com.pointlessapps.filman.data.local.SettingsConstants.NextEpisodeAppearance.HIDE
 import com.pointlessapps.filman.data.local.SettingsConstants.NextEpisodeAppearance.SHOW
 import com.pointlessapps.filman.data.local.SettingsConstants.NextEpisodeAppearance.SHOW_IN_OVERLAY
@@ -69,6 +70,10 @@ internal class PlayerNextEpisodeDelegate(
         }
         return lastDialogueEnd
     }
+
+    /** End of the last spoken line of the current subtitle timeline, for the watch-completion verdict. */
+    internal fun lastDialogueEndMs(state: PlayerState): Long? =
+        cachedLastDialogueEndMs(getTimeline(state), state.duration)
 
     // Called from the UI state collector (off the main thread) and from position updates.
     @Synchronized
@@ -141,16 +146,9 @@ internal class PlayerNextEpisodeDelegate(
         }.flowOn(PlayerDispatchers.compute)
     }
 
-    /**
-     * A credits start earlier than this before the last spoken line is not trusted (wrong release or bad
-     * data). Twin of CREDITS_TRUST_MARGIN_MS in web/src/data/api/subtitleTimeline.js.
-     */
-    private fun trustedCreditsStart(creditsStartMs: Long?, duration: Long, lastDialogueEndMs: Long?): Long? {
-        if (creditsStartMs == null || creditsStartMs <= 0 || duration <= 0) return null
-        if (creditsStartMs >= duration - 1_000L) return null
-        if (lastDialogueEndMs != null && creditsStartMs < lastDialogueEndMs - CREDITS_TRUST_MARGIN_MS) return null
-        return creditsStartMs
-    }
+    /** The credits start when it can be believed for this stream (see [WatchCompletion.isCreditsStartTrusted]). */
+    private fun trustedCreditsStart(creditsStartMs: Long?, duration: Long, lastDialogueEndMs: Long?): Long? =
+        creditsStartMs?.takeIf { WatchCompletion.isCreditsStartTrusted(it, duration, lastDialogueEndMs) }
 
     private fun computeThreshold(
         appearance: AppearanceModel?,
@@ -165,8 +163,12 @@ internal class PlayerNextEpisodeDelegate(
             return if (isSecondary) {
                 (creditsStartMs + (appearance.delayAfterLastLineMs - initialDelayMs).coerceAtLeast(0L))
                     .coerceAtMost(duration - 2_000L)
+                    .minus(CREDITS_SHOW_LEAD_MS)
+                    .coerceAtLeast(0L)
             } else {
                 creditsStartMs.coerceAtMost(duration - 1_000L)
+                    .minus(CREDITS_SHOW_LEAD_MS)
+                    .coerceAtLeast(0L)
             }
         }
         return if (lastDialogueEndMs != null) {
@@ -338,6 +340,9 @@ internal class PlayerNextEpisodeDelegate(
     }
 
     companion object {
-        const val CREDITS_TRUST_MARGIN_MS = 120_000L
+        const val CREDITS_TRUST_MARGIN_MS = WatchCompletion.CREDITS_TRUST_MARGIN_MS
+
+        /** The next-episode button appears this long before the credits start reported by a service. */
+        const val CREDITS_SHOW_LEAD_MS = 5_000L
     }
 }

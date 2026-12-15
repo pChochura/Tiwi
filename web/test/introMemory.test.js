@@ -127,8 +127,8 @@ describe('subtitle gap snapping', () => {
 describe('button visibility', () => {
   it('shows service segments from their start until just before the end', () => {
     const seg = { startMs: 60_000, endMs: 120_000, source: IntroSource.INTRO_DB };
-    assert.equal(isIntroButtonVisible(seg, 58_000), false);
-    assert.equal(isIntroButtonVisible(seg, 59_500), true);
+    assert.equal(isIntroButtonVisible(seg, 54_000), false);
+    assert.equal(isIntroButtonVisible(seg, 55_500), true);
     assert.equal(isIntroButtonVisible(seg, 100_000), true);
     assert.equal(isIntroButtonVisible(seg, 118_500), false);
     assert.equal(isIntroButtonVisible(null, 100_000), false);

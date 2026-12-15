@@ -93,10 +93,23 @@ export function saveProgressItem(rawItem) {
   progressStore.set((prev) => insertOrderedProgressItem(prev, item).slice(0, MAX_PROGRESS_ITEMS));
 }
 
-export function savePlaybackProgress(movie, progressMs, durationMs) {
+/**
+ * Saves where playback stopped. [finished] is the player's own verdict (see watchCompletion.js):
+ * true marks the item watched, false keeps it in progress even when it is past the plain 95% mark
+ * (the stored share is capped just below it, so no screen shows it as watched), null falls back to the
+ * plain percentage.
+ */
+export function savePlaybackProgress(movie, progressMs, durationMs, finished = null) {
+  if (finished === true) {
+    markAsWatched(movie);
+    return;
+  }
   const existing = getProgressForUrl(movie.url);
-  const progressPercentage =
+  let progressPercentage =
     durationMs > 0 ? progressMs / durationMs : existing?.progressPercentage ?? 0;
+  if (finished === false && progressPercentage >= MARK_AS_WATCHED_PROGRESS_THRESHOLD) {
+    progressPercentage = MARK_AS_WATCHED_PROGRESS_THRESHOLD - 0.01;
+  }
   const url = canonicalUrl(movie.url, movie.isTvShow);
   const parentUrl = movie.seriesUrl
     ? canonicalUrl(movie.seriesUrl, true)

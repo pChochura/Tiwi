@@ -12,6 +12,8 @@ export const LEARN_MAX_JUMP_MS = 180_000;
 export const LEARN_MAX_START_FRACTION = 0.5;
 export const MAX_LEARNED_MISSES = 2;
 export const SHOW_LEAD_MS = 10_000;
+/** The skip button appears this long before an intro reported by a service or snapped to subtitles. */
+export const SERVICE_SHOW_LEAD_MS = 5_000;
 export const SNAP_LENGTH_TOLERANCE_MS = 10_000;
 export const SNAP_END_LEAD_MS = 500;
 const MIN_TOLERANCE_MS = 45_000;
@@ -142,7 +144,7 @@ export function resolveLearnedSegment(entry, timeline, durationMs = 0) {
 /** Whether the skip button is shown at [positionMs] for [segment]. */
 export function isIntroButtonVisible(segment, positionMs) {
   if (!segment) return false;
-  const lead = segment.source === IntroSource.LEARNED && !segment.snapped ? SHOW_LEAD_MS : 1_000;
+  const lead = segment.source === IntroSource.LEARNED && !segment.snapped ? SHOW_LEAD_MS : SERVICE_SHOW_LEAD_MS;
   return positionMs >= segment.startMs - lead && positionMs < segment.endMs - 2_000;
 }
 

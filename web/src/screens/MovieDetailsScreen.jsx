@@ -425,7 +425,7 @@ export default function MovieDetailsScreen({
     });
   };
 
-  const openStandardContextMenu = (movie, focusKey, { useQuickActions = true } = {}) => {
+  const openStandardContextMenu = (movie, focusKey, { useQuickActions = true, canDislike = true } = {}) => {
     if (focusKey) pushFocusKey(focusKey);
     onOpenOverlay?.(
       buildMediaContextMenu(
@@ -437,6 +437,7 @@ export default function MovieDetailsScreen({
             ContextOption.MARK_AS_NOT_WATCHED,
             ContextOption.FAVORITES,
             ContextOption.WATCHLIST,
+            ...(canDislike ? [ContextOption.DONT_RECOMMEND] : []),
           ],
           { progressMap, useQuickActions },
         ),

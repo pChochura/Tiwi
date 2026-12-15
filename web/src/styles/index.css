@@ -1891,6 +1891,11 @@ body.has-overlay-open .tiwi-bottom-nav {
   margin: calc(var(--spacing-lg) * 1.5) 0;
 }
 
+/* Directly under the details hero the banner gets extra room, as on Android. */
+.hero-bleed--poster + .collection-banner-section {
+  margin-top: calc(var(--spacing-lg) * 1.5 + var(--spacing-xl));
+}
+
 .collection-banner {
   position: relative;
   display: flex;

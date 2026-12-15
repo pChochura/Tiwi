@@ -110,6 +110,9 @@ internal fun buildCatalogItems(input: CatalogInput, texts: CatalogTexts): List<S
     }
 
     items += input.pinnedPrompts
+    // The banner goes after the first section from its default spot that no question card follows.
+    val collectionAfter = (COLLECTION_AFTER_SECTION until input.moviesSections.size)
+        .firstOrNull { index -> input.inlinePrompts.none { it.first == index } }
     fun inlineAfter(sectionIndex: Int) {
         input.inlinePrompts.forEach { (afterRow, prompt) -> if (afterRow == sectionIndex) items += prompt }
     }
@@ -128,7 +131,7 @@ internal fun buildCatalogItems(input: CatalogInput, texts: CatalogTexts): List<S
             texts.tvShowsBadge,
         )
         inlineAfter(index)
-        if (index == COLLECTION_AFTER_SECTION) input.collection?.let { items += it }
+        if (index == collectionAfter) input.collection?.let { items += it }
     }
 
     items.addGeneratedRows(

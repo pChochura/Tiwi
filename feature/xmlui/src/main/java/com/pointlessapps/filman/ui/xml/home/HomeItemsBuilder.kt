@@ -75,7 +75,10 @@ internal fun buildHomeItems(input: HomeInput, texts: HomeTexts): List<ScreenItem
     if (input.isShowingStaleData) items += ScreenItem.StaleBanner
 
     items += input.pinnedPrompts
-    val collectionAfter = COLLECTION_AFTER_SECTION.coerceAtMost((input.moviesSections.size - 1).coerceAtLeast(0))
+    // The banner goes after the first section from its default spot that no question card follows,
+    // so it never sits right next to a question.
+    val collectionAfter = (COLLECTION_AFTER_SECTION until input.moviesSections.size)
+        .firstOrNull { index -> input.inlinePrompts.none { it.first == index } }
     // Fixed rows come first, generated rows continue the numbering after them.
     fun inlineAfter(rowIndex: Int) {
         input.inlinePrompts.forEach { (afterRow, prompt) -> if (afterRow == rowIndex) items += prompt }

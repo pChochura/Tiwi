@@ -15,9 +15,9 @@ enum class PromptScope(
     val inlineSpacing: Int,
 ) {
     HOME("home", maxInline = 4, inlineSpacing = 3),
-    MOVIES("movies", maxInline = 2, inlineSpacing = 2),
-    TV_SHOWS("tv_shows", maxInline = 2, inlineSpacing = 2),
-    KIDS("kids", maxInline = 2, inlineSpacing = 2);
+    MOVIES("movies", maxInline = 2, inlineSpacing = 3),
+    TV_SHOWS("tv_shows", maxInline = 2, inlineSpacing = 3),
+    KIDS("kids", maxInline = 2, inlineSpacing = 3);
 
     /** Whether a title of this kind (movie or series) belongs to the screen. */
     fun acceptsMedia(movie: MovieItem?): Boolean = when (this) {

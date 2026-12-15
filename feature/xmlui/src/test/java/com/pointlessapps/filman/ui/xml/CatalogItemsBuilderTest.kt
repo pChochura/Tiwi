@@ -151,7 +151,7 @@ class CatalogItemsBuilderTest {
     }
 
     @Test
-    fun `prompts and the collection banner sit between the sections`() {
+    fun `the collection banner moves on when a question follows its default spot`() {
         val sections = listOf(section(2), section(2), section(2))
         val banner = ScreenItem.CollectionBanner(
             card = com.pointlessapps.filman.ui.xml.common.CardUi(
@@ -170,7 +170,7 @@ class CatalogItemsBuilderTest {
         )
         val kinds = items.filter { it is ScreenItem.Prompt || it is ScreenItem.CollectionBanner || it is ScreenItem.Header }
         assertEquals(
-            listOf("Prompt", "Header", "Header", "Prompt", "CollectionBanner", "Header"),
+            listOf("Prompt", "Header", "Header", "Prompt", "Header", "CollectionBanner"),
             kinds.map { it::class.simpleName },
         )
     }

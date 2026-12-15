@@ -564,9 +564,14 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
     favorites,
     progress: progressItems,
   });
-  const handleCollectionOpen = useStableCallback((movie) =>
-    openDetails({ url: movie.url, isTvShow: false }, false, null, 'collection_banner'),
-  );
+  const handleCollectionOpen = useStableCallback((movie) => {
+    pushFocusKey('collection_banner');
+    onNavigate?.({
+      name: 'collection',
+      url: movie.url,
+      title: t('common_collection_title', movie.titlePl),
+    });
+  });
   const collectionSlot = collectionBannerSlot(
     COLLECTION_BANNER_AFTER_SECTION,
     sections.length,

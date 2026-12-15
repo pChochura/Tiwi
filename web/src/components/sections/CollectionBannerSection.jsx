@@ -7,8 +7,7 @@ const POSTER_COUNT = 3;
 
 /**
  * Wide banner of a collection: blurred backdrop, the collection title, its size, a "See
- * collection" button (it only shows what a click does; the whole banner opens the movie, whose
- * details show the collection) and a fan of three posters. Mirrors the Android banner.
+ * collection" button (it only shows what a click does; the whole banner opens the Collection screen) and a fan of three posters. Mirrors the Android banner.
  */
 function CollectionBannerSection({ movie, parts, focusKey = 'collection_banner', onOpen }) {
   const posters = parts.map((p) => p.posterUrl).filter(Boolean);

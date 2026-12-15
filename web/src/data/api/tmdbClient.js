@@ -602,7 +602,7 @@ function extractTrailerUrl(videosResult, preferredLang) {
 function mapCreditsToActors(raw, isTv) {
   const seen = new Set();
   const actors = [];
-  const pushActor = (id, name, profilePath, role) => {
+  const pushActor = (id, name, profilePath, role, character = null) => {
     const key = `${role}_${id}`;
     if (seen.has(key) || !name) return;
     seen.add(key);
@@ -610,6 +610,7 @@ function mapCreditsToActors(raw, isTv) {
       id,
       role,
       name,
+      ...(role === 'ACTOR' ? { character: String(character || '').trim() || null } : {}),
       avatarUrl: profilePath ? `${PROFILE_BASE_URL}${profilePath}` : null,
       url: String(id),
     });
@@ -631,7 +632,7 @@ function mapCreditsToActors(raw, isTv) {
   }
 
   for (const member of raw.credits?.cast || []) {
-    pushActor(member.id, member.name, member.profile_path, 'ACTOR');
+    pushActor(member.id, member.name, member.profile_path, 'ACTOR', member.character);
   }
   return actors;
 }

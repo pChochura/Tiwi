@@ -2,67 +2,49 @@ import React from 'react';
 import { t } from '../../i18n/index.js';
 import { SectionFocusPrefix } from '../../focus/focusRestoration.js';
 import SectionHeader from '../SectionHeader.jsx';
-import { IconPerson } from '../Icons.jsx';
+import { castAndCrewItems, personInitials } from '../../data/api/detailsSections.js';
 
-function ActorRow({ title, actors, groupName, onActorClick }) {
+export default function MovieDetailsSection({ actors = [], onActorClick }) {
   if (!actors || actors.length === 0) return null;
+  const items = castAndCrewItems(actors, t);
 
   return (
     <section>
-      <SectionHeader title={title} />
+      <SectionHeader title={t('details_cast_and_crew', items.length)} />
       <div className="cards-row cards-row--compact-gap horizontal-bleed">
-        {actors.map((actor, idx) => (
+        {items.map(({ person, pill, subtitle }, idx) => (
           <button
-            key={`${actor.role}_${actor.url}_${idx}`}
+            key={`${person.role}_${person.url}_${idx}`}
             type="button"
-            className="cast-card selectable-pulse"
+            className="person-card selectable-pulse"
             data-focusable="true"
             data-focus-zone="content"
-            data-focus-key={`${SectionFocusPrefix.CREW}${actor.role}_${actor.url}`}
-            data-focus-group={groupName}
+            data-focus-key={`${SectionFocusPrefix.CREW}${person.role}_${person.url}`}
+            data-focus-group="details_cast_and_crew"
             data-focus-wrap="true"
-            onClick={() => onActorClick?.(actor.url)}
+            onClick={() => onActorClick?.(person.url)}
           >
-            {actor.avatarUrl ? (
+            {person.avatarUrl ? (
               <img
-                src={actor.avatarUrl}
-                alt={actor.name}
-                className="cast-card__avatar"
+                src={person.avatarUrl}
+                alt={person.name}
+                className="person-card__img"
                 loading="lazy"
                 decoding="async"
               />
             ) : (
-              <div className="cast-card__avatar cast-card__avatar--placeholder">
-                <IconPerson size={28} />
+              <div className="person-card__initials" aria-hidden="true">
+                {personInitials(person.name)}
               </div>
             )}
-            <span className="cast-card__name type-body-medium">{actor.name}</span>
+            {pill && <span className="person-card__pill type-label-small">{pill}</span>}
+            <div className="person-card__bottom">
+              <span className="person-card__name type-body-medium">{person.name}</span>
+              {subtitle && <span className="person-card__sub type-label-small">{subtitle}</span>}
+            </div>
           </button>
         ))}
       </div>
     </section>
-  );
-}
-
-export default function MovieDetailsSection({ actors = [], onActorClick }) {
-  if (!actors || actors.length === 0) return null;
-  const crew = actors.filter((a) => a.role === 'DIRECTOR' || a.role === 'WRITER');
-  const cast = actors.filter((a) => a.role !== 'DIRECTOR' && a.role !== 'WRITER');
-
-  return (
-    <div>
-      <ActorRow
-        title={t('common_director_and_writers')}
-        actors={crew}
-        groupName="details_crew"
-        onActorClick={onActorClick}
-      />
-      <ActorRow
-        title={t('common_cast')}
-        actors={cast}
-        groupName="details_cast"
-        onActorClick={onActorClick}
-      />
-    </div>
   );
 }

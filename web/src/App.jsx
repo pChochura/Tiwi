@@ -20,6 +20,7 @@ import TiwiToast from './components/TiwiToast.jsx';
 import TiwiFullscreenLoader from './components/TiwiFullscreenLoader.jsx';
 import {
   ActorScreen,
+  CollectionScreen,
   FavoritesScreen,
   LoginScreen,
   MovieDetailsScreen,
@@ -39,7 +40,7 @@ import { analytics } from './telemetry/analytics.js';
 import { useDiagnosticsEnabled } from './telemetry/diagnostics.js';
 
 const TOP_LEVEL_TABS = new Set(['search', 'home', 'movies', 'tvshows', 'forkids']);
-const BACK_BAR_ROUTES = new Set(['details', 'theme', 'actor', 'favorites', 'watchhistory', 'login', 'pair']);
+const BACK_BAR_ROUTES = new Set(['details', 'theme', 'collection', 'actor', 'favorites', 'watchhistory', 'login', 'pair']);
 const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 function routeToHash(route) {
@@ -53,6 +54,9 @@ function routeToHash(route) {
   }
   if (route.name === 'theme' && route.category?.id) {
     return `theme/${encodeURIComponent(route.category.id)}/${encodeURIComponent(route.category.name || '')}/${encodeURIComponent(route.excludeUrl || '')}/${route.isTvShow ? 'tv' : 'movie'}`;
+  }
+  if (route.name === 'collection' && route.url) {
+    return `collection/${encodeURIComponent(route.url)}/${encodeURIComponent(route.title || '')}`;
   }
   if (route.name === 'player' && route.url) {
     return `player/${encodeURIComponent(route.url)}`;
@@ -112,6 +116,13 @@ function parseInitialStack() {
       const excludeUrl = decodeURIComponent(parts[2] || '');
       const isTvShow = parts[3] === 'tv';
       return [{ name: 'home' }, { name: 'theme', category: { id, name }, excludeUrl, isTvShow }];
+    }
+  }
+  if (raw.startsWith('collection/')) {
+    const parts = raw.slice('collection/'.length).split('/');
+    const id = decodeURIComponent(parts[0] || '');
+    if (id && parseMediaRef(id)) {
+      return [{ name: 'home' }, { name: 'collection', url: id, title: decodeURIComponent(parts[1] || '') }];
     }
   }
   if (raw.startsWith('player/')) {
@@ -571,6 +582,17 @@ export default function App() {
             initialTheme={current.category}
             excludedUrl={current.excludeUrl}
             isTvShow={Boolean(current.isTvShow)}
+            onNavigate={navigate}
+            onOpenOverlay={openCustomOverlay}
+            onCloseOverlay={closeOverlay}
+            onToast={showToast}
+          />
+        )}
+        {current.name === 'collection' && (
+          <CollectionScreen
+            key={current.url}
+            url={current.url}
+            title={current.title}
             onNavigate={navigate}
             onOpenOverlay={openCustomOverlay}
             onCloseOverlay={closeOverlay}

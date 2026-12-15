@@ -547,9 +547,14 @@ export function CatalogScreen({
                   <CollectionBannerSection
                     movie={collection.movie}
                     parts={collection.parts}
-                    onOpen={(movie) =>
-                      openDetails({ url: movie.url, isTvShow: false }, false, null, 'collection_banner')
-                    }
+                    onOpen={(movie) => {
+                      pushFocusKey('collection_banner');
+                      onNavigate?.({
+                        name: 'collection',
+                        url: movie.url,
+                        title: t('common_collection_title', movie.titlePl),
+                      });
+                    }}
                   />
                 )}
             </React.Fragment>

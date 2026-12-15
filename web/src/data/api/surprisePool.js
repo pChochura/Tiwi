@@ -1,6 +1,9 @@
 import { TmdbFeed, fetchFeedPage } from './tmdbClient.js';
-import { randomPage, pickOne } from './rowRandom.js';
+import { randomPage, pickOne, seededShuffle } from './rowRandom.js';
 import { topGenreIds, pickSurprise, PromptScope, acceptsLibrary } from './homeSectionPlanner.js';
+
+/** Genres of the opened title a biased pool is drawn from. */
+export const MAX_BIASED_GENRES = 2;
 
 /** The kinds of title (TMDB media types) a screen covers. */
 function mediaTypesOf(scope) {
@@ -22,11 +25,22 @@ export async function loadSurprisePool({
   extra = [],
   scope = PromptScope.HOME,
   mood = null,
+  genreIds = [],
   fetchPage = fetchFeedPage,
 }) {
   const mediaTypes = mediaTypesOf(scope);
   const requests = [];
-  if (mood) {
+  const wantedGenres = [...new Set((genreIds || []).filter((id) => Number.isFinite(id)))];
+  if (!mood && wantedGenres.length > 0) {
+    // Details screen: random pages of up to MAX_BIASED_GENRES of the opened title's genres.
+    for (const mediaType of mediaTypes) {
+      for (const genreId of seededShuffle(wantedGenres, rng).slice(0, MAX_BIASED_GENRES)) {
+        requests.push(
+          fetchPage({ type: TmdbFeed.DISCOVER_BY_GENRE, mediaType, genreId }, randomPage(rng, 5)),
+        );
+      }
+    }
+  } else if (mood) {
     for (const mediaType of mediaTypes) {
       const genreId = mediaType === 'MOVIE' ? mood.movieGenreId : mood.tvGenreId;
       const feed = { type: TmdbFeed.DISCOVER_BY_GENRE, mediaType, genreId };
@@ -76,8 +90,30 @@ export async function chooseSurpriseTitle({
   extra,
   scope = PromptScope.HOME,
   mood = null,
+  genreIds = [],
   fetchPage,
 }) {
-  const pool = await loadSurprisePool({ favorites, watchlist, rng, extra, scope, mood, fetchPage });
-  return pickSurprise({ pool, favorites, watchlist, progress, dislikedKeys, rng });
+  const pool = await loadSurprisePool({
+    favorites,
+    watchlist,
+    rng,
+    extra,
+    scope,
+    mood,
+    genreIds,
+    fetchPage,
+  });
+  const pick = pickSurprise({ pool, favorites, watchlist, progress, dislikedKeys, rng });
+  if (pick || !(genreIds || []).length || mood) return pick;
+  // The genres gave nothing usable: fall back to the plain pool.
+  return chooseSurpriseTitle({
+    favorites,
+    watchlist,
+    progress,
+    dislikedKeys,
+    rng,
+    extra,
+    scope,
+    fetchPage,
+  });
 }

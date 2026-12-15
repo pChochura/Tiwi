@@ -5,6 +5,7 @@ import { createLoader } from './createLoader.js';
 export const loadMovieDetailsScreen = createLoader(() => import('./screens/MovieDetailsScreen.jsx'));
 export const loadPlayerScreen = createLoader(() => import('./screens/PlayerScreen.jsx'));
 export const loadSearchScreen = createLoader(() => import('./screens/SearchScreen.jsx'));
+export const loadCollectionScreen = createLoader(() => import('./screens/CollectionScreen.jsx'));
 export const loadActorScreen = createLoader(() => import('./screens/ActorScreen.jsx'));
 export const loadFavoritesScreen = createLoader(() => import('./screens/FavoritesScreen.jsx'));
 export const loadWatchHistoryScreen = createLoader(() => import('./screens/WatchHistoryScreen.jsx'));
@@ -16,6 +17,7 @@ export const loadAppSettingsMenu = createLoader(() => import('./menus/appSetting
 export const MovieDetailsScreen = lazy(loadMovieDetailsScreen);
 export const PlayerScreen = lazy(loadPlayerScreen);
 export const SearchScreen = lazy(loadSearchScreen);
+export const CollectionScreen = lazy(loadCollectionScreen);
 export const ActorScreen = lazy(loadActorScreen);
 export const FavoritesScreen = lazy(loadFavoritesScreen);
 export const WatchHistoryScreen = lazy(loadWatchHistoryScreen);

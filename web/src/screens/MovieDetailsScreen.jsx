@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { preloadPlayer } from '../lazyScreens.js';
 import { t } from '../i18n/index.js';
-import { getMediaDetails } from '../data/api/tmdbClient.js';
+import { getActorDetails, getMediaDetails } from '../data/api/tmdbClient.js';
 import {
   resolveStreamsWithUpdates,
   prefetchStreamsForMediaUrl,
@@ -9,12 +9,32 @@ import {
 import {
   MARK_AS_WATCHED_PROGRESS_THRESHOLD,
   buildProgressMap,
+  progressStore,
   markAsWatched,
   useProgressItems,
 } from '../data/local/progressStore.js';
-import { useFavorites } from '../data/local/favoritesStore.js';
-import { useWatchlist } from '../data/local/watchlistStore.js';
-import { parseMediaRef } from '../data/models/mediaRef.js';
+import { favoritesStore, isFavorite, toggleFavorite, useFavorites } from '../data/local/favoritesStore.js';
+import { useWatchlist, watchlistStore } from '../data/local/watchlistStore.js';
+import { dislikeTitle, dislikedKeyOf, dislikedStore, useDisliked } from '../data/local/dislikedStore.js';
+import { DISMISSED_KEY, PromptScope, PromptType } from '../data/api/homeSectionPlanner.js';
+import { snoozePrompt, usePromptState } from '../data/local/promptStateStore.js';
+import { showAppToast } from '../data/local/toaster.js';
+import { chooseSurpriseTitle } from '../data/api/surprisePool.js';
+import { createRng } from '../data/api/rowRandom.js';
+import {
+  collageBackdrops,
+  directorRow,
+  firstWithRole,
+  collectionSeenKeys,
+  hasCollection,
+  shouldAskDidYouLike,
+  similarRowTitle,
+  spotlightSlides,
+  surpriseExtraPool,
+  surpriseGenres,
+  trimRow,
+} from '../data/api/detailsSections.js';
+import { canonicalUrl, parseMediaRef } from '../data/models/mediaRef.js';
 import { analytics } from '../telemetry/analytics.js';
 import { AnalyticsEvent, contentData } from '../telemetry/analyticsEvents.js';
 import { WatchTargetKind, pickSeriesWatchTarget } from '../data/models/watchTargetResolver.js';
@@ -30,6 +50,10 @@ import PosterSection from '../components/sections/PosterSection.jsx';
 import EpisodesRowSection from '../components/sections/EpisodesRowSection.jsx';
 import MoviesRowSection from '../components/sections/MoviesRowSection.jsx';
 import MovieDetailsSection from '../components/sections/MovieDetailsSection.jsx';
+import SpotlightSection from '../components/sections/SpotlightSection.jsx';
+import CollectionBannerSection from '../components/sections/CollectionBannerSection.jsx';
+import PromptCard from '../components/PromptCard.jsx';
+import { IconBlock, IconDice, IconFavorite } from '../components/Icons.jsx';
 import ThemeCardsSection from '../components/sections/ThemeCardsSection.jsx';
 import ErrorSection from '../components/sections/ErrorSection.jsx';
 import { localizeKeywordName } from '../data/models/keywordLabels.js';
@@ -148,9 +172,16 @@ export default function MovieDetailsScreen({
   const [isExtractingLinks, setIsExtractingLinks] = useState(false);
 
   const progressItems = useProgressItems();
-  useFavorites();
+  const favorites = useFavorites();
   useWatchlist();
+  const disliked = useDisliked();
+  const promptState = usePromptState();
   const progressMap = useMemo(() => buildProgressMap(progressItems), [progressItems]);
+  const [actorTitles, setActorTitles] = useState([]);
+  const [directorTitles, setDirectorTitles] = useState([]);
+  const [surpriseDismissedFor, setSurpriseDismissedFor] = useState(null);
+  const [isSurpriseBusy, setIsSurpriseBusy] = useState(false);
+  const surpriseRound = useRef(0);
 
   const watchButtonRef = useRef(null);
   const hasAutoPlayedRef = useRef(false);
@@ -229,6 +260,141 @@ export default function MovieDetailsScreen({
     }, 600);
     return () => clearTimeout(timer);
   }, [detailedMedia, watchButtonState?.url]);
+
+  // Filmographies of the lead actor and the director, loaded after the details are shown.
+  useEffect(() => {
+    setActorTitles([]);
+    setDirectorTitles([]);
+    const people = detailedMedia?.actors || [];
+    const actor = firstWithRole(people, 'ACTOR');
+    const director = firstWithRole(people, 'DIRECTOR');
+    if (!actor && !director) return undefined;
+    let cancelled = false;
+    const requests = new Map();
+    const load = (person) => {
+      if (!requests.has(person.id)) {
+        requests.set(person.id, getActorDetails(person.id).catch(() => null));
+      }
+      return requests.get(person.id);
+    };
+    if (actor) {
+      load(actor).then((d) => {
+        if (!cancelled && d) setActorTitles(d.moviesCast || []);
+      });
+    }
+    if (director) {
+      load(director).then((d) => {
+        if (!cancelled && d) setDirectorTitles(d.moviesDirector || []);
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [detailedMedia]);
+
+  const sections = useMemo(() => {
+    const base = detailedMedia?.baseItem;
+    if (!base) return null;
+    const progress = progressMap[base.url] ?? 0;
+    const people = detailedMedia.actors || [];
+    const collectionParts = hasCollection(detailedMedia.collectionMovies)
+      ? detailedMedia.collectionMovies
+      : [];
+    const seen = collectionSeenKeys(collectionParts);
+    const claim = (items) => items.forEach((m) => seen.add(canonicalUrl(m.url)));
+
+    const recommendations = trimRow(detailedMedia.recommendations, base.url, {
+      seen,
+      max: Infinity,
+    });
+    const slides = spotlightSlides(recommendations);
+    claim(slides || recommendations);
+    const actorRow = trimRow(actorTitles, base.url, { seen });
+    claim(actorRow);
+    const directorItems = directorRow(directorTitles, base.url, seen);
+    claim(directorItems);
+    const similar = trimRow(detailedMedia.similarMovies, base.url, { seen, max: Infinity });
+
+    return {
+      progress,
+      collectionParts,
+      recommendations,
+      slides,
+      actor: firstWithRole(people, 'ACTOR'),
+      actorRow,
+      director: firstWithRole(people, 'DIRECTOR'),
+      directorItems,
+      similar,
+    };
+  }, [detailedMedia, progressMap, actorTitles, directorTitles]);
+
+  const runSurprise = useCallback(async () => {
+    const base = detailedMedia?.baseItem;
+    if (!base || isSurpriseBusy) return;
+    setIsSurpriseBusy(true);
+    try {
+      surpriseRound.current += 1;
+      const rng = createRng(
+        (Math.random() * 4294967296) >>> 0,
+        'details_surprise',
+        base.url,
+        surpriseRound.current,
+      );
+      const loaded = [detailedMedia.recommendations || [], detailedMedia.similarMovies || []];
+      const blocked = new Set(dislikedStore.get().items.map((i) => i.url));
+      blocked.add(dislikedKeyOf(base.url, base.isTvShow));
+      const pick = await chooseSurpriseTitle({
+        favorites: favoritesStore.get(),
+        watchlist: watchlistStore.get(),
+        progress: progressStore.get(),
+        dislikedKeys: blocked,
+        rng,
+        extra: surpriseExtraPool(loaded, base.url),
+        scope: base.isTvShow ? PromptScope.TV_SHOWS : PromptScope.MOVIES,
+        genreIds: surpriseGenres(base.genreIds, loaded.flat()),
+      });
+      if (!pick) {
+        showAppToast(t('home_prompt_surprise_failed'));
+        return;
+      }
+      onNavigate?.({
+        name: 'details',
+        request: pick.detailsRequest || { url: pick.url, isTvShow: pick.isTvShow },
+        autoPlay: false,
+        episodeUrl: null,
+      });
+    } finally {
+      setIsSurpriseBusy(false);
+    }
+  }, [detailedMedia, isSurpriseBusy, onNavigate]);
+
+  const likeIt = () => {
+    const base = detailedMedia.baseItem;
+    if (!isFavorite(base.url)) {
+      toggleFavorite(base);
+      analytics.track(AnalyticsEvent.FAVORITE_ADDED, contentData(base.url, base.isTvShow));
+      showAppToast(t('toast_added_to_favorites'));
+    }
+    snoozePrompt(PromptType.DID_YOU_LIKE, base.url);
+  };
+
+  const dontRecommend = () => {
+    const base = detailedMedia.baseItem;
+    if (dislikeTitle({ ...base, url: dislikedKeyOf(base.url, base.isTvShow) })) {
+      analytics.track(AnalyticsEvent.DONT_RECOMMEND, contentData(base.url, base.isTvShow));
+      showAppToast(t('toast_dont_recommend'));
+    }
+    snoozePrompt(PromptType.DID_YOU_LIKE, base.url);
+  };
+
+  const openCollectionScreen = () => {
+    pushFocusKey('collection_banner');
+    onNavigate?.({
+      name: 'collection',
+      url: detailedMedia.baseItem.url,
+      title: t('common_collection_title', detailedMedia.baseItem.titlePl),
+    });
+  };
 
   const { buildContextMenuProps, handleCastToDevice } = useDeviceCasting({
     onToast,
@@ -332,6 +498,25 @@ export default function MovieDetailsScreen({
     );
   }
 
+  const renderRow = (title, items) => (
+    <MoviesRowSection
+      title={title}
+      items={items}
+      progressMap={progressMap}
+      onItemClick={(m) => openDetails(m, `${SectionFocusPrefix.moviesRowPrefix(title)}${m.url}`)}
+      onItemLongClick={(m) => openStandardContextMenu(m, `${SectionFocusPrefix.moviesRowPrefix(title)}${m.url}`)}
+    />
+  );
+  const askDidYouLike = shouldAskDidYouLike({
+    progress: sections.progress,
+    isFavorite: favorites.some((f) => f.url === canonicalUrl(detailedMedia.baseItem.url)),
+    isDisliked: disliked.items.some(
+      (i) => i.url === dislikedKeyOf(detailedMedia.baseItem.url, detailedMedia.baseItem.isTvShow),
+    ),
+    promptState,
+    url: detailedMedia.baseItem.url,
+  });
+
   return (
     <div className="screen-content">
       <PosterSection
@@ -368,13 +553,29 @@ export default function MovieDetailsScreen({
         />
       )}
 
-      {(detailedMedia.collectionMovies || []).length > 1 && (
+      {sections.collectionParts.length > 0 && (
+        <CollectionBannerSection
+          movie={detailedMedia.baseItem}
+          parts={sections.collectionParts}
+          onOpen={openCollectionScreen}
+        />
+      )}
+
+      {sections.slides ? (
+        <SpotlightSection
+          title={t('details_recommended')}
+          items={sections.slides}
+          focusPrefix="details_recommended_"
+          onItemClick={(m) => openDetails(m, `details_recommended_${m.url}`)}
+          onItemLongClick={(m) => openStandardContextMenu(m, `details_recommended_${m.url}`)}
+        />
+      ) : (
         <MoviesRowSection
-          title={t('details_collection')}
-          items={detailedMedia.collectionMovies || []}
+          title={t('details_recommended')}
+          items={sections.recommendations}
           progressMap={progressMap}
-          onItemClick={(m) => openDetails(m, `${SectionFocusPrefix.moviesRowPrefix(t('details_collection'))}${m.url}`)}
-          onItemLongClick={(m) => openStandardContextMenu(m, `${SectionFocusPrefix.moviesRowPrefix(t('details_collection'))}${m.url}`)}
+          onItemClick={(m) => openDetails(m, `${SectionFocusPrefix.moviesRowPrefix(t('details_recommended'))}${m.url}`)}
+          onItemLongClick={(m) => openStandardContextMenu(m, `${SectionFocusPrefix.moviesRowPrefix(t('details_recommended'))}${m.url}`)}
         />
       )}
 
@@ -388,23 +589,58 @@ export default function MovieDetailsScreen({
         />
       )}
 
-      {(detailedMedia.recommendations || []).length > 0 && (
-        <MoviesRowSection
-          title={t('details_recommended')}
-          items={detailedMedia.recommendations || []}
-          progressMap={progressMap}
-          onItemClick={(m) => openDetails(m, `${SectionFocusPrefix.moviesRowPrefix(t('details_recommended'))}${m.url}`)}
-          onItemLongClick={(m) => openStandardContextMenu(m, `${SectionFocusPrefix.moviesRowPrefix(t('details_recommended'))}${m.url}`)}
+      {sections.actor && renderRow(t('details_known_for', sections.actor.name), sections.actorRow)}
+      {sections.director &&
+        renderRow(t('details_same_director', sections.director.name), sections.directorItems)}
+      {renderRow(
+        similarRowTitle(sections.progress, {
+          becauseWatched: t('details_because_watched'),
+          similar: t('details_similar'),
+        }),
+        sections.similar,
+      )}
+
+      {askDidYouLike && (
+        <PromptCard
+          id="details_did_you_like"
+          title={t('home_prompt_did_you_like_title')}
+          subtitle={[
+            detailedMedia.baseItem.titlePl,
+            detailedMedia.baseItem.year ? `(${detailedMedia.baseItem.year})` : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          imageUrl={detailedMedia.baseItem.backgroundUrl || detailedMedia.baseItem.posterUrl || ''}
+          backgroundUrls={
+            detailedMedia.baseItem.backgroundUrl ? [detailedMedia.baseItem.backgroundUrl] : []
+          }
+          primaryLabel={t('home_prompt_like_it')}
+          primaryIcon={<IconFavorite size={18} />}
+          secondaryLabel={t('common_dont_recommend')}
+          secondaryIcon={<IconBlock size={18} />}
+          onPrimary={likeIt}
+          onSecondary={dontRecommend}
+          onDismiss={() =>
+            snoozePrompt(DISMISSED_KEY, canonicalUrl(detailedMedia.baseItem.url))
+          }
         />
       )}
 
-      {(detailedMedia.similarMovies || []).length > 0 && (
-        <MoviesRowSection
-          title={t('details_similar')}
-          items={detailedMedia.similarMovies || []}
-          progressMap={progressMap}
-          onItemClick={(m) => openDetails(m, `${SectionFocusPrefix.moviesRowPrefix(t('details_similar'))}${m.url}`)}
-          onItemLongClick={(m) => openStandardContextMenu(m, `${SectionFocusPrefix.moviesRowPrefix(t('details_similar'))}${m.url}`)}
+      {surpriseDismissedFor !== detailedMedia.baseItem.url && (
+        <PromptCard
+          id="details_surprise"
+          centered
+          title={t('details_surprise_title')}
+          description={t('details_surprise_desc')}
+          backgroundUrls={collageBackdrops([
+            detailedMedia.recommendations,
+            detailedMedia.similarMovies,
+          ])}
+          primaryLabel={t('home_prompt_surprise_button')}
+          primaryIcon={<IconDice size={18} />}
+          isBusy={isSurpriseBusy}
+          onPrimary={runSurprise}
+          onDismiss={() => setSurpriseDismissedFor(detailedMedia.baseItem.url)}
         />
       )}
 

@@ -1,5 +1,6 @@
 package com.pointlessapps.filman.ui.xml.home
 
+import com.pointlessapps.filman.data.home.PromptScope
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
 import com.pointlessapps.filman.ui.components.sections.MoviesSection
@@ -11,7 +12,8 @@ import com.pointlessapps.filman.ui.xml.common.CardUi
 import com.pointlessapps.filman.ui.xml.common.featuredPoster
 import com.pointlessapps.filman.ui.xml.common.GridSectionSpec
 import com.pointlessapps.filman.ui.xml.common.addGeneratedRows
-import com.pointlessapps.filman.ui.xml.common.addGridSection
+import com.pointlessapps.filman.ui.xml.common.addLayoutSection
+import com.pointlessapps.filman.ui.xml.common.sectionLayout
 import com.pointlessapps.filman.ui.xml.common.RowKind
 import com.pointlessapps.filman.ui.xml.common.ScreenItem
 import com.pointlessapps.filman.ui.xml.common.movieCard
@@ -36,6 +38,8 @@ internal data class HomeInput(
     val pinnedPrompts: List<ScreenItem.Prompt> = emptyList(),
     /** Cards between rows, each with the index of the row it follows. */
     val inlinePrompts: List<Pair<Int, ScreenItem.Prompt>> = emptyList(),
+    /** A movie collection to show as a banner between the sections. */
+    val collection: ScreenItem.CollectionBanner? = null,
 )
 
 /** Strings resolved by the host so the builder stays free of Android resources. */
@@ -49,6 +53,9 @@ internal data class HomeTexts(
     val sectionTitles: List<String>,
     val generatedTitles: List<String>,
 )
+
+/** Sections between the top of Home and its collection banner. */
+private const val COLLECTION_AFTER_SECTION = 2
 
 /** Same section order and rules as `HomeScreenContent`'s `LazyVerticalGrid` body. */
 internal fun buildHomeItems(input: HomeInput, texts: HomeTexts): List<ScreenItem> {
@@ -68,6 +75,7 @@ internal fun buildHomeItems(input: HomeInput, texts: HomeTexts): List<ScreenItem
     if (input.isShowingStaleData) items += ScreenItem.StaleBanner
 
     items += input.pinnedPrompts
+    val collectionAfter = COLLECTION_AFTER_SECTION.coerceAtMost((input.moviesSections.size - 1).coerceAtLeast(0))
     // Fixed rows come first, generated rows continue the numbering after them.
     fun inlineAfter(rowIndex: Int) {
         input.inlinePrompts.forEach { (afterRow, prompt) -> if (afterRow == rowIndex) items += prompt }
@@ -97,7 +105,8 @@ internal fun buildHomeItems(input: HomeInput, texts: HomeTexts): List<ScreenItem
     )
 
     input.moviesSections.forEachIndexed { index, section ->
-        items.addGridSection(
+        items.addLayoutSection(
+            sectionLayout(PromptScope.HOME, section.title),
             GridSectionSpec(
                 title = texts.sectionTitles[index],
                 movies = section.movies,
@@ -109,6 +118,7 @@ internal fun buildHomeItems(input: HomeInput, texts: HomeTexts): List<ScreenItem
             texts.tvShowsBadge,
         )
         inlineAfter(index)
+        if (index == collectionAfter) input.collection?.let { items += it }
     }
 
     items.addGeneratedRows(

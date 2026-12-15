@@ -26,6 +26,7 @@ import com.pointlessapps.filman.ui.xml.R
 import com.pointlessapps.filman.ui.xml.databinding.ItemActorInfoBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemActorsRowBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemCardBinding
+import com.pointlessapps.filman.ui.xml.databinding.ItemCollectionBannerBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemEmptyBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemHeaderActionsBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemLoadingFooterBinding
@@ -87,6 +88,9 @@ internal class ScreenAdapter(
         is ScreenItem.Loader -> TYPE_LOADER
         is ScreenItem.TopSpacer -> TYPE_SPACER
         is ScreenItem.Prompt -> TYPE_PROMPT
+        is ScreenItem.Spotlight -> TYPE_SPOTLIGHT
+        is ScreenItem.StyledRow -> TYPE_STYLED_ROW
+        is ScreenItem.CollectionBanner -> TYPE_COLLECTION
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder =
@@ -125,6 +129,9 @@ internal class ScreenAdapter(
                 TYPE_ERROR -> ErrorHolder(ItemErrorBinding.inflate(inflater, parent, false), callbacks, config)
                 TYPE_LOADER -> LoaderHolder(ItemLoaderBinding.inflate(inflater, parent, false))
                 TYPE_PROMPT -> PromptHolder(ItemPromptCardBinding.inflate(inflater, parent, false), callbacks)
+                TYPE_SPOTLIGHT -> SpotlightHolder(inflater.inflate(R.layout.item_row, parent, false) as RecyclerView, callbacks, rowStates)
+                TYPE_STYLED_ROW -> StyledRowHolder(inflater.inflate(R.layout.item_row, parent, false) as RecyclerView, callbacks, rowStates)
+                TYPE_COLLECTION -> CollectionBannerHolder(ItemCollectionBannerBinding.inflate(inflater, parent, false), callbacks)
                 else -> SimpleHolder(ItemSpacerBinding.inflate(inflater, parent, false).root)
             }
         }
@@ -165,6 +172,9 @@ internal class ScreenAdapter(
             }
             is ScreenItem.TopSpacer -> holder.itemView.setHeightPx(item.heightPx)
             is ScreenItem.Prompt -> (holder as PromptHolder).bind(item)
+            is ScreenItem.Spotlight -> (holder as SpotlightHolder).bind(item)
+            is ScreenItem.StyledRow -> (holder as StyledRowHolder).bind(item)
+            is ScreenItem.CollectionBanner -> (holder as CollectionBannerHolder).bind(item)
         }
     }
 
@@ -175,10 +185,12 @@ internal class ScreenAdapter(
 
     override fun onViewAttachedToWindow(holder: RecyclerView.ViewHolder) {
         if (holder is FeaturedHolder) holder.start()
+        if (holder is SpotlightHolder) holder.start()
     }
 
     override fun onViewDetachedFromWindow(holder: RecyclerView.ViewHolder) {
         if (holder is FeaturedHolder) holder.stop()
+        if (holder is SpotlightHolder) holder.stop()
     }
 
     /** Spans of the 5 column grid (Compose `GridCells.Fixed(5)`). */
@@ -218,6 +230,9 @@ internal class ScreenAdapter(
         private const val TYPE_SEARCH_HISTORY = 19
         private const val TYPE_TILE_SKELETON = 20
         private const val TYPE_PROMPT = 21
+        private const val TYPE_SPOTLIGHT = 22
+        private const val TYPE_STYLED_ROW = 23
+        private const val TYPE_COLLECTION = 24
     }
 }
 
@@ -227,6 +242,9 @@ internal fun ScreenItem.containsFocusKey(focusKey: String): Boolean = when (this
     is ScreenItem.GridCard -> card.focusKey == focusKey
     is ScreenItem.ThemeCard -> card.focusKey == focusKey
     is ScreenItem.Featured -> posters.any { it.card.focusKey == focusKey }
+    is ScreenItem.Spotlight -> slides.any { it.card.focusKey == focusKey }
+    is ScreenItem.StyledRow -> cards.any { it.focusKey == focusKey }
+    is ScreenItem.CollectionBanner -> card.focusKey == focusKey
     is ScreenItem.Header -> actions.any { it.id == focusKey }
     is ScreenItem.SearchBar -> focusKey == SearchFocusKeys.FIELD || focusKey == SearchFocusKeys.CLEAR || focusKey == SearchFocusKeys.FILTER
     is ScreenItem.SearchHistory -> queries.any { SearchFocusKeys.history(it) == focusKey }
@@ -625,6 +643,7 @@ private class PromptHolder(
     private val callbacks: ScreenCallbacks,
 ) : RecyclerView.ViewHolder(b.root), FocusSection {
     private var hasSecondary = false
+    private var hasTertiary = false
     private var imageUrl: String? = null
     private var backgroundUrls: List<String> = emptyList()
     private val backdrops = listOf(b.backdrop1, b.backdrop2, b.backdrop3, b.backdrop4)
@@ -671,6 +690,17 @@ private class PromptHolder(
                 newColors = TiwiButtonView.translucentColors(context),
             )
             b.secondary.setOnClickListener { callbacks.onPromptSecondary(item) }
+        }
+
+        hasTertiary = item.tertiaryLabel != null
+        b.tertiary.visibility = if (hasTertiary) View.VISIBLE else View.GONE
+        if (hasTertiary) {
+            b.tertiary.bind(
+                text = item.tertiaryLabel,
+                iconRes = item.tertiaryIconRes,
+                newColors = TiwiButtonView.translucentColors(context),
+            )
+            b.tertiary.setOnClickListener { callbacks.onPromptTertiary(item) }
         }
 
         b.dismiss.bind(
@@ -725,7 +755,7 @@ private class PromptHolder(
         }
     }
 
-    private fun buttons(): List<View> = listOfNotNull(b.primary, b.secondary.takeIf { hasSecondary })
+    private fun buttons(): List<View> = listOfNotNull(b.primary, b.secondary.takeIf { hasSecondary }, b.tertiary.takeIf { hasTertiary })
 
     // One line: the action buttons, then the close button, so Right from the last action button
     // reaches it. Focus enters on the first action button.

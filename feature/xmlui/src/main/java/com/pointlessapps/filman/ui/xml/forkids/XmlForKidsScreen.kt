@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pointlessapps.filman.Route
+import com.pointlessapps.filman.data.home.PromptScope
 import com.pointlessapps.filman.ui.core.CollectEffect
 import com.pointlessapps.filman.ui.forkids.ForKidsEffect
 import com.pointlessapps.filman.ui.forkids.ForKidsEvent
@@ -75,6 +76,8 @@ fun XmlForKidsScreen(
         paddingValues = paddingValues,
         showMoreTiles = false,
         restoreFocusAfterMenu = false,
+        scope = PromptScope.KIDS,
+        prompts = viewModel.prompts,
         handle = handle,
     )
 }

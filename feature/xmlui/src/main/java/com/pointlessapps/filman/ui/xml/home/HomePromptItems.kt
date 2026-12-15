@@ -91,5 +91,101 @@ internal fun HomePrompt.toScreenItem(
             secondaryIconRes = null,
             isBusy = isBusy,
         )
+
+        PromptType.REWATCH -> ScreenItem.Prompt(
+            id = id,
+            title = resources.getString(UiR.string.home_prompt_rewatch_title),
+            subtitle = titleLine,
+            description = relatedTitle?.let { resources.getString(UiR.string.home_prompt_rewatch_desc, it) }
+                ?: movie?.description?.takeIf { it.isNotBlank() },
+            imageUrl = imageUrl,
+            backgroundUrls = listOfNotNull(imageUrl),
+            centered = false,
+            primaryLabel = resources.getString(UiR.string.home_prompt_rewatch_button),
+            primaryIconRes = UiR.drawable.ic_replay,
+            secondaryLabel = resources.getString(UiR.string.home_prompt_not_now),
+            secondaryIconRes = UiR.drawable.ic_close,
+            isBusy = false,
+        )
+
+        PromptType.SIMILAR -> ScreenItem.Prompt(
+            id = id,
+            title = resources.getString(UiR.string.home_prompt_similar_title, relatedTitle.orEmpty()),
+            subtitle = titleLine,
+            description = movie?.description?.takeIf { it.isNotBlank() }
+                ?: resources.getString(UiR.string.home_prompt_similar_desc),
+            imageUrl = imageUrl,
+            backgroundUrls = listOfNotNull(imageUrl),
+            centered = false,
+            primaryLabel = resources.getString(UiR.string.home_prompt_open),
+            primaryIconRes = UiR.drawable.ic_play,
+            secondaryLabel = resources.getString(UiR.string.home_prompt_not_interested),
+            secondaryIconRes = UiR.drawable.ic_block,
+            isBusy = false,
+        )
+
+        PromptType.NEW_SEASON -> ScreenItem.Prompt(
+            id = id,
+            title = resources.getString(UiR.string.home_prompt_new_season_title),
+            subtitle = titleLine,
+            description = season?.let { resources.getString(UiR.string.home_prompt_new_season_desc, it) },
+            imageUrl = imageUrl,
+            backgroundUrls = listOfNotNull(imageUrl),
+            centered = false,
+            primaryLabel = resources.getString(UiR.string.common_watch_now),
+            primaryIconRes = UiR.drawable.ic_play,
+            secondaryLabel = resources.getString(UiR.string.home_prompt_later),
+            secondaryIconRes = UiR.drawable.ic_bookmark,
+            isBusy = false,
+        )
+
+        PromptType.RATE -> ScreenItem.Prompt(
+            id = id,
+            title = resources.getString(UiR.string.home_prompt_rate_title),
+            subtitle = titleLine,
+            description = resources.getString(UiR.string.home_prompt_rate_desc),
+            imageUrl = imageUrl,
+            backgroundUrls = listOfNotNull(imageUrl),
+            centered = false,
+            primaryLabel = resources.getString(UiR.string.home_prompt_rate_loved),
+            primaryIconRes = UiR.drawable.ic_favorite,
+            secondaryLabel = resources.getString(UiR.string.home_prompt_rate_ok),
+            secondaryIconRes = UiR.drawable.ic_check,
+            isBusy = false,
+            tertiaryLabel = resources.getString(UiR.string.home_prompt_rate_not_for_me),
+            tertiaryIconRes = UiR.drawable.ic_block,
+        )
+
+        PromptType.WATCHLIST_NUDGE -> ScreenItem.Prompt(
+            id = id,
+            title = resources.getString(UiR.string.home_prompt_watchlist_title),
+            subtitle = titleLine,
+            description = resources.getString(UiR.string.home_prompt_watchlist_desc),
+            imageUrl = imageUrl,
+            backgroundUrls = listOfNotNull(imageUrl),
+            centered = false,
+            primaryLabel = resources.getString(UiR.string.common_watch_now),
+            primaryIconRes = UiR.drawable.ic_play,
+            secondaryLabel = resources.getString(UiR.string.home_prompt_remove),
+            secondaryIconRes = UiR.drawable.ic_close,
+            isBusy = false,
+        )
+
+        PromptType.MOOD -> ScreenItem.Prompt(
+            id = id,
+            title = resources.getString(UiR.string.home_prompt_mood_title),
+            subtitle = null,
+            description = resources.getString(UiR.string.home_prompt_mood_desc),
+            imageUrl = null,
+            backgroundUrls = surpriseBackdrops,
+            centered = true,
+            primaryLabel = resources.getString(UiR.string.home_prompt_mood_laugh),
+            primaryIconRes = null,
+            secondaryLabel = resources.getString(UiR.string.home_prompt_mood_thrill),
+            secondaryIconRes = null,
+            isBusy = isBusy,
+            tertiaryLabel = resources.getString(UiR.string.home_prompt_mood_relax),
+            tertiaryIconRes = null,
+        )
     }
 }

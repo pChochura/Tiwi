@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pointlessapps.filman.Route
+import com.pointlessapps.filman.data.home.PromptScope
 import com.pointlessapps.filman.ui.core.CollectEffect
 import com.pointlessapps.filman.ui.tvshows.TvShowsEffect
 import com.pointlessapps.filman.ui.tvshows.TvShowsEvent
@@ -81,6 +82,8 @@ fun XmlTvShowsScreen(
         paddingValues = paddingValues,
         showMoreTiles = true,
         restoreFocusAfterMenu = true,
+        scope = PromptScope.TV_SHOWS,
+        prompts = viewModel.prompts,
         handle = handle,
     )
 }

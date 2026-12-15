@@ -19,6 +19,8 @@ import com.pointlessapps.filman.Route
 import com.pointlessapps.filman.core.ui.R as UiR
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
+import com.pointlessapps.filman.ui.base.CollectionPick
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.pointlessapps.filman.ui.base.BaseEvent
 import com.pointlessapps.filman.ui.base.ContextMenuOption
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenu
@@ -38,6 +40,8 @@ import com.pointlessapps.filman.ui.xml.common.ScreenCallbacks
 import com.pointlessapps.filman.ui.xml.common.ScreenHandle
 import com.pointlessapps.filman.ui.xml.common.XmlScreenContent
 import com.pointlessapps.filman.ui.xml.common.rememberFocusStack
+import com.pointlessapps.filman.ui.xml.common.rememberPromptBackdrops
+import com.pointlessapps.filman.ui.xml.common.collectionBanner
 import com.pointlessapps.filman.ui.xml.common.rememberScreenConfig
 import com.pointlessapps.filman.ui.xml.common.ScreenItem
 import kotlinx.coroutines.delay
@@ -139,22 +143,20 @@ fun XmlHomeScreen(
         )
     }
 
-    // A few random backdrops for the Surprise me card. TMDB has no collage endpoint, so the card
-    // blurs these side by side into one mashup. Picked once, when the first titles arrive, and
-    // kept (also across navigation), so the background never changes under the user.
-    var surpriseBackdrops by rememberSaveable(
-        stateSaver = listSaver<List<String>, String>(save = { it }, restore = { it }),
-    ) { mutableStateOf(emptyList<String>()) }
-    LaunchedEffect(state.featuredItems, state.moviesSections) {
-        if (surpriseBackdrops.isNotEmpty()) return@LaunchedEffect
-        surpriseBackdrops = (state.featuredItems + state.moviesSections.flatMap { section -> section.movies.map { it.movieItem } })
-            .mapNotNull { it.backgroundUrl?.takeIf(String::isNotBlank) }
-            .distinct()
-            .shuffled()
-            .take(SURPRISE_BACKDROP_COUNT)
+    val surpriseBackdrops = rememberPromptBackdrops(state.featuredItems, state.moviesSections)
+
+    val collectionPick by (viewModel.collectionBanner?.pick ?: remember { MutableStateFlow<CollectionPick?>(null) }).collectAsStateWithLifecycle()
+    val collection = remember(collectionPick, resources) {
+        collectionPick?.let {
+            collectionBanner(
+                it,
+                resources.getString(UiR.string.common_collection_title, it.movie.titlePl),
+                resources.getQuantityString(UiR.plurals.common_titles_count, it.count, it.count),
+            )
+        }
     }
 
-    val items = remember(state, texts, config, surpriseBackdrops) {
+    val items = remember(state, texts, config, surpriseBackdrops, collection) {
         buildHomeItems(
             HomeInput(
                 hasError = state.errorMessage != null,
@@ -172,6 +174,7 @@ fun XmlHomeScreen(
                 topPaddingPx = config.topPaddingPx,
                 pinnedPrompts = state.prompts.pinned.map { it.toScreenItem(resources, state.isSurpriseBusy, surpriseBackdrops) },
                 inlinePrompts = state.prompts.inline.map { it.afterRow to it.toScreenItem(resources, state.isSurpriseBusy, surpriseBackdrops) },
+                collection = collection,
             ),
             texts,
         )
@@ -210,6 +213,9 @@ fun XmlHomeScreen(
             onPromptSecondary = { item ->
                 currentPromptById(item.id)?.let { viewModel.onEvent(HomeEvent.PromptSecondary(it)) }
             },
+            onPromptTertiary = { item ->
+                currentPromptById(item.id)?.let { viewModel.onEvent(HomeEvent.PromptTertiary(it)) }
+            },
             onPromptDismiss = { item ->
                 currentPromptById(item.id)?.let { viewModel.onEvent(HomeEvent.DismissPrompt(it)) }
             },
@@ -235,8 +241,6 @@ fun XmlHomeScreen(
         )
     }
 }
-
-private const val SURPRISE_BACKDROP_COUNT = 4
 
 private fun handleCardClick(card: CardUi, onEvent: (com.pointlessapps.filman.ui.base.TiwiEvent) -> Unit) {
     fun open(url: String, autoplay: Boolean, episodeUrl: String?, request: com.pointlessapps.filman.data.model.DetailsRequest?) =

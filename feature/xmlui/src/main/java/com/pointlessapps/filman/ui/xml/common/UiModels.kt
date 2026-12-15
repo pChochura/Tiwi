@@ -36,7 +36,23 @@ data class CardUi(
     val rating: Float? = null,
     /** Section prefix (Compose `sectionPrefix`) the click handler needs to remember focus. */
     val sectionPrefix: String = "",
+    /** Second line of the styled rows: episode label, year and genre, collection size. */
+    val subtitle: String? = null,
+    /** Rank of a numbered "Top 10" card. */
+    val rank: Int? = null,
 )
+
+/** One slide of the spotlight slideshow: a big backdrop with the content on top of it. */
+data class SpotlightSlide(
+    val card: CardUi,
+    val backdropUrl: String?,
+    /** Year, rating and genres on one line. */
+    val meta: String,
+    val description: String,
+)
+
+/** Look of a [ScreenItem.StyledRow]; each style has its own card layout. */
+enum class RowStyle { TOP_TEN }
 
 data class FeaturedPoster(
     val card: CardUi,
@@ -205,8 +221,28 @@ sealed interface ScreenItem {
         val secondaryLabel: String?,
         @DrawableRes val secondaryIconRes: Int?,
         val isBusy: Boolean,
+        /** Optional third button (rating and mood questions). */
+        val tertiaryLabel: String? = null,
+        @DrawableRes val tertiaryIconRes: Int? = null,
     ) : ScreenItem {
         override val key: String get() = "prompt_$id"
+    }
+
+    /** Horizontal slideshow of big backdrops with the title, description and a gradient on top. */
+    data class Spotlight(override val key: String, val slides: List<SpotlightSlide>) : ScreenItem
+
+    /** A row of cards in one of the [RowStyle]s. */
+    data class StyledRow(override val key: String, val style: RowStyle, val cards: List<CardUi>) : ScreenItem
+
+    /** One wide banner of a collection: its backdrop, its name and a stack of its posters. */
+    data class CollectionBanner(
+        val card: CardUi,
+        val title: String,
+        val subtitle: String,
+        val backdropUrl: String?,
+        val posterUrls: List<String>,
+    ) : ScreenItem {
+        override val key: String get() = "collection_${card.key}"
     }
 
     /** A placeholder row of category tiles while the categories load. */
@@ -232,6 +268,7 @@ class ScreenCallbacks(
     val onClearHistory: () -> Unit = {},
     val onPromptPrimary: (ScreenItem.Prompt) -> Unit = {},
     val onPromptSecondary: (ScreenItem.Prompt) -> Unit = {},
+    val onPromptTertiary: (ScreenItem.Prompt) -> Unit = {},
     val onPromptDismiss: (ScreenItem.Prompt) -> Unit = {},
     val search: SearchCallbacks = SearchCallbacks(),
 )

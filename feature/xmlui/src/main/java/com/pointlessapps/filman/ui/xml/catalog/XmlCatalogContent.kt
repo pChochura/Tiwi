@@ -9,7 +9,18 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import com.pointlessapps.filman.core.ui.R as UiR
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pointlessapps.filman.data.home.HomePrompt
+import com.pointlessapps.filman.data.home.PromptScope
 import com.pointlessapps.filman.data.model.MovieItem
+import com.pointlessapps.filman.ui.base.CollectionPick
+import com.pointlessapps.filman.ui.base.PromptController
+import com.pointlessapps.filman.ui.base.PromptsUiState
+import com.pointlessapps.filman.ui.xml.common.collectionBanner
+import com.pointlessapps.filman.ui.xml.common.rememberPromptBackdrops
+import com.pointlessapps.filman.ui.xml.home.toScreenItem
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import com.pointlessapps.filman.ui.base.BaseEvent
 import com.pointlessapps.filman.ui.components.OverlayMenuData
 import com.pointlessapps.filman.ui.base.TiwiEvent
@@ -74,6 +85,11 @@ internal fun XmlCatalogContent(
     paddingValues: PaddingValues,
     showMoreTiles: Boolean,
     restoreFocusAfterMenu: Boolean,
+    scope: PromptScope,
+    /** The screen's question cards; null: none. */
+    prompts: PromptController? = null,
+    /** The movie collection to show as a banner; null: none. */
+    collectionPick: StateFlow<CollectionPick?>? = null,
     handle: ScreenHandle = remember { ScreenHandle() },
 ) {
     val focusStack = rememberFocusStack()
@@ -116,7 +132,20 @@ internal fun XmlCatalogContent(
         )
     }
 
-    val items = remember(state, texts, config, showMoreTiles) {
+    val promptsState by remember(prompts) { prompts?.state ?: MutableStateFlow(PromptsUiState()) }.collectAsStateWithLifecycle()
+    val backdrops = rememberPromptBackdrops(state.featuredItems, state.moviesSections)
+    val pick by remember(collectionPick) { collectionPick ?: MutableStateFlow(null) }.collectAsStateWithLifecycle()
+    val collection = remember(pick, resources) {
+        pick?.let {
+            collectionBanner(
+                it,
+                resources.getString(UiR.string.common_collection_title, it.movie.titlePl),
+                resources.getQuantityString(UiR.plurals.common_titles_count, it.count, it.count),
+            )
+        }
+    }
+
+    val items = remember(state, texts, config, showMoreTiles, promptsState, backdrops, collection) {
         buildCatalogItems(
             CatalogInput(
                 hasError = state.hasError,
@@ -131,6 +160,10 @@ internal fun XmlCatalogContent(
                 topPaddingPx = config.topPaddingPx,
                 filter = state.filter,
                 showMoreTiles = showMoreTiles,
+                scope = scope,
+                pinnedPrompts = promptsState.plan.pinned.map { it.toScreenItem(resources, promptsState.isBusy, backdrops) },
+                inlinePrompts = promptsState.plan.inline.map { it.afterRow to it.toScreenItem(resources, promptsState.isBusy, backdrops) },
+                collection = collection,
             ),
             texts,
         )
@@ -167,8 +200,15 @@ internal fun XmlCatalogContent(
         val retry = events.retryFilter
         onEvent(if (currentState.filter?.hasError == true && retry != null) retry else events.loadHomeData)
     }
+    val currentPromptById by rememberUpdatedState<(String) -> HomePrompt?> { id ->
+        (promptsState.plan.pinned + promptsState.plan.inline).firstOrNull { it.id == id }
+    }
     val callbacks = remember {
         ScreenCallbacks(
+            onPromptPrimary = { item -> currentPromptById(item.id)?.let { prompts?.primary(it) } },
+            onPromptSecondary = { item -> currentPromptById(item.id)?.let { prompts?.secondary(it) } },
+            onPromptTertiary = { item -> currentPromptById(item.id)?.let { prompts?.tertiary(it) } },
+            onPromptDismiss = { item -> currentPromptById(item.id)?.let { prompts?.dismiss(it) } },
             onCardClick = { currentOnCardClick(it) },
             onCardLongClick = { currentOnCardLongClick(it) },
             onShowMore = { currentOnShowMore(it) },

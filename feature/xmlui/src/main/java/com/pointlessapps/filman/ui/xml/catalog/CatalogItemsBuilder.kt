@@ -2,6 +2,7 @@ package com.pointlessapps.filman.ui.xml.catalog
 
 import androidx.annotation.StringRes
 import com.pointlessapps.filman.core.ui.R as UiR
+import com.pointlessapps.filman.data.home.PromptScope
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.ui.components.sections.MoviesSection
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.FILTER_BAR
@@ -10,6 +11,8 @@ import com.pointlessapps.filman.ui.xml.common.HeaderAction
 import com.pointlessapps.filman.ui.xml.common.ScreenItem
 import com.pointlessapps.filman.ui.xml.common.addGeneratedRows
 import com.pointlessapps.filman.ui.xml.common.addGridSection
+import com.pointlessapps.filman.ui.xml.common.addLayoutSection
+import com.pointlessapps.filman.ui.xml.common.sectionLayout
 import com.pointlessapps.filman.ui.xml.common.featuredPoster
 
 /** Filter UI of the Movies / TV Shows catalogs (absent on For Kids). */
@@ -35,7 +38,17 @@ internal data class CatalogInput(
     val filter: CatalogFilter?,
     /** Static sections show a "show more" tile while they have more (Movies / TV Shows); otherwise they page automatically. */
     val showMoreTiles: Boolean,
+    val scope: PromptScope,
+    /** Cards right below the top section: the important prompts, then always "Surprise me". */
+    val pinnedPrompts: List<ScreenItem.Prompt> = emptyList(),
+    /** Cards between sections, each with the index of the section it follows. */
+    val inlinePrompts: List<Pair<Int, ScreenItem.Prompt>> = emptyList(),
+    /** A movie collection to show as a banner after [COLLECTION_AFTER_SECTION] (Movies only). */
+    val collection: ScreenItem.CollectionBanner? = null,
 )
+
+/** Sections between the top of Movies and its collection banner. */
+private const val COLLECTION_AFTER_SECTION = 1
 
 /** Strings resolved by the host so the builder stays free of Android resources. */
 internal data class CatalogTexts(
@@ -96,8 +109,14 @@ internal fun buildCatalogItems(input: CatalogInput, texts: CatalogTexts): List<S
         return items
     }
 
+    items += input.pinnedPrompts
+    fun inlineAfter(sectionIndex: Int) {
+        input.inlinePrompts.forEach { (afterRow, prompt) -> if (afterRow == sectionIndex) items += prompt }
+    }
+
     input.moviesSections.forEachIndexed { index, section ->
-        items.addGridSection(
+        items.addLayoutSection(
+            sectionLayout(input.scope, section.title),
             spec(
                 section = section,
                 title = texts.sectionTitles[index],
@@ -108,6 +127,8 @@ internal fun buildCatalogItems(input: CatalogInput, texts: CatalogTexts): List<S
             input.progressMap,
             texts.tvShowsBadge,
         )
+        inlineAfter(index)
+        if (index == COLLECTION_AFTER_SECTION) input.collection?.let { items += it }
     }
 
     items.addGeneratedRows(
@@ -117,6 +138,7 @@ internal fun buildCatalogItems(input: CatalogInput, texts: CatalogTexts): List<S
         isDone = input.generatorDone,
         progressMap = input.progressMap,
         tvShowBadge = texts.tvShowsBadge,
+        afterRow = { inlineAfter(input.moviesSections.size + it) },
     )
     return items
 }

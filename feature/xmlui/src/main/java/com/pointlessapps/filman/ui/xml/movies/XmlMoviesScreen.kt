@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pointlessapps.filman.Route
+import com.pointlessapps.filman.data.home.PromptScope
 import com.pointlessapps.filman.ui.core.CollectEffect
 import com.pointlessapps.filman.ui.movies.MoviesEffect
 import com.pointlessapps.filman.ui.movies.MoviesEvent
@@ -81,6 +82,9 @@ fun XmlMoviesScreen(
         paddingValues = paddingValues,
         showMoreTiles = true,
         restoreFocusAfterMenu = true,
+        scope = PromptScope.MOVIES,
+        prompts = viewModel.prompts,
+        collectionPick = viewModel.collectionBanner?.pick,
         handle = handle,
     )
 }

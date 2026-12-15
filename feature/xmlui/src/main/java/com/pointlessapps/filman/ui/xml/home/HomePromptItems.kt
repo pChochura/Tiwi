@@ -3,6 +3,7 @@ package com.pointlessapps.filman.ui.xml.home
 import android.content.res.Resources
 import com.pointlessapps.filman.core.ui.R as UiR
 import com.pointlessapps.filman.data.home.HomePrompt
+import com.pointlessapps.filman.data.home.Mood
 import com.pointlessapps.filman.data.home.PromptType
 import com.pointlessapps.filman.ui.xml.common.ScreenItem
 
@@ -171,21 +172,37 @@ internal fun HomePrompt.toScreenItem(
             isBusy = false,
         )
 
-        PromptType.MOOD -> ScreenItem.Prompt(
-            id = id,
-            title = resources.getString(UiR.string.home_prompt_mood_title),
-            subtitle = null,
-            description = resources.getString(UiR.string.home_prompt_mood_desc),
-            imageUrl = null,
-            backgroundUrls = surpriseBackdrops,
-            centered = true,
-            primaryLabel = resources.getString(UiR.string.home_prompt_mood_laugh),
-            primaryIconRes = null,
-            secondaryLabel = resources.getString(UiR.string.home_prompt_mood_thrill),
-            secondaryIconRes = null,
-            isBusy = isBusy,
-            tertiaryLabel = resources.getString(UiR.string.home_prompt_mood_relax),
-            tertiaryIconRes = null,
-        )
+        PromptType.MOOD -> {
+            val labels = moods.map { resources.getString(it.labelRes()) }
+            ScreenItem.Prompt(
+                id = id,
+                title = resources.getString(UiR.string.home_prompt_mood_title),
+                subtitle = null,
+                description = resources.getString(UiR.string.home_prompt_mood_desc),
+                imageUrl = null,
+                backgroundUrls = surpriseBackdrops,
+                centered = true,
+                primaryLabel = labels.getOrElse(0) { "" },
+                primaryIconRes = null,
+                secondaryLabel = labels.getOrNull(1),
+                secondaryIconRes = null,
+                isBusy = isBusy,
+                tertiaryLabel = labels.getOrNull(2),
+                tertiaryIconRes = null,
+            )
+        }
     }
+}
+
+private fun Mood.labelRes(): Int = when (this) {
+    Mood.LAUGH -> UiR.string.home_prompt_mood_laugh
+    Mood.THRILL -> UiR.string.home_prompt_mood_thrill
+    Mood.RELAX -> UiR.string.home_prompt_mood_relax
+    Mood.CRY -> UiR.string.home_prompt_mood_cry
+    Mood.ADVENTURE -> UiR.string.home_prompt_mood_adventure
+    Mood.ESCAPE -> UiR.string.home_prompt_mood_escape
+    Mood.LEARN -> UiR.string.home_prompt_mood_learn
+    Mood.ACTION -> UiR.string.home_prompt_mood_action
+    Mood.PUZZLE -> UiR.string.home_prompt_mood_puzzle
+    Mood.SPACE_OUT -> UiR.string.home_prompt_mood_space_out
 }

@@ -183,7 +183,7 @@ class PromptController(
                 snooze(prompt)
             }
 
-            PromptType.MOOD -> surprise(Mood.LAUGH)
+            PromptType.MOOD -> prompt.moods.getOrNull(0)?.let(::surprise)
         }
     }
 
@@ -212,7 +212,7 @@ class PromptController(
                 snooze(prompt)
             }
 
-            PromptType.MOOD -> surprise(Mood.THRILL)
+            PromptType.MOOD -> prompt.moods.getOrNull(1)?.let(::surprise)
         }
     }
 
@@ -225,7 +225,7 @@ class PromptController(
                 snooze(prompt)
             }
 
-            PromptType.MOOD -> surprise(Mood.RELAX)
+            PromptType.MOOD -> prompt.moods.getOrNull(2)?.let(::surprise)
             else -> Unit
         }
     }

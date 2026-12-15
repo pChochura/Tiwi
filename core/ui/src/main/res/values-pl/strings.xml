@@ -541,4 +541,11 @@
     <string name="details_cast_and_crew">Obsada i ekipa · %1$d</string>
     <string name="details_role_director">Reżyser</string>
     <string name="details_role_writer">Scenarzysta</string>
+    <string name="home_prompt_mood_cry">Wzruszyć się</string>
+    <string name="home_prompt_mood_adventure">Przygoda</string>
+    <string name="home_prompt_mood_escape">Oderwać się od rzeczywistości</string>
+    <string name="home_prompt_mood_learn">Dowiedzieć się czegoś</string>
+    <string name="home_prompt_mood_action">Dawka adrenaliny</string>
+    <string name="home_prompt_mood_puzzle">Rozwikłać zagadkę</string>
+    <string name="home_prompt_mood_space_out">Odlecieć w kosmos</string>
 </resources>

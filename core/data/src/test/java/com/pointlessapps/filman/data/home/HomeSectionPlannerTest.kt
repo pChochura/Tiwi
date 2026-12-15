@@ -545,4 +545,18 @@ class HomeSectionPlannerTest {
         assertEquals(first.inline.map { it.afterRow }, second.inline.map { it.afterRow })
         assertFalse(second.inline.any { it.movie?.url == answered.movie?.url })
     }
+
+    @Test
+    fun `the mood card shows three different moods that change between visits`() {
+        fun moods(seed: Long, scope: PromptScope = PromptScope.HOME) = HomeSectionPlanner.planHomePrompts(
+            now, emptyList(), emptyList(), emptyList(), emptySet(), PromptState(), emptyList(), createRng(seed, "mood"), scope = scope,
+        ).inline.single { it.type == PromptType.MOOD }.moods
+        (1L..20L).forEach { seed ->
+            val picked = moods(seed)
+            assertEquals(3, picked.size)
+            assertEquals(3, picked.toSet().size)
+        }
+        assertTrue((1L..20L).map { moods(it) }.toSet().size > 5)
+        (1L..20L).forEach { seed -> assertTrue(moods(seed, PromptScope.KIDS).all { it.kidsFriendly }) }
+    }
 }

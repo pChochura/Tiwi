@@ -529,4 +529,11 @@
     <string name="details_cast_and_crew">Cast &amp; crew · %1$d</string>
     <string name="details_role_director">Director</string>
     <string name="details_role_writer">Writer</string>
+    <string name="home_prompt_mood_cry">Feel something</string>
+    <string name="home_prompt_mood_adventure">Go on an adventure</string>
+    <string name="home_prompt_mood_escape">Escape reality</string>
+    <string name="home_prompt_mood_learn">Learn something</string>
+    <string name="home_prompt_mood_action">Get your pulse up</string>
+    <string name="home_prompt_mood_puzzle">Solve a case</string>
+    <string name="home_prompt_mood_space_out">Space out</string>
 </resources>

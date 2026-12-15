@@ -62,6 +62,8 @@ data class HomePrompt(
     val relatedTitle: String? = null,
     /** New season: the episode that is out (its url opens the player). */
     val episodeUrl: String? = null,
+    /** Mood card: the three moods on its buttons, in button order. */
+    val moods: List<Mood> = emptyList(),
     /** Inline cards only: index of the row the card follows. */
     val afterRow: Int = -1,
     val timestamp: Long = 0L,
@@ -628,6 +630,7 @@ object HomeSectionPlanner {
         val nudgeRng = Random(rng.nextLong())
         val similarRng = Random(rng.nextLong())
         val thinkRng = Random(rng.nextLong())
+        val moodRng = Random(rng.nextLong())
         val known = candidates + favorites + watchlist
         val inLibrary = { prompt: HomePrompt -> scope.acceptsLibrary(prompt.movie) }
         val important = (
@@ -687,7 +690,7 @@ object HomeSectionPlanner {
             .filterNotNull()
             .take(thinkCount)
 
-        val mood = HomePrompt(type = PromptType.MOOD, id = PromptType.MOOD.key)
+        val mood = HomePrompt(type = PromptType.MOOD, id = PromptType.MOOD.key, moods = Mood.pick(scope, moodRng))
         val optional = listOf(think, rewatch, similar, rate, nudge, listOf(mood)).shuffled(orderRng)
         val mixed = mixByType(
             queues = listOf(

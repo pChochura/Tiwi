@@ -50,9 +50,28 @@ fun MovieItem.isKidsFriendly(): Boolean =
     genreIds.any { it == GENRE_ANIMATION || it == GENRE_FAMILY || it == GENRE_KIDS } ||
         certification?.uppercase() in KIDS_CERTIFICATIONS
 
-/** The mood buttons of the "What are you in the mood for?" card, with the TMDB genre each one picks from. */
-enum class Mood(val key: String, val movieGenreId: Int, val tvGenreId: Int) {
-    LAUGH("laugh", movieGenreId = 35, tvGenreId = 35),
+/**
+ * The mood buttons of the "What are you in the mood for?" card, each with the TMDB genre it picks
+ * from (movies and series have different ids for some). A card shows [PER_CARD] of them, a
+ * different set each visit; [kidsFriendly] ones are the only ones on Kids.
+ */
+enum class Mood(val key: String, val movieGenreId: Int, val tvGenreId: Int, val kidsFriendly: Boolean = false) {
+    LAUGH("laugh", movieGenreId = 35, tvGenreId = 35, kidsFriendly = true),
     THRILL("thrill", movieGenreId = 53, tvGenreId = 9648),
-    RELAX("relax", movieGenreId = 10751, tvGenreId = 10751),
+    RELAX("relax", movieGenreId = 10751, tvGenreId = 10751, kidsFriendly = true),
+    CRY("cry", movieGenreId = 18, tvGenreId = 18),
+    ADVENTURE("adventure", movieGenreId = 12, tvGenreId = 10759, kidsFriendly = true),
+    ESCAPE("escape", movieGenreId = 14, tvGenreId = 10765, kidsFriendly = true),
+    LEARN("learn", movieGenreId = 99, tvGenreId = 99, kidsFriendly = true),
+    ACTION("action", movieGenreId = 28, tvGenreId = 10759),
+    PUZZLE("puzzle", movieGenreId = 80, tvGenreId = 80),
+    SPACE_OUT("space_out", movieGenreId = 878, tvGenreId = 10765, kidsFriendly = true);
+
+    companion object {
+        const val PER_CARD = 3
+
+        /** Three different moods for a card of [scope]. */
+        fun pick(scope: PromptScope, rng: kotlin.random.Random): List<Mood> =
+            entries.filter { scope != PromptScope.KIDS || it.kidsFriendly }.shuffled(rng).take(PER_CARD)
+    }
 }

@@ -10,6 +10,8 @@ data class ActorInfo(
     val name: String,
     val avatarUrl: String?,
     val url: String,
+    /** The role the person plays in this title (cast only). */
+    val character: String? = null,
 )
 
 enum class ActorRole {

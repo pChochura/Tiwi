@@ -111,6 +111,7 @@ data class Actor(
     val name: String,
     val profilePath: String? = null,
     val role: ActorRole = ActorRole.ACTOR,
+    val character: String? = null,
 )
 
 @Serializable

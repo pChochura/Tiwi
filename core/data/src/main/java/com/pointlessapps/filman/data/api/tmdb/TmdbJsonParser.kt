@@ -374,6 +374,7 @@ private fun JsonObject.extractActors(includeCreators: Boolean = false): List<Act
                 name = name,
                 profilePath = obj["profile_path"]?.jsonPrimitive?.contentOrNull,
                 role = ActorRole.ACTOR,
+                character = obj["character"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
             ),
         )
     }

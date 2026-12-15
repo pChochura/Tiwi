@@ -25,6 +25,8 @@ suspend fun loadSurprisePool(
     extra: List<MovieItem> = emptyList(),
     scope: PromptScope = PromptScope.HOME,
     mood: Mood? = null,
+    /** Genres to draw from instead of the user's taste ("more like this title"). */
+    genreIds: List<Int> = emptyList(),
 ): List<MovieItem> = coroutineScope {
     val mediaTypes = when (scope) {
         PromptScope.MOVIES -> listOf(MediaType.MOVIE)
@@ -38,6 +40,11 @@ suspend fun loadSurprisePool(
                 add(TmdbFeed.DiscoverByGenre(type, genre) to rng.randomPage(8))
                 add(TmdbFeed.DiscoverByGenre(type, genre) to rng.randomPage(8))
             }
+            return@buildList
+        }
+        if (genreIds.isNotEmpty() && scope != PromptScope.KIDS) {
+            val type = mediaTypes.singleOrNull() ?: MediaType.MOVIE
+            genreIds.shuffled(rng).take(2).forEach { add(TmdbFeed.DiscoverByGenre(type, it) to rng.randomPage(6)) }
             return@buildList
         }
         when (scope) {
@@ -75,7 +82,8 @@ suspend fun chooseSurpriseTitle(
     extra: List<MovieItem> = emptyList(),
     scope: PromptScope = PromptScope.HOME,
     mood: Mood? = null,
+    genreIds: List<Int> = emptyList(),
 ): MovieItem? {
-    val pool = loadSurprisePool(repository, favorites, watchlist, rng, extra, scope, mood)
+    val pool = loadSurprisePool(repository, favorites, watchlist, rng, extra, scope, mood, genreIds)
     return HomeSectionPlanner.pickSurprise(pool, favorites, watchlist, progress, dislikedKeys, rng)
 }

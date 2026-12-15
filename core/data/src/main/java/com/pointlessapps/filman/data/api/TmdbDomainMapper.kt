@@ -124,6 +124,7 @@ internal fun TvShow.toDetailedMedia(ref: MediaRef): DetailedMedia {
                 name = it.name,
                 avatarUrl = if (it.profilePath != null) TmdbApiClient.PROFILE_BASE_URL + it.profilePath else null,
                 url = it.id.toString(),
+                character = it.character,
             )
         },
         categories = genres.map {
@@ -174,6 +175,7 @@ internal fun Movie.toDetailedMedia(): DetailedMedia = DetailedMedia(
             name = it.name,
             avatarUrl = if (it.profilePath != null) TmdbApiClient.PROFILE_BASE_URL + it.profilePath else null,
             url = it.id.toString(),
+            character = it.character,
         )
     },
     categories = genres.map { CategoryInfo(name = it.name, url = it.id.toString(), id = it.id) },

@@ -4,7 +4,6 @@ import {
   planHomePrompts,
   PromptType,
   PromptScope,
-  Mood,
   DISMISSED_KEY,
   scopedSpotKey,
   titlesOf,
@@ -250,9 +249,9 @@ export function useHomePrompts({
         return {
           title: t('home_prompt_mood_title'),
           description: t('home_prompt_mood_desc'),
-          primaryLabel: t('home_prompt_mood_laugh'),
-          secondaryLabel: t('home_prompt_mood_thrill'),
-          tertiaryLabel: t('home_prompt_mood_relax'),
+          primaryLabel: t(`home_prompt_mood_${prompt.moods[0].key}`),
+          secondaryLabel: t(`home_prompt_mood_${prompt.moods[1].key}`),
+          tertiaryLabel: t(`home_prompt_mood_${prompt.moods[2].key}`),
         };
       default:
         return {
@@ -363,7 +362,7 @@ export function useHomePrompts({
           snoozePrompt(prompt.type, item.url);
           break;
         case PromptType.MOOD:
-          runSurprise(Mood.LAUGH);
+          runSurprise(prompt.moods[0]);
           break;
         default:
           runSurprise();
@@ -392,7 +391,7 @@ export function useHomePrompts({
           snoozePrompt(prompt.type, item.url);
           break;
         case PromptType.MOOD:
-          runSurprise(Mood.THRILL);
+          runSurprise(prompt.moods[1]);
           break;
         default:
           dislike(prompt);
@@ -403,7 +402,7 @@ export function useHomePrompts({
 
   const tertiary = useCallback(
     (prompt) => {
-      if (prompt.type === PromptType.MOOD) runSurprise(Mood.RELAX);
+      if (prompt.type === PromptType.MOOD) runSurprise(prompt.moods[2]);
       else dislike(prompt);
     },
     [dislike, runSurprise],

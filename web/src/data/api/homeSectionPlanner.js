@@ -89,12 +89,31 @@ export function scopeInlineSlots(scope, count) {
   return Array.from({ length: count }, (_, i) => FIRST_INLINE_AFTER_ROW + i * scope.inlineSpacing);
 }
 
-/** The mood buttons of the "What are you in the mood for?" card, with the TMDB genre of each. */
+/**
+ * The mood buttons of the "What are you in the mood for?" card, with the TMDB genre of each. A
+ * card shows MOODS_PER_CARD of them, a different set each visit; `kidsFriendly` ones are the only
+ * ones on Kids.
+ */
 export const Mood = {
-  LAUGH: { key: 'laugh', movieGenreId: 35, tvGenreId: 35 },
-  THRILL: { key: 'thrill', movieGenreId: 53, tvGenreId: 9648 },
-  RELAX: { key: 'relax', movieGenreId: 10751, tvGenreId: 10751 },
+  LAUGH: { key: 'laugh', movieGenreId: 35, tvGenreId: 35, kidsFriendly: true },
+  THRILL: { key: 'thrill', movieGenreId: 53, tvGenreId: 9648, kidsFriendly: false },
+  RELAX: { key: 'relax', movieGenreId: 10751, tvGenreId: 10751, kidsFriendly: true },
+  CRY: { key: 'cry', movieGenreId: 18, tvGenreId: 18, kidsFriendly: false },
+  ADVENTURE: { key: 'adventure', movieGenreId: 12, tvGenreId: 10759, kidsFriendly: true },
+  ESCAPE: { key: 'escape', movieGenreId: 14, tvGenreId: 10765, kidsFriendly: true },
+  LEARN: { key: 'learn', movieGenreId: 99, tvGenreId: 99, kidsFriendly: true },
+  ACTION: { key: 'action', movieGenreId: 28, tvGenreId: 10759, kidsFriendly: false },
+  PUZZLE: { key: 'puzzle', movieGenreId: 80, tvGenreId: 80, kidsFriendly: false },
+  SPACE_OUT: { key: 'space_out', movieGenreId: 878, tvGenreId: 10765, kidsFriendly: true },
 };
+
+export const MOODS_PER_CARD = 3;
+
+/** Three different moods for a card of `scope`. */
+export function pickMoods(scope, rng) {
+  const pool = Object.values(Mood).filter((m) => scope !== PromptScope.KIDS || m.kidsFriendly);
+  return seededShuffle(pool, rng).slice(0, MOODS_PER_CARD);
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const DID_YOU_LIKE_WINDOW_MS = 14 * DAY_MS;
@@ -742,6 +761,7 @@ export function planHomePrompts({
   const nudgeRng = subRng(rng);
   const similarRng = subRng(rng);
   const thinkRng = subRng(rng);
+  const moodRng = subRng(rng);
   const known = [...candidates, ...favorites, ...watchlist];
   const inLibrary = (prompt) => acceptsLibrary(scope, prompt.item);
   const found = [
@@ -828,7 +848,11 @@ export function planHomePrompts({
     .filter(Boolean)
     .slice(0, thinkCount);
 
-  const mood = { type: PromptType.MOOD, id: PromptType.MOOD, item: null };
+  const mood = {
+    type: PromptType.MOOD, id: PromptType.MOOD,
+    item: null,
+    moods: pickMoods(scope, moodRng),
+  };
   const optional = seededShuffle([think, rewatch, similar, rate, nudge, [mood]], orderRng);
   const mixed = mixByType({
     queues: [

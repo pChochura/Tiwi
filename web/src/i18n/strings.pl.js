@@ -516,6 +516,13 @@ export const STRINGS_PL = {
   home_prompt_mood_laugh: 'Pośmiać się',
   home_prompt_mood_thrill: 'Dreszczyk emocji',
   home_prompt_mood_relax: 'Odpocząć',
+  home_prompt_mood_cry: 'Wzruszyć się',
+  home_prompt_mood_adventure: 'Przygoda',
+  home_prompt_mood_escape: 'Oderwać się od rzeczywistości',
+  home_prompt_mood_learn: 'Dowiedzieć się czegoś',
+  home_prompt_mood_action: 'Dawka adrenaliny',
+  home_prompt_mood_puzzle: 'Rozwikłać zagadkę',
+  home_prompt_mood_space_out: 'Odlecieć w kosmos',
   common_see_collection: 'Zobacz kolekcję',
   common_collection_title: 'Kolekcja: %1$s',
   common_n_titles: {

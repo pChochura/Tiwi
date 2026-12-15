@@ -506,6 +506,13 @@ export const STRINGS_EN = {
   home_prompt_mood_laugh: 'Laugh',
   home_prompt_mood_thrill: 'Get thrilled',
   home_prompt_mood_relax: 'Relax',
+  home_prompt_mood_cry: 'Feel something',
+  home_prompt_mood_adventure: 'Go on an adventure',
+  home_prompt_mood_escape: 'Escape reality',
+  home_prompt_mood_learn: 'Learn something',
+  home_prompt_mood_action: 'Get your pulse up',
+  home_prompt_mood_puzzle: 'Solve a case',
+  home_prompt_mood_space_out: 'Space out',
   common_see_collection: 'See collection',
   common_collection_title: 'Collection: %1$s',
   common_n_titles: {

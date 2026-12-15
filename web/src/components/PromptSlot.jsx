@@ -60,7 +60,7 @@ function isCentered(type) {
 function busyFlags(prompt, busy) {
   if (!busy) return [false, false, false];
   if (prompt.type === PromptType.SURPRISE) return [busy === 'surprise', false, false];
-  if (prompt.type === PromptType.MOOD) return [busy === 'laugh', busy === 'thrill', busy === 'relax'];
+  if (prompt.type === PromptType.MOOD) return prompt.moods.map((m) => busy === m.key);
   return [false, false, false];
 }
 

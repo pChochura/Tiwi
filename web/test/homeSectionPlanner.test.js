@@ -719,7 +719,12 @@ test('the collection banner never sits right next to an inline question card', (
 });
 
 test('moods pick from the genre of the mood', () => {
-  assert.deepEqual(Mood.LAUGH, { key: 'laugh', movieGenreId: 35, tvGenreId: 35 });
+  assert.deepEqual(Mood.LAUGH, {
+    key: 'laugh',
+    movieGenreId: 35,
+    tvGenreId: 35,
+    kidsFriendly: true,
+  });
   assert.equal(Mood.THRILL.tvGenreId, 9648);
 });
 
@@ -828,5 +833,25 @@ test('prompt and layout strings exist in English and Polish', async () => {
   for (const key of keys) {
     assert.ok(STRINGS_EN[key], `en ${key}`);
     assert.ok(STRINGS_PL[key], `pl ${key}`);
+  }
+});
+
+test('the mood card shows three different moods that change between visits', () => {
+  const moods = (seed, scope = PromptScope.HOME) =>
+    planHomePrompts({ now: NOW, candidates: [], rng: createRng(seed, 'mood'), scope })
+      .inline.find((p) => p.type === PromptType.MOOD)
+      .moods.map((m) => m.key);
+  const seeds = Array.from({ length: 20 }, (_, i) => i + 1);
+  for (const seed of seeds) {
+    const picked = moods(seed);
+    assert.equal(picked.length, 3);
+    assert.equal(new Set(picked).size, 3);
+  }
+  assert.ok(new Set(seeds.map((s) => moods(s).join())).size > 5);
+  for (const seed of seeds) {
+    const kids = moods(seed, PromptScope.KIDS).map((k) =>
+      Object.values(Mood).find((m) => m.key === k),
+    );
+    assert.ok(kids.every((m) => m.kidsFriendly));
   }
 });

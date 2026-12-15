@@ -12,8 +12,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlin.random.Random
 
 /**
- * Titles "Surprise me" can pick from: random pages of a taste-matched genre (when the user has
- * favorites), random pages of popular movies and series, plus whatever Home already loaded.
+ * Titles "Surprise me" (or a mood button) can pick from. By default: random pages of a
+ * taste-matched genre (when the user has favorites), random pages of popular titles of the
+ * screen's kind, plus whatever the screen already loaded. With a [mood]: random pages of that
+ * mood's genre, for the movies and/or series the [scope] covers.
  */
 suspend fun loadSurprisePool(
     repository: TiwiRepository,
@@ -21,20 +23,45 @@ suspend fun loadSurprisePool(
     watchlist: List<MovieItem>,
     rng: Random,
     extra: List<MovieItem> = emptyList(),
+    scope: PromptScope = PromptScope.HOME,
+    mood: Mood? = null,
 ): List<MovieItem> = coroutineScope {
-    val genreId = rng.pickOne(HomeSectionPlanner.topGenreIds(favorites, watchlist))
+    val mediaTypes = when (scope) {
+        PromptScope.MOVIES -> listOf(MediaType.MOVIE)
+        PromptScope.TV_SHOWS -> listOf(MediaType.TV)
+        PromptScope.HOME, PromptScope.KIDS -> listOf(MediaType.MOVIE, MediaType.TV)
+    }
     val feeds = buildList<Pair<TmdbFeed, Int>> {
-        add(TmdbFeed.MoviesPopular to rng.randomPage(20))
-        add(TmdbFeed.TvPopular to rng.randomPage(10))
-        if (genreId != null) {
-            val mediaType = if (rng.nextDouble() < 0.7) MediaType.MOVIE else MediaType.TV
-            add(TmdbFeed.DiscoverByGenre(mediaType, genreId) to rng.randomPage(5))
+        if (mood != null) {
+            mediaTypes.forEach { type ->
+                val genre = if (type == MediaType.MOVIE) mood.movieGenreId else mood.tvGenreId
+                add(TmdbFeed.DiscoverByGenre(type, genre) to rng.randomPage(8))
+                add(TmdbFeed.DiscoverByGenre(type, genre) to rng.randomPage(8))
+            }
+            return@buildList
+        }
+        when (scope) {
+            PromptScope.KIDS -> {
+                add(TmdbFeed.KidsPopularMovies to rng.randomPage(5))
+                add(TmdbFeed.KidsTvShows to rng.randomPage(5))
+                add(TmdbFeed.KidsTopRatedFamily to rng.randomPage(5))
+            }
+
+            else -> {
+                if (MediaType.MOVIE in mediaTypes) add(TmdbFeed.MoviesPopular to rng.randomPage(20))
+                if (MediaType.TV in mediaTypes) add(TmdbFeed.TvPopular to rng.randomPage(10))
+                val genreId = rng.pickOne(HomeSectionPlanner.topGenreIds(favorites, watchlist))
+                if (genreId != null) {
+                    val mediaType = mediaTypes.singleOrNull() ?: if (rng.nextDouble() < 0.7) MediaType.MOVIE else MediaType.TV
+                    add(TmdbFeed.DiscoverByGenre(mediaType, genreId) to rng.randomPage(5))
+                }
+            }
         }
     }
     val fetched = feeds
         .map { (feed, page) -> async { runCatching { repository.getFeedPage(feed, page).movies }.getOrDefault(emptyList()) } }
         .flatMap { it.await() }
-    extra + fetched
+    (extra + fetched).filter { scope.acceptsLibrary(it) || (scope == PromptScope.KIDS && it.genreIds.isEmpty()) }
 }
 
 /** Fetches a pool and picks one title; null when nothing usable came back. */
@@ -46,7 +73,9 @@ suspend fun chooseSurpriseTitle(
     dislikedKeys: Set<String>,
     rng: Random,
     extra: List<MovieItem> = emptyList(),
+    scope: PromptScope = PromptScope.HOME,
+    mood: Mood? = null,
 ): MovieItem? {
-    val pool = loadSurprisePool(repository, favorites, watchlist, rng, extra)
+    val pool = loadSurprisePool(repository, favorites, watchlist, rng, extra, scope, mood)
     return HomeSectionPlanner.pickSurprise(pool, favorites, watchlist, progress, dislikedKeys, rng)
 }

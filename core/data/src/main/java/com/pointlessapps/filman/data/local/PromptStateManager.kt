@@ -129,6 +129,11 @@ class PromptStateManager(
             "did_you_like" to 365 * DAY_MS,
             "finish_started" to 14 * DAY_MS,
             "what_think" to 30 * DAY_MS,
+            "rewatch" to 60 * DAY_MS,
+            "similar" to 30 * DAY_MS,
+            "new_season" to 60 * DAY_MS,
+            "rate" to 365 * DAY_MS,
+            "watchlist_nudge" to 14 * DAY_MS,
             // Closed with a card's × button: no prompt card about the title for a while.
             "dismissed" to 30 * DAY_MS,
         )

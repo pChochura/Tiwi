@@ -157,7 +157,7 @@ class HomeSectionPlannerTest {
     fun `Surprise me is available with an empty library`() {
         val result = plan()
         assertEquals(listOf(PromptType.SURPRISE), result.pinned.map { it.type })
-        assertTrue(result.inline.isEmpty())
+        assertEquals(listOf(PromptType.MOOD), result.inline.map { it.type })
     }
 
     @Test
@@ -171,10 +171,10 @@ class HomeSectionPlannerTest {
         )
         assertEquals(MAX_INLINE_PROMPTS, result.inline.size)
         assertEquals(HomeSectionPlanner.inlineSlots(MAX_INLINE_PROMPTS), result.inline.map { it.afterRow })
-        val urls = result.inline.map { it.movie?.url }
+        assertTrue(result.inline.all { it.type == PromptType.WHAT_THINK || it.type == PromptType.MOOD })
+        val urls = result.inline.mapNotNull { it.movie?.url }
         assertEquals(urls.size, urls.toSet().size)
         listOf("movie_100", "movie_101", "movie_102").forEach { assertFalse(it in urls) }
-        assertTrue(result.inline.all { it.type == PromptType.WHAT_THINK })
     }
 
     @Test
@@ -261,8 +261,9 @@ class HomeSectionPlannerTest {
             candidates = (200 until 210).map { movie(it) },
         )
         val questions = result.inline.filter { it.type != PromptType.SURPRISE }
-        assertEquals(2, questions.count { it.type == PromptType.WHAT_THINK })
-        assertEquals(2, questions.count { it.type == PromptType.DID_YOU_LIKE })
+        assertTrue(questions.count { it.type == PromptType.WHAT_THINK } >= 1)
+        assertTrue(questions.count { it.type == PromptType.DID_YOU_LIKE } >= 1)
+        assertTrue(questions.map { it.type }.zipWithNext().none { (a, b) -> a == b })
     }
 
     @Test
@@ -308,7 +309,7 @@ class HomeSectionPlannerTest {
             progress = listOf(watched(1, 1)),
             candidates = (200 until 210).map { movie(it) },
         )
-        val filtered = result.withoutDismissed(setOf(result.pinned.single().spotKey, result.inline[0].spotKey))
+        val filtered = result.withoutDismissed(setOf(result.pinned.single().scopedSpotKey(PromptScope.HOME), result.inline[0].scopedSpotKey(PromptScope.HOME)))
         assertTrue(filtered.pinned.isEmpty())
         assertEquals(result.inline.drop(1), filtered.inline)
     }
@@ -392,5 +393,156 @@ class HomeSectionPlannerTest {
         assertTrue(state.isSnoozed("did_you_like", "movie_1", now))
         assertFalse(state.isSnoozed("finish_started", "movie_2", now))
         assertFalse(state.isSnoozed("did_you_like", "movie_9", now))
+    }
+
+    private fun series(id: Int, season: Int, episode: Int, daysAgo: Int, hasNext: Boolean = false) = ProgressItem.Watched(
+        url = "show_${id}_${season}_$episode",
+        parentUrl = "show_$id",
+        posterUrl = "poster_$id",
+        titlePl = "Episode",
+        seriesTitle = "Show $id",
+        season = season,
+        episode = episode,
+        hasNextEpisode = hasNext,
+        timestamp = now - daysAgo * day,
+    )
+
+    private fun show(id: Int, genres: List<Int> = emptyList()) = movie(id, genres).copy(
+        url = "show_$id", titlePl = "Show $id", isTvShow = true,
+    )
+
+    @Test
+    fun `rewatch suggests old titles that match what the user liked`() {
+        val result = HomeSectionPlanner.planRewatch(
+            now = now,
+            progress = listOf(watched(1, 200), watched(2, 200), watched(3, 10), watched(4, 200)),
+            favorites = listOf(movie(9, listOf(878)), movie(4)),
+            dislikedKeys = emptySet(),
+            promptState = PromptState(),
+            known = listOf(movie(1, listOf(878)), movie(2, listOf(35)), movie(3, listOf(878))),
+        )
+        // 1 shares a genre with a favorite, 4 is a favorite itself; 2 matches nothing and 3 is recent.
+        assertEquals(setOf("movie_1", "movie_4"), result.map { it.movie?.url }.toSet())
+        assertEquals("Movie 9", result.first { it.movie?.url == "movie_1" }.relatedTitle)
+        assertEquals("movie_4", result.first().movie?.url)
+    }
+
+    @Test
+    fun `rewatch skips answered and disliked titles`() {
+        val state = PromptState(entries = listOf(PromptEntry("rewatch", "movie_1", now + day)))
+        val result = HomeSectionPlanner.planRewatch(
+            now, listOf(watched(1, 200), watched(2, 200)), listOf(movie(1), movie(2)), setOf("movie_2"), state,
+        )
+        assertTrue(result.isEmpty())
+    }
+
+    @Test
+    fun `similar picks unseen titles that share genres with a favorite`() {
+        val candidates = listOf(movie(10, listOf(878, 12)), movie(11, listOf(35)), movie(12, listOf(878, 12)), movie(1, listOf(878, 12)))
+        val result = HomeSectionPlanner.planSimilar(
+            now = now,
+            candidates = candidates,
+            favorites = listOf(movie(1, listOf(878, 12))),
+            watchlist = emptyList(),
+            progress = emptyList(),
+            dislikedKeys = emptySet(),
+            promptState = PromptState(),
+            rng = createRng(1, "similar"),
+            count = 5,
+        )
+        assertEquals(setOf("movie_10", "movie_12"), result.map { it.movie?.url }.toSet())
+        assertTrue(result.all { it.relatedTitle == "Movie 1" })
+    }
+
+    @Test
+    fun `new season needs an earlier season watched and this one not started`() {
+        val episodes = listOf(
+            show(1).copy(url = "show_1_3_1", seriesUrl = "show_1", titlePl = "Show 1 - Episode"),
+            show(2).copy(url = "show_2_2_1", seriesUrl = "show_2"),
+            show(3).copy(url = "show_3_2_5", seriesUrl = "show_3"),
+            show(4).copy(url = "show_4_2_1", seriesUrl = "show_4"),
+        )
+        val progress = listOf(
+            series(1, 2, 8, 5), series(2, 1, 8, 5), series(2, 2, 3, 1), series(3, 1, 8, 5),
+        )
+        val result = HomeSectionPlanner.planNewSeason(now, episodes, progress, emptySet(), PromptState())
+        // 1: watched season 2, season 3 is out. 2: already in season 2. 3: not a first episode. 4: never watched.
+        assertEquals(listOf("show_1"), result.map { it.movie?.url })
+        assertEquals(3, result.single().season)
+        assertEquals("show_1_3_1", result.single().episodeUrl)
+        assertEquals("Show 1", result.single().movie?.titlePl)
+    }
+
+    @Test
+    fun `rate asks about titles finished after the did you like window`() {
+        val result = HomeSectionPlanner.planRate(
+            now, listOf(watched(1, 5), watched(2, 30), watched(3, 100)), emptyList(), emptySet(), PromptState(),
+        )
+        assertEquals(listOf("movie_2"), result.map { it.movie?.url })
+        val answered = PromptState(entries = listOf(PromptEntry("did_you_like", "movie_2", now + day)))
+        assertTrue(HomeSectionPlanner.planRate(now, listOf(watched(2, 30)), emptyList(), emptySet(), answered).isEmpty())
+    }
+
+    @Test
+    fun `watchlist nudge skips started titles`() {
+        val result = HomeSectionPlanner.planWatchlistNudge(
+            now, listOf(movie(1), movie(2), movie(3)), emptyList(), listOf(inProgress(2, 0.3f, 2)), setOf("movie_3"),
+            PromptState(), createRng(1, "nudge"), count = 5,
+        )
+        assertEquals(listOf("movie_1"), result.map { it.movie?.url })
+    }
+
+    @Test
+    fun `scopes only ask about their kind of title`() {
+        val progress = listOf(watched(1, 2), series(2, 1, 8, 2))
+        val known = listOf(movie(1), show(2).copy(url = "show_2"))
+        fun types(scope: PromptScope) = HomeSectionPlanner.planHomePrompts(
+            now, progress, emptyList(), emptyList(), emptySet(), PromptState(), known, createRng(3, "scope"), scope = scope,
+        ).let { (it.pinned + it.inline).mapNotNull { p -> p.movie?.url } }
+        assertTrue("movie_1" in types(PromptScope.MOVIES))
+        assertFalse(types(PromptScope.MOVIES).any { it.startsWith("show_") })
+        assertTrue(types(PromptScope.TV_SHOWS).any { it.startsWith("show_") })
+        assertFalse("movie_1" in types(PromptScope.TV_SHOWS))
+    }
+
+    @Test
+    fun `kids only gets children's titles from the library`() {
+        val progress = listOf(watched(1, 2), watched(2, 2))
+        val known = listOf(movie(1, listOf(16)), movie(2, listOf(27)))
+        val plan = HomeSectionPlanner.planHomePrompts(
+            now, progress, emptyList(), emptyList(), emptySet(), PromptState(), known, createRng(3, "kids"), scope = PromptScope.KIDS,
+        )
+        val urls = (plan.pinned + plan.inline).mapNotNull { it.movie?.url }
+        assertTrue("movie_1" in urls)
+        assertFalse("movie_2" in urls)
+    }
+
+    @Test
+    fun `tabs have fewer inline cards and always keep Surprise me`() {
+        val candidates = (300 until 330).map { movie(it) } + (400 until 430).map { show(it) }
+        PromptScope.entries.filter { it != PromptScope.HOME }.forEach { scope ->
+            val plan = HomeSectionPlanner.planHomePrompts(
+                now, emptyList(), emptyList(), emptyList(), emptySet(), PromptState(), candidates, createRng(5, scope.key), scope = scope,
+            )
+            assertEquals(listOf(PromptType.SURPRISE), plan.pinned.map { it.type })
+            assertEquals(scope.maxInline, plan.inline.size)
+            assertEquals(scope.inlineSlots(scope.maxInline), plan.inline.map { it.afterRow })
+        }
+    }
+
+    @Test
+    fun `answering one card keeps the others in place`() {
+        val candidates = (300 until 340).map { movie(it, listOf(35)) }
+        val favorites = listOf(movie(1, listOf(35)))
+        val first = HomeSectionPlanner.planHomePrompts(
+            now, emptyList(), favorites, emptyList(), emptySet(), PromptState(), candidates, createRng(8, "stable"),
+        )
+        val answered = first.inline.first { it.movie != null }
+        val state = PromptState(entries = listOf(PromptEntry(answered.type.key, answered.movie?.url.orEmpty(), now + day)))
+        val second = HomeSectionPlanner.planHomePrompts(
+            now, emptyList(), favorites, emptyList(), emptySet(), state, candidates, createRng(8, "stable"), previous = first,
+        )
+        assertEquals(first.inline.map { it.afterRow }, second.inline.map { it.afterRow })
+        assertFalse(second.inline.any { it.movie?.url == answered.movie?.url })
     }
 }

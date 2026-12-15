@@ -14,8 +14,9 @@ object PromptSessionDismissals {
     private val _spots = MutableStateFlow<Set<String>>(emptySet())
     val spots: StateFlow<Set<String>> = _spots.asStateFlow()
 
-    fun dismiss(prompt: HomePrompt) {
-        _spots.update { it + prompt.spotKey }
+    /** Spots are per screen: closing a card on Home leaves the same spot on Movies alone. */
+    fun dismiss(prompt: HomePrompt, scope: PromptScope = PromptScope.HOME) {
+        _spots.update { it + prompt.scopedSpotKey(scope) }
     }
 
     fun clear() {

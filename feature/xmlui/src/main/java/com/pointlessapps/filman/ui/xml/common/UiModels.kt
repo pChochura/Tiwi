@@ -244,6 +244,8 @@ sealed interface ScreenItem {
         val subtitle: String,
         val backdropUrl: String?,
         val posterUrls: List<String>,
+        /** Extra space above the banner, e.g. to separate it from the details hero. */
+        val topGapDp: Int = 0,
     ) : ScreenItem {
         override val key: String get() = "collection_${card.key}"
     }

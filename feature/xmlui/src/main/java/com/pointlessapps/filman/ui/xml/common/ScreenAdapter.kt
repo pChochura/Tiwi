@@ -325,6 +325,7 @@ internal class ActorsHolder(
         b.actors.layoutManager = CenteringLinearLayoutManager(b.root.context, RecyclerView.HORIZONTAL)
         b.actors.adapter = adapter
         b.actors.isNestedScrollingEnabled = false
+        b.actors.addItemDecoration(SpacingDecoration(b.root.dp(32)))
     }
 
     fun bind(item: ScreenItem.ActorsRow) {

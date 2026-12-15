@@ -68,6 +68,9 @@ internal data class DetailsTexts(
     val surpriseButton: String,
 )
 
+/** Space between the hero and a collection banner that directly follows it. */
+private const val HERO_TO_BANNER_GAP_DP = 32
+
 internal fun watchButtonText(state: WatchButtonState, texts: DetailsTexts): String = when (state) {
     is WatchButtonState.Default -> texts.watchNow
     is WatchButtonState.Unavailable -> texts.unavailable
@@ -149,6 +152,7 @@ internal fun buildDetailsItems(
             subtitle = texts.titlesCount(collection.size),
             backdropUrl = base.backgroundUrl,
             posterUrls = collection.map { it.posterUrl }.filter { it.isNotBlank() }.take(3),
+            topGapDp = if (items.lastOrNull() is ScreenItem.Hero) HERO_TO_BANNER_GAP_DP else 0,
         )
         collection.forEach { shown += it.url.canonicalUrl() }
     }

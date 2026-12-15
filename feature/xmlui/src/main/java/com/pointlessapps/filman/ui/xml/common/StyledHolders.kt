@@ -229,6 +229,13 @@ internal class CollectionBannerHolder(
     }
 
     fun bind(item: ScreenItem.CollectionBanner) {
+        (b.root.layoutParams as? ViewGroup.MarginLayoutParams)?.let { params ->
+            val top = b.root.dp(item.topGapDp)
+            if (params.topMargin != top) {
+                params.topMargin = top
+                b.root.layoutParams = params
+            }
+        }
         b.title.text = item.title
         b.subtitle.text = item.subtitle
         b.backdrop.loadImage(item.backdropUrl, size = 900)

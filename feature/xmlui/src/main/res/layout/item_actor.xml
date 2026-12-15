@@ -55,7 +55,7 @@
 
         <TextView
             android:id="@+id/name"
-            style="@style/TiwiText.BodyLarge"
+            style="@style/TiwiText.LabelLarge"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"

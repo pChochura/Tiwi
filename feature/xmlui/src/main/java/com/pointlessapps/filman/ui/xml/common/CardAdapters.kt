@@ -8,6 +8,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import coil.dispose
 import com.pointlessapps.filman.ui.xml.databinding.ItemActorBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemCardBinding
 import com.pointlessapps.filman.ui.xml.databinding.ItemFeaturedPosterBinding
@@ -90,7 +91,10 @@ internal class ActorRowAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder = traced(TRACE_INFLATE) {
         val binding = ItemActorBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         binding.root.layoutParams =
-            RecyclerView.LayoutParams(RecyclerView.LayoutParams.WRAP_CONTENT, RecyclerView.LayoutParams.WRAP_CONTENT)
+            RecyclerView.LayoutParams(
+                (160 * parent.resources.displayMetrics.density).toInt(),
+                RecyclerView.LayoutParams.WRAP_CONTENT,
+            )
         Holder(binding)
     }
 
@@ -106,7 +110,13 @@ internal class ActorRowAdapter(
         val hasPhoto = !card.imageUrl.isNullOrBlank()
         b.initials.visibility = if (hasPhoto) View.GONE else View.VISIBLE
         b.initials.text = card.title.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
-        if (hasPhoto) b.avatar.loadThumbnail(card.imageUrl, size = 320) else b.avatar.setImageDrawable(null)
+        if (hasPhoto) {
+            b.avatar.loadThumbnail(card.imageUrl, size = 320)
+        } else {
+            // A recycled card may still have the previous person's request in flight.
+            b.avatar.dispose()
+            b.avatar.setImageDrawable(null)
+        }
         b.card.setOnClickListener { callbacks.onCardClick(card) }
     }
 }

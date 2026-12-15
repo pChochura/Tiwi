@@ -49,7 +49,7 @@ import TopTenSection from '../components/sections/TopTenSection.jsx';
 import SpotlightSection from '../components/sections/SpotlightSection.jsx';
 import CollectionBannerSection from '../components/sections/CollectionBannerSection.jsx';
 import PromptSlot, { useSurpriseBackdrops } from '../components/PromptSlot.jsx';
-import { PromptScope } from '../data/api/homeSectionPlanner.js';
+import { PromptScope, collectionBannerSlot } from '../data/api/homeSectionPlanner.js';
 import { useHomePrompts } from '../hooks/useHomePrompts.js';
 import { useCollectionBanner } from '../hooks/useCollectionBanner.js';
 
@@ -410,6 +410,11 @@ export function CatalogScreen({
   const renderPrompt = (prompt) => (
     <PromptSlot key={prompt.id} prompt={prompt} prompts={prompts} backdrops={surpriseBackdrops} />
   );
+  const collectionSlot = collectionBannerSlot(
+    COLLECTION_BANNER_AFTER_SECTION,
+    visibleSections.length,
+    prompts.inline,
+  );
   const inlineAfter = (sectionIndex) =>
     prompts.inline.filter((p) => p.afterRow === sectionIndex).map(renderPrompt);
   const collection = useCollectionBanner({
@@ -538,7 +543,7 @@ export function CatalogScreen({
               )}
               {inlineAfter(idx)}
               {collection &&
-                idx === Math.min(COLLECTION_BANNER_AFTER_SECTION, visibleSections.length - 1) && (
+                idx === collectionSlot && (
                   <CollectionBannerSection
                     movie={collection.movie}
                     parts={collection.parts}

@@ -115,10 +115,6 @@ html::-webkit-scrollbar-track {
 
 @supports not selector(::-webkit-scrollbar) {
   html,
-  .cards-row,
-  .featured-strip,
-  .tab-row,
-  .search-history-row,
   .overlay-list {
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
@@ -736,7 +732,10 @@ html::-webkit-scrollbar-track {
 
 /* Grids & Bleed Rows */
 .section-header {
-  padding: var(--spacing-lg) 0;
+  /* 1.5x the former vertical rhythm between sections; bigger titles (+27%) */
+  padding: calc(var(--spacing-lg) * 2) 0 var(--spacing-lg);
+  font-size: 28px;
+  line-height: 36px;
   color: var(--color-on-background);
 }
 
@@ -760,7 +759,9 @@ html::-webkit-scrollbar-track {
 .movies-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--spacing-lg);
+  /* Hovered/focused cards scale up (1.1x); the gaps leave room so they never touch neighbours */
+  column-gap: var(--spacing-xl);
+  row-gap: var(--spacing-xxl);
 }
 
 @media (max-width: 1120px) {
@@ -771,13 +772,15 @@ html::-webkit-scrollbar-track {
 @media (max-width: 840px) {
   .movies-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--spacing-md);
+    column-gap: var(--spacing-lg);
+    row-gap: var(--spacing-xl);
   }
 }
 @media (max-width: 560px) {
   .movies-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--spacing-md);
+    column-gap: var(--spacing-lg);
+    row-gap: var(--spacing-xl);
   }
   .screen-content {
     padding: 0 var(--spacing-md) var(--spacing-xl);
@@ -792,6 +795,9 @@ html::-webkit-scrollbar-track {
 }
 
 @media (max-width: 560px) {
+  .spotlight {
+    scroll-padding-left: var(--spacing-md);
+  }
   .horizontal-bleed {
     margin-left: calc(-1 * var(--spacing-md));
     margin-right: calc(-1 * var(--spacing-md));
@@ -800,39 +806,39 @@ html::-webkit-scrollbar-track {
   }
 }
 
+/* Horizontal scrollers never show a scroll bar; they scroll by wheel/touch/keys/remote. */
+.cards-row,
+.featured-strip,
+.tab-row,
+.search-history-row,
+.spotlight,
+.horizontal-bleed {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.cards-row::-webkit-scrollbar,
+.featured-strip::-webkit-scrollbar,
+.tab-row::-webkit-scrollbar,
+.search-history-row::-webkit-scrollbar,
+.spotlight::-webkit-scrollbar,
+.horizontal-bleed::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 .cards-row {
   display: flex;
+  /* Only horizontal gestures scroll the row; vertical wheel/touch scrolls the page. */
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
   gap: var(--spacing-xl);
   overflow-x: auto;
+  /* Never a vertical scroller: a vertical wheel over the row must scroll the page */
+  overflow-y: hidden;
   padding-top: var(--spacing-md);
   padding-bottom: var(--spacing-lg);
-}
-
-.cards-row::-webkit-scrollbar {
-  height: 5px;
-}
-
-.cards-row::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.04);
-  border-radius: var(--shape-circle);
-  margin-inline: var(--spacing-xl);
-}
-
-.cards-row::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
-  border-radius: var(--shape-circle);
-}
-
-.cards-row:hover::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.3);
-}
-
-.cards-row::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.48);
-}
-
-.cards-row::-webkit-scrollbar-thumb:active {
-  background: var(--color-primary);
 }
 
 .cards-row--compact-gap {
@@ -1348,261 +1354,6 @@ body.has-overlay-open .tiwi-bottom-nav {
   }
 }
 
-/* Quick Info Popup (Web grid item hover preview) */
-.quick-info-popup {
-  position: fixed;
-  background: rgba(18, 18, 18, 0.96);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: var(--shape-large);
-  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.08);
-  z-index: 1200;
-  overflow: hidden;
-  cursor: pointer;
-  pointer-events: auto;
-  user-select: none;
-  animation: quickInfoGrow 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  will-change: transform, opacity;
-  transform: translateZ(0);
-}
-
-.quick-info-popup:hover {
-  border-color: rgba(229, 9, 20, 0.65);
-  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.98), 0 0 0 1px rgba(229, 9, 20, 0.3);
-}
-
-@media (max-width: 768px), (hover: none) and (pointer: coarse) {
-  .quick-info-popup {
-    display: none !important;
-  }
-}
-
-@keyframes quickInfoGrow {
-  0% {
-    opacity: 0.3;
-    transform: scale(var(--start-scale, 0.72));
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.quick-info-popup__header {
-  position: relative;
-  width: 100%;
-  height: 200px;
-  background: var(--color-surface-variant);
-  overflow: hidden;
-}
-
-.quick-info-popup__backdrop {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 20%;
-  display: block;
-  animation: quickInfoImageGrow 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes quickInfoImageGrow {
-  0% {
-    transform: scale(1.08);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-.quick-info-popup__backdrop-placeholder {
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(135deg, #1f1f1f 0%, #141414 100%);
-}
-
-.quick-info-popup__scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.05) 0%, rgba(18, 18, 18, 0.7) 65%, rgba(18, 18, 18, 1) 100%);
-  pointer-events: none;
-}
-
-.quick-info-popup__badge {
-  position: absolute;
-  top: var(--spacing-sm);
-  left: var(--spacing-sm);
-  background: rgba(0, 0, 0, 0.75);
-  backdrop-filter: blur(8px);
-  color: var(--color-on-surface);
-  padding: 2px 8px;
-  border-radius: var(--shape-small);
-  font-weight: 600;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  animation: quickInfoBadgeFade 0.26s ease-out 0.06s both;
-}
-
-@keyframes quickInfoBadgeFade {
-  0% {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.quick-info-popup__body {
-  padding: var(--spacing-sm) var(--spacing-lg) var(--spacing-lg);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  animation: quickInfoDetailsIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) 0.05s both;
-}
-
-@keyframes quickInfoDetailsIn {
-  0% {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.quick-info-popup__title {
-  color: var(--color-on-surface);
-  font-weight: 700;
-  line-height: 1.25;
-  margin: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.quick-info-popup__subtitle {
-  color: var(--color-on-surface-variant);
-  opacity: 0.75;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-top: -2px;
-}
-
-.quick-info-popup__meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--spacing-sm);
-  color: var(--color-on-surface-variant);
-  margin-top: 2px;
-}
-
-.quick-info-popup__rating {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--color-imdb);
-  font-weight: 700;
-}
-
-.quick-info-popup__year,
-.quick-info-popup__duration {
-  background: rgba(255, 255, 255, 0.08);
-  padding: 1px 6px;
-  border-radius: var(--shape-extra-small);
-}
-
-.quick-info-popup__loader {
-  margin-left: auto;
-  opacity: 0.6;
-}
-
-.quick-info-popup__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 2px;
-}
-
-.quick-info-popup__tag {
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  color: var(--color-on-surface-variant);
-  padding: 2px 7px;
-  border-radius: var(--shape-circle);
-  font-size: 11px;
-}
-
-.quick-info-popup__description {
-  color: rgba(255, 255, 255, 0.78);
-  line-height: 1.45;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  margin-top: 2px;
-  text-align: left;
-}
-
-.quick-info-popup__cast {
-  color: var(--color-on-surface-variant);
-  opacity: 0.75;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-top: 2px;
-}
-
-.quick-info-popup__cast-label {
-  font-weight: 600;
-  color: var(--color-on-surface);
-}
-
-.quick-info-popup__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  margin-top: var(--spacing-sm);
-  padding-top: var(--spacing-sm);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.quick-info-popup__action-main {
-  flex: 1;
-}
-
-.quick-info-popup__action-more {
-  flex-shrink: 0;
-  padding: 8px 12px;
-}
-
-.quick-info-popup__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  border: none;
-  border-radius: var(--shape-circle);
-  padding: 6px 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s ease, transform 0.1s ease;
-}
-
-.quick-info-popup__btn:hover {
-  background: #ff1f2d;
-  transform: scale(1.03);
-}
-
-.quick-info-popup__btn:active {
-  transform: scale(0.97);
-}
-
 /* Skeleton Shimmer Loaders */
 @keyframes skeletonSweep {
   0% {
@@ -1776,7 +1527,7 @@ body.has-overlay-open .tiwi-bottom-nav {
 /* PromptCard: a question about one title. With an image: blurred backdrop behind the card,
    horizontal image left, text and a row of buttons right. Without one: no background. */
 .prompt {
-  margin: var(--spacing-lg) 0;
+  margin: calc(var(--spacing-lg) * 1.5) 0;
 }
 
 .prompt__question {
@@ -1969,7 +1720,7 @@ body.has-overlay-open .tiwi-bottom-nav {
    40% of the number (the rank's negative end margin pulls the poster over it). */
 .top-ten {
   align-items: flex-end;
-  gap: 40px;
+  gap: 48px;
   padding-bottom: calc(var(--spacing-lg) + 32px);
 }
 
@@ -2017,7 +1768,11 @@ body.has-overlay-open .tiwi-bottom-nav {
   display: flex;
   gap: var(--spacing-lg);
   overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
+  /* Snap the slide to the page's left padding, not to the screen edge */
+  scroll-padding-left: var(--spacing-xl);
   padding-top: var(--spacing-md);
   padding-bottom: var(--spacing-lg);
   scrollbar-width: none;
@@ -2133,7 +1888,7 @@ body.has-overlay-open .tiwi-bottom-nav {
 
 /* Collection banner: blurred backdrop, text on the left, a fan of three posters on the right. */
 .collection-banner-section {
-  margin: var(--spacing-lg) 0;
+  margin: calc(var(--spacing-lg) * 1.5) 0;
 }
 
 .collection-banner {

@@ -18,6 +18,7 @@ const {
   pickSurprise,
   topGenreIds,
   inlineSlots,
+  collectionBannerSlot,
   MAX_INLINE_PROMPTS,
   MAX_PINNED_IMPORTANT,
   DISMISSED_KEY,
@@ -702,7 +703,19 @@ test('tabs have fewer inline cards and always keep Surprise me', () => {
     );
   }
   assert.deepEqual(inlineSlots(4), [1, 4, 7, 10]);
-  assert.deepEqual(inlineSlots(2, PromptScope.MOVIES), [1, 3]);
+  assert.deepEqual(inlineSlots(2, PromptScope.MOVIES), [1, 4]);
+  assert.deepEqual(inlineSlots(2, PromptScope.TV_SHOWS), [1, 4]);
+  assert.deepEqual(inlineSlots(2, PromptScope.KIDS), [1, 4]);
+});
+
+test('the collection banner never sits right next to an inline question card', () => {
+  const at = (...rows) => rows.map((afterRow) => ({ afterRow }));
+  assert.equal(collectionBannerSlot(2, 6, at(1, 4)), 2);
+  assert.equal(collectionBannerSlot(2, 6, at(2, 5)), 3);
+  assert.equal(collectionBannerSlot(1, 6, at(1, 4)), 2);
+  assert.equal(collectionBannerSlot(1, 6, []), 1);
+  assert.equal(collectionBannerSlot(2, 4, at(2, 3)), -1);
+  assert.equal(collectionBannerSlot(2, 2, []), -1);
 });
 
 test('moods pick from the genre of the mood', () => {

@@ -45,9 +45,9 @@ export function isImportant(type) {
  */
 export const PromptScope = {
   HOME: { key: 'home', maxInline: 4, inlineSpacing: 3 },
-  MOVIES: { key: 'movies', maxInline: 2, inlineSpacing: 2 },
-  TV_SHOWS: { key: 'tv_shows', maxInline: 2, inlineSpacing: 2 },
-  KIDS: { key: 'kids', maxInline: 2, inlineSpacing: 2 },
+  MOVIES: { key: 'movies', maxInline: 2, inlineSpacing: 3 },
+  TV_SHOWS: { key: 'tv_shows', maxInline: 2, inlineSpacing: 3 },
+  KIDS: { key: 'kids', maxInline: 2, inlineSpacing: 3 },
 };
 
 const GENRE_ANIMATION = 16;
@@ -681,6 +681,19 @@ function mixByType({ queues, previousType, limit }) {
 /** Row indexes (zero-based, among the sections the plan covers) after which an inline card goes. */
 export function inlineSlots(count, scope = PromptScope.HOME) {
   return scopeInlineSlots(scope, count);
+}
+
+/**
+ * The section index after which the collection banner goes: the first one from `defaultAfter` on
+ * that no inline question card follows, so the banner never sits right next to a question. -1
+ * when every such section is followed by one (no banner then).
+ */
+export function collectionBannerSlot(defaultAfter, sectionCount, inlinePrompts = []) {
+  const taken = new Set((inlinePrompts || []).map((p) => p.afterRow));
+  for (let i = defaultAfter; i < sectionCount; i += 1) {
+    if (!taken.has(i)) return i;
+  }
+  return -1;
 }
 
 /** A generator of its own, seeded from `rng`, so each part of a plan draws independently. */

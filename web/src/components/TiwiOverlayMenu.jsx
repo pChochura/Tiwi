@@ -4,6 +4,7 @@ import { t } from '../i18n/index.js';
 import TiwiButton from './TiwiButton.jsx';
 import TiwiIconButton from './TiwiIconButton.jsx';
 import { IconBack, IconCheck, IconClose, IconDelete, IconFlag, IconMoreVert, IconSwap } from './Icons.jsx';
+import { computeQuickPosition } from './quickActionsPosition.js';
 import { renderMenuIcon } from './menuIcons.jsx';
 import {
   isHandlingPopstate,
@@ -24,31 +25,12 @@ if (typeof document !== 'undefined') {
   document.addEventListener('contextmenu', remember, true);
 }
 
-const QUICK_GAP = 16;
-const QUICK_MARGIN = 8;
-
 function findAnchorElement() {
   const pressed = Date.now() - lastPressAt < 1500 ? lastPressTarget : null;
   const candidate =
     pressed?.closest?.('[data-focusable="true"], a, button, [role="button"]') ||
     (document.activeElement !== document.body ? document.activeElement : null);
   return candidate && candidate.isConnected ? candidate : null;
-}
-
-/** Places a box beside the anchor (right preferred), top aligned and kept inside the viewport. */
-function computeQuickPosition(anchor, width, height) {
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  if (!anchor) return null;
-  const rect = anchor.getBoundingClientRect();
-  if (rect.width === 0 && rect.height === 0) return null;
-  let left;
-  if (rect.right + QUICK_GAP + width <= vw - QUICK_MARGIN) left = rect.right + QUICK_GAP;
-  else if (rect.left - QUICK_GAP - width >= QUICK_MARGIN) left = rect.left - QUICK_GAP - width;
-  else left = rect.left + rect.width / 2 - width / 2;
-  left = Math.max(QUICK_MARGIN, Math.min(left, vw - width - QUICK_MARGIN));
-  const top = Math.max(QUICK_MARGIN, Math.min(rect.top, vh - height - QUICK_MARGIN));
-  return { left, top };
 }
 
 function findMenuPath(items, targetId) {
@@ -115,20 +97,28 @@ export default function TiwiOverlayMenu({ menuData, onClose, onResetInactivity }
     anchorRef.current = menuData ? findAnchorElement() : null;
   }, [menuKey]);
 
+  // The panel only mounts once the stack is initialised (a tick after menuData), so depend on it
+  const hasLevel = stack.length > 0;
   useLayoutEffect(() => {
-    if (!showQuick || !quickPanelRef.current) {
+    if (!showQuick || !hasLevel || !quickPanelRef.current) {
       setQuickPos(null);
       return undefined;
     }
     const place = () => {
       const panel = quickPanelRef.current;
       if (!panel) return;
-      setQuickPos(computeQuickPosition(anchorRef.current, panel.offsetWidth, panel.offsetHeight));
+      const rect = anchorRef.current?.isConnected ? anchorRef.current.getBoundingClientRect() : null;
+      setQuickPos(
+        computeQuickPosition(rect, panel.offsetWidth, panel.offsetHeight, {
+          width: window.innerWidth,
+          height: window.innerHeight,
+        }),
+      );
     };
     place();
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
-  }, [showQuick, menuKey, quickActions.length]);
+  }, [showQuick, hasLevel, menuKey, quickActions.length]);
 
   // Re-render if fullscreen mode changes so portal target syncs
   const [, setFullscreenTick] = useState(0);

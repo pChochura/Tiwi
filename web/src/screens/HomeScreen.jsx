@@ -48,7 +48,7 @@ import TopTenSection from '../components/sections/TopTenSection.jsx';
 import SpotlightSection from '../components/sections/SpotlightSection.jsx';
 import CollectionBannerSection from '../components/sections/CollectionBannerSection.jsx';
 import PromptSlot, { useSurpriseBackdrops } from '../components/PromptSlot.jsx';
-import { PromptScope } from '../data/api/homeSectionPlanner.js';
+import { PromptScope, collectionBannerSlot } from '../data/api/homeSectionPlanner.js';
 import { useHomePrompts } from '../hooks/useHomePrompts.js';
 import { useCollectionBanner } from '../hooks/useCollectionBanner.js';
 
@@ -567,6 +567,11 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
   const handleCollectionOpen = useStableCallback((movie) =>
     openDetails({ url: movie.url, isTvShow: false }, false, null, 'collection_banner'),
   );
+  const collectionSlot = collectionBannerSlot(
+    COLLECTION_BANNER_AFTER_SECTION,
+    sections.length,
+    prompts.inline,
+  );
   const inlineAfter = (rowIndex) =>
     prompts.inline.filter((p) => p.afterRow === rowIndex).map(renderPrompt);
 
@@ -638,7 +643,7 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
             onLoadMore={handleLoadMoreSection}
           />
           {inlineAfter(index)}
-          {collection && index === Math.min(COLLECTION_BANNER_AFTER_SECTION, sections.length - 1) && (
+          {collection && index === collectionSlot && (
             <CollectionBannerSection
               movie={collection.movie}
               parts={collection.parts}

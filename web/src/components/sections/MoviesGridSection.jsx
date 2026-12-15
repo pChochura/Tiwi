@@ -1,14 +1,10 @@
-import React, { memo, useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef } from 'react';
 import { useStableCallback } from '../../hooks/useStableCallback.js';
 import { t } from '../../i18n/index.js';
 import SectionHeader from '../SectionHeader.jsx';
 import MediaCard from '../MediaCard.jsx';
 import LoadingMoreFooter from '../LoadingMoreFooter.jsx';
-import QuickInfoPopup from '../QuickInfoPopup.jsx';
-import { isMobileDevice } from '../../data/models/deviceUtils.js';
 import { IconAdd } from '../Icons.jsx';
-
-export const GRID_HOVER_DELAY_MS = 380;
 
 const GridCard = memo(function GridCard({
   item,
@@ -18,8 +14,6 @@ const GridCard = memo(function GridCard({
   itemRefs,
   onCardClick,
   onItemLongClick,
-  onCardEnter,
-  onCardLeave,
 }) {
   return (
     <MediaCard
@@ -35,8 +29,6 @@ const GridCard = memo(function GridCard({
       focusKey={focusKey}
       onClick={() => onCardClick(item)}
       onLongClick={() => onItemLongClick?.(item)}
-      onMouseEnter={(e) => onCardEnter(item, e.currentTarget)}
-      onMouseLeave={onCardLeave}
     />
   );
 });
@@ -50,61 +42,15 @@ function MoviesGridSection({
   isLoadingMore = false,
   showLoadMoreButton = false,
   focusPrefix = 'grid_',
-  hoverDelayMs = GRID_HOVER_DELAY_MS,
   onItemClick,
   onItemLongClick,
   onLoadNextPage,
 }) {
   const sentinelRef = useRef(null);
   const itemRefs = useRef([]);
-  const [hoverPopupData, setHoverPopupData] = useState(null);
-  const hoverTimerRef = useRef(null);
-  const leaveTimerRef = useRef(null);
-
-  useEffect(() => {
-    return () => {
-      clearTimeout(hoverTimerRef.current);
-      clearTimeout(leaveTimerRef.current);
-    };
-  }, []);
-
-  const handleMouseEnter = useStableCallback((item, node) => {
-    if (isMobileDevice()) return;
-    clearTimeout(leaveTimerRef.current);
-    clearTimeout(hoverTimerRef.current);
-    const delay = hoverPopupData ? 90 : hoverDelayMs;
-    hoverTimerRef.current = setTimeout(() => {
-      if (node) {
-        setHoverPopupData({
-          item,
-          anchorRect: node.getBoundingClientRect(),
-        });
-      }
-    }, delay);
-  });
-
-  const handleMouseLeave = useStableCallback(() => {
-    clearTimeout(hoverTimerRef.current);
-    leaveTimerRef.current = setTimeout(() => {
-      setHoverPopupData(null);
-    }, 200);
-  });
-
   const handleCardClick = useStableCallback((item) => {
-    clearTimeout(hoverTimerRef.current);
-    setHoverPopupData(null);
     onItemClick?.(item);
   });
-
-  const handlePopupMouseEnter = () => {
-    clearTimeout(leaveTimerRef.current);
-  };
-
-  const handlePopupMouseLeave = () => {
-    leaveTimerRef.current = setTimeout(() => {
-      setHoverPopupData(null);
-    }, 150);
-  };
 
   useEffect(() => {
     if (showLoadMoreButton || !hasMore || isLoadingMore || !onLoadNextPage) return undefined;
@@ -151,8 +97,6 @@ function MoviesGridSection({
             itemRefs={itemRefs}
             onCardClick={handleCardClick}
             onItemLongClick={onItemLongClick}
-            onCardEnter={handleMouseEnter}
-            onCardLeave={handleMouseLeave}
           />
         ))}
 
@@ -176,32 +120,6 @@ function MoviesGridSection({
           </button>
         )}
       </div>
-
-      {hoverPopupData && (
-        <QuickInfoPopup
-          item={hoverPopupData.item}
-          anchorRect={hoverPopupData.anchorRect}
-          onClose={() => setHoverPopupData(null)}
-          onClick={() => {
-            const it = hoverPopupData.item;
-            clearTimeout(hoverTimerRef.current);
-            setHoverPopupData(null);
-            onItemClick?.(it);
-          }}
-          onLongClick={
-            onItemLongClick
-              ? () => {
-                  const it = hoverPopupData.item;
-                  clearTimeout(hoverTimerRef.current);
-                  setHoverPopupData(null);
-                  onItemLongClick?.(it);
-                }
-              : undefined
-          }
-          onMouseEnter={handlePopupMouseEnter}
-          onMouseLeave={handlePopupMouseLeave}
-        />
-      )}
 
       {!showLoadMoreButton && hasMore && (
         <div ref={sentinelRef}>

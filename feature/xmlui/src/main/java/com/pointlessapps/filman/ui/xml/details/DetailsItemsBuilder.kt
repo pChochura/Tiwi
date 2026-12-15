@@ -1,5 +1,8 @@
 package com.pointlessapps.filman.ui.xml.details
 
+import com.pointlessapps.filman.core.ui.R as UiR
+import com.pointlessapps.filman.data.local.ProgressManager.Companion.MARK_AS_WATCHED_PROGRESS_THRESHOLD
+import com.pointlessapps.filman.data.local.canonicalUrl
 import com.pointlessapps.filman.data.model.ActorInfo
 import com.pointlessapps.filman.data.model.ActorRole
 import com.pointlessapps.filman.data.model.FilterOption
@@ -17,9 +20,19 @@ import com.pointlessapps.filman.ui.xml.common.CardSource
 import com.pointlessapps.filman.ui.xml.common.CardUi
 import com.pointlessapps.filman.ui.xml.common.HeroUi
 import com.pointlessapps.filman.ui.xml.common.RowKind
+import com.pointlessapps.filman.ui.xml.common.SpotlightSlide
 import com.pointlessapps.filman.ui.xml.common.ScreenItem
 import com.pointlessapps.filman.ui.xml.common.episodeCard
 import com.pointlessapps.filman.ui.xml.common.movieCard
+
+/** Ids of the question cards of the details page; the host maps their buttons to events. */
+internal const val DETAILS_RATE_PROMPT_ID = "details_did_you_like"
+internal const val DETAILS_SURPRISE_PROMPT_ID = "details_surprise"
+
+private const val SPOTLIGHT_SLIDES = 6
+private const val MIN_SPOTLIGHT_SLIDES = 3
+private const val MIN_DIRECTOR_ROW = 4
+private const val SURPRISE_BACKDROPS = 4
 
 /** Focus restoration prefix of the theme cards in the details screen. */
 private const val THEME_CARD_FOCUS_PREFIX = "theme_card_"
@@ -38,8 +51,21 @@ internal data class DetailsTexts(
     val recommended: String,
     val similar: String,
     val themes: String,
-    val directorAndWriters: String,
-    val cast: String,
+    val castAndCrew: (count: Int) -> String,
+    val roleDirector: String,
+    val roleWriter: String,
+    val roleCast: String,
+    val becauseWatched: String,
+    val knownFor: (name: String) -> String,
+    val sameDirector: (name: String) -> String,
+    val collectionTitle: (title: String) -> String,
+    val titlesCount: (count: Int) -> String,
+    val didYouLikeTitle: String,
+    val likeIt: String,
+    val dontRecommend: String,
+    val surpriseTitle: String,
+    val surpriseDescription: String,
+    val surpriseButton: String,
 )
 
 internal fun watchButtonText(state: WatchButtonState, texts: DetailsTexts): String = when (state) {
@@ -99,24 +125,117 @@ internal fun buildDetailsItems(
         )
     }
 
+    // A title shows up in one row only: later rows skip what an earlier one already lists.
+    val shown = HashSet<String>()
+    details?.baseItem?.url?.let { shown += it.canonicalUrl() }
+    fun List<MovieItem>.unseen() = filter { shown.add(it.url.canonicalUrl()) }
+
     val collection = details?.collectionMovies.orEmpty()
-    if (collection.size > 1) moviesRow(items, texts.collection, collection, progressMap)
-
-    details?.actors?.takeIf { it.isNotEmpty() }?.let { actors ->
-        actorsRow(items, texts.directorAndWriters, actors.filter {
-            it.role == ActorRole.DIRECTOR || it.role == ActorRole.WRITER
-        })
-        actorsRow(items, texts.cast, actors.filter {
-            it.role != ActorRole.DIRECTOR && it.role != ActorRole.WRITER
-        })
+    if (collection.size > 1 && details != null) {
+        val base = details.baseItem
+        val bannerTitle = texts.collectionTitle(base.titlePl)
+        // The banner opens the collection screen; its titles are not repeated in the rows below.
+        items += ScreenItem.CollectionBanner(
+            card = CardUi(
+                key = "details_collection_banner",
+                focusKey = "details_collection_banner",
+                title = bannerTitle,
+                imageUrl = base.posterUrl,
+                aspect = 2f / 3f,
+                source = CardSource.COLLECTION,
+                payload = base,
+            ),
+            title = bannerTitle,
+            subtitle = texts.titlesCount(collection.size),
+            backdropUrl = base.backgroundUrl,
+            posterUrls = collection.map { it.posterUrl }.filter { it.isNotBlank() }.take(3),
+        )
+        collection.forEach { shown += it.url.canonicalUrl() }
     }
 
-    if (state.tmdbRecommendations.isNotEmpty()) {
-        moviesRow(items, texts.recommended, state.tmdbRecommendations, progressMap)
+    // "More like this": a slideshow when the recommendations have backdrops, else a poster row.
+    val recommendations = state.tmdbRecommendations.filter { it.url.canonicalUrl() !in shown }
+    val slides = recommendations.filter { !it.backgroundUrl.isNullOrBlank() }.take(SPOTLIGHT_SLIDES)
+    if (slides.size >= MIN_SPOTLIGHT_SLIDES) {
+        val prefix = moviesRowPrefix(texts.recommended)
+        items += ScreenItem.Header("movies_row_section_header_${texts.recommended}", texts.recommended)
+        items += ScreenItem.Spotlight(
+            key = "details_spotlight",
+            slides = slides.mapIndexed { index, movie ->
+                SpotlightSlide(
+                    card = movieCard(movie, index, CardSource.DETAILS_MOVIE_ROW, prefix, progressMap[movie.url]),
+                    backdropUrl = movie.backgroundUrl,
+                    meta = listOfNotNull(
+                        movie.year?.toString(),
+                        (movie.tiwiRating ?: movie.filmanRating)?.normalizedScore?.let { "%.1f".format(it) },
+                    ).joinToString(" · "),
+                    description = movie.description,
+                )
+            },
+        )
+        slides.forEach { shown += it.url.canonicalUrl() }
+    } else if (recommendations.isNotEmpty()) {
+        moviesRow(items, texts.recommended, recommendations, progressMap)
+        recommendations.forEach { shown += it.url.canonicalUrl() }
     }
 
-    val similar = details?.similarMovies.orEmpty()
-    if (similar.isNotEmpty()) moviesRow(items, texts.similar, similar, progressMap)
+    details?.actors?.takeIf { it.isNotEmpty() }?.let { castAndCrewRow(items, texts, it) }
+
+    state.knownForName?.let { name ->
+        state.knownFor.unseen().takeIf { it.isNotEmpty() }?.let { moviesRow(items, texts.knownFor(name), it, progressMap) }
+    }
+    state.directorName?.let { name ->
+        state.fromDirector.unseen().takeIf { it.size >= MIN_DIRECTOR_ROW }?.let {
+            moviesRow(items, texts.sameDirector(name), it, progressMap)
+        }
+    }
+
+    val similar = details?.similarMovies.orEmpty().filter { it.url.canonicalUrl() !in shown }
+    if (similar.isNotEmpty()) {
+        val finished = (details?.baseItem?.url?.let { progressMap[it] } ?: 0f) >= MARK_AS_WATCHED_PROGRESS_THRESHOLD
+        moviesRow(items, if (finished) texts.becauseWatched else texts.similar, similar, progressMap)
+        similar.forEach { shown += it.url.canonicalUrl() }
+    }
+
+    val base = details?.baseItem
+    state.ratePrompt?.movie?.let { asked ->
+        val image = asked.backgroundUrl?.takeIf { it.isNotBlank() } ?: asked.posterUrl
+        items += ScreenItem.Prompt(
+            id = DETAILS_RATE_PROMPT_ID,
+            title = texts.didYouLikeTitle,
+            subtitle = listOfNotNull(asked.titlePl.takeIf { it.isNotBlank() }, asked.year?.let { "($it)" }).joinToString(" "),
+            description = null,
+            imageUrl = image,
+            backgroundUrls = listOf(image),
+            centered = false,
+            primaryLabel = texts.likeIt,
+            primaryIconRes = UiR.drawable.ic_favorite,
+            secondaryLabel = texts.dontRecommend,
+            secondaryIconRes = UiR.drawable.ic_block,
+            isBusy = false,
+        )
+    }
+
+    if (base != null && !state.isSurpriseDismissed) {
+        items += ScreenItem.Prompt(
+            id = DETAILS_SURPRISE_PROMPT_ID,
+            title = texts.surpriseTitle,
+            subtitle = null,
+            description = texts.surpriseDescription,
+            imageUrl = null,
+            // The same four backdrops every time the page is built, so the card never changes under the user.
+            backgroundUrls = (state.tmdbRecommendations + details.similarMovies)
+                .mapNotNull { it.backgroundUrl?.takeIf(String::isNotBlank) }
+                .distinct()
+                .take(SURPRISE_BACKDROPS),
+            centered = true,
+            primaryLabel = texts.surpriseButton,
+            primaryIconRes = UiR.drawable.ic_casino,
+            secondaryLabel = null,
+            secondaryIconRes = null,
+            isBusy = state.isSurpriseBusy,
+        )
+    }
 
     val themes = details?.tags.orEmpty().mapNotNull { tag ->
         tag.url.toIntOrNull()?.let { id ->
@@ -125,20 +244,20 @@ internal fun buildDetailsItems(
     }
     if (themes.isNotEmpty()) {
         items += ScreenItem.Header("theme_cards_title", texts.themes)
-        themes.forEachIndexed { index, theme ->
-            items += ScreenItem.ThemeCard(
-                card = CardUi(
+        items += ScreenItem.ChipRow(
+            key = "theme_chips",
+            chips = themes.map { theme ->
+                CardUi(
                     key = theme.id,
                     focusKey = "$THEME_CARD_FOCUS_PREFIX${theme.id}",
                     title = theme.label,
                     imageUrl = null,
-                    aspect = 1.5f,
+                    aspect = 1f,
                     source = CardSource.THEME,
                     payload = theme,
-                ),
-                index = index,
-            )
-        }
+                )
+            },
+        )
     }
 
     return items
@@ -161,22 +280,41 @@ private fun moviesRow(
     )
 }
 
-private fun actorsRow(items: MutableList<ScreenItem>, title: String, actors: List<ActorInfo>) {
-    if (actors.isEmpty()) return
+/**
+ * One row: directors, then writers, then the cast. Its first card of each group has a pill with
+ * the group, and the line under a name is the person's role or, for actors, their character.
+ */
+private fun castAndCrewRow(items: MutableList<ScreenItem>, texts: DetailsTexts, actors: List<ActorInfo>) {
+    val directors = actors.filter { it.role == ActorRole.DIRECTOR }
+    val writers = actors.filter { it.role == ActorRole.WRITER }
+    val cast = actors.filter { it.role != ActorRole.DIRECTOR && it.role != ActorRole.WRITER }
+    val ordered = directors + writers + cast
+    if (ordered.isEmpty()) return
+    val firstOfGroup = listOfNotNull(directors.firstOrNull(), writers.firstOrNull(), cast.firstOrNull())
     items += ScreenItem.ActorsRow(
-        key = "actors_$title",
-        title = title,
-        cards = actors.mapIndexed { index, actor ->
+        key = "cast_and_crew",
+        title = texts.castAndCrew(ordered.size),
+        cards = ordered.mapIndexed { index, actor ->
+            val group = when (actor.role) {
+                ActorRole.DIRECTOR -> texts.roleDirector
+                ActorRole.WRITER -> texts.roleWriter
+                else -> texts.roleCast
+            }
             CardUi(
-                key = "${actor.url}_$index",
-                focusKey = "${CREW.prefix}$title${actor.url}",
+                key = "${actor.url}_${actor.role}_$index",
+                focusKey = "${CREW.prefix}cast_and_crew${actor.url}_${actor.role}",
                 title = actor.name,
                 imageUrl = actor.avatarUrl,
-                aspect = 1f,
+                aspect = 2f / 3f,
                 source = CardSource.ACTOR,
                 payload = actor,
+                subtitle = when (actor.role) {
+                    ActorRole.DIRECTOR -> texts.roleDirector
+                    ActorRole.WRITER -> texts.roleWriter
+                    else -> actor.character
+                },
+                badge = group.takeIf { actor in firstOfGroup },
             )
         },
     )
 }
-

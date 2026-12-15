@@ -182,6 +182,10 @@ fun XmlHomeScreen(
 
     val currentOnCardClick by rememberUpdatedState<(CardUi) -> Unit> { card ->
         lastFocusedItemIds = lastFocusedItemIds + card.focusKey
+        if (card.source == CardSource.COLLECTION) {
+            onNavigateTo(Route.Collection(url = (card.payload as MovieItem).url, title = card.title))
+            return@rememberUpdatedState
+        }
         handleCardClick(card, viewModel::onEvent)
     }
     val currentOnCardLongClick by rememberUpdatedState<(CardUi) -> Unit> { card ->

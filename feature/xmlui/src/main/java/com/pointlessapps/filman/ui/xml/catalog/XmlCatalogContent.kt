@@ -8,7 +8,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
+import com.pointlessapps.filman.Route
 import com.pointlessapps.filman.core.ui.R as UiR
+import com.pointlessapps.filman.ui.xml.common.CardSource
+import com.pointlessapps.filman.ui.xml.common.movieItem
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pointlessapps.filman.data.home.HomePrompt
 import com.pointlessapps.filman.data.home.PromptScope
@@ -86,6 +89,7 @@ internal fun XmlCatalogContent(
     showMoreTiles: Boolean,
     restoreFocusAfterMenu: Boolean,
     scope: PromptScope,
+    onNavigateTo: (Route) -> Unit,
     /** The screen's question cards; null: none. */
     prompts: PromptController? = null,
     /** The movie collection to show as a banner; null: none. */
@@ -171,6 +175,10 @@ internal fun XmlCatalogContent(
 
     val currentOnCardClick by rememberUpdatedState<(CardUi) -> Unit> { card ->
         focusStack.push(card.focusKey)
+        if (card.source == CardSource.COLLECTION) {
+            card.movieItem?.let { onNavigateTo(Route.Collection(url = it.url, title = card.title)) }
+            return@rememberUpdatedState
+        }
         card.openDetailsEvent()?.let(onEvent)
     }
     val currentOnCardLongClick by rememberUpdatedState<(CardUi) -> Unit> { card ->

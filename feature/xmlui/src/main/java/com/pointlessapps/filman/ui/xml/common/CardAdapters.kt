@@ -80,6 +80,7 @@ internal fun focusPosition(rv: RecyclerView, position: Int) {
     }
 }
 
+/** Portrait cards of the cast and crew: [CardUi.title] is the name, [CardUi.subtitle] the role or character, [CardUi.badge] the group pill. */
 internal class ActorRowAdapter(
     private val callbacks: ScreenCallbacks,
 ) : ListAdapter<CardUi, ActorRowAdapter.Holder>(CardDiff) {
@@ -88,20 +89,25 @@ internal class ActorRowAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder = traced(TRACE_INFLATE) {
         val binding = ItemActorBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-        binding.avatar.clipToCircle()
+        binding.root.layoutParams =
+            RecyclerView.LayoutParams(RecyclerView.LayoutParams.WRAP_CONTENT, RecyclerView.LayoutParams.WRAP_CONTENT)
         Holder(binding)
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int) = traced(TRACE_BIND) {
         val card = getItem(position)
         val b = holder.binding
+        b.avatar.aspectRatio = card.aspect
         b.name.text = card.title
-        b.avatar.setImageResource(com.pointlessapps.filman.core.ui.R.drawable.ic_person)
-        if (card.imageUrl != null) b.avatar.loadThumbnail(card.imageUrl, size = 128)
+        b.role.text = card.subtitle
+        b.role.visibility = if (card.subtitle.isNullOrBlank()) View.GONE else View.VISIBLE
+        b.pill.text = card.badge
+        b.pill.visibility = if (card.badge.isNullOrBlank()) View.GONE else View.VISIBLE
+        val hasPhoto = !card.imageUrl.isNullOrBlank()
+        b.initials.visibility = if (hasPhoto) View.GONE else View.VISIBLE
+        b.initials.text = card.title.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
+        if (hasPhoto) b.avatar.loadThumbnail(card.imageUrl, size = 320) else b.avatar.setImageDrawable(null)
         b.card.setOnClickListener { callbacks.onCardClick(card) }
-        b.card.setOnFocusChangeListener { v, focused ->
-            v.setBackgroundColor(if (focused) 0xFF2F2F2F.toInt() else 0)
-        }
     }
 }
 

@@ -157,8 +157,21 @@ class ItemsBuilderTest {
         recommended = "Recommended",
         similar = "Similar",
         themes = "Themes",
-        directorAndWriters = "Crew",
-        cast = "Cast",
+        castAndCrew = { "Cast & crew $it" },
+        roleDirector = "Director",
+        roleWriter = "Writer",
+        roleCast = "Cast",
+        becauseWatched = "Because you watched",
+        knownFor = { "Also: $it" },
+        sameDirector = { "More from $it" },
+        collectionTitle = { "Collection: $it" },
+        titlesCount = { "$it titles" },
+        didYouLikeTitle = "Did you like it?",
+        likeIt = "Like it",
+        dontRecommend = "Don't recommend",
+        surpriseTitle = "Can't decide?",
+        surpriseDescription = "Pick one",
+        surpriseButton = "Surprise me",
     )
 
     @Test
@@ -181,5 +194,108 @@ class ItemsBuilderTest {
         val items = buildDetailsItems(state, detailsTexts, descriptionExpanded = false)
         assertEquals("Recommended", (items[0] as ScreenItem.Header).title)
         assertEquals(2, (items[1] as ScreenItem.Row).cards.size)
+    }
+
+    private fun rich(id: Int) = movie(id).copy(backgroundUrl = "b$id")
+
+    private fun detailsState(
+        recommendations: List<MovieItem> = emptyList(),
+        similar: List<MovieItem> = emptyList(),
+        collection: List<MovieItem> = emptyList(),
+        tags: List<com.pointlessapps.filman.data.model.TagInfo> = emptyList(),
+        progress: Float? = null,
+    ) = MovieDetailsState(
+        shared = SharedState(progressMap = if (progress != null) mapOf("movie_100" to progress) else emptyMap()),
+        mediaDetails = com.pointlessapps.filman.data.model.DetailedMedia(
+            baseItem = movie(100),
+            similarMovies = similar,
+            collectionMovies = collection,
+            tags = tags,
+        ),
+        tmdbRecommendations = recommendations,
+    )
+
+    @Test
+    fun `recommendations with backdrops become a spotlight, without them a row`() {
+        val withBackdrops = buildDetailsItems(detailsState(recommendations = (1..5).map { rich(it) }), detailsTexts, false)
+        assertEquals(5, withBackdrops.filterIsInstance<ScreenItem.Spotlight>().single().slides.size)
+        val without = buildDetailsItems(detailsState(recommendations = (1..5).map { movie(it) }), detailsTexts, false)
+        assertTrue(without.none { it is ScreenItem.Spotlight })
+        assertTrue(without.any { it is ScreenItem.Row })
+    }
+
+    @Test
+    fun `collection is a banner that opens the collection screen, with no row`() {
+        val items = buildDetailsItems(detailsState(collection = listOf(movie(99), movie(100), movie(101))), detailsTexts, false)
+        val banner = items.filterIsInstance<ScreenItem.CollectionBanner>().single()
+        assertEquals("Collection: M100", banner.title)
+        assertEquals("3 titles", banner.subtitle)
+        assertEquals(com.pointlessapps.filman.ui.xml.common.CardSource.COLLECTION, banner.card.source)
+        assertEquals("movie_100", (banner.card.payload as MovieItem).url)
+        assertTrue(items.none { it is ScreenItem.Row || it is ScreenItem.Header })
+    }
+
+    @Test
+    fun `collection titles are not repeated in later rows`() {
+        val items = buildDetailsItems(
+            detailsState(collection = listOf(movie(99), movie(100)), similar = listOf(movie(99), movie(7))),
+            detailsTexts,
+            false,
+        )
+        assertEquals(listOf("M7"), items.filterIsInstance<ScreenItem.Row>().single().cards.map { it.title })
+    }
+
+    @Test
+    fun `a title is listed in one row only`() {
+        val items = buildDetailsItems(
+            detailsState(recommendations = (1..4).map { rich(it) }, similar = listOf(movie(2), movie(7), movie(8))),
+            detailsTexts,
+            false,
+        )
+        val row = items.filterIsInstance<ScreenItem.Row>().single()
+        assertEquals(listOf("M7", "M8"), row.cards.map { it.title })
+    }
+
+    @Test
+    fun `similar row is retitled once the title is finished`() {
+        fun titleOf(progress: Float?) = buildDetailsItems(detailsState(similar = listOf(movie(7)), progress = progress), detailsTexts, false)
+            .filterIsInstance<ScreenItem.Header>().single().title
+        assertEquals("Similar", titleOf(0.2f))
+        assertEquals("Because you watched", titleOf(1f))
+    }
+
+    @Test
+    fun `question and surprise cards follow the state and themes become pills`() {
+        val state = detailsState(
+            recommendations = (1..4).map { rich(it) },
+            tags = listOf(com.pointlessapps.filman.data.model.TagInfo("Time travel", "1")),
+        ).copy(ratePrompt = com.pointlessapps.filman.data.home.HomePrompt(
+            com.pointlessapps.filman.data.home.PromptType.DID_YOU_LIKE, "x", movie(100),
+        ))
+        val items = buildDetailsItems(state, detailsTexts, false)
+        val prompts = items.filterIsInstance<ScreenItem.Prompt>()
+        assertEquals(listOf("details_did_you_like", "details_surprise"), prompts.map { it.id })
+        assertEquals(4, prompts.last().backgroundUrls.size)
+        assertEquals(1, items.filterIsInstance<ScreenItem.ChipRow>().single().chips.size)
+        val dismissed = buildDetailsItems(state.copy(isSurpriseDismissed = true, ratePrompt = null), detailsTexts, false)
+        assertTrue(dismissed.none { it is ScreenItem.Prompt })
+    }
+
+    @Test
+    fun `cast and crew is one row with group pills and characters`() {
+        val actors = listOf(
+            com.pointlessapps.filman.data.model.ActorInfo(com.pointlessapps.filman.data.model.ActorRole.ACTOR, "Ann", null, "1", "Neo"),
+            com.pointlessapps.filman.data.model.ActorInfo(com.pointlessapps.filman.data.model.ActorRole.ACTOR, "Bob", "photo", "2", null),
+            com.pointlessapps.filman.data.model.ActorInfo(com.pointlessapps.filman.data.model.ActorRole.WRITER, "Wes", null, "3"),
+            com.pointlessapps.filman.data.model.ActorInfo(com.pointlessapps.filman.data.model.ActorRole.DIRECTOR, "Dan", null, "4"),
+        )
+        val state = detailsState().let {
+            it.copy(mediaDetails = it.mediaDetails?.copy(actors = actors))
+        }
+        val row = buildDetailsItems(state, detailsTexts, false).filterIsInstance<ScreenItem.ActorsRow>().single()
+        assertEquals("Cast & crew 4", row.title)
+        assertEquals(listOf("Dan", "Wes", "Ann", "Bob"), row.cards.map { it.title })
+        assertEquals(listOf("Director", "Writer", "Cast", null), row.cards.map { it.badge })
+        assertEquals(listOf("Director", "Writer", "Neo", null), row.cards.map { it.subtitle })
     }
 }

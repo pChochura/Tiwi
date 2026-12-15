@@ -253,3 +253,57 @@ internal class CollectionBannerHolder(
     override fun locate(focused: View) = if (focused === b.card) 0 to 0 else null
     override fun focus(line: Int, index: Int) = b.card.requestFocus()
 }
+
+/** A row of pill buttons, one per [CardUi] (themes). Focus works like [RowHolder]. */
+internal class ChipRowHolder(
+    private val rv: RecyclerView,
+    private val callbacks: ScreenCallbacks,
+    private val rowStates: RowStates,
+) : RecyclerView.ViewHolder(rv), FocusSection, RowStateHolder {
+    private val adapter = ChipAdapter(callbacks)
+    private val row = RowFocus(rv)
+    override var stateKey: String? = null
+
+    init {
+        rv.layoutManager = CenteringLinearLayoutManager(rv.context, RecyclerView.HORIZONTAL)
+        rv.adapter = adapter
+        rv.isNestedScrollingEnabled = false
+        rv.addItemDecoration(SpacingDecoration(rv.dp(16)))
+    }
+
+    fun bind(item: ScreenItem.ChipRow) {
+        adapter.submitList(item.chips)
+        rowStates.bindRow(this, item.key, rv)
+    }
+
+    override val lineCount = 1
+    override val wrapsHorizontally = true
+    override fun itemCount(line: Int) = row.itemCount()
+    override fun locate(focused: View) = row.indexOf(focused)?.let { 0 to it }
+    override fun focus(line: Int, index: Int) = row.focus(index)
+    override fun saveState(): Parcelable? = rv.layoutManager?.onSaveInstanceState()
+    override fun entryIndex(line: Int) = rowStates.focusedIndex(this)
+    override fun onLeave(line: Int, index: Int) = rowStates.rememberFocusedIndex(this, index)
+}
+
+private class ChipAdapter(
+    private val callbacks: ScreenCallbacks,
+) : ListAdapter<CardUi, ChipAdapter.Holder>(CardDiff) {
+    class Holder(val button: TiwiButtonView) : RecyclerView.ViewHolder(button)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val button = TiwiButtonView(parent.context)
+        button.layoutParams = RecyclerView.LayoutParams(RecyclerView.LayoutParams.WRAP_CONTENT, RecyclerView.LayoutParams.WRAP_CONTENT)
+        return Holder(button)
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val chip = getItem(position)
+        holder.button.bind(
+            text = chip.title,
+            iconRes = null,
+            newColors = TiwiButtonView.translucentColors(holder.button.context),
+        )
+        holder.button.setOnClickListener { callbacks.onCardClick(chip) }
+    }
+}

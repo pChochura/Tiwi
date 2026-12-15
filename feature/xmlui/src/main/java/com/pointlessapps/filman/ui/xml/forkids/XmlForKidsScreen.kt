@@ -76,6 +76,7 @@ fun XmlForKidsScreen(
         paddingValues = paddingValues,
         showMoreTiles = false,
         restoreFocusAfterMenu = false,
+        onNavigateTo = onNavigateTo,
         scope = PromptScope.KIDS,
         prompts = viewModel.prompts,
         handle = handle,

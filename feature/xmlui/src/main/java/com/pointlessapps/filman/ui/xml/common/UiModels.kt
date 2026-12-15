@@ -15,6 +15,9 @@ enum class CardSource {
     DETAILS_MOVIE_ROW,
     ACTOR,
     THEME,
+
+    /** The collection banner; its payload is the movie the collection belongs to. */
+    COLLECTION,
 }
 
 /** Discrete overlay state of a card; the progress float is only used for [PROGRESS]. */
@@ -244,6 +247,9 @@ sealed interface ScreenItem {
     ) : ScreenItem {
         override val key: String get() = "collection_${card.key}"
     }
+
+    /** One horizontal row of pill buttons (themes); each is a [CardUi] whose title is the label. */
+    data class ChipRow(override val key: String, val chips: List<CardUi>) : ScreenItem
 
     /** A placeholder row of category tiles while the categories load. */
     data class TileSkeletonRow(val index: Int, val rowCount: Int) : ScreenItem {

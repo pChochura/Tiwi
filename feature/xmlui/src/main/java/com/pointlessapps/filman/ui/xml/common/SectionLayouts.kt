@@ -106,10 +106,10 @@ internal fun collectionBanner(pick: CollectionPick, title: String, subtitle: Str
         card = CardUi(
             key = "collection_${pick.movie.url}",
             focusKey = "collection_${pick.movie.url}",
-            title = pick.movie.titlePl,
+            title = title,
             imageUrl = pick.posterUrls.firstOrNull(),
             aspect = 2f / 3f,
-            source = CardSource.WATCHLIST,
+            source = CardSource.COLLECTION,
             payload = pick.movie,
         ),
         title = title,

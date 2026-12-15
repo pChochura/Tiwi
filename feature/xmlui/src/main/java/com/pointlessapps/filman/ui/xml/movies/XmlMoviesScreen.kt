@@ -82,6 +82,7 @@ fun XmlMoviesScreen(
         paddingValues = paddingValues,
         showMoreTiles = true,
         restoreFocusAfterMenu = true,
+        onNavigateTo = onNavigateTo,
         scope = PromptScope.MOVIES,
         prompts = viewModel.prompts,
         collectionPick = viewModel.collectionBanner?.pick,

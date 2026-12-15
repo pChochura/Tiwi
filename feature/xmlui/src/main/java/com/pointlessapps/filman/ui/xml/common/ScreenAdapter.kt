@@ -91,6 +91,7 @@ internal class ScreenAdapter(
         is ScreenItem.Spotlight -> TYPE_SPOTLIGHT
         is ScreenItem.StyledRow -> TYPE_STYLED_ROW
         is ScreenItem.CollectionBanner -> TYPE_COLLECTION
+        is ScreenItem.ChipRow -> TYPE_CHIP_ROW
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder =
@@ -131,6 +132,7 @@ internal class ScreenAdapter(
                 TYPE_PROMPT -> PromptHolder(ItemPromptCardBinding.inflate(inflater, parent, false), callbacks)
                 TYPE_SPOTLIGHT -> SpotlightHolder(inflater.inflate(R.layout.item_row, parent, false) as RecyclerView, callbacks, rowStates)
                 TYPE_STYLED_ROW -> StyledRowHolder(inflater.inflate(R.layout.item_row, parent, false) as RecyclerView, callbacks, rowStates)
+                TYPE_CHIP_ROW -> ChipRowHolder(inflater.inflate(R.layout.item_row, parent, false) as RecyclerView, callbacks, rowStates)
                 TYPE_COLLECTION -> CollectionBannerHolder(ItemCollectionBannerBinding.inflate(inflater, parent, false), callbacks)
                 else -> SimpleHolder(ItemSpacerBinding.inflate(inflater, parent, false).root)
             }
@@ -175,6 +177,7 @@ internal class ScreenAdapter(
             is ScreenItem.Spotlight -> (holder as SpotlightHolder).bind(item)
             is ScreenItem.StyledRow -> (holder as StyledRowHolder).bind(item)
             is ScreenItem.CollectionBanner -> (holder as CollectionBannerHolder).bind(item)
+            is ScreenItem.ChipRow -> (holder as ChipRowHolder).bind(item)
         }
     }
 
@@ -233,6 +236,7 @@ internal class ScreenAdapter(
         private const val TYPE_SPOTLIGHT = 22
         private const val TYPE_STYLED_ROW = 23
         private const val TYPE_COLLECTION = 24
+        private const val TYPE_CHIP_ROW = 26
     }
 }
 
@@ -245,6 +249,7 @@ internal fun ScreenItem.containsFocusKey(focusKey: String): Boolean = when (this
     is ScreenItem.Spotlight -> slides.any { it.card.focusKey == focusKey }
     is ScreenItem.StyledRow -> cards.any { it.focusKey == focusKey }
     is ScreenItem.CollectionBanner -> card.focusKey == focusKey
+    is ScreenItem.ChipRow -> chips.any { it.focusKey == focusKey }
     is ScreenItem.Header -> actions.any { it.id == focusKey }
     is ScreenItem.SearchBar -> focusKey == SearchFocusKeys.FIELD || focusKey == SearchFocusKeys.CLEAR || focusKey == SearchFocusKeys.FILTER
     is ScreenItem.SearchHistory -> queries.any { SearchFocusKeys.history(it) == focusKey }

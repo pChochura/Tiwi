@@ -193,8 +193,21 @@ fun XmlMovieDetailsScreen(
             recommended = resources.getString(UiR.string.details_recommended),
             similar = resources.getString(UiR.string.details_similar),
             themes = resources.getString(UiR.string.details_themes),
-            directorAndWriters = resources.getString(UiR.string.common_director_and_writers),
-            cast = resources.getString(UiR.string.common_cast),
+            castAndCrew = { resources.getString(UiR.string.details_cast_and_crew, it) },
+            roleDirector = resources.getString(UiR.string.details_role_director),
+            roleWriter = resources.getString(UiR.string.details_role_writer),
+            roleCast = resources.getString(UiR.string.common_cast),
+            becauseWatched = resources.getString(UiR.string.details_because_watched),
+            knownFor = { resources.getString(UiR.string.details_known_for, it) },
+            sameDirector = { resources.getString(UiR.string.details_same_director, it) },
+            collectionTitle = { resources.getString(UiR.string.common_collection_title, it) },
+            titlesCount = { resources.getQuantityString(UiR.plurals.common_titles_count, it, it) },
+            didYouLikeTitle = resources.getString(UiR.string.home_prompt_did_you_like_title),
+            likeIt = resources.getString(UiR.string.home_prompt_like_it),
+            dontRecommend = resources.getString(UiR.string.common_dont_recommend),
+            surpriseTitle = resources.getString(UiR.string.details_surprise_title),
+            surpriseDescription = resources.getString(UiR.string.details_surprise_desc),
+            surpriseButton = resources.getString(UiR.string.home_prompt_surprise_button),
         )
     }
     val config = remember(paddingValues, density) {
@@ -256,6 +269,10 @@ fun XmlMovieDetailsScreen(
             CardSource.EPISODE -> viewModel.onEvent(MovieDetailsEvent.PlayItem((card.payload as EpisodeItem).url))
             CardSource.DETAILS_MOVIE_ROW -> (card.payload as MovieItem).let {
                 viewModel.onEvent(BaseEvent.OpenMovieDetails(url = it.url, request = it.detailsRequest))
+            }
+
+            CardSource.COLLECTION -> (card.payload as MovieItem).let {
+                onNavigateTo(Route.Collection(url = it.url, title = card.title))
             }
 
             CardSource.ACTOR -> viewModel.onEvent(MovieDetailsEvent.OpenActorDetails((card.payload as ActorInfo).url))
@@ -355,6 +372,21 @@ fun XmlMovieDetailsScreen(
             },
             onMoreOptionsClick = { currentOnMore() },
             onDescriptionToggle = { descriptionExpanded = it },
+            onPromptPrimary = { item ->
+                when (item.id) {
+                    DETAILS_RATE_PROMPT_ID -> viewModel.onEvent(MovieDetailsEvent.RatePrimary)
+                    DETAILS_SURPRISE_PROMPT_ID -> viewModel.onEvent(MovieDetailsEvent.PickSimilar)
+                }
+            },
+            onPromptSecondary = { item ->
+                if (item.id == DETAILS_RATE_PROMPT_ID) viewModel.onEvent(MovieDetailsEvent.RateSecondary)
+            },
+            onPromptDismiss = { item ->
+                when (item.id) {
+                    DETAILS_RATE_PROMPT_ID -> viewModel.onEvent(MovieDetailsEvent.RateDismiss)
+                    DETAILS_SURPRISE_PROMPT_ID -> viewModel.onEvent(MovieDetailsEvent.DismissSurprise)
+                }
+            },
         )
     }
 

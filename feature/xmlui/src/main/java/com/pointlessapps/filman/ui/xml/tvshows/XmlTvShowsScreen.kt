@@ -82,6 +82,7 @@ fun XmlTvShowsScreen(
         paddingValues = paddingValues,
         showMoreTiles = true,
         restoreFocusAfterMenu = true,
+        onNavigateTo = onNavigateTo,
         scope = PromptScope.TV_SHOWS,
         prompts = viewModel.prompts,
         handle = handle,

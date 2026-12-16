@@ -51,6 +51,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Icon
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.size
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.annotation.DrawableRes
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
@@ -258,11 +267,7 @@ internal fun ScreensaverBackground(
                                 2 -> if (hasDetailsButton) detailsFocusRequester else watchlistFocusRequester
                                 else -> null
                             }
-                            if (target != null) {
-                                target.requestFocus()
-                            } else {
-                                index = (index - 1 + movies.size) % movies.size
-                            }
+                            target?.requestFocus()
                         }
                         true
                     }
@@ -278,16 +283,26 @@ internal fun ScreensaverBackground(
                                 1 -> if (hasTrailersButton) trailersFocusRequester else null
                                 else -> null
                             }
-                            if (target != null) {
-                                target.requestFocus()
-                            } else {
-                                index = (index + 1) % movies.size
-                            }
+                            target?.requestFocus()
                         }
                         true
                     }
 
-                    Key.DirectionUp, Key.DirectionDown -> true
+                    // Whichever button is focused, up and down switch the slide.
+                    Key.DirectionUp -> {
+                        if (event.type == KeyEventType.KeyDown) {
+                            index = (index - 1 + movies.size) % movies.size
+                        }
+                        true
+                    }
+
+                    Key.DirectionDown -> {
+                        if (event.type == KeyEventType.KeyDown) {
+                            index = (index + 1) % movies.size
+                        }
+                        true
+                    }
+
                     else -> false
                 }
             },
@@ -385,6 +400,35 @@ internal fun ScreensaverBackground(
             ) {
                 shownCast?.let { CastColumn(it) }
             }
+        }
+
+        if (movies.size > 1) {
+            val bob = rememberInfiniteTransition(label = "Slide arrows")
+            val offset by bob.animateFloat(
+                initialValue = 0f,
+                targetValue = ARROW_BOB_DP,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(ARROW_BOB_MS, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+                label = "Slide arrows offset",
+            )
+            SlideArrow(
+                iconRes = R.drawable.ic_arrow_up,
+                offsetDp = -offset,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = MaterialTheme.spacing.medium)
+                    .alpha(chromeAlpha),
+            )
+            SlideArrow(
+                iconRes = R.drawable.ic_arrow_down,
+                offsetDp = offset,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = MaterialTheme.spacing.medium)
+                    .alpha(chromeAlpha),
+            )
         }
 
         Column(
@@ -487,6 +531,19 @@ internal fun ScreensaverBackground(
     }
 }
 
+/** A small arrow that hints at the up and down keys, nudged slightly in its direction. */
+@Composable
+private fun SlideArrow(@DrawableRes iconRes: Int, offsetDp: Float, modifier: Modifier = Modifier) {
+    Icon(
+        painter = painterResource(iconRes),
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+        modifier = modifier
+            .size(ARROW_SIZE)
+            .graphicsLayer { translationY = offsetDp.dp.toPx() },
+    )
+}
+
 @Composable
 private fun WatchlistButton(
     isInWatchlist: Boolean,
@@ -513,6 +570,9 @@ private fun WatchlistButton(
 }
 
 private val BLUR_RADIUS = 32.dp
+private val ARROW_SIZE = 28.dp
+private const val ARROW_BOB_DP = 6f
+private const val ARROW_BOB_MS = 900
 private const val PRELOAD_AHEAD = 2
 
 /** How long the full slide stays visible after a key press during a trailer. */

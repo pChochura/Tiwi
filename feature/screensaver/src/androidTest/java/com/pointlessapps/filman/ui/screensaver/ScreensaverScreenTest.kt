@@ -53,8 +53,8 @@ class ScreensaverScreenTest {
         add.assertIsFocused()
         val buttonId = add.fetchSemanticsNode().id
         add.performKeyInput {
-            keyDown(Key.DirectionRight)
-            keyUp(Key.DirectionRight)
+            keyDown(Key.DirectionDown)
+            keyUp(Key.DirectionDown)
         }
         val remove = compose.onNodeWithText(removeLabel)
         remove.assertIsFocused()
@@ -71,8 +71,8 @@ class ScreensaverScreenTest {
         addAgain.assertIsFocused()
         assertEquals(buttonId, addAgain.fetchSemanticsNode().id)
         addAgain.performKeyInput {
-            keyDown(Key.DirectionLeft)
-            keyUp(Key.DirectionLeft)
+            keyDown(Key.DirectionUp)
+            keyUp(Key.DirectionUp)
         }
         val firstButton = compose.onNodeWithText(addLabel)
         assertEquals(buttonId, firstButton.fetchSemanticsNode().id)
@@ -83,8 +83,8 @@ class ScreensaverScreenTest {
         compose.runOnIdle { assertEquals(listOf(first), watchlist) }
         val firstRemove = compose.onNodeWithText(removeLabel)
         firstRemove.performKeyInput {
-            keyDown(Key.DirectionLeft)
-            keyUp(Key.DirectionLeft)
+            keyDown(Key.DirectionUp)
+            keyUp(Key.DirectionUp)
         }
         compose.onNodeWithText(addLabel).assertIsFocused()
         compose.runOnIdle { watchlist = listOf(second) }
@@ -143,8 +143,8 @@ class ScreensaverScreenTest {
         add.assertIsFocused()
         val buttonId = add.fetchSemanticsNode().id
         add.performKeyInput {
-            keyDown(Key.DirectionRight)
-            keyUp(Key.DirectionRight)
+            keyDown(Key.DirectionDown)
+            keyUp(Key.DirectionDown)
         }
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Second slide").fetchSemanticsNodes().isNotEmpty()
@@ -172,8 +172,8 @@ class ScreensaverScreenTest {
         compose.mainClock.advanceTimeBy(1_500)
         val buttonId = compose.onNodeWithText(addLabel).fetchSemanticsNode().id
         compose.onNodeWithText(addLabel).performKeyInput {
-            keyDown(Key.DirectionRight)
-            keyUp(Key.DirectionRight)
+            keyDown(Key.DirectionDown)
+            keyUp(Key.DirectionDown)
         }
         compose.mainClock.advanceTimeBy(1_000)
         assertEquals(buttonId, compose.onNodeWithText(removeLabel).fetchSemanticsNode().id)

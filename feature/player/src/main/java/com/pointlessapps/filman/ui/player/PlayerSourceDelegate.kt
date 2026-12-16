@@ -353,10 +353,13 @@ internal class PlayerSourceDelegate(
                             isPolishProduction = currentState.isPolishProduction,
                         ) ?: newSources.firstOrNull { it.url !in currentState.failedUrls }
                         // A better match for the start mode that arrived late (e.g. a lektor source), applied
-                        // only early in playback and only while the user has not picked a source or mode.
+                        // only while the user has not picked a source or mode for this title. Polish audio
+                        // (lektor, dubbing) is worth switching to at any point, the position is kept; other modes
+                        // only switch early in playback.
                         val lateUpgrade = if (
                             activeMode != null && currentVideo != null && !userChoseSource &&
-                            savedSettings?.version == null && currentState.currentPositionMs < 10_000L
+                            (isVoiceOverMode(activeMode) ||
+                                (savedSettings?.version == null && currentState.currentPositionMs < 10_000L))
                         ) {
                             WatchModeResolver.pickSource(
                                 mode = activeMode,
@@ -973,3 +976,5 @@ private fun modeOfSource(source: ExtractedVideo, hasSubtitles: Boolean, isPolish
         SourceAudioKind.SUBTITLED, SourceAudioKind.ORIGINAL ->
             if (hasSubtitles) WatchMode.SUBTITLES else WatchMode.ORIGINAL
     }
+
+private fun isVoiceOverMode(mode: WatchMode) = mode == WatchMode.LEKTOR || mode == WatchMode.DUBBING

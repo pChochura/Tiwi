@@ -770,14 +770,15 @@ function VideoPlayerCore({
 
             let picked = null;
             if (hasPrev) {
-              // A better match for the mode that arrived late (e.g. a lektor source), applied only early in
-              // playback and only while the user has not picked a source or mode.
+              // A better match for the mode that arrived late (e.g. a lektor source), applied only while the
+              // user has not picked a source or mode. Polish audio (lektor, dubbing) is worth switching to at
+              // any point, other modes only early in playback.
+              const isVoiceOver = mode === 'lektor' || mode === 'dubbing';
               const canUpgrade =
                 !userChoseSourceRef.current &&
                 !watchModeRef.current &&
-                !saved?.version &&
                 !modeSwitchRef.current &&
-                positionRef.current < 10_000;
+                (isVoiceOver || (!saved?.version && positionRef.current < 10_000));
               if (!canUpgrade) return prev;
               picked = pickSourceForMode(mode, candidates, prev, failedUrlsRef.current, isPolishProduction);
               if (!picked) return prev;

@@ -64,6 +64,7 @@ class ScreensaverViewModelTest {
 
     @After
     fun tearDown() {
+        ScreensaverTrailerSession.reset()
         Dispatchers.resetMain()
     }
 
@@ -194,6 +195,61 @@ class ScreensaverViewModelTest {
         assertEquals(0, lookups)
         assertTrue(viewModel.trailers.value.isEmpty())
         assertEquals("logo", viewModel.extras.value.getValue("movie_10").logoUrl)
+    }
+
+    @Test
+    fun `no trailer is looked up after the trailers were stopped`() = runTest(dispatcher) {
+        val hot = MovieItem(url = "movie_10", titlePl = "Hit", posterUrl = "p", popularity = 900.0)
+        coEvery { repository.getFeedPage(any(), any()) } returns PageResult(
+            featuredItems = emptyList(),
+            movies = listOf(hot),
+        )
+        coEvery { repository.getHeroEnrichment(any()) } returns HeroEnrichment(
+            logoUrl = "logo",
+            certification = null,
+            trailerUrl = "https://www.youtube.com/watch?v=abc",
+        )
+        var lookups = 0
+        ScreensaverTrailerSession.disable()
+        val viewModel = ScreensaverViewModel(
+            repository, manager,
+            trailerResolverOverride = { _, _ ->
+                lookups++
+                ResolvedTrailer("stream", 30_000L)
+            },
+        )
+        advanceUntilIdle()
+
+        assertEquals(0, lookups)
+        assertTrue(viewModel.trailersStopped.value)
+        assertTrue(viewModel.trailers.value.isEmpty())
+    }
+
+    @Test
+    fun `resuming the trailers looks up the ones skipped while stopped`() = runTest(dispatcher) {
+        val hot = MovieItem(url = "movie_10", titlePl = "Hit", posterUrl = "p", popularity = 900.0)
+        coEvery { repository.getFeedPage(any(), any()) } returns PageResult(
+            featuredItems = emptyList(),
+            movies = listOf(hot),
+        )
+        coEvery { repository.getHeroEnrichment(any()) } returns HeroEnrichment(
+            logoUrl = "logo",
+            certification = null,
+            trailerUrl = "https://www.youtube.com/watch?v=abc",
+        )
+        ScreensaverTrailerSession.disable()
+        val viewModel = ScreensaverViewModel(
+            repository, manager,
+            trailerResolverOverride = { _, _ -> ResolvedTrailer("stream", 30_000L) },
+        )
+        advanceUntilIdle()
+        assertTrue(viewModel.trailers.value.isEmpty())
+
+        viewModel.toggleTrailers()
+        advanceUntilIdle()
+
+        assertEquals(setOf("movie_10"), viewModel.trailers.value.keys)
+        assertTrue(!viewModel.trailersStopped.value)
     }
 
     @Test

@@ -63,6 +63,7 @@ import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.ui.components.TiwiButton
+import com.pointlessapps.filman.ui.components.TiwiIconButton
 import com.pointlessapps.filman.ui.components.TiwiToast
 import com.pointlessapps.filman.ui.components.trailer.HIDDEN_TRAILER_ALPHA
 import com.pointlessapps.filman.ui.components.trailer.ResolvedTrailer
@@ -86,6 +87,8 @@ fun ScreensaverScreen(
     val hotUrls by viewModel.hotUrls.collectAsStateWithLifecycle()
     val cast by viewModel.cast.collectAsStateWithLifecycle()
     val trailers by viewModel.trailers.collectAsStateWithLifecycle()
+    val trailersStopped by viewModel.trailersStopped.collectAsStateWithLifecycle()
+    val trailersToggleable = remember { viewModel.canToggleTrailers() }
     var toastMessage by remember { mutableStateOf<String?>(null) }
 
     BackHandler(onBack = onDismiss)
@@ -110,7 +113,9 @@ fun ScreensaverScreen(
                     extras = extras,
                     hotUrls = hotUrls,
                     cast = cast,
-                    trailers = trailers,
+                    trailers = if (trailersStopped) emptyMap() else trailers,
+                    trailersStopped = trailersStopped,
+                    onToggleTrailers = if (trailersToggleable) viewModel::toggleTrailers else null,
                     onSlideShown = viewModel::loadExtras,
                     onToggleWatchlist = { movie ->
                         toastMessage =
@@ -159,6 +164,9 @@ internal fun ScreensaverBackground(
     hotUrls: Set<String> = emptySet(),
     cast: Map<String, SpotlightCast> = emptyMap(),
     trailers: Map<String, ResolvedTrailer> = emptyMap(),
+    // Shows the button that stops and resumes the trailers when set.
+    trailersStopped: Boolean = false,
+    onToggleTrailers: (() -> Unit)? = null,
     onSlideShown: (MovieItem) -> Unit = {},
     random: Random = Random.Default,
     forcedLayout: SlideLayout? = null,
@@ -184,6 +192,9 @@ internal fun ScreensaverBackground(
 
     val watchlistFocusRequester = remember { FocusRequester() }
     val detailsFocusRequester = remember { FocusRequester() }
+    val trailersFocusRequester = remember { FocusRequester() }
+    val hasTrailersButton = onToggleTrailers != null
+    val hasDetailsButton = onDetails != null
     var focusedButtonIndex by remember { mutableStateOf(0) }
     val currentMovie = rememberUpdatedState(movie)
     val currentToggle = rememberUpdatedState(onToggleWatchlist)
@@ -242,8 +253,13 @@ internal fun ScreensaverBackground(
                 when (event.key) {
                     Key.DirectionLeft -> {
                         if (event.type == KeyEventType.KeyDown) {
-                            if (onDetails != null && focusedButtonIndex == 1) {
-                                watchlistFocusRequester.requestFocus()
+                            val target = when (focusedButtonIndex) {
+                                1 -> watchlistFocusRequester
+                                2 -> if (hasDetailsButton) detailsFocusRequester else watchlistFocusRequester
+                                else -> null
+                            }
+                            if (target != null) {
+                                target.requestFocus()
                             } else {
                                 index = (index - 1 + movies.size) % movies.size
                             }
@@ -253,8 +269,17 @@ internal fun ScreensaverBackground(
 
                     Key.DirectionRight -> {
                         if (event.type == KeyEventType.KeyDown) {
-                            if (onDetails != null && focusedButtonIndex == 0) {
-                                detailsFocusRequester.requestFocus()
+                            val target = when (focusedButtonIndex) {
+                                0 -> when {
+                                    hasDetailsButton -> detailsFocusRequester
+                                    hasTrailersButton -> trailersFocusRequester
+                                    else -> null
+                                }
+                                1 -> if (hasTrailersButton) trailersFocusRequester else null
+                                else -> null
+                            }
+                            if (target != null) {
+                                target.requestFocus()
                             } else {
                                 index = (index + 1) % movies.size
                             }
@@ -404,7 +429,7 @@ internal fun ScreensaverBackground(
             Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium + MaterialTheme.spacing.small))
             Row(
                 // Hidden but still focusable, so the remote keeps working during a trailer.
-                modifier = Modifier.alpha(chromeAlpha),
+                modifier = Modifier.fillMaxWidth().alpha(chromeAlpha),
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -426,6 +451,31 @@ internal fun ScreensaverBackground(
                         text = stringResource(R.string.common_open_details),
                         iconRes = null,
                         onClick = { onDetails(currentMovie.value) },
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        focusedContainerColor = MaterialTheme.colorScheme.onBackground,
+                        focusedContentColor = MaterialTheme.colorScheme.surface,
+                    )
+                }
+                if (onToggleTrailers != null) {
+                    Spacer(modifier = Modifier.weight(1f))
+                    TiwiIconButton(
+                        modifier = Modifier
+                            .focusRequester(trailersFocusRequester)
+                            .onFocusChanged { if (it.isFocused) focusedButtonIndex = 2 }
+                            .focusProperties {
+                                up = FocusRequester.Cancel
+                                down = FocusRequester.Cancel
+                            },
+                        icon = if (trailersStopped) R.drawable.ic_videocam else R.drawable.ic_videocam_off,
+                        contentDescription = if (trailersStopped) {
+                            R.string.screensaver_resume_trailers
+                        } else {
+                            R.string.screensaver_stop_trailers
+                        },
+                        onClick = {
+                            onToggleTrailers()
+                        },
                         containerColor = MaterialTheme.colorScheme.surface,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                         focusedContainerColor = MaterialTheme.colorScheme.onBackground,

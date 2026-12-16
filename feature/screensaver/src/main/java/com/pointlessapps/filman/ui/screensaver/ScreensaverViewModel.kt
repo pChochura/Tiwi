@@ -166,7 +166,7 @@ class ScreensaverViewModel(
     }
 
     private fun startTrailer(movie: MovieItem, pageUrl: String?) {
-        if (!trailersEnabled()) return
+        if (!trailersEnabled() || ScreensaverTrailerSession.disabled.value) return
         if (!startedTrailers.add(movie.url)) return
         viewModelScope.launch { loadTrailer(movie, pageUrl) }
     }
@@ -181,6 +181,25 @@ class ScreensaverViewModel(
             null
         }
         if (trailer != null) _trailers.update { it + (movie.url to trailer) }
+    }
+
+    // True once the user stopped the trailers, until the app process ends.
+    val trailersStopped = ScreensaverTrailerSession.disabled
+
+    /** Whether the trailer button makes sense: trailers are turned on in the settings. */
+    fun canToggleTrailers(): Boolean = trailersEnabled()
+
+    /** Stops the trailers for the rest of the session, or brings them back. */
+    fun toggleTrailers() {
+        if (ScreensaverTrailerSession.disabled.value) {
+            ScreensaverTrailerSession.enable()
+            // Slides whose lookup was skipped while stopped get their trailer now.
+            for ((url, request) in trailerRequests) {
+                if (url in trailerUrls) startTrailer(request.first, request.second)
+            }
+        } else {
+            ScreensaverTrailerSession.disable()
+        }
     }
 
     fun toggleWatchlist(movie: MovieItem): Boolean {

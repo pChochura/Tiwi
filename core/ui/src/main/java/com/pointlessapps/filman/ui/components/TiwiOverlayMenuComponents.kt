@@ -26,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.FocusDirection
@@ -70,8 +72,18 @@ internal fun TiwiOverlayTitleBar(
     backButtonFocusRequester: FocusRequester,
 ) {
     val multiplier = if (isAnimatingForward) 1 else -1
+    // The menu list is padded horizontally; the title bar bleeds into that padding so its
+    // gradient spans the whole panel width instead of floating over the content area
+    val bleed = MaterialTheme.spacing.extraLarge
 
     AnimatedContent(
+        modifier = Modifier.layout { measurable, constraints ->
+            val extra = (bleed * 2).roundToPx()
+            val placeable = measurable.measure(constraints.offset(horizontal = extra))
+            layout(constraints.maxWidth, placeable.height) {
+                placeable.place(-extra / 2, 0)
+            }
+        },
         targetState = title to showBackButton,
         transitionSpec = {
             fadeIn() + slideInHorizontally { multiplier * it / 2 } togetherWith
@@ -85,7 +97,8 @@ internal fun TiwiOverlayTitleBar(
                 Modifier
                     .fillMaxWidth()
                     .gradientBackground(invert = true)
-                    .padding(top = MaterialTheme.spacing.large),
+                    .padding(top = MaterialTheme.spacing.large)
+                    .padding(horizontal = bleed),
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {

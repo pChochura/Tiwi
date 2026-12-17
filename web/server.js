@@ -45,6 +45,11 @@ const MIME_TYPES = {
 const authCache = new Map();
 const AUTH_CACHE_TTL_MS = 5 * 60 * 1000;
 const NEG_AUTH_CACHE_TTL_MS = 3 * 1000;
+// Users who logged out: the browser still holds their HTTP Basic credentials and would re-send
+// them silently. The next page navigation is answered with 401 once, which makes the browser drop
+// the cached credentials and ask again. Admin (router) credentials are never flagged.
+const reauthRequired = new Map(); // username -> expiry timestamp
+const REAUTH_FLAG_TTL_MS = 24 * 60 * 60 * 1000;
 const COOKIE_NAME = 'tiwi_session_auth';
 const COOKIE_MAX_AGE_SEC = 30 * 24 * 60 * 60; // 30 days
 
@@ -131,6 +136,45 @@ function attachAuthCookie(req, res, payload, secret) {
   );
 }
 
+function isNavigationRequest(req) {
+  const mode = String(req.headers['sec-fetch-mode'] || '');
+  if (mode) return mode === 'navigate';
+  return String(req.headers['accept'] || '').includes('text/html');
+}
+
+function basicUserOf(authHeader) {
+  if (!authHeader.startsWith('Basic ')) return '';
+  try {
+    const decoded = Buffer.from(authHeader.slice(6).trim(), 'base64').toString('utf8');
+    const colonIdx = decoded.indexOf(':');
+    return colonIdx > 0 ? decoded.slice(0, colonIdx) : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Marks [user] as logged out so the browser has to authenticate again. */
+export function requireReauthentication(user, now = Date.now()) {
+  if (!user) return;
+  reauthRequired.set(user, now + REAUTH_FLAG_TTL_MS);
+  for (const key of authCache.keys()) {
+    if (key.startsWith(`${user}:`)) authCache.delete(key);
+  }
+}
+
+/** True when the request must be rejected because its user logged out. Navigations consume the flag. */
+function isReauthRejected(req, user, now = Date.now()) {
+  if (!user) return false;
+  const expiresAt = reauthRequired.get(user);
+  if (expiresAt === undefined) return false;
+  if (now >= expiresAt) {
+    reauthRequired.delete(user);
+    return false;
+  }
+  if (isNavigationRequest(req)) reauthRequired.delete(user);
+  return true;
+}
+
 async function authenticateRequest(req, res, config) {
   const authUser = config.routerAuthUser || process.env.ROUTER_AUTH_USER;
   const authPass = config.routerAuthPass || process.env.ROUTER_AUTH_PASS;
@@ -145,10 +189,17 @@ async function authenticateRequest(req, res, config) {
 
   const authHeader = req.headers['authorization'] || '';
 
+  // A user who logged out must enter their credentials again (stale cookies and cached Basic
+  // credentials are both refused until the browser re-prompts)
+  if (isReauthRejected(req, cookieSession?.user || basicUserOf(authHeader))) {
+    return false;
+  }
+
   // If valid cookie exists and no explicit Basic Auth was sent, grant access immediately
   if (cookieSession && !authHeader) {
     req.userSession = cookieSession.session || null;
     req.authSource = 'cookie';
+    req.authUser = cookieSession.user || null;
     return true;
   }
 
@@ -182,6 +233,7 @@ async function authenticateRequest(req, res, config) {
   if (cookieSession && (!user || cookieSession.user === user)) {
     req.userSession = cookieSession.session || null;
     req.authSource = 'cookie';
+    req.authUser = cookieSession.user || null;
     return true;
   }
 
@@ -197,6 +249,7 @@ async function authenticateRequest(req, res, config) {
     if (now < cached.expiresAt) {
       if (!cached.ok) return false;
       req.userSession = cached.session || null;
+      req.authUser = user;
       attachAuthCookie(req, res, { user, session: req.userSession }, secret);
       return true;
     }
@@ -232,6 +285,7 @@ async function authenticateRequest(req, res, config) {
             username: data.user?.username || user,
           };
           req.userSession = session;
+          req.authUser = user;
           authCache.set(cacheKey, {
             ok: true,
             session,
@@ -503,6 +557,10 @@ export async function handleRequest(req, res) {
 
   // Logout endpoint to clear persistent authentication cookie
   if (pathname === '/api/auth/logout' || pathname === '/logout') {
+    // App users (those with a sync session) must authenticate again after logging out; admin and
+    // token credentials have no session and stay signed in
+    const reauthenticate = Boolean(req.userSession && req.authUser);
+    if (reauthenticate) requireReauthentication(req.authUser);
     res.statusCode = 200;
     res.setHeader(
       'Set-Cookie',
@@ -512,7 +570,11 @@ export async function handleRequest(req, res) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.end('<!DOCTYPE html><html><body style="background:#000;color:#fff;font-family:sans-serif;text-align:center;padding:50px;"><h2>Logged out</h2><p><a href="/" style="color:#3b82f6;">Log in again</a></p></body></html>');
     } else {
-      sendJson(res, 200, { success: true, message: 'Logged out successfully' });
+      sendJson(res, 200, {
+        success: true,
+        message: 'Logged out successfully',
+        reauthRequired: reauthenticate,
+      });
     }
     return;
   }

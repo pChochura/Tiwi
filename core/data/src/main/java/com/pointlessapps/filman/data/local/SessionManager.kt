@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 private val Context.sessionDataStore by preferencesDataStore(
     name = "filman_session",
@@ -34,6 +36,9 @@ class SessionManager(
     private val userIdKey = stringPreferencesKey("user_id")
     private val lastSyncTimestampKey = longPreferencesKey("last_sync_timestamp")
     private val onboardingPendingKey = booleanPreferencesKey("onboarding_pending")
+    private val onboardingUpdatedAtKey = longPreferencesKey("onboarding_updated_at")
+    private val json = Json { ignoreUnknownKeys = true }
+    private var onboardingUpdatedAt = 0L
 
     private val _usernameFlow = MutableStateFlow<String?>(null)
     val usernameFlow: StateFlow<String?> = _usernameFlow.asStateFlow()
@@ -55,15 +60,57 @@ class SessionManager(
             _usernameFlow.value = prefs[usernameKey]
             _authTokenFlow.value = prefs[authTokenKey]
             _lastSyncTimestampFlow.value = prefs[lastSyncTimestampKey] ?: 0L
-            _onboardingPendingFlow.value = prefs[onboardingPendingKey] ?: false
+            // Changes made before the stored state was loaded win over the stored ones
+            if (onboardingUpdatedAt == 0L) {
+                _onboardingPendingFlow.value = prefs[onboardingPendingKey] ?: false
+                onboardingUpdatedAt = prefs[onboardingUpdatedAtKey] ?: 0L
+            }
         }
     }
 
     fun setOnboardingPending(pending: Boolean) {
+        val updatedAt = synchronized(this) {
+            onboardingUpdatedAt = maxOf(System.currentTimeMillis(), onboardingUpdatedAt + 1)
+            onboardingUpdatedAt
+        }
         _onboardingPendingFlow.value = pending
+        persistOnboarding(pending, updatedAt)
+    }
+
+    /** Value of the synced preference, or null when onboarding never started for this account. */
+    fun onboardingSnapshotForSync(): String? = synchronized(this) {
+        if (onboardingUpdatedAt <= 0L) {
+            null
+        } else {
+            json.encodeToString(
+                OnboardingSnapshot(_onboardingPendingFlow.value, onboardingUpdatedAt),
+            )
+        }
+    }
+
+    /** Applies the account's onboarding state from another device when it is newer than the local one. */
+    fun applyOnboardingSnapshot(encoded: String) {
+        val remote = runCatching { json.decodeFromString<OnboardingSnapshot>(encoded) }.getOrNull()
+            ?: return
+        val applied = synchronized(this) {
+            if (remote.updatedAt > onboardingUpdatedAt) {
+                onboardingUpdatedAt = remote.updatedAt
+                true
+            } else {
+                false
+            }
+        }
+        if (applied) {
+            _onboardingPendingFlow.value = remote.pending
+            persistOnboarding(remote.pending, remote.updatedAt)
+        }
+    }
+
+    private fun persistOnboarding(pending: Boolean, updatedAt: Long) {
         scope.launch {
             context.sessionDataStore.edit {
                 if (pending) it[onboardingPendingKey] = true else it.remove(onboardingPendingKey)
+                it[onboardingUpdatedAtKey] = updatedAt
             }
         }
     }
@@ -73,6 +120,7 @@ class SessionManager(
         _usernameFlow.value = null
         _lastSyncTimestampFlow.value = 0L
         _onboardingPendingFlow.value = false
+        synchronized(this) { onboardingUpdatedAt = 0L }
 
         withContext(Dispatchers.IO) {
             try {
@@ -82,6 +130,7 @@ class SessionManager(
                     it.remove(usernameKey)
                     it.remove(lastSyncTimestampKey)
                     it.remove(onboardingPendingKey)
+                    it.remove(onboardingUpdatedAtKey)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -122,3 +171,12 @@ class SessionManager(
 
     fun isLoggedIn(): Boolean = !_authTokenFlow.value.isNullOrBlank()
 }
+
+@Serializable
+internal data class OnboardingSnapshot(
+    val pending: Boolean = false,
+    val updatedAt: Long = 0L,
+)
+
+/** Key of the onboarding state in the synced `preferences` map. */
+const val ONBOARDING_SYNC_PREFERENCE_KEY = "onboarding"

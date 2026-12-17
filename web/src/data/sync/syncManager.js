@@ -1,7 +1,13 @@
 import { createPersistedStore, useStore } from '../local/createStore.js';
 import { telemetry } from '../../telemetry/telemetry.js';
 import { clearAllLocalData } from '../local/clearAllLocalData.js';
-import { setOnboardingPending } from '../local/onboardingStore.js';
+import {
+  ONBOARDING_SYNC_PREFERENCE_KEY,
+  applyOnboardingSnapshot,
+  onboardingSnapshotForSync,
+  onboardingStore,
+  setOnboardingPending,
+} from '../local/onboardingStore.js';
 import {
   clearAuthSession,
   saveAuthSession,
@@ -82,6 +88,7 @@ deletedFavoritesStore.subscribe(handleAutoSyncTrigger);
 settingsStore.subscribe(handleAutoSyncTrigger);
 dislikedStore.subscribe(handleAutoSyncTrigger);
 promptStateStore.subscribe(handleAutoSyncTrigger);
+onboardingStore.subscribe(handleAutoSyncTrigger);
 
 if (typeof window !== 'undefined') {
   window.addEventListener('visibilitychange', () => {
@@ -196,7 +203,16 @@ export function logoutAccount() {
     sessionStorage.setItem('tiwi_manual_logout', 'true');
   }
   if (typeof fetch !== 'undefined') {
-    fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    fetch('/api/auth/logout', { method: 'POST' })
+      .then((res) => res.json())
+      .then((data) => {
+        // The browser keeps sending its saved HTTP credentials; reloading makes it ask again
+        if (data?.reauthRequired && typeof window !== 'undefined') {
+          sessionStorage.removeItem('tiwi_manual_logout');
+          window.location.replace('/');
+        }
+      })
+      .catch(() => {});
   }
   if (debounceTimer) {
     clearTimeout(debounceTimer);
@@ -316,6 +332,8 @@ export async function syncNow() {
         if (dislikedSnapshot) applyDislikedSnapshot(dislikedSnapshot);
         const promptSnapshot = pullResponse.preferences[PROMPT_STATE_SYNC_PREFERENCE_KEY];
         if (promptSnapshot) applyPromptStateSnapshot(promptSnapshot);
+        const onboardingSnapshot = pullResponse.preferences[ONBOARDING_SYNC_PREFERENCE_KEY];
+        if (onboardingSnapshot) applyOnboardingSnapshot(onboardingSnapshot);
       }
 
       const localProgressEntries = [];
@@ -403,6 +421,9 @@ export async function syncNow() {
             : {}),
           ...(promptStateSnapshotForSync()
             ? { [PROMPT_STATE_SYNC_PREFERENCE_KEY]: promptStateSnapshotForSync() }
+            : {}),
+          ...(onboardingSnapshotForSync()
+            ? { [ONBOARDING_SYNC_PREFERENCE_KEY]: onboardingSnapshotForSync() }
             : {}),
         },
       };

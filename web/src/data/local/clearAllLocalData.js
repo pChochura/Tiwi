@@ -7,7 +7,7 @@ import { newEpisodesStore } from './newEpisodesStore.js';
 import { tvShowSettingsStore } from './tvShowSettingsStore.js';
 import { searchHistoryStore } from './searchHistoryStore.js';
 import { introMemoryStore } from './introMemoryStore.js';
-import { setOnboardingPending } from './onboardingStore.js';
+import { resetOnboarding } from './onboardingStore.js';
 import { HOME_SNAPSHOT_KEY } from './homeSnapshot.js';
 
 /**
@@ -27,7 +27,7 @@ export function clearAllLocalData() {
   tvShowSettingsStore.set({});
   searchHistoryStore.set([]);
   introMemoryStore.set({});
-  setOnboardingPending(false);
+  resetOnboarding();
   try {
     if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(HOME_SNAPSHOT_KEY);
   } catch {

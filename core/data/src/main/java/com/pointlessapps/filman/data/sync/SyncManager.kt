@@ -6,6 +6,7 @@ import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SessionManager
 import com.pointlessapps.filman.data.local.SettingsManager
 import com.pointlessapps.filman.data.local.DislikedManager
+import com.pointlessapps.filman.data.local.ONBOARDING_SYNC_PREFERENCE_KEY
 import com.pointlessapps.filman.data.local.PromptStateManager
 import com.pointlessapps.filman.data.local.WatchlistManager
 import com.pointlessapps.filman.data.model.DetailsRequest
@@ -72,6 +73,7 @@ class SyncManager(
                 this@SyncManager.favoritesManager.deletedUrlsFlow,
                 dislikedManager.state,
                 promptStateManager?.state ?: MutableStateFlow(Unit),
+                sessionManager.onboardingPendingFlow,
             ) { _ -> System.currentTimeMillis() }
                 .drop(1)
                 .collect {
@@ -236,6 +238,8 @@ class SyncManager(
                     pullResponse.preferences[PromptStateManager.SYNC_PREFERENCE_KEY]
                         ?.let(manager::applySyncedSnapshot)
                 }
+                pullResponse.preferences[ONBOARDING_SYNC_PREFERENCE_KEY]
+                    ?.let(sessionManager::applyOnboardingSnapshot)
             }
 
             // 6. Push local changes to server
@@ -330,6 +334,8 @@ class SyncManager(
                         ?.let { DislikedManager.SYNC_PREFERENCE_KEY to it },
                     promptStateManager?.snapshotForSync()
                         ?.let { PromptStateManager.SYNC_PREFERENCE_KEY to it },
+                    sessionManager.onboardingSnapshotForSync()
+                        ?.let { ONBOARDING_SYNC_PREFERENCE_KEY to it },
                 )
 
             val pushPayload = SyncPushRequest(

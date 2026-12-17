@@ -135,6 +135,14 @@ class FavoritesManager(
         }
     }
 
+    /** Removes every item and tombstone (used when the user logs out). */
+    fun clearAll() {
+        _favoritesFlow.value = emptyList()
+        _deletedUrlsFlow.value = emptySet()
+        saveChannel.trySend(emptyList())
+        saveDeletedChannel.trySend(emptySet())
+    }
+
     fun isFavorite(url: String): Boolean = _favoritesFlow.value.any { it.url == url }
 
     fun mergeSyncedItems(syncedItems: List<MovieItem>, deletedUrls: Set<String> = emptySet()) {

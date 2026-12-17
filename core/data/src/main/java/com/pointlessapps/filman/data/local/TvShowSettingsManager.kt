@@ -89,6 +89,11 @@ class TvShowSettingsManager(
         saveChannel.trySend(current)
     }
 
+    fun clearAll() {
+        _settingsFlow.value = emptyMap()
+        saveChannel.trySend(emptyMap())
+    }
+
     fun removeSettingsForMedia(mediaKey: String) {
         val current = _settingsFlow.value.toMutableMap()
         if (current.remove(mediaKey) != null) {

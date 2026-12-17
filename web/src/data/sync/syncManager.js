@@ -1,5 +1,7 @@
 import { createPersistedStore, useStore } from '../local/createStore.js';
 import { telemetry } from '../../telemetry/telemetry.js';
+import { clearAllLocalData } from '../local/clearAllLocalData.js';
+import { setOnboardingPending } from '../local/onboardingStore.js';
 import {
   clearAuthSession,
   saveAuthSession,
@@ -182,6 +184,9 @@ export async function registerAccount(username, password) {
     userId: resp.user?.id || null,
     username: resp.user?.username || username,
   });
+  // Whatever was stored on this device before registering becomes the new account's initial
+  // library: the first sync pushes it as-is (lastSyncTimestamp is reset by saveAuthSession).
+  setOnboardingPending(true);
   triggerSync();
   return resp;
 }
@@ -193,7 +198,12 @@ export function logoutAccount() {
   if (typeof fetch !== 'undefined') {
     fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
   }
+  if (debounceTimer) {
+    clearTimeout(debounceTimer);
+    debounceTimer = null;
+  }
   clearAuthSession();
+  clearAllLocalData();
   syncStatusStore.set({ state: 'idle', timestamp: 0, message: null });
 }
 
@@ -225,6 +235,9 @@ export async function syncNow() {
         since: session.lastSyncTimestamp || 0,
         token: session.authToken,
       });
+
+      // The user may have logged out while the request was in flight; do not repopulate wiped data.
+      if (sessionStore.get().authToken !== session.authToken) return null;
 
       if (Array.isArray(pullResponse.progress) && pullResponse.progress.length > 0) {
         const pulledProgress = [];

@@ -94,6 +94,12 @@ class DislikedManager(
         update { current -> current.items.filterNot { it.url == key } }
     }
 
+    /** Forgets every disliked title (used when the user logs out). */
+    fun clearAll() {
+        _state.value = DislikedState()
+        saveChannel.trySend(encode(_state.value))
+    }
+
     /** Value of the synced preference, or null when the user never used the feature. */
     fun snapshotForSync(): String? =
         _state.value.takeIf { it.updatedAt > 0L }?.let { encode(it, forSync = true) }

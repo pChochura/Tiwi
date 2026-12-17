@@ -90,6 +90,11 @@ class IntroMemoryManager(
         update { prev -> if (showKey in prev) prev - showKey else prev }
     }
 
+    /** Forgets every remembered intro (used when the user logs out). */
+    fun clearAll() {
+        update { emptyMap() }
+    }
+
     private fun update(transform: (IntroMemoryMap) -> IntroMemoryMap) {
         synchronized(lock) {
             val current = _memoryFlow.value

@@ -136,6 +136,12 @@ class SyncManager(
 
             val pullResponse = pullResult.getOrThrow()
 
+            // The user may have logged out while the request was in flight; do not repopulate wiped data
+            if (sessionManager.getAuthToken() != token) {
+                _syncState.value = SyncState.Idle
+                return Result.success(Unit)
+            }
+
             // 2. Merge pulled progress into local storage (dropping legacy non-TMDB entries)
             if (pullResponse.progress.isNotEmpty()) {
                 val pulledProgress = pullResponse.progress.mapNotNull { p ->

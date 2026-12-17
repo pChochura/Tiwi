@@ -146,6 +146,28 @@
     <string name="login_register_confirm">Zarejestruj i synchronizuj</string>
     <string name="login_error_invalid_credentials">Nieprawidłowa nazwa użytkownika lub hasło</string>
     <string name="login_error_server">Nie udało się połączyć z serwerem synchronizacji</string>
+    <string name="login_error_username_taken">Ta nazwa użytkownika jest już zajęta</string>
+    <string name="onboarding_title">Witaj w Tiwi</string>
+    <string name="onboarding_subtitle">Zaznacz, co już oglądałeś, żebyśmy lepiej polecali i pomijali oczywistości.</string>
+    <string name="onboarding_start">Wybierz tytuły</string>
+    <string name="onboarding_skip">Pomiń</string>
+    <string name="onboarding_done">Gotowe</string>
+    <string name="onboarding_pick_title">Co już oglądałeś?</string>
+    <string name="onboarding_pick_hint">Zaznacz tytuł, jeśli go widziałeś. Przytrzymaj (Menu na pilocie), aby oznaczyć jako lubiany.</string>
+    <string name="onboarding_liked">Lubię</string>
+    <string name="onboarding_row_trending">Na topie</string>
+    <string name="onboarding_row_popular_movies">Popularne filmy</string>
+    <string name="onboarding_row_popular_tv">Popularne seriale</string>
+    <string name="onboarding_row_top_movies">Najwyżej oceniane filmy</string>
+    <string name="onboarding_row_top_tv">Najwyżej oceniane seriale</string>
+    <string name="onboarding_row_action">Akcja</string>
+    <string name="onboarding_row_comedy">Komedia</string>
+    <string name="onboarding_row_drama">Dramat</string>
+    <string name="onboarding_row_scifi">Sci-Fi</string>
+    <string name="onboarding_row_horror">Horror</string>
+    <string name="onboarding_row_crime_tv">Seriale kryminalne</string>
+    <string name="onboarding_row_animation">Animacje</string>
+    <string name="onboarding_row_family">Dla rodziny</string>
     <string name="login_phone_title">Zaloguj przez telefon</string>
     <string name="login_phone_step_1">1. Zeskanuj kod QR aparatem telefonu</string>
     <string name="login_phone_or_visit">lub wejdź na %1$s</string>
@@ -153,6 +175,7 @@
     <string name="login_phone_step_2">2. Potwierdź logowanie w telefonie</string>
     <string name="login_phone_refresh_code">Wygeneruj nowy kod</string>
     <string name="login_phone_code_expired">Kod wygasł</string>
+    <string name="login_phone_code_failed">Nie udało się wczytać kodu. Spróbuj ponownie.</string>
     <string name="login_remote_title">Zaloguj pilotem</string>
 
     <!-- Details & Actor -->

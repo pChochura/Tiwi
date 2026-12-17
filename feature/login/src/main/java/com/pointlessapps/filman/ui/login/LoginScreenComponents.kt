@@ -126,6 +126,15 @@ internal fun LoginScreenPhonePairingContent(
                 )
             }
 
+            if (state.isPairingFailed && qrBitmap == null) {
+                Text(
+                    text = stringResource(R.string.login_phone_code_failed),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.Black,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
             if (state.isPairingExpired) {
                 Box(
                     modifier = Modifier
@@ -307,7 +316,12 @@ internal fun LoginScreenInputContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
-                        color = MaterialTheme.colorScheme.errorContainer,
+                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+                        shape = MaterialTheme.shapes.medium,
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.6f),
                         shape = MaterialTheme.shapes.medium,
                     )
                     .padding(
@@ -319,7 +333,7 @@ internal fun LoginScreenInputContent(
                 Text(
                     text = state.authErrorMessage.asString(),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    color = MaterialTheme.colorScheme.error,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -499,6 +513,9 @@ internal fun LoginScreenInput(
                 unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                 focusedContainerColor = MaterialTheme.colorScheme.surface,
                 disabledContainerColor = MaterialTheme.colorScheme.surface,
+                errorContainerColor = MaterialTheme.colorScheme.surface,
+                errorTextColor = MaterialTheme.colorScheme.onSurface,
+                errorIndicatorColor = Color.Transparent,
                 unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                 focusedTextColor = MaterialTheme.colorScheme.onSurface,
                 disabledTextColor = MaterialTheme.colorScheme.onSurface,

@@ -40,6 +40,9 @@ export const AnalyticsEvent = Object.freeze({
   LOGIN_SUCCESS: 'login_success',
   LOGIN_FAILED: 'login_failed',
   LOGOUT: 'logout',
+  ONBOARDING_STARTED: 'onboarding_started',
+  ONBOARDING_COMPLETED: 'onboarding_completed',
+  ONBOARDING_SKIPPED: 'onboarding_skipped',
   DEVICE_PAIRED: 'device_paired',
 
   // Other

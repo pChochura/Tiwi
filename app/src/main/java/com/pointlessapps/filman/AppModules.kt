@@ -14,6 +14,7 @@ import com.pointlessapps.filman.data.api.tmdb.TmdbLocaleProvider
 import com.pointlessapps.filman.data.device.RemoteDeviceManager
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.NewEpisodesManager
+import com.pointlessapps.filman.data.local.LocalDataCleaner
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SearchHistoryManager
 import com.pointlessapps.filman.data.local.SessionManager
@@ -43,6 +44,7 @@ import com.pointlessapps.filman.ui.forkids.ForKidsViewModel
 import com.pointlessapps.filman.ui.home.HomeSnapshotStore
 import com.pointlessapps.filman.ui.home.HomeViewModel
 import com.pointlessapps.filman.ui.login.LoginViewModel
+import com.pointlessapps.filman.ui.login.OnboardingViewModel
 import com.pointlessapps.filman.ui.movies.MoviesViewModel
 import com.pointlessapps.filman.ui.player.PlayerViewModel
 import com.pointlessapps.filman.ui.screensaver.ScreensaverViewModel
@@ -97,6 +99,7 @@ private val dataModule = module {
     singleOf(::NewEpisodesManager)
     singleOf(::SearchHistoryManager)
     singleOf(::ProgressManager)
+    singleOf(::LocalDataCleaner)
     singleOf(::TvRecommendationManager)
     singleOf(::SyncManager)
     single {
@@ -132,6 +135,7 @@ private val playerModule = module {
 private val viewModelModule = module {
     viewModelOf(::HomeViewModel)
     viewModelOf(::LoginViewModel)
+    viewModelOf(::OnboardingViewModel)
     viewModelOf(::SearchViewModel)
     viewModelOf(::MoviesViewModel)
     viewModelOf(::TvShowsViewModel)

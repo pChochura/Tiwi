@@ -135,6 +135,14 @@ class WatchlistManager(
         }
     }
 
+    /** Removes every item and tombstone (used when the user logs out). */
+    fun clearAll() {
+        _watchlistFlow.value = emptyList()
+        _deletedUrlsFlow.value = emptySet()
+        saveChannel.trySend(emptyList())
+        saveDeletedChannel.trySend(emptySet())
+    }
+
     fun isInWatchlist(url: String): Boolean = _watchlistFlow.value.any { it.url == url }
 
     fun mergeSyncedItems(syncedItems: List<MovieItem>, deletedUrls: Set<String> = emptySet()) {

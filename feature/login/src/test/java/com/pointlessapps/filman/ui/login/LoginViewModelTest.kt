@@ -141,8 +141,10 @@ class LoginViewModelTest {
 
             coVerify { syncApiClient.register(match { it.username == "newuser" }) }
             coVerify { sessionManager.saveAuthToken("reg_token", "2", "newuser") }
+            coVerify { sessionManager.updateLastSyncTimestamp(0L) }
+            coVerify { sessionManager.setOnboardingPending(true) }
             val effect = awaitItem()
-            assertEquals(LoginEffect.NavigateBack, effect)
+            assertEquals(LoginEffect.NavigateToOnboarding, effect)
         }
     }
 
@@ -223,4 +225,18 @@ class LoginViewModelTest {
                 assertEquals(LoginEffect.NavigateBack, effect)
             }
         }
+
+    @Test
+    fun `authErrorText localizes known server messages`() {
+        assertEquals(
+            com.pointlessapps.filman.ui.core.TextValue.StringResource(
+                com.pointlessapps.filman.core.ui.R.string.login_error_username_taken,
+            ),
+            authErrorText("Username is already taken"),
+        )
+        assertEquals(
+            com.pointlessapps.filman.ui.core.TextValue.DynamicString("Odd"),
+            authErrorText("Odd"),
+        )
+    }
 }

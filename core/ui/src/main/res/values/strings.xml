@@ -146,6 +146,28 @@
     <string name="login_register_confirm">Register &amp; Sync</string>
     <string name="login_error_invalid_credentials">Invalid username or password</string>
     <string name="login_error_server">Failed to connect to the sync server</string>
+    <string name="login_error_username_taken">This username is already taken</string>
+    <string name="onboarding_title">Welcome to Tiwi</string>
+    <string name="onboarding_subtitle">Tell us what you have already seen so we can recommend better and skip the obvious.</string>
+    <string name="onboarding_start">Pick titles</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_done">Done</string>
+    <string name="onboarding_pick_title">What have you already watched?</string>
+    <string name="onboarding_pick_hint">Select a title if you have seen it. Long-press (Menu on a remote) to mark it as liked.</string>
+    <string name="onboarding_liked">Liked</string>
+    <string name="onboarding_row_trending">Trending now</string>
+    <string name="onboarding_row_popular_movies">Popular movies</string>
+    <string name="onboarding_row_popular_tv">Popular series</string>
+    <string name="onboarding_row_top_movies">Top rated movies</string>
+    <string name="onboarding_row_top_tv">Top rated series</string>
+    <string name="onboarding_row_action">Action</string>
+    <string name="onboarding_row_comedy">Comedy</string>
+    <string name="onboarding_row_drama">Drama</string>
+    <string name="onboarding_row_scifi">Sci-Fi</string>
+    <string name="onboarding_row_horror">Horror</string>
+    <string name="onboarding_row_crime_tv">Crime series</string>
+    <string name="onboarding_row_animation">Animation</string>
+    <string name="onboarding_row_family">Family</string>
     <string name="login_phone_title">Sign in with phone</string>
     <string name="login_phone_step_1">1. Scan the QR code with your phone camera</string>
     <string name="login_phone_or_visit">or visit %1$s</string>
@@ -153,6 +175,7 @@
     <string name="login_phone_step_2">2. Confirm sign-in on your phone</string>
     <string name="login_phone_refresh_code">Generate New Code</string>
     <string name="login_phone_code_expired">Code expired</string>
+    <string name="login_phone_code_failed">Could not load the code. Try again.</string>
     <string name="login_remote_title">Sign in with TV remote</string>
 
     <!-- Details & Actor -->

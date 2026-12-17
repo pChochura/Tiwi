@@ -54,6 +54,7 @@ data class LoginState(
     val pairingDomain: String = "tiwi-player.duckdns.org",
     val isPairingLoading: Boolean = false,
     val isPairingExpired: Boolean = false,
+    val isPairingFailed: Boolean = false,
     val pairingExpiresAt: Long = 0L,
 ) : StateWithShared<LoginState> {
     override fun copyWithShared(shared: SharedState) = copy(shared = shared)
@@ -61,6 +62,9 @@ data class LoginState(
 
 sealed interface LoginEffect {
     data object NavigateBack : LoginEffect
+
+    /** A new account was registered: continue with the first-run title picker. */
+    data object NavigateToOnboarding : LoginEffect
 }
 
 class LoginViewModel(
@@ -99,6 +103,7 @@ class LoginViewModel(
                 it.copy(
                     isPairingLoading = true,
                     isPairingExpired = false,
+                    isPairingFailed = false,
                 )
             }
 
@@ -136,6 +141,7 @@ class LoginViewModel(
                     updateState {
                         it.copy(
                             isPairingLoading = false,
+                            isPairingFailed = true,
                         )
                     }
                 },
@@ -240,6 +246,12 @@ class LoginViewModel(
                                 userId = response.user?.id,
                                 username = cleanUser,
                             )
+                            if (event.isRegister) {
+                                // Whatever is stored on this device becomes the new account's library:
+                                // the first sync pulls everything and pushes the local data as it is.
+                                sessionManager.updateLastSyncTimestamp(0L)
+                                sessionManager.setOnboardingPending(true)
+                            }
                             syncManager.triggerSync()
                             Analytics.instance.track(
                                 AnalyticsEvent.LOGIN_SUCCESS,
@@ -247,7 +259,9 @@ class LoginViewModel(
                             )
 
                             updateState { it.copy(isLoginLoading = false) }
-                            sendEffect(LoginEffect.NavigateBack)
+                            sendEffect(
+                                if (event.isRegister) LoginEffect.NavigateToOnboarding else LoginEffect.NavigateBack,
+                            )
                         },
                         onFailure = { error ->
                             Analytics.instance.track(
@@ -257,12 +271,7 @@ class LoginViewModel(
                                     "type" to error::class.java.simpleName,
                                 ),
                             )
-                            val message = error.message
-                            val errorTextValue = if (message != null && message.isNotBlank()) {
-                                TextValue.DynamicString(message)
-                            } else {
-                                TextValue.StringResource(R.string.login_error_server)
-                            }
+                            val errorTextValue = authErrorText(error.message)
                             updateState {
                                 it.copy(
                                     isLoginLoading = false,
@@ -274,5 +283,18 @@ class LoginViewModel(
                 }
             }
         }
+    }
+}
+
+/** Maps known server messages to localized strings; unknown messages are shown as sent. */
+internal fun authErrorText(message: String?): TextValue {
+    val normalized = message?.trim()?.lowercase().orEmpty()
+    return when {
+        normalized.isEmpty() -> TextValue.StringResource(R.string.login_error_server)
+        "already taken" in normalized || "already exists" in normalized ->
+            TextValue.StringResource(R.string.login_error_username_taken)
+        "invalid credentials" in normalized || "invalid username or password" in normalized ->
+            TextValue.StringResource(R.string.login_error_invalid_credentials)
+        else -> TextValue.DynamicString(message.orEmpty().trim())
     }
 }

@@ -1,6 +1,7 @@
 package com.pointlessapps.filman
 
 import com.pointlessapps.filman.data.api.StreamApiLinkSource
+import com.pointlessapps.filman.data.local.LocalDataCleaner
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SearchHistoryManager
 import com.pointlessapps.filman.data.local.SessionManager
@@ -8,6 +9,7 @@ import com.pointlessapps.filman.data.local.SettingsConstants
 import com.pointlessapps.filman.data.local.SettingsManager
 import com.pointlessapps.filman.utils.MainDispatcherRule
 import io.mockk.coVerify
+import io.mockk.verify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,6 +76,25 @@ class MainViewModelTest {
         searchHistoryManager = searchHistoryManager,
         streamApiLinkSource = streamApiLinkSource,
     )
+
+    @Test
+    fun `logout clears the session and wipes local user data`() = runTest {
+        val cleaner = mockk<LocalDataCleaner>(relaxed = true)
+        val viewModel = MainViewModel(
+            sessionManager = sessionManager,
+            settingsManager = settingsManager,
+            progressManager = progressManager,
+            searchHistoryManager = searchHistoryManager,
+            streamApiLinkSource = streamApiLinkSource,
+            localDataCleaner = cleaner,
+        )
+
+        viewModel.onLogoutClicked()
+        testScheduler.runCurrent()
+
+        coVerify(exactly = 1) { sessionManager.clearSession() }
+        verify(exactly = 1) { cleaner.clearAll() }
+    }
 
     @Test
     fun `clear cache clears stream caches`() = runTest {

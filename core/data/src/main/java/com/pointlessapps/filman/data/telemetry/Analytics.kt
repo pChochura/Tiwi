@@ -67,6 +67,9 @@ object AnalyticsEvent {
     const val LOGIN_SUCCESS = "login_success"
     const val LOGIN_FAILED = "login_failed"
     const val LOGOUT = "logout"
+    const val ONBOARDING_STARTED = "onboarding_started"
+    const val ONBOARDING_COMPLETED = "onboarding_completed"
+    const val ONBOARDING_SKIPPED = "onboarding_skipped"
     const val DEVICE_PAIRED = "device_paired"
 
     // Other

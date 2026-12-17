@@ -15,6 +15,7 @@ import com.pointlessapps.filman.data.api.StreamApiLinkSource
 import com.pointlessapps.filman.data.device.RemoteDeviceManager
 import com.pointlessapps.filman.data.device.RemotePlayCommand
 import com.pointlessapps.filman.data.local.DislikedManager
+import com.pointlessapps.filman.data.local.LocalDataCleaner
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SearchHistoryManager
 import com.pointlessapps.filman.data.local.SessionManager
@@ -62,6 +63,7 @@ internal class MainViewModel(
     private val appUpdateHelper: AppUpdateHelper? = null,
     private val dislikedManager: DislikedManager? = null,
     private val diagnosticsPreferences: DiagnosticsPreferences? = null,
+    private val localDataCleaner: LocalDataCleaner? = null,
 ) : ViewModel() {
     val backStack = mutableStateListOf<Route>()
 
@@ -162,6 +164,7 @@ internal class MainViewModel(
         sessionManager.isLoggedIn(),
     )
     val loggedInUsername = sessionManager.usernameFlow
+    val onboardingPending: StateFlow<Boolean> = sessionManager.onboardingPendingFlow
 
     private val _remotePlayEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val remotePlayEvent: SharedFlow<String> = _remotePlayEvent.asSharedFlow()
@@ -331,7 +334,9 @@ internal class MainViewModel(
     fun onLogoutClicked() {
         Analytics.instance.track(AnalyticsEvent.LOGOUT)
         viewModelScope.launch {
+            // Session first so a running sync stops pushing, then wipe the account's local data
             sessionManager.clearSession()
+            localDataCleaner?.clearAll()
         }
         _showSettingsOverlay.update { false }
     }

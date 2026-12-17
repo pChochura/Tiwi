@@ -8,6 +8,7 @@ import { isStreamApiConfigured, wakeUpStreamApi } from './data/api/streamApiClie
 import { useSetting, useSettings } from './data/local/settingsStore.js';
 import { useDisliked } from './data/local/dislikedStore.js';
 import { useSession } from './data/local/sessionStore.js';
+import { useOnboardingPending } from './data/local/onboardingStore.js';
 import { checkForNewEpisodes } from './data/local/newEpisodesStore.js';
 import { parseMediaRef } from './data/models/mediaRef.js';
 import { triggerSync, useSyncStatus } from './data/sync/syncManager.js';
@@ -24,6 +25,7 @@ import {
   FavoritesScreen,
   LoginScreen,
   MovieDetailsScreen,
+  OnboardingScreen,
   PairDeviceScreen,
   PlayerScreen,
   ScreensaverOverlay,
@@ -318,6 +320,14 @@ export default function App() {
     }
   }, []);
 
+  // A new account (or an interrupted onboarding) lands on the onboarding screen first
+  const onboardingPending = useOnboardingPending();
+  useEffect(() => {
+    if (onboardingPending && session.authToken && current.name !== 'onboarding') {
+      navigate({ name: 'onboarding', replace: current.name === 'login' });
+    }
+  }, [onboardingPending, session.authToken, current.name, navigate]);
+
   const selectTopTab = useCallback((tabId) => {
     setScreensaverActive(false);
     setOverlayState(null);
@@ -439,6 +449,7 @@ export default function App() {
       const tag = document.activeElement?.tagName;
       const isTextInput = tag === 'INPUT' || tag === 'TEXTAREA';
       if (e.key === 'Escape' || (e.key === 'Backspace' && !isTextInput)) {
+        if (current.name === 'onboarding') return;
         if (stack.length > 1 || current.name !== 'home') {
           e.preventDefault();
           e.stopPropagation();
@@ -456,6 +467,7 @@ export default function App() {
     isVideoPlaying ||
     current.name === 'player' ||
     current.name === 'login' ||
+    current.name === 'onboarding' ||
     Boolean(activeMenuData);
 
   const resetInactivity = useCallback(() => {
@@ -639,12 +651,17 @@ export default function App() {
         )}
         {current.name === 'login' && (
           <LoginScreen
-            onSuccess={() => {
+            onSuccess={({ isRegister } = {}) => {
+              // A fresh registration continues into onboarding (see the onboarding effect)
+              if (isRegister) return;
               showToast(t('overlay_menu_synced_just_now'));
               goBack();
             }}
             onBack={goBack}
           />
+        )}
+        {current.name === 'onboarding' && (
+          <OnboardingScreen onFinish={() => navigate({ name: 'home' })} />
         )}
         {current.name === 'pair' && (
           <PairDeviceScreen

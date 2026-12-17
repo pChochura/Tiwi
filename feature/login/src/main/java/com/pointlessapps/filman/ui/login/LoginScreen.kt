@@ -41,6 +41,8 @@ fun LoginScreen(
 
     CollectEffect(viewModel.effect) { effect ->
         when (effect) {
+            LoginEffect.NavigateToOnboarding -> onNavigateTo(Route.Onboarding)
+
             LoginEffect.NavigateBack -> {
                 if (returnRoute != null) {
                     onNavigateTo(returnRoute)

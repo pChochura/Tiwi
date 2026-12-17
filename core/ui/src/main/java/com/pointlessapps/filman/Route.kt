@@ -23,6 +23,14 @@ sealed interface Route : Parcelable {
             get() = false
     }
 
+    /** First-run picker shown after a registration; see OnboardingScreen. */
+    @Serializable
+    @Parcelize
+    data object Onboarding : Route {
+        override val showNavigationBar: Boolean
+            get() = false
+    }
+
     @Serializable
     @Parcelize
     data object Search : Route

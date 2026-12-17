@@ -85,6 +85,12 @@ class PromptStateManager(
         saveChannel.trySend(encode(_state.value))
     }
 
+    /** Forgets every answered prompt (used when the user logs out). */
+    fun clearAll() {
+        _state.value = PromptState()
+        saveChannel.trySend(encode(_state.value))
+    }
+
     /** Value of the synced preference, or null when the user never answered a prompt. */
     fun snapshotForSync(): String? =
         _state.value.takeIf { it.updatedAt > 0L }?.let(::encode)

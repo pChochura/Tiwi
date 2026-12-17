@@ -4,6 +4,7 @@ import { AnalyticsEvent } from '../telemetry/analyticsEvents.js';
 import { t } from '../i18n/index.js';
 import { TmdbFeed, fetchFeedPage } from '../data/api/tmdbClient.js';
 import { loginAccount, registerAccount } from '../data/sync/syncManager.js';
+import { authErrorText } from './authErrors.js';
 import TiwiButton from '../components/TiwiButton.jsx';
 import TabRowSection from '../components/sections/TabRowSection.jsx';
 import { IconLogin } from '../components/Icons.jsx';
@@ -50,10 +51,10 @@ export default function LoginScreen({ onSuccess, onBack }) {
         await registerAccount(u, p);
       }
       analytics.track(AnalyticsEvent.LOGIN_SUCCESS, { method: tab === 0 ? 'password' : 'register' });
-      onSuccess?.();
+      onSuccess?.({ isRegister: tab === 1 });
     } catch (err) {
       analytics.track(AnalyticsEvent.LOGIN_FAILED, { method: tab === 0 ? 'password' : 'register', type: err?.name || 'Error' });
-      setErrorMessage(err?.message || t('login_error_server'));
+      setErrorMessage(authErrorText(err?.message));
     } finally {
       setIsLoading(false);
     }
@@ -113,7 +114,7 @@ export default function LoginScreen({ onSuccess, onBack }) {
           type="text"
           value={username}
           placeholder={t('login_username')}
-          className="login-input"
+          className={`login-input${errorMessage ? ' is-error' : ''}`}
           autoComplete="username"
           data-focusable="true"
           onChange={(e) => setUsername(e.target.value)}
@@ -123,7 +124,7 @@ export default function LoginScreen({ onSuccess, onBack }) {
           type="password"
           value={password}
           placeholder={t('login_password')}
-          className="login-input"
+          className={`login-input${errorMessage ? ' is-error' : ''}`}
           autoComplete={tab === 0 ? 'current-password' : 'new-password'}
           data-focusable="true"
           onChange={(e) => setPassword(e.target.value)}

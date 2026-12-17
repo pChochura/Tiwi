@@ -2,6 +2,7 @@ package com.pointlessapps.filman.data.local
 
 import android.content.Context
 import androidx.datastore.preferences.SharedPreferencesMigration
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -32,6 +33,7 @@ class SessionManager(
     private val authTokenKey = stringPreferencesKey("auth_token")
     private val userIdKey = stringPreferencesKey("user_id")
     private val lastSyncTimestampKey = longPreferencesKey("last_sync_timestamp")
+    private val onboardingPendingKey = booleanPreferencesKey("onboarding_pending")
 
     private val _usernameFlow = MutableStateFlow<String?>(null)
     val usernameFlow: StateFlow<String?> = _usernameFlow.asStateFlow()
@@ -42,12 +44,27 @@ class SessionManager(
     private val _lastSyncTimestampFlow = MutableStateFlow(0L)
     val lastSyncTimestampFlow: StateFlow<Long> = _lastSyncTimestampFlow.asStateFlow()
 
+    // Set right after a registration and cleared when the onboarding is finished or skipped (or on
+    // logout), so an interrupted onboarding resumes on the next launch.
+    private val _onboardingPendingFlow = MutableStateFlow(false)
+    val onboardingPendingFlow: StateFlow<Boolean> = _onboardingPendingFlow.asStateFlow()
+
     init {
         scope.launch {
             val prefs = context.sessionDataStore.data.first()
             _usernameFlow.value = prefs[usernameKey]
             _authTokenFlow.value = prefs[authTokenKey]
             _lastSyncTimestampFlow.value = prefs[lastSyncTimestampKey] ?: 0L
+            _onboardingPendingFlow.value = prefs[onboardingPendingKey] ?: false
+        }
+    }
+
+    fun setOnboardingPending(pending: Boolean) {
+        _onboardingPendingFlow.value = pending
+        scope.launch {
+            context.sessionDataStore.edit {
+                if (pending) it[onboardingPendingKey] = true else it.remove(onboardingPendingKey)
+            }
         }
     }
 
@@ -55,6 +72,7 @@ class SessionManager(
         _authTokenFlow.value = null
         _usernameFlow.value = null
         _lastSyncTimestampFlow.value = 0L
+        _onboardingPendingFlow.value = false
 
         withContext(Dispatchers.IO) {
             try {
@@ -63,6 +81,7 @@ class SessionManager(
                     it.remove(userIdKey)
                     it.remove(usernameKey)
                     it.remove(lastSyncTimestampKey)
+                    it.remove(onboardingPendingKey)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()

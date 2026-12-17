@@ -40,6 +40,15 @@ internal fun TiwiApp(
     val appLanguage by viewModel.appLanguage.collectAsState()
     val effectiveLanguage = viewModel.getEffectiveLanguage(appLanguage)
 
+    // A new account (or an interrupted onboarding) lands on the title picker first
+    val onboardingPending by viewModel.onboardingPending.collectAsState()
+    val isLoggedIn by viewModel.isLoggedIn.collectAsState()
+    LaunchedEffect(onboardingPending, isLoggedIn, currentRoute) {
+        if (onboardingPending && isLoggedIn && currentRoute != null && currentRoute !is Route.Onboarding) {
+            viewModel.handleNavigateTo(Route.Onboarding)
+        }
+    }
+
     val transitionFocusRequester = remember { FocusRequester() }
     val contentFocusRequester = remember { FocusRequester() }
     val eventDispatcher = remember { EventDispatcher() }

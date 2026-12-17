@@ -10,6 +10,7 @@ export const loadActorScreen = createLoader(() => import('./screens/ActorScreen.
 export const loadFavoritesScreen = createLoader(() => import('./screens/FavoritesScreen.jsx'));
 export const loadWatchHistoryScreen = createLoader(() => import('./screens/WatchHistoryScreen.jsx'));
 export const loadLoginScreen = createLoader(() => import('./screens/LoginScreen.jsx'));
+export const loadOnboardingScreen = createLoader(() => import('./screens/OnboardingScreen.jsx'));
 export const loadPairDeviceScreen = createLoader(() => import('./screens/PairDeviceScreen.jsx'));
 export const loadScreensaverOverlay = createLoader(() => import('./screens/ScreensaverOverlay.jsx'));
 export const loadAppSettingsMenu = createLoader(() => import('./menus/appSettingsMenu.js'));
@@ -22,6 +23,7 @@ export const ActorScreen = lazy(loadActorScreen);
 export const FavoritesScreen = lazy(loadFavoritesScreen);
 export const WatchHistoryScreen = lazy(loadWatchHistoryScreen);
 export const LoginScreen = lazy(loadLoginScreen);
+export const OnboardingScreen = lazy(loadOnboardingScreen);
 export const PairDeviceScreen = lazy(loadPairDeviceScreen);
 export const ScreensaverOverlay = lazy(loadScreensaverOverlay);
 

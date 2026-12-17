@@ -322,11 +322,12 @@ export default function App() {
 
   // A new account (or an interrupted onboarding) lands on the onboarding screen first
   const onboardingPending = useOnboardingPending();
+  const { authToken } = useSession();
   useEffect(() => {
-    if (onboardingPending && session.authToken && current.name !== 'onboarding') {
+    if (onboardingPending && authToken && current.name !== 'onboarding') {
       navigate({ name: 'onboarding', replace: current.name === 'login' });
     }
-  }, [onboardingPending, session.authToken, current.name, navigate]);
+  }, [onboardingPending, authToken, current.name, navigate]);
 
   const selectTopTab = useCallback((tabId) => {
     setScreensaverActive(false);

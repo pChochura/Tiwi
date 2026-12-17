@@ -98,6 +98,34 @@ class StreamApiLinkSourceTest {
     }
 
     @Test
+    fun `subtitle without url is skipped instead of failing the response`() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(
+                streamResponse(
+                    """{"success":true,"streams":[{"url":"https://example.test/a.m3u8","subtitles":[{"lang":"en","label":"No url"},{"url":null,"lang":"de"},{"url":"https://example.test/pl.vtt","lang":"pl","label":"Polski"}]}]}""",
+                ),
+            )
+            val source = StreamApiLinkSource(
+                OkHttpClient(),
+                server.url("/prefix/").toString(),
+                temporaryFolder.newFolder(),
+            )
+            source.startExtraction(123, isTvShow = true, season = 1, episode = 2)
+            val key = source.linkKey(123, 1, 2)
+            withTimeout(5_000) {
+                while (source.getLinks(key)?.status in listOf("PENDING", "PARTIAL")) delay(10)
+            }
+            val response = source.getLinks(key)!!
+            assertEquals("READY", response.status)
+            assertEquals("pl", response.links.single().subtitles.single().language)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun `episode response preserves stream metadata`() = runBlocking {
         val server = MockWebServer()
         server.start()

@@ -73,7 +73,9 @@ internal data class StreamApiStream(
 
 @Serializable
 internal data class StreamApiSubtitle(
-    val url: String,
+    // Providers sometimes send subtitle entries without a url; one bad entry must not fail the
+    // whole response, so it is optional here and such entries are skipped in toVideoLink.
+    val url: String? = null,
     val lang: String = "",
     val label: String = "",
 )
@@ -403,12 +405,13 @@ class StreamApiLinkSource(
             return null
         }
         val subtitles = stream.subtitles.mapNotNull { subtitle ->
-            if (subtitle.url.toHttpUrlOrNull() == null) {
+            val subtitleUrl = subtitle.url
+            if (subtitleUrl.isNullOrBlank() || subtitleUrl.toHttpUrlOrNull() == null) {
                 Diag.w("StreamApiLinkSource", "Skipping subtitle with invalid URL")
                 null
             } else {
                 SubtitleTrack(
-                    url = subtitle.url,
+                    url = subtitleUrl,
                     label = subtitle.label.ifBlank { subtitle.lang },
                     language = subtitle.lang,
                 )

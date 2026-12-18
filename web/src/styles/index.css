@@ -1700,9 +1700,35 @@ body.has-overlay-open .tiwi-bottom-nav {
   flex-shrink: 0;
 }
 
+/* Small viewports: image on top at full width, content below. Buttons share a row when they fit,
+   and each takes a full row when they wrap. */
 @media (max-width: 700px) {
-  .prompt-card__image {
-    width: 160px;
+  .prompt-card:not(.prompt-card--centered) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--spacing-md);
+  }
+
+  .prompt-card--backdrop:not(.prompt-card--centered) {
+    padding: var(--spacing-md);
+  }
+
+  .prompt-card:not(.prompt-card--centered) .prompt-card__image {
+    width: 100%;
+  }
+
+  .prompt-card:not(.prompt-card--centered) .prompt-card__body {
+    flex: 0 0 auto;
+    padding-right: 0;
+  }
+
+  .prompt-card__actions {
+    margin-top: var(--spacing-sm);
+  }
+
+  .prompt-card__actions .tiwi-btn {
+    flex: 1 1 auto;
+    justify-content: center;
   }
 }
 

@@ -29,6 +29,7 @@ export function clearAllLocalData() {
   introMemoryStore.set({});
   resetOnboarding();
   try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(HOME_SNAPSHOT_KEY);
     if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(HOME_SNAPSHOT_KEY);
   } catch {
     // ignore storage errors

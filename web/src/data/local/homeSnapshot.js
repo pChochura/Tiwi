@@ -1,7 +1,7 @@
 import { languageTag } from '../../i18n/locale.js';
 
-// Last successful Home catalog, kept in sessionStorage so Home can paint instantly on reload
-// while fresh data loads. Stored raw (before disliked/seen filtering); filtering happens at
+// Last successful Home catalog, kept in localStorage so Home can paint instantly on reload (and
+// stay usable offline after a restart) while fresh data loads. Stored raw (before disliked/seen filtering); filtering happens at
 // display time exactly as for fresh data.
 export const HOME_SNAPSHOT_KEY = 'tiwi_home_snapshot';
 export const HOME_SNAPSHOT_VERSION = 1;
@@ -83,16 +83,16 @@ export function parseHomeSnapshot(raw, { language = languageTag() } = {}) {
   }
 }
 
-function session() {
+function storage() {
   try {
-    return typeof window !== 'undefined' ? window.sessionStorage : null;
+    return typeof window !== 'undefined' ? window.localStorage : null;
   } catch {
     return null;
   }
 }
 
 export function saveHomeSnapshot(catalog, options) {
-  const store = session();
+  const store = storage();
   if (!store) return false;
   try {
     const json = serializeHomeSnapshot(catalog, options);
@@ -108,7 +108,7 @@ export function saveHomeSnapshot(catalog, options) {
 }
 
 export function loadHomeSnapshot(options) {
-  const store = session();
+  const store = storage();
   if (!store) return null;
   try {
     return parseHomeSnapshot(store.getItem(HOME_SNAPSHOT_KEY), options);

@@ -543,4 +543,10 @@ export const STRINGS_EN = {
     one: '%1$d title',
     other: '%1$d titles',
   },
+  offline_banner: 'You\'re offline. Showing saved content.',
+  offline_banner_short: 'Offline',
+  offline_open_downloads: 'Downloads',
+  offline_empty_title: 'You\'re offline',
+  offline_empty_message: 'Connect to the internet to browse titles. Anything you downloaded stays available.',
+  offline_not_available: 'Not available offline',
 };

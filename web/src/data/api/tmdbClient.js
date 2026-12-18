@@ -8,6 +8,8 @@ import {
 import { getSortOption, getDecadeOption } from '../models/filterState.js';
 import { formatDuration } from '../../i18n/index.js';
 import { createTtlCache } from './ttlCache.js';
+import { connectivity } from '../../offline/connectivity.js';
+import { isNetworkFailure, loadLastKnown, saveLastKnown } from '../../offline/persistentApiCache.js';
 import { makeEpisodeKey, makeMovieKey, makeShowKey, parseMediaRef } from '../models/mediaRef.js';
 
 export let TMDB_API_KEY =
@@ -352,11 +354,25 @@ async function fetchJson(url) {
   if (targetUrl.includes('api_key=') && !targetUrl.includes(`api_key=${currentKey}`)) {
     targetUrl = targetUrl.replace(/api_key=[^&]*/, `api_key=${currentKey}`);
   }
-  const res = await fetch(targetUrl);
+  let res;
+  try {
+    res = await fetch(targetUrl);
+  } catch (error) {
+    if (isNetworkFailure(error)) {
+      connectivity.reportNetworkFailure();
+      // Offline: answer with the last response seen for this request
+      const lastKnown = await loadLastKnown(targetUrl);
+      if (lastKnown) return lastKnown;
+    }
+    throw error;
+  }
+  connectivity.reportNetworkSuccess();
   if (!res.ok) {
     throw new Error(`TMDB HTTP ${res.status}`);
   }
-  return res.json();
+  const data = await res.json();
+  saveLastKnown(targetUrl, data);
+  return data;
 }
 
 export function fetchFeedPage(feedSpec, page = 1) {

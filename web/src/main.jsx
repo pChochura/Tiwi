@@ -4,6 +4,7 @@ import App from './App.jsx';
 import './styles/index.css';
 import './styles/screens.css';
 import { initTelemetry } from './telemetry/init.js';
+import { registerServiceWorker } from './offline/swClient.js';
 
 initTelemetry();
 
@@ -13,8 +14,4 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   </React.StrictMode>
 );
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  });
-}
+if (import.meta.env.PROD) registerServiceWorker();

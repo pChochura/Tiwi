@@ -1,6 +1,7 @@
 import { createPersistedStore, useStore } from '../local/createStore.js';
 import { telemetry } from '../../telemetry/telemetry.js';
 import { clearAllLocalData } from '../local/clearAllLocalData.js';
+import { clearSessionShell, refreshShell } from '../../offline/swClient.js';
 import {
   ONBOARDING_SYNC_PREFERENCE_KEY,
   applyOnboardingSnapshot,
@@ -170,6 +171,7 @@ export async function loginAccount(username, password) {
     userId: resp.user?.id || null,
     username: resp.user?.username || username,
   });
+  refreshShell();
   triggerSync();
   return resp;
 }
@@ -220,6 +222,7 @@ export function logoutAccount() {
   }
   clearAuthSession();
   clearAllLocalData();
+  clearSessionShell();
   syncStatusStore.set({ state: 'idle', timestamp: 0, message: null });
 }
 

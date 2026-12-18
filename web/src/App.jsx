@@ -18,6 +18,8 @@ import { installTvFocusManager } from './focus/tvFocusManager.js';
 import TiwiNavigationBar from './components/TiwiNavigationBar.jsx';
 import TiwiOverlayMenu from './components/TiwiOverlayMenu.jsx';
 import TiwiToast from './components/TiwiToast.jsx';
+import OfflineBanner from './components/OfflineBanner.jsx';
+import { connectivity } from './offline/connectivity.js';
 import TiwiFullscreenLoader from './components/TiwiFullscreenLoader.jsx';
 import {
   ActorScreen,
@@ -437,9 +439,16 @@ export default function App() {
       triggerSync();
     }, SYNC_INTERVAL_MS);
 
+    // Whatever changed while offline is pushed as soon as the server is reachable again
+    const offReconnect = connectivity.onReconnect(() => {
+      triggerSync();
+      wakeUpStreamApi();
+    });
+
     return () => {
       uninstallFocus();
       clearInterval(syncInterval);
+      offReconnect();
     };
   }, []);
 
@@ -778,6 +787,8 @@ export default function App() {
         />
         </Suspense>
       )}
+
+      <OfflineBanner hidden={current.name === 'player'} />
 
       <TiwiToast message={toastMessage} onDismiss={() => setToastMessage(null)} />
     </div>

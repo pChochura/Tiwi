@@ -2012,3 +2012,57 @@ body.has-overlay-open .tiwi-bottom-nav {
     max-width: 100%;
   }
 }
+
+/* Offline notice and empty state */
+.offline-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 88px;
+  transform: translateX(-50%);
+  z-index: 590;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  max-width: min(92vw, 560px);
+  padding: var(--spacing-sm) var(--spacing-md);
+  border-radius: var(--shape-circle);
+  background: rgba(47, 47, 47, 0.96);
+  color: var(--color-on-surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+}
+
+.offline-banner__action {
+  flex-shrink: 0;
+  padding: 4px 12px;
+  border-radius: var(--shape-circle);
+  background: var(--color-on-surface);
+  color: var(--color-background);
+  font-weight: 700;
+}
+
+.offline-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-md);
+  padding: var(--spacing-huge) var(--spacing-lg);
+  text-align: center;
+}
+
+.offline-empty__message {
+  max-width: 520px;
+  color: var(--color-on-surface-variant);
+}
+
+.offline-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--spacing-md);
+}
+
+@media (max-width: 840px) and (orientation: portrait) {
+  .offline-banner {
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+}

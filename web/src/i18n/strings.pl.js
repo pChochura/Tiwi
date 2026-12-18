@@ -555,4 +555,10 @@ export const STRINGS_PL = {
     many: '%1$d tytułów',
     other: '%1$d tytułu',
   },
+  offline_banner: 'Jesteś offline. Wyświetlamy zapisane treści.',
+  offline_banner_short: 'Offline',
+  offline_open_downloads: 'Pobrane',
+  offline_empty_title: 'Brak połączenia',
+  offline_empty_message: 'Połącz się z internetem, aby przeglądać tytuły. Pobrane pozycje pozostają dostępne.',
+  offline_not_available: 'Niedostępne offline',
 };

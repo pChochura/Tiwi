@@ -1,4 +1,6 @@
-import { defineConfig, loadEnv } from 'vite';
+import fs from 'node:fs';
+import path from 'node:path';
+import { build as viteBuild, defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { loadServerConfig } from './server/env.js';
 import { handleStreamRequest } from './server/streamHandler.js';
@@ -8,6 +10,7 @@ import { handleSubtitlesRequest } from './server/subtitlesHandler.js';
 import { handleTtsRequest } from './server/ttsHandler.js';
 import { handleDevicesRequest } from './server/devicesHandler.js';
 import { handleIntroDbRequest } from './server/introDbHandler.js';
+import { collectPrecacheManifest, manifestVersion } from './scripts/sw-manifest.js';
 
 function attachApiMiddleware(middlewares, viteEnv) {
   middlewares.use('/env.js', (req, res) => {
@@ -32,6 +35,48 @@ function attachApiMiddleware(middlewares, viteEnv) {
   middlewares.use('/api/introdb', (req, res) => handleIntroDbRequest(req, res));
 }
 
+
+// Builds src/sw/sw.js into dist/sw.js after the app bundle, with the list of built files to precache.
+function tiwiServiceWorkerPlugin() {
+  let root = process.cwd();
+  let outDir = path.resolve(root, 'dist');
+  return {
+    name: 'tiwi-service-worker',
+    apply: 'build',
+    configResolved(resolved) {
+      root = resolved.root;
+      outDir = path.resolve(root, resolved.build.outDir);
+    },
+    async closeBundle() {
+      const manifest = collectPrecacheManifest(outDir);
+      const indexFile = path.join(outDir, 'index.html');
+      const indexHtml = fs.existsSync(indexFile) ? fs.readFileSync(indexFile, 'utf8') : '';
+      await viteBuild({
+        configFile: false,
+        root,
+        logLevel: 'warn',
+        publicDir: false,
+        define: {
+          __SW_VERSION__: JSON.stringify(manifestVersion(manifest, indexHtml)),
+          __PRECACHE_MANIFEST__: JSON.stringify(manifest),
+        },
+        build: {
+          outDir,
+          emptyOutDir: false,
+          copyPublicDir: false,
+          minify: true,
+          lib: {
+            entry: path.resolve(root, 'src/sw/sw.js'),
+            formats: ['iife'],
+            name: 'TiwiServiceWorker',
+            fileName: () => 'sw.js',
+          },
+        },
+      });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const viteEnv = loadEnv(mode, process.cwd(), '');
   const config = loadServerConfig(process.cwd(), viteEnv);
@@ -44,6 +89,7 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       react(),
+      tiwiServiceWorkerPlugin(),
       {
         name: 'tiwi-api-proxy',
         configureServer(server) {

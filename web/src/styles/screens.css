@@ -1361,6 +1361,9 @@
 .onboarding-card {
   position: relative;
   flex: 0 0 140px;
+  width: 140px;
+  min-width: 140px;
+  max-width: 140px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1368,6 +1371,7 @@
 
 .onboarding-card-poster {
   position: relative;
+  width: 100%;
   padding: 0;
   border: 2px solid transparent;
   border-radius: var(--shape-medium);
@@ -1423,6 +1427,8 @@
 .onboarding-heart.is-on { color: var(--color-primary); }
 
 .onboarding-card-title {
+  display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

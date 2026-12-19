@@ -119,7 +119,7 @@ test('precache manifest skips dynamic and compressed files and versions by conte
   assert.equal(manifestVersion(manifest), manifestVersion(manifest));
 });
 
-test('home snapshot lives in localStorage', async () => {
+test('home snapshot lives in localStorage in offline mode', async () => {
   const store = new Map();
   globalThis.window = {
     localStorage: {
@@ -128,10 +128,13 @@ test('home snapshot lives in localStorage', async () => {
       removeItem: (k) => store.delete(k),
     },
   };
+  const { setFeatureEnabled, FeatureFlag } = await import('../src/featureFlags.js');
+  setFeatureEnabled(FeatureFlag.OFFLINE_MODE, true);
   const { saveHomeSnapshot, loadHomeSnapshot, HOME_SNAPSHOT_KEY } = await import('../src/data/local/homeSnapshot.js');
   const catalog = { featuredItems: [{ url: 'movie_1' }], sections: [{ titleKey: 'k', movies: [{ url: 'movie_2' }] }] };
   assert.equal(saveHomeSnapshot(catalog, { language: 'en-US' }), true);
   assert.ok(store.has(HOME_SNAPSHOT_KEY));
   assert.equal(loadHomeSnapshot({ language: 'en-US' }).featuredItems[0].url, 'movie_1');
+  setFeatureEnabled(FeatureFlag.OFFLINE_MODE, false);
   delete globalThis.window;
 });

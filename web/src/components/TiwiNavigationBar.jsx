@@ -10,6 +10,7 @@ import {
   IconSettings,
   IconTv,
 } from './Icons.jsx';
+import { isOfflineModeEnabled } from '../featureFlags.js';
 
 export const NAV_TABS = [
   { id: 'search', type: 'icon', icon: IconSearch, labelKey: 'common_search' },
@@ -43,6 +44,9 @@ export default function TiwiNavigationBar({
   useEffect(() => () => clearTimeout(focusTimerRef.current), []);
 
   if (!showNavigationBar && !showBackButton) return null;
+  const showDownloads = isOfflineModeEnabled();
+  const navTabs = showDownloads ? NAV_TABS : NAV_TABS.filter((tab) => tab.id !== 'downloads');
+  const mobileItems = showDownloads ? MOBILE_NAV_ITEMS : MOBILE_NAV_ITEMS.filter((item) => item.id !== 'downloads');
 
   const handleTabFocus = (tabId) => {
     if (pointerDownRef.current) {
@@ -90,7 +94,7 @@ export default function TiwiNavigationBar({
               <IconBack size={16} />
             </button>
           ) : (
-            NAV_TABS.map((tab) => {
+            navTabs.map((tab) => {
               const isSelected = currentRouteName === tab.id;
               const Icon = tab.icon;
               const isSearchIcon = tab.type === 'icon';
@@ -139,7 +143,7 @@ export default function TiwiNavigationBar({
 
       {showNavigationBar && (
         <nav className="tiwi-bottom-nav" role="navigation" aria-label={t('common_nav_mobile')}>
-          {MOBILE_NAV_ITEMS.map((item) => {
+          {mobileItems.map((item) => {
             const isSelected = item.id === currentRouteName;
             const Icon = item.icon;
             return (

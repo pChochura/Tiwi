@@ -1,4 +1,5 @@
 import { languageTag } from '../../i18n/locale.js';
+import { isOfflineModeEnabled } from '../../featureFlags.js';
 
 // Last successful Home catalog, kept in localStorage so Home can paint instantly on reload (and
 // stay usable offline after a restart) while fresh data loads. Stored raw (before disliked/seen filtering); filtering happens at
@@ -85,7 +86,9 @@ export function parseHomeSnapshot(raw, { language = languageTag() } = {}) {
 
 function storage() {
   try {
-    return typeof window !== 'undefined' ? window.localStorage : null;
+    if (typeof window === 'undefined') return null;
+    // Offline mode keeps it across restarts; otherwise it lasts for the session as before
+    return isOfflineModeEnabled() ? window.localStorage : window.sessionStorage;
   } catch {
     return null;
   }

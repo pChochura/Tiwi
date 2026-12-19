@@ -6,7 +6,8 @@ import { fileEngine } from './mp4Downloader.js';
 import { hlsEngine } from './hlsDownloader.js';
 import { probeSource } from './sourceProbe.js';
 import { runWorkerJob } from './workerRunner.js';
-import { deleteDownloadedFile, isDownloadSupported, listDownloadedFiles } from './opfs.js';
+import { deleteDownloadedFile, isDownloadSupported as browserCanDownload, listDownloadedFiles } from './opfs.js';
+import { isOfflineModeEnabled } from '../featureFlags.js';
 import { connectivity } from './connectivity.js';
 import { requestPersistentStorage } from './storageQuota.js';
 import { hasIndexedDb, idbDelete, idbDeleteByFirstKey } from './db.js';
@@ -152,7 +153,7 @@ export async function deleteExpiredWatchedDownloads(now = Date.now()) {
 
 let started = false;
 export function startDownloadEngine() {
-  if (started || typeof window === 'undefined') return;
+  if (started || typeof window === 'undefined' || !isOfflineModeEnabled()) return;
   started = true;
   downloadManager.start();
   connectivity.onReconnect(() => downloadManager.onReconnect());
@@ -192,4 +193,7 @@ export async function removeAllDownloads() {
   for (const rec of downloadsStore.list()) await downloadManager.remove(rec.id);
 }
 
-export { isDownloadSupported };
+/** Download actions show only with offline mode on and in browsers that can store files. */
+export function isDownloadSupported() {
+  return isOfflineModeEnabled() && browserCanDownload();
+}

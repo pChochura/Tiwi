@@ -1,4 +1,5 @@
 import { hasIndexedDb, idbClear, idbCount, idbDelete, idbGet, idbOldestKeys, idbPut } from './db.js';
+import { isOfflineModeEnabled } from '../featureFlags.js';
 
 // Last known TMDB responses, kept across restarts. The in-memory TTL caches stay in charge while
 // online; this layer only answers when the network is unreachable.
@@ -14,7 +15,7 @@ export function apiCacheKey(url) {
 }
 
 export async function saveLastKnown(url, data) {
-  if (!hasIndexedDb()) return;
+  if (!hasIndexedDb() || !isOfflineModeEnabled()) return;
   try {
     await idbPut(API_CACHE_STORE, { key: apiCacheKey(url), savedAt: Date.now(), data });
     writesSincePrune += 1;
@@ -28,7 +29,7 @@ export async function saveLastKnown(url, data) {
 }
 
 export async function loadLastKnown(url) {
-  if (!hasIndexedDb()) return null;
+  if (!hasIndexedDb() || !isOfflineModeEnabled()) return null;
   try {
     const record = await idbGet(API_CACHE_STORE, apiCacheKey(url));
     return record ? record.data : null;

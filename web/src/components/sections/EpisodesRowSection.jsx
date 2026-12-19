@@ -17,7 +17,7 @@ export default function EpisodesRowSection({
     <div>
       {seasons.map((season, seasonIdx) => (
         <section key={season.seasonNumber ?? seasonIdx}>
-          <SectionHeader title={t('details_season_number', seasonIdx + 1)} />
+          <SectionHeader title={t('details_season_number', season.seasonNumber ?? seasonIdx + 1)} />
           <div className="cards-row horizontal-bleed">
             {(season.episodes || []).map((ep) => (
               <MediaCard

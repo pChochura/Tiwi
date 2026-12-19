@@ -629,4 +629,9 @@ export const STRINGS_PL = {
   download_source_busy: 'Serwer zajęty, spróbuj później',
   download_source_no_space: 'Za mało miejsca',
   offline_player_hls_unsupported: 'Ta przeglądarka nie może odtworzyć tego pobrania offline',
+  offline_details_missing: 'Zapisane szczegóły tego tytułu są niedostępne',
+  offline_details_play_episode: 'Odtwórz S%1$d O%2$d',
+  offline_details_note: 'Jesteś offline. Widać tylko pobrane odcinki i zapisane szczegóły.',
+  offline_details_collection: 'Pobrane z tej kolekcji',
+  downloads_remove_all_episodes: 'Usuń wszystkie pobrane odcinki',
 };

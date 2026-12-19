@@ -101,3 +101,15 @@ export function idbOldestKeys(store, indexName, limit) {
     request.onerror = () => reject(request.error);
   }));
 }
+
+/** Deletes every record whose compound key starts with `first` (for [downloadId, ...] keys). */
+export function idbDeleteByFirstKey(store, first) {
+  const range = IDBKeyRange.bound([first], [first, []]);
+  return withStore(store, 'readwrite', (s) => wrap(s.delete(range)));
+}
+
+/** Every record whose compound key starts with `first`. */
+export function idbGetByFirstKey(store, first) {
+  const range = IDBKeyRange.bound([first], [first, []]);
+  return withStore(store, 'readonly', (s) => wrap(s.getAll(range)));
+}

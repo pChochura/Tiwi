@@ -19,13 +19,14 @@ import TiwiNavigationBar from './components/TiwiNavigationBar.jsx';
 import TiwiOverlayMenu from './components/TiwiOverlayMenu.jsx';
 import TiwiToast from './components/TiwiToast.jsx';
 import OfflineBanner from './components/OfflineBanner.jsx';
-import { connectivity } from './offline/connectivity.js';
+import { connectivity, useOnlineStatus } from './offline/connectivity.js';
 import { setOpenDownloadsHandler } from './offline/offlineNav.js';
 import { setDownloadSourcesOpener } from './offline/downloadUi.js';
 import DownloadSourcesOverlay from './components/DownloadSourcesOverlay.jsx';
 import { startDownloadEngine } from './offline/downloads.js';
 import { downloadsStore } from './offline/downloadsStore.js';
 import { DownloadStatus, downloadIdFor } from './offline/downloadModel.js';
+import { isDownloaded, useDownloads } from './offline/downloadsStore.js';
 import TiwiFullscreenLoader from './components/TiwiFullscreenLoader.jsx';
 import {
   ActorScreen,
@@ -34,6 +35,7 @@ import {
   FavoritesScreen,
   LoginScreen,
   MovieDetailsScreen,
+  OfflineDetailsScreen,
   OfflinePlayerScreen,
   OnboardingScreen,
   PairDeviceScreen,
@@ -571,6 +573,15 @@ export default function App() {
   if (!effectiveStreamConfigured) missingEnvItems.push('STREAM_API_BASE_URL');
 
   const isOverlayOpen = Boolean(activeMenuData);
+  // Offline, a downloaded title (or a series with downloaded episodes) opens from its saved copy
+  const online = useOnlineStatus();
+  const downloadsState = useDownloads();
+  const showOfflineDetails =
+    current.name === 'details' &&
+    !online &&
+    downloadsState.ready &&
+    Boolean(current.request?.url) &&
+    isDownloaded(current.request.url);
 
   return (
     <div className={`tiwi-scaffold ${isOverlayOpen ? 'tiwi-scaffold--overlay-active' : ''}`}>
@@ -660,7 +671,16 @@ export default function App() {
             onToast={showToast}
           />
         )}
-        {current.name === 'details' && (
+        {current.name === 'details' && showOfflineDetails && (
+          <OfflineDetailsScreen
+            key={`offline_${current.request?.url || ''}`}
+            url={current.request?.url}
+            isTvShow={current.request?.isTvShow}
+            onNavigate={navigate}
+            onOpenOverlay={openCustomOverlay}
+          />
+        )}
+        {current.name === 'details' && !showOfflineDetails && (
           <MovieDetailsScreen
             key={`${current.request?.url || current.episodeUrl || ''}_${current.request?.isTvShow ? 'tv' : 'mv'}`}
             request={current.request}

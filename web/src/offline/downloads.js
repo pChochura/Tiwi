@@ -9,6 +9,9 @@ import { runWorkerJob } from './workerRunner.js';
 import { deleteDownloadedFile, isDownloadSupported, listDownloadedFiles } from './opfs.js';
 import { connectivity } from './connectivity.js';
 import { requestPersistentStorage } from './storageQuota.js';
+import { hasIndexedDb, idbDelete, idbDeleteByFirstKey } from './db.js';
+import { removeSnapshotsFor, saveSnapshotsFor } from './metadataSnapshot.js';
+import { getMediaDetails } from '../data/api/tmdbClient.js';
 
 const engines = { file: fileEngine, hls: hlsEngine };
 let concurrency = () => 1;
@@ -41,6 +44,50 @@ export function registerDownloadEngine(protocol, engine) {
 export function setConcurrencyProvider(fn) {
   concurrency = fn;
 }
+
+// Metadata for offline details is saved as soon as a title is queued, while the network is there
+downloadManager.onEnqueue(async (record) => {
+  const saved = await saveSnapshotsFor(record, getMediaDetails);
+  const snap = saved?.snapshot;
+  if (!snap) return;
+  const current = downloadsStore.getRecord(record.id);
+  if (!current) return;
+  await downloadsStore.patch(record.id, {
+    title: current.title || snap.titlePl,
+    showTitle: current.showTitle || snap.seriesTitle || null,
+    episodeTitle: current.episodeTitle || snap.episodeTitle || null,
+    posterUrl: current.posterUrl || snap.posterUrl,
+    rating: current.rating ?? snap.tiwiRating ?? snap.imdbRating ?? null,
+    year: snap.year ?? null,
+  });
+});
+
+/** Stores holding per-download data keyed by the download id ([id, ...] for compound keys). */
+const PER_DOWNLOAD_STORES = ['hlsIndex', 'introSegments'];
+const PER_DOWNLOAD_COMPOUND_STORES = ['subtitles', 'lektorPacks'];
+const removalHooks = [];
+
+/** Later phases remove their own files (voice-over clips) when a download goes. */
+export function addRemovalHook(hook) {
+  removalHooks.push(hook);
+}
+
+downloadManager.subscribe(async (event) => {
+  if (event.type !== 'removed' || !event.record) return;
+  const record = event.record;
+  try {
+    if (hasIndexedDb()) {
+      await Promise.all([
+        ...PER_DOWNLOAD_STORES.map((store) => idbDelete(store, record.id)),
+        ...PER_DOWNLOAD_COMPOUND_STORES.map((store) => idbDeleteByFirstKey(store, record.id)),
+      ]);
+    }
+    await removeSnapshotsFor(record, downloadsStore.list());
+    for (const hook of removalHooks) await hook(record);
+  } catch {
+    // leftovers are cleaned on the next removal
+  }
+});
 
 let started = false;
 export function startDownloadEngine() {

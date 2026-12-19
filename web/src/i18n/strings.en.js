@@ -613,4 +613,9 @@ export const STRINGS_EN = {
   download_source_busy: 'Server busy, try later',
   download_source_no_space: 'Not enough space',
   offline_player_hls_unsupported: 'This browser cannot play this download offline',
+  offline_details_missing: 'Saved details of this title are not available',
+  offline_details_play_episode: 'Play S%1$d E%2$d',
+  offline_details_note: 'You are offline. Only downloaded episodes and saved details are shown.',
+  offline_details_collection: 'Downloaded from this collection',
+  downloads_remove_all_episodes: 'Remove all downloaded episodes',
 };

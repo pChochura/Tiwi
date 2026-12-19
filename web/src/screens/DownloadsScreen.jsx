@@ -5,6 +5,7 @@ import { DownloadStatus, isActiveStatus, needsAttention, percentOf, videoFractio
 import { pauseDownload, removeDownload, resumeDownload, retryDownload } from '../offline/downloads.js';
 import { formatBytes, formatEta, formatSpeed } from '../offline/format.js';
 import { estimateStorage } from '../offline/storageQuota.js';
+import { toGridItems } from '../offline/downloadsGrid.js';
 import { useOnlineStatus } from '../offline/connectivity.js';
 import { pushFocusKey } from '../focus/focusRestoration.js';
 import TiwiButton from '../components/TiwiButton.jsx';
@@ -46,20 +47,6 @@ export function statusText(rec) {
       return parts.join(' · ');
     }
   }
-}
-
-/** Items of the Downloaded grid; episodes are listed under their show. */
-export function toGridItem(rec) {
-  return {
-    url: rec.url,
-    titlePl: rec.isTvShow && rec.season != null
-      ? `${rec.showTitle || rec.title} · ${t('downloads_episode_tag', rec.season, rec.episode)}`
-      : rec.title,
-    posterUrl: rec.posterUrl,
-    isTvShow: rec.isTvShow,
-    tiwiRating: rec.rating ?? null,
-    detailsRequest: { url: rec.showUrl || rec.url, isTvShow: rec.isTvShow },
-  };
 }
 
 function ActiveRow({ rec, onOpenMenu }) {
@@ -114,7 +101,7 @@ export default function DownloadsScreen({ onNavigate, onOpenOverlay, onCloseOver
     () => list.filter((r) => r.status === DownloadStatus.COMPLETED).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0)),
     [list],
   );
-  const gridItems = useMemo(() => done.map(toGridItem), [done]);
+  const gridItems = useMemo(() => toGridItems(done), [done]);
 
   const play = (url) => onNavigate?.({ name: 'offlineplayer', id: url });
 
@@ -147,6 +134,49 @@ export default function DownloadsScreen({ onNavigate, onOpenOverlay, onCloseOver
       },
     });
     onOpenOverlay?.({ title: rec.title, items, quickActions: [] });
+  };
+
+  const openShowMenu = (item) => {
+    pushFocusKey(`${FOCUS_PREFIX}${item.url}`);
+    const episodes = done.filter((r) => r.showUrl === item.url);
+    onOpenOverlay?.({
+      title: item.titlePl,
+      quickActions: [],
+      items: [
+        {
+          id: 'dl_show_details',
+          type: 'button',
+          icon: 'info',
+          label: t('common_open_details'),
+          onClick: () => {
+            onCloseOverlay?.();
+            onNavigate?.({ name: 'details', request: item.detailsRequest, autoPlay: false, episodeUrl: null });
+          },
+        },
+        ...episodes.map((rec) => ({
+          id: `dl_ep_${rec.id}`,
+          type: 'button',
+          icon: 'download_done',
+          label: t('downloads_episode_tag', rec.season, rec.episode),
+          value: rec.episodeTitle || '',
+          onClick: () => {
+            onCloseOverlay?.();
+            play(rec.url);
+          },
+        })),
+        {
+          id: 'dl_show_remove',
+          type: 'button',
+          icon: 'delete',
+          label: t('downloads_remove_all_episodes'),
+          onClick: async () => {
+            onCloseOverlay?.();
+            for (const rec of episodes) await removeDownload(rec.id);
+            onToast?.(t('downloads_removed'));
+          },
+        },
+      ],
+    });
   };
 
   const byUrl = useMemo(() => Object.fromEntries(done.map((r) => [r.url, r])), [done]);
@@ -183,9 +213,9 @@ export default function DownloadsScreen({ onNavigate, onOpenOverlay, onCloseOver
           focusPrefix={FOCUS_PREFIX}
           onItemClick={(m) => {
             pushFocusKey(`${FOCUS_PREFIX}${m.url}`);
-            play(m.url);
+            onNavigate?.({ name: 'details', request: m.detailsRequest, autoPlay: false, episodeUrl: null });
           }}
-          onItemLongClick={(m) => byUrl[m.url] && openMenu(byUrl[m.url])}
+          onItemLongClick={(m) => (byUrl[m.url] ? openMenu(byUrl[m.url]) : openShowMenu(m))}
         />
       )}
     </div>

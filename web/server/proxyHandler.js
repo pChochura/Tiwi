@@ -108,9 +108,32 @@ function looksLikeHls(targetUrl, contentType) {
   return targetUrl.toLowerCase().includes('.m3u8');
 }
 
+// POST is limited to the Byse embed API (captcha, verify, playback) so the proxy is not a general POST relay.
+const BYSE_POST_PATH = /^\/api\/videos\/[A-Za-z0-9_-]+\/embed(\/captcha(\/verify)?|\/playback)?$/;
+const MAX_POST_BODY = 16 * 1024;
+
+export function isAllowedProxyPost(url) {
+  return BYSE_POST_PATH.test(url.pathname);
+}
+
+async function readPostBody(req) {
+  if (typeof req.body === 'string') return req.body.slice(0, MAX_POST_BODY);
+  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body) && typeof req.on !== 'function') {
+    return JSON.stringify(req.body);
+  }
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_POST_BODY) throw new Error('Request body too large');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 export async function handleProxyRequest(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', '*');
   res.setHeader(
     'Access-Control-Expose-Headers',
@@ -167,6 +190,22 @@ export async function handleProxyRequest(req, res) {
     fetchHeaders['Range'] = req.headers.range;
   }
 
+  let postBody;
+  if (req.method === 'POST') {
+    if (!isAllowedProxyPost(parsedTarget)) {
+      res.statusCode = 403;
+      res.end('POST not allowed for this url');
+      return;
+    }
+    try {
+      postBody = await readPostBody(req);
+    } catch (err) {
+      res.statusCode = 413;
+      res.end(err?.message || 'Invalid body');
+      return;
+    }
+  }
+
   // Offline downloads are billed per user: a cap on parallel requests and a rolling daily byte budget
   let downloadTicket = null;
   if (params.get('download') === '1') {
@@ -194,8 +233,9 @@ export async function handleProxyRequest(req, res) {
 
   try {
     const { response: upstream, finalUrl } = await fetchFollowingPublicRedirects(parsedTarget.toString(), {
-      method: req.method === 'HEAD' ? 'HEAD' : 'GET',
+      method: req.method === 'HEAD' ? 'HEAD' : req.method === 'POST' ? 'POST' : 'GET',
       headers: fetchHeaders,
+      ...(postBody !== undefined ? { body: postBody } : {}),
       signal: abortController.signal,
     });
 

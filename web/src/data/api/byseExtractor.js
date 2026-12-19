@@ -184,6 +184,22 @@ async function postJson(fetchImpl, url, headers, body, timeout) {
 }
 
 /**
+ * Browsers cannot call Byse directly (its CORS preflight fails), so on the web
+ * the POST goes through the same-origin /api/proxy, which sets Origin/Referer server-side.
+ */
+function proxiedFetch(url, init = {}) {
+  const { 'Content-Type': contentType, ...rest } = init.headers || {};
+  const origin = new URL(url).origin;
+  const upstreamHeaders = { ...rest, 'Content-Type': contentType || 'application/json', Origin: origin, Referer: `${origin}/` };
+  const proxyUrl = `/api/proxy?url=${encodeURIComponent(url)}&headers=${encodeURIComponent(JSON.stringify(upstreamHeaders))}`;
+  return fetch(proxyUrl, { ...init, headers: { 'Content-Type': 'application/json' } });
+}
+
+function defaultFetch() {
+  return typeof window !== 'undefined' && typeof window.location !== 'undefined' ? proxiedFetch : globalThis.fetch;
+}
+
+/**
  * Extract a direct media URL from a Byse embed page.
  * Returns null when the challenge, proof, or playback payload cannot be completed.
  */
@@ -202,7 +218,7 @@ export async function extractBysePlayback(embedUrl, options = {}) {
   const videoId = extractVideoId(embedUrl);
   if (!videoId) return null;
 
-  const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const fetchImpl = options.fetchImpl || defaultFetch();
   const timeout = options.timeout ?? 12000;
   const origin = `${parsed.protocol}//${parsed.host}`;
   const endpoint = `${origin}/api/videos/${videoId}/embed`;

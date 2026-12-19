@@ -634,4 +634,6 @@ export const STRINGS_PL = {
   offline_details_note: 'Jesteś offline. Widać tylko pobrane odcinki i zapisane szczegóły.',
   offline_details_collection: 'Pobrane z tej kolekcji',
   downloads_remove_all_episodes: 'Usuń wszystkie pobrane odcinki',
+  download_option_subtitles: 'Zapisz napisy',
+  download_option_off: 'Wyłączone',
 };

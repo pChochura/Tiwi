@@ -618,4 +618,6 @@ export const STRINGS_EN = {
   offline_details_note: 'You are offline. Only downloaded episodes and saved details are shown.',
   offline_details_collection: 'Downloaded from this collection',
   downloads_remove_all_episodes: 'Remove all downloaded episodes',
+  download_option_subtitles: 'Save subtitles',
+  download_option_off: 'Off',
 };

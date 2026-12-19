@@ -5,6 +5,7 @@ import { openOfflineMedia, progressMovieOf } from '../offline/offlineMedia.js';
 import { getProgressForUrl, savePlaybackProgress } from '../data/local/progressStore.js';
 import { downloadsStore } from '../offline/downloadsStore.js';
 import { DownloadStatus } from '../offline/downloadModel.js';
+import { loadSubtitles, srtToVtt } from '../offline/subtitleDownloader.js';
 import { IconBack } from '../components/Icons.jsx';
 import TiwiIconButton from '../components/TiwiIconButton.jsx';
 import TiwiFullscreenLoader from '../components/TiwiFullscreenLoader.jsx';
@@ -25,6 +26,28 @@ export default function OfflinePlayerScreen({ id, onBack, onPlaybackChange }) {
   const lastSaveRef = useRef(0);
 
   const ready = record?.status === DownloadStatus.COMPLETED;
+  const [tracks, setTracks] = useState([]);
+
+  // Saved subtitles become <track> elements (blob URLs of WebVTT); Polish is shown by default
+  useEffect(() => {
+    let cancelled = false;
+    const urls = [];
+    loadSubtitles(id).then((subs) => {
+      if (cancelled) return;
+      const ordered = [...subs].sort((a, b) => (a.lang === 'pl' ? -1 : b.lang === 'pl' ? 1 : 0));
+      setTracks(
+        ordered.map((sub, i) => {
+          const url = URL.createObjectURL(new Blob([srtToVtt(sub.text)], { type: 'text/vtt' }));
+          urls.push(url);
+          return { key: `${sub.lang}_${i}`, lang: sub.lang, label: sub.label || sub.lang.toUpperCase(), url, isDefault: i === 0 };
+        }),
+      );
+    });
+    return () => {
+      cancelled = true;
+      urls.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [id]);
 
   useEffect(() => {
     if (!ready) return undefined;
@@ -128,7 +151,11 @@ export default function OfflinePlayerScreen({ id, onBack, onPlaybackChange }) {
           saveProgress(true);
         }}
         onTimeUpdate={() => saveProgress(false)}
-      />
+      >
+        {tracks.map((tr) => (
+          <track key={tr.key} kind="subtitles" srcLang={tr.lang} label={tr.label} src={tr.url} default={tr.isDefault} />
+        ))}
+      </video>
       <div className="offline-player__top">
         <TiwiIconButton icon={<IconBack size={20} />} tooltip={t('common_back')} tooltipPosition="below" variant="surface" onClick={onBack} />
         <div className="offline-player__title type-title-medium">{record.title}</div>

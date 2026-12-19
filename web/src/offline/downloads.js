@@ -12,6 +12,8 @@ import { requestPersistentStorage } from './storageQuota.js';
 import { hasIndexedDb, idbDelete, idbDeleteByFirstKey } from './db.js';
 import { removeSnapshotsFor, saveSnapshotsFor } from './metadataSnapshot.js';
 import { getMediaDetails } from '../data/api/tmdbClient.js';
+import { fetchRawSubtitleContent, findBestPolishSubtitle } from '../data/api/subtitleRepository.js';
+import { createSubtitleProcessor } from './subtitleDownloader.js';
 
 const engines = { file: fileEngine, hls: hlsEngine };
 let concurrency = () => 1;
@@ -88,6 +90,30 @@ downloadManager.subscribe(async (event) => {
     // leftovers are cleaned on the next removal
   }
 });
+
+// Subtitles follow the video: the source's own tracks first, then the subtitle search for Polish
+downloadManager.addExtraProcessor(
+  createSubtitleProcessor({
+    fetchText: async (url, headers) => {
+      const res = await fetchRawSubtitleContent({ url, isDownloaded: !headers, videoHeaders: headers || {} });
+      return res.ok ? res.body : null;
+    },
+    loadDetails: (record) => getMediaDetails({ url: record.url, isTvShow: record.isTvShow }),
+    findPolish: async (record, details) => {
+      if (!details) return null;
+      const result = await findBestPolishSubtitle({
+        detailedMedia: details,
+        videoUrl: record.source?.url,
+        videoHeaders: record.source?.headers || {},
+        durationMs: (record.media?.durationSec || 0) * 1000,
+        serverName: record.source?.serverName,
+        quality: record.source?.quality,
+        filename: record.source?.filename,
+      });
+      return result?.found ? result.subtitle : null;
+    },
+  }),
+);
 
 let started = false;
 export function startDownloadEngine() {

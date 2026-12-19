@@ -8,6 +8,9 @@ import { buildDownloadSourcesMenu, sourceSnapshot, sourcesToProbe } from '../off
 import { estimateStorage } from '../offline/storageQuota.js';
 import { startDownload } from '../offline/downloads.js';
 import { getDownloadOptionProviders } from '../offline/downloadUi.js';
+import { installDownloadOptions } from '../offline/downloadOptions.js';
+
+installDownloadOptions();
 import TiwiOverlayMenu from './TiwiOverlayMenu.jsx';
 
 const REFRESH_MS = 1000;

@@ -52,12 +52,10 @@ export async function listDownloadedFiles() {
   return out;
 }
 
-/** Whether this browser can write files from a worker (needed by the download engine). */
+/**
+ * Whether this browser has what the download engine needs. `createSyncAccessHandle` only exists
+ * inside dedicated workers, so the page cannot see it; the worker confirms it (see workerRunner).
+ */
 export function isDownloadSupported() {
-  return (
-    hasOpfs() &&
-    typeof Worker !== 'undefined' &&
-    typeof FileSystemFileHandle !== 'undefined' &&
-    'createSyncAccessHandle' in FileSystemFileHandle.prototype
-  );
+  return hasOpfs() && typeof Worker !== 'undefined' && typeof FileSystemFileHandle !== 'undefined';
 }

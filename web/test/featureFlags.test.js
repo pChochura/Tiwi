@@ -28,3 +28,10 @@ test('download actions stay hidden with the flag off', async () => {
   const { isDownloadSupported } = await import('../src/offline/downloads.js');
   assert.equal(isDownloadSupported(), false);
 });
+
+test('ff works before or after the hash', async () => {
+  const { flagSearchOf } = await import('../src/featureFlags.js');
+  assert.deepEqual(applyFlagParams({}, flagSearchOf({ search: '?ff=enableOfflineMode', hash: '#home' })), { offlineMode: true });
+  assert.deepEqual(applyFlagParams({}, flagSearchOf({ search: '', hash: '#details/movie_1?ff=enableOfflineMode' })), { offlineMode: true });
+  assert.equal(flagSearchOf({ search: '', hash: '#home' }), '');
+});

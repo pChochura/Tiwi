@@ -57,11 +57,23 @@ function writeStored(flags) {
 
 let flags = null;
 
+/**
+ * The app routes with the hash, so `?ff=` may end up after it (`/#home?ff=enableOfflineMode`);
+ * both places count.
+ */
+export function flagSearchOf(location) {
+  const parts = [];
+  if (location.search) parts.push(location.search.replace(/^\?/, ''));
+  const hash = String(location.hash || '');
+  const q = hash.indexOf('?');
+  if (q !== -1) parts.push(hash.slice(q + 1));
+  return parts.length ? `?${parts.join('&')}` : '';
+}
+
 function load() {
   if (flags) return flags;
   const stored = readStored();
-  const search = typeof window !== 'undefined' && window.location ? window.location.search : '';
-  flags = applyFlagParams(stored, search);
+  flags = applyFlagParams(stored, typeof window !== 'undefined' && window.location ? flagSearchOf(window.location) : '');
   if (JSON.stringify(flags) !== JSON.stringify(stored)) writeStored(flags);
   return flags;
 }

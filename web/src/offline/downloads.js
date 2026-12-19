@@ -5,7 +5,7 @@ import { createDownloadManager } from './downloadManager.js';
 import { fileEngine } from './mp4Downloader.js';
 import { hlsEngine } from './hlsDownloader.js';
 import { probeSource } from './sourceProbe.js';
-import { runWorkerJob } from './workerRunner.js';
+import { checkWorkerCanWrite, runWorkerJob } from './workerRunner.js';
 import { deleteDownloadedFile, isDownloadSupported as browserCanDownload, listDownloadedFiles } from './opfs.js';
 import { isOfflineModeEnabled } from '../featureFlags.js';
 import { connectivity } from './connectivity.js';
@@ -155,6 +155,11 @@ let started = false;
 export function startDownloadEngine() {
   if (started || typeof window === 'undefined' || !isOfflineModeEnabled()) return;
   started = true;
+  if (browserCanDownload()) {
+    checkWorkerCanWrite().then((ok) => {
+      workerCanWrite = ok;
+    });
+  }
   downloadManager.start();
   connectivity.onReconnect(() => downloadManager.onReconnect());
   // More parallel downloads allowed: start the waiting ones now
@@ -193,7 +198,10 @@ export async function removeAllDownloads() {
   for (const rec of downloadsStore.list()) await downloadManager.remove(rec.id);
 }
 
+// null until the worker answers; only a definite "no" hides the download actions
+let workerCanWrite = null;
+
 /** Download actions show only with offline mode on and in browsers that can store files. */
 export function isDownloadSupported() {
-  return isOfflineModeEnabled() && browserCanDownload();
+  return isOfflineModeEnabled() && browserCanDownload() && workerCanWrite !== false;
 }

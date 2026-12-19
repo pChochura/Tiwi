@@ -198,6 +198,11 @@ async function startJob(msg) {
 
 self.onmessage = (event) => {
   const msg = event.data || {};
+  if (msg.type === 'capabilities') {
+    const syncAccess = typeof FileSystemFileHandle !== 'undefined' && 'createSyncAccessHandle' in FileSystemFileHandle.prototype;
+    self.postMessage({ type: 'capabilities', syncAccess });
+    return;
+  }
   if (msg.type === 'start') startJob(msg);
   else if (msg.type === 'abort') jobs.get(msg.jobId)?.controller.abort();
 };

@@ -5,6 +5,7 @@ import { MARK_AS_WATCHED_PROGRESS_THRESHOLD } from '../data/local/progressStore.
 import TiwiProgressBar from './TiwiProgressBar.jsx';
 import { IconStar } from './Icons.jsx';
 import { preloadDetails } from '../lazyScreens.js';
+import DownloadBadge from './DownloadBadge.jsx';
 
 function MediaCard({
   imageUrl,
@@ -16,6 +17,7 @@ function MediaCard({
   aspect = 'portrait',
   rowVariant = null,
   sourceLabels = null,
+  mediaUrl = null,
   onClick,
   onLongClick,
   focusKey,
@@ -122,6 +124,8 @@ function MediaCard({
       </div>
 
       {sourceLabels && <div className="media-card__top-left">{sourceLabels}</div>}
+
+      {mediaUrl && <DownloadBadge url={mediaUrl} className="media-card__download" />}
 
       {rating !== null && rating !== undefined && (
         <div className="media-card__rating type-label-small">

@@ -15,6 +15,7 @@ const ContinueCard = memo(function ContinueCard({ item, sectionPrefix, onItemCli
     <MediaCard
       rowVariant="landscape"
       imageUrl={item.posterUrl}
+      mediaUrl={item.url}
       title={displayTitle}
       badgeText={formatSeasonEpisodeTag(item)}
       progress={item.kind === 'NextEpisode' ? 0 : item.progressPercentage}

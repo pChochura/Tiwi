@@ -24,6 +24,7 @@ export default function EpisodesRowSection({
                 key={ep.url}
                 rowVariant="landscape"
                 imageUrl={showPosterUrl}
+                mediaUrl={ep.url}
                 title={ep.title}
                 progress={progressMap[ep.url] ?? null}
                 focusKey={`${SectionFocusPrefix.EPISODES}${ep.url}`}

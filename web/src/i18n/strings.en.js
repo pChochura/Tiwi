@@ -549,4 +549,13 @@ export const STRINGS_EN = {
   offline_empty_title: 'You\'re offline',
   offline_empty_message: 'Connect to the internet to browse titles. Anything you downloaded stays available.',
   offline_not_available: 'Not available offline',
+  download_badge_available: 'Available offline',
+  download_badge_downloading: 'Downloading, %1$d%',
+  download_badge_queued: 'Waiting to download',
+  download_badge_paused: 'Download paused',
+  download_badge_failed: 'Download needs attention',
+  download_badge_available_episodes: {
+    one: '%1$d episode available offline',
+    other: '%1$d episodes available offline',
+  },
 };

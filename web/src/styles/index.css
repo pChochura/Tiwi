@@ -2066,3 +2066,44 @@ body.has-overlay-open .tiwi-bottom-nav {
     bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* Download status marker on cards */
+.download-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #fff;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
+}
+
+.download-badge--done {
+  color: var(--color-primary);
+  --download-glyph: #fff;
+}
+
+.download-badge--failed {
+  color: var(--color-error);
+}
+
+.download-badge__count {
+  padding: 0 6px;
+  border-radius: var(--shape-circle);
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.download-ring--waiting {
+  animation: download-ring-spin 2.4s linear infinite;
+  transform-origin: 12px 12px;
+}
+
+@keyframes download-ring-spin {
+  to { transform: rotate(270deg); }
+}
+
+.media-card__download {
+  position: absolute;
+  left: var(--spacing-sm);
+  bottom: calc(var(--spacing-sm) + 44px);
+  z-index: 4;
+  pointer-events: none;
+}

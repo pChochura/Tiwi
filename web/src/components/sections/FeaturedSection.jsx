@@ -127,6 +127,7 @@ export default function FeaturedSection({
               }}
               rowVariant="thumb"
               imageUrl={item.posterUrl}
+              mediaUrl={item.url}
               title={null}
               badgeText={item.isTvShow ? t('common_tab_series') : null}
               rating={item.tiwiRating ?? item.filmanRating}

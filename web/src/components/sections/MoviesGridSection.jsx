@@ -22,6 +22,7 @@ const GridCard = memo(function GridCard({
       }}
       aspect="portrait"
       imageUrl={item.posterUrl}
+      mediaUrl={item.url}
       title={item.titlePl}
       badgeText={item.isTvShow ? t('common_tab_series') : null}
       rating={item.tiwiRating ?? item.filmanRating}

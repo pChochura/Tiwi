@@ -9,6 +9,16 @@ export const MIGRATIONS = [
     const store = db.createObjectStore('apiCache', { keyPath: 'key' });
     store.createIndex('savedAt', 'savedAt');
   },
+  // v2: downloaded titles
+  (db) => {
+    db.createObjectStore('downloads', { keyPath: 'id' });
+    db.createObjectStore('details', { keyPath: 'id' });
+    db.createObjectStore('shows', { keyPath: 'id' });
+    db.createObjectStore('hlsIndex', { keyPath: 'downloadId' });
+    db.createObjectStore('subtitles', { keyPath: ['downloadId', 'lang'] });
+    db.createObjectStore('lektorPacks', { keyPath: ['downloadId', 'voiceName'] });
+    db.createObjectStore('introSegments', { keyPath: 'downloadId' });
+  },
 ];
 
 export const DB_VERSION = MIGRATIONS.length;

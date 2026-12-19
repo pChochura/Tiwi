@@ -21,6 +21,7 @@ const TopTenCard = memo(function TopTenCard({
       <MediaCard
         rowVariant="portrait"
         imageUrl={item.posterUrl}
+        mediaUrl={item.url}
         title={null}
         progress={progress}
         focusKey={focusKey}

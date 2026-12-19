@@ -9,6 +9,7 @@ const RowCard = memo(function RowCard({ item, badge, progress, focusKey, focusGr
     <MediaCard
       rowVariant="portrait"
       imageUrl={item.posterUrl}
+      mediaUrl={item.url}
       title={item.titlePl}
       badgeText={badge || (item.isTvShow ? t('common_tab_series') : null)}
       rating={item.tiwiRating ?? item.filmanRating}

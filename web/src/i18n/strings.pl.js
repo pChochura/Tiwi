@@ -561,4 +561,15 @@ export const STRINGS_PL = {
   offline_empty_title: 'Brak połączenia',
   offline_empty_message: 'Połącz się z internetem, aby przeglądać tytuły. Pobrane pozycje pozostają dostępne.',
   offline_not_available: 'Niedostępne offline',
+  download_badge_available: 'Dostępne offline',
+  download_badge_downloading: 'Pobieranie, %1$d%',
+  download_badge_queued: 'Oczekuje na pobranie',
+  download_badge_paused: 'Pobieranie wstrzymane',
+  download_badge_failed: 'Pobieranie wymaga uwagi',
+  download_badge_available_episodes: {
+    one: '%1$d odcinek dostępny offline',
+    few: '%1$d odcinki dostępne offline',
+    many: '%1$d odcinków dostępnych offline',
+    other: '%1$d odcinka dostępnego offline',
+  },
 };

@@ -12,9 +12,19 @@ import { requestPersistentStorage } from './storageQuota.js';
 import { hasIndexedDb, idbDelete, idbDeleteByFirstKey } from './db.js';
 import { removeSnapshotsFor, saveSnapshotsFor } from './metadataSnapshot.js';
 import { getMediaDetails } from '../data/api/tmdbClient.js';
+import { connectDownloadNotifications } from './downloadNotifications.js';
+import { openDownloads, playDownload } from './offlineNav.js';
+import {
+  closeSystemNotification,
+  isDocumentHidden,
+  onNotificationAction,
+  requestNotificationPermission,
+  showSystemNotification,
+} from './notificationsClient.js';
 
 const engines = { file: fileEngine, hls: hlsEngine };
 let concurrency = () => 1;
+let notificationsEnabled = () => true;
 
 function acquireEngineLock(fn) {
   if (typeof navigator !== 'undefined' && navigator.locks?.request) {
@@ -43,6 +53,10 @@ export function registerDownloadEngine(protocol, engine) {
 
 export function setConcurrencyProvider(fn) {
   concurrency = fn;
+}
+
+export function setNotificationsEnabledProvider(fn) {
+  notificationsEnabled = fn;
 }
 
 // Metadata for offline details is saved as soon as a title is queued, while the network is there
@@ -107,10 +121,26 @@ export function startDownloadEngine() {
   started = true;
   downloadManager.start();
   connectivity.onReconnect(() => downloadManager.onReconnect());
+  connectDownloadNotifications({
+    manager: downloadManager,
+    store: downloadsStore,
+    show: showSystemNotification,
+    close: closeSystemNotification,
+    // Only the tab running the engine reports, so several open tabs do not repeat notifications
+    isHidden: () => isDocumentHidden() && downloadManager.isEngine(),
+    isEnabled: () => notificationsEnabled(),
+  });
+  onNotificationAction((msg) => {
+    if (msg.action === 'pause' && msg.id) downloadManager.pause(msg.id);
+    else if (msg.action === 'cancel' && msg.id) downloadManager.remove(msg.id);
+    else if (msg.action === 'open' && msg.hash?.startsWith('offline/')) playDownload(decodeURIComponent(msg.hash.slice('offline/'.length)));
+    else if (msg.action === 'open') openDownloads();
+  });
 }
 
 export async function startDownload(params) {
   requestPersistentStorage();
+  if (notificationsEnabled()) requestNotificationPermission();
   return downloadManager.enqueue(params);
 }
 

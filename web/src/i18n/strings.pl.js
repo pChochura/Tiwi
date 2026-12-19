@@ -645,4 +645,7 @@ export const STRINGS_PL = {
   downloads_voiceover_partial: 'Lektor niekompletny (brakuje %1$d kwestii)',
   downloads_voiceover_no_subtitles: 'Brak polskich napisów dla lektora',
   downloads_retry_extras: 'Ponów napisy i lektora',
+  notification_downloading_title: 'Pobieranie: %1$s',
+  notification_download_done_title: 'Gotowe do obejrzenia offline',
+  notification_download_failed_title: 'Pobieranie przerwane',
 };

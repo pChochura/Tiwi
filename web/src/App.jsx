@@ -20,7 +20,7 @@ import TiwiOverlayMenu from './components/TiwiOverlayMenu.jsx';
 import TiwiToast from './components/TiwiToast.jsx';
 import OfflineBanner from './components/OfflineBanner.jsx';
 import { connectivity, useOnlineStatus } from './offline/connectivity.js';
-import { setOpenDownloadsHandler } from './offline/offlineNav.js';
+import { setOpenDownloadsHandler, setPlayDownloadHandler } from './offline/offlineNav.js';
 import { setDownloadSourcesOpener } from './offline/downloadUi.js';
 import { startDownloadEngine } from './offline/downloads.js';
 import { downloadsStore } from './offline/downloadsStore.js';
@@ -388,6 +388,7 @@ export default function App() {
 
   const openDownloadsTab = useCallback(() => selectTopTab('downloads'), [selectTopTab]);
   useEffect(() => setOpenDownloadsHandler(openDownloadsTab), [openDownloadsTab]);
+  useEffect(() => setPlayDownloadHandler((id) => navigate({ name: 'offlineplayer', id })), [navigate]);
 
   const goBackInternal = useCallback(() => {
     const cur = currentRef.current;

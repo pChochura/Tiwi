@@ -185,3 +185,34 @@ self.addEventListener('message', (event) => {
     self.skipWaiting();
   }
 });
+
+// Download notifications: buttons and clicks are handed to an open tab (the one running downloads)
+const DOWNLOAD_TAG_PREFIX = 'tiwi-dl-';
+
+async function focusOrOpen(hash) {
+  const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const client = all[0];
+  if (client) {
+    if (hash) client.postMessage({ type: 'DOWNLOAD_NOTIFICATION_ACTION', action: 'open', hash });
+    return client.focus();
+  }
+  return self.clients.openWindow(`/${hash ? `#${hash}` : ''}`);
+}
+
+self.addEventListener('notificationclick', (event) => {
+  const notification = event.notification;
+  const tag = notification.tag || '';
+  if (!tag.startsWith(DOWNLOAD_TAG_PREFIX)) return;
+  const data = notification.data || {};
+  notification.close();
+  if (event.action === 'pause' || event.action === 'cancel') {
+    event.waitUntil(
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((all) => {
+        all.forEach((c) => c.postMessage({ type: 'DOWNLOAD_NOTIFICATION_ACTION', action: event.action, id: data.id }));
+      }),
+    );
+    return;
+  }
+  const hash = data.open === 'play' && data.id ? `offline/${encodeURIComponent(data.id)}` : 'downloads';
+  event.waitUntil(focusOrOpen(hash));
+});

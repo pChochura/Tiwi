@@ -15,3 +15,18 @@ export function canOpenDownloads() {
 export function openDownloads() {
   handler?.();
 }
+
+let playHandler = null;
+
+export function setPlayDownloadHandler(fn) {
+  playHandler = typeof fn === 'function' ? fn : null;
+  return () => {
+    if (playHandler === fn) playHandler = null;
+  };
+}
+
+/** Opens the offline player of a download (falls back to the Downloads screen). */
+export function playDownload(id) {
+  if (playHandler) playHandler(id);
+  else openDownloads();
+}

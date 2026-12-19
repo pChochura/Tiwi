@@ -629,4 +629,7 @@ export const STRINGS_EN = {
   downloads_voiceover_partial: 'Voice-over incomplete (%1$d lines missing)',
   downloads_voiceover_no_subtitles: 'No Polish subtitles for the voice-over',
   downloads_retry_extras: 'Retry subtitles and voice-over',
+  notification_downloading_title: 'Downloading %1$s',
+  notification_download_done_title: 'Ready to watch offline',
+  notification_download_failed_title: 'Download stopped',
 };

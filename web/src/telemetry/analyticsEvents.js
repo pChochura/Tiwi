@@ -45,6 +45,13 @@ export const AnalyticsEvent = Object.freeze({
   ONBOARDING_SKIPPED: 'onboarding_skipped',
   DEVICE_PAIRED: 'device_paired',
 
+  // Offline downloads (web only for now)
+  DOWNLOAD_STARTED: 'download_started',
+  DOWNLOAD_COMPLETED: 'download_completed',
+  DOWNLOAD_FAILED: 'download_failed',
+  DOWNLOAD_REMOVED: 'download_removed',
+  OFFLINE_PLAY_STARTED: 'offline_play_started',
+
   // Other
   SETTING_CHANGED: 'setting_changed',
   SCREENSAVER_SHOWN: 'screensaver_shown',

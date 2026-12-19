@@ -18,6 +18,17 @@ import { dislikedStore, undoDislike } from '../data/local/dislikedStore.js';
 import { showAppToast } from '../data/local/toaster.js';
 import { telemetry } from '../telemetry/telemetry.js';
 import { setDiagnosticsEnabled } from '../telemetry/diagnostics.js';
+import { downloadsStore } from '../offline/downloadsStore.js';
+import { summarizeDownloads } from '../offline/downloadModel.js';
+import { isDownloadSupported, removeAllDownloads } from '../offline/downloads.js';
+import {
+  DELETE_WATCHED_OPTIONS,
+  DOWNLOAD_CONCURRENCY_OPTIONS,
+  downloadSettingsStore,
+  updateDownloadSetting,
+} from '../offline/downloadSettings.js';
+import { formatBytes } from '../offline/format.js';
+import { notificationPermission } from '../offline/notificationsClient.js';
 
 const INITIAL_DELAY_SECONDS = [0, 2, 5, 10, 15, 20, 30];
 const SECONDARY_DELAY_SECONDS = [0, 2, 5, 10, 15, 20, 30, 45, 60];
@@ -568,6 +579,141 @@ export function buildHiddenTitlesMenu() {
   };
 }
 
+function deleteWatchedLabel(days) {
+  return days > 0 ? tp('overlay_menu_downloads_delete_after', days) : t('overlay_menu_downloads_keep');
+}
+
+/** Downloads group: where they are, how they run, and how much room they take. */
+export function buildDownloadsMenu({ onNavigate, onClose, onToast, downloadSettings = downloadSettingsStore.get() }) {
+  const summary = summarizeDownloads(downloadsStore.get().byId);
+  const permission = notificationPermission();
+  const notificationsValue = !downloadSettings.notifications
+    ? t('download_option_off')
+    : permission === 'denied'
+      ? t('overlay_menu_downloads_notifications_blocked')
+      : permission === 'unsupported'
+        ? t('overlay_menu_downloads_notifications_unsupported')
+        : t('overlay_menu_downloads_notifications_on');
+
+  const items = [
+    {
+      id: 'downloads_open',
+      type: 'button',
+      icon: 'download',
+      label: t('overlay_menu_downloads_open'),
+      value: tp('downloads_count', summary.completed),
+      onClick: () => {
+        onClose?.();
+        onNavigate?.({ name: 'downloads' });
+      },
+    },
+    {
+      id: 'downloads_concurrency',
+      type: 'nested',
+      label: t('overlay_menu_downloads_concurrency'),
+      value: String(downloadSettings.concurrency),
+      items: DOWNLOAD_CONCURRENCY_OPTIONS.map((n) => ({
+        id: `downloads_concurrency_${n}`,
+        type: 'option',
+        label: String(n),
+        isSelected: downloadSettings.concurrency === n,
+        onClick: ({ popBack }) => {
+          updateDownloadSetting('concurrency', n);
+          popBack();
+        },
+      })),
+    },
+    {
+      id: 'downloads_notifications',
+      type: 'nested',
+      label: t('overlay_menu_downloads_notifications'),
+      value: notificationsValue,
+      items: [
+        ...(permission === 'denied'
+          ? [{ id: 'downloads_notifications_hint', type: 'header', label: t('overlay_menu_downloads_notifications_hint') }]
+          : []),
+        ...[true, false].map((on) => ({
+          id: `downloads_notifications_${on ? 'on' : 'off'}`,
+          type: 'option',
+          label: on ? t('overlay_menu_downloads_notifications_on') : t('download_option_off'),
+          isSelected: downloadSettings.notifications === on,
+          onClick: ({ popBack }) => {
+            updateDownloadSetting('notifications', on);
+            popBack();
+          },
+        })),
+      ],
+    },
+    {
+      id: 'downloads_delete_watched',
+      type: 'nested',
+      label: t('overlay_menu_downloads_delete_watched'),
+      value: deleteWatchedLabel(downloadSettings.deleteWatchedAfterDays),
+      items: DELETE_WATCHED_OPTIONS.map((days) => ({
+        id: `downloads_delete_${days}`,
+        type: 'option',
+        label: deleteWatchedLabel(days),
+        isSelected: downloadSettings.deleteWatchedAfterDays === days,
+        onClick: ({ popBack }) => {
+          updateDownloadSetting('deleteWatchedAfterDays', days);
+          popBack();
+        },
+      })),
+    },
+  ];
+
+  if (summary.total > 0) {
+    items.push({
+      id: 'downloads_remove_all',
+      type: 'nested',
+      icon: 'delete',
+      label: t('overlay_menu_downloads_remove_all'),
+      value: formatBytes(summary.bytes),
+      items: [
+        { id: 'downloads_remove_all_hdr', type: 'header', label: t('overlay_menu_are_you_sure') },
+        {
+          id: 'downloads_remove_all_yes',
+          type: 'button',
+          label: t('overlay_menu_yes'),
+          onClick: ({ popBack }) => {
+            removeAllDownloads().then(() => onToast?.(t('downloads_removed')));
+            popBack();
+          },
+        },
+        { id: 'downloads_remove_all_no', type: 'button', label: t('overlay_menu_no'), onClick: ({ popBack }) => popBack() },
+      ],
+    });
+  }
+  items.push({ id: 'downloads_footer', type: 'footer', label: t('overlay_menu_downloads_footer') });
+
+  return {
+    id: 'downloads_settings',
+    type: 'nested',
+    icon: 'download',
+    label: t('downloads_title'),
+    value: summary.total > 0 ? formatBytes(summary.bytes) : null,
+    items,
+  };
+}
+
+/**
+ * Logout confirmation. Downloads are files on this device, not account data, so the user decides
+ * whether they go too.
+ */
+export function buildLogoutConfirmItems({ hasDownloads, onLogout }) {
+  const items = [{ id: 'logout_confirm_hdr', type: 'header', label: t('overlay_menu_are_you_sure') }];
+  if (hasDownloads) {
+    items.push(
+      { id: 'logout_keep_downloads', type: 'button', label: t('overlay_menu_logout_keep_downloads'), onClick: () => onLogout({ removeDownloads: false }) },
+      { id: 'logout_remove_downloads', type: 'button', icon: 'delete', label: t('overlay_menu_logout_remove_downloads'), onClick: () => onLogout({ removeDownloads: true }) },
+    );
+  } else {
+    items.push({ id: 'logout_yes', type: 'button', label: t('overlay_menu_yes'), onClick: () => onLogout({ removeDownloads: false }) });
+  }
+  items.push({ id: 'logout_no', type: 'button', label: t('overlay_menu_no'), onClick: ({ popBack }) => popBack() });
+  return items;
+}
+
 export function buildAppSettingsMenu({
   settings,
   session,
@@ -656,6 +802,7 @@ export function buildAppSettingsMenu({
       },
     },
     buildHiddenTitlesMenu(),
+    ...(isDownloadSupported() ? [buildDownloadsMenu({ onNavigate, onClose, onToast })] : []),
     {
       id: 'other_header',
       type: 'header',
@@ -686,29 +833,15 @@ export function buildAppSettingsMenu({
       value: session.username
         ? t('overlay_menu_logged_in_as', session.username)
         : t('overlay_menu_account'),
-      items: [
-        {
-          id: 'logout_confirm_hdr',
-          type: 'header',
-          label: t('overlay_menu_are_you_sure'),
+      items: buildLogoutConfirmItems({
+        hasDownloads: downloadsStore.list().length > 0,
+        onLogout: ({ removeDownloads }) => {
+          analytics.track(AnalyticsEvent.LOGOUT, { removed_downloads: removeDownloads });
+          if (removeDownloads) removeAllDownloads().catch(() => {});
+          logoutAccount();
+          onClose?.();
         },
-        {
-          id: 'logout_yes',
-          type: 'button',
-          label: t('overlay_menu_yes'),
-          onClick: () => {
-            analytics.track(AnalyticsEvent.LOGOUT);
-            logoutAccount();
-            onClose?.();
-          },
-        },
-        {
-          id: 'logout_no',
-          type: 'button',
-          label: t('overlay_menu_no'),
-          onClick: ({ popBack }) => popBack(),
-        },
-      ],
+      }),
     });
 
     items.push({

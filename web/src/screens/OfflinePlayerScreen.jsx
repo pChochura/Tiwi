@@ -12,6 +12,8 @@ import { connectivity } from '../offline/connectivity.js';
 import { createLektorPlaybackController } from '../player/lektor/lektorPlaybackController.js';
 import { useSettings } from '../data/local/settingsStore.js';
 import { IconMic } from '../components/Icons.jsx';
+import { analytics } from '../telemetry/analytics.js';
+import { AnalyticsEvent, contentData } from '../telemetry/analyticsEvents.js';
 import { IconBack } from '../components/Icons.jsx';
 import TiwiIconButton from '../components/TiwiIconButton.jsx';
 import TiwiFullscreenLoader from '../components/TiwiFullscreenLoader.jsx';
@@ -134,6 +136,11 @@ export default function OfflinePlayerScreen({ id, onBack, onPlaybackChange }) {
       })
       .catch((err) => !cancelled && setError(err?.message || t('offline_player_missing_file')));
     downloadsStore.patch(id, { lastPlayedAt: Date.now() });
+    analytics.track(AnalyticsEvent.OFFLINE_PLAY_STARTED, {
+      ...contentData(record.url, record.isTvShow),
+      online: connectivity.isOnline(),
+      protocol: record.protocol,
+    });
     return () => {
       cancelled = true;
       opened?.revoke?.();

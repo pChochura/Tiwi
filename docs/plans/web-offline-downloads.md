@@ -361,3 +361,20 @@ Browser spikes (OPFS with 2 GB `Range` serving, iOS Safari quota) cannot be run 
 - **Offline playback uses blob URLs, not service worker routes.** A `File` from OPFS is disk backed, so `URL.createObjectURL(file)` seeks without loading the file into memory and does not depend on OPFS access from the service worker (support for that varies). HLS uses an hls.js loader that reads segments from OPFS. The `/offline/*` service worker routes are not needed.
 - **A separate offline player** (`OfflinePlayerScreen`) instead of an offline mode inside `PlayerScreen.jsx` (3,000+ lines). It uses native controls and has no source switching, proxying or network fallback. Progress goes to the same progress store.
 - **Server download cap** counts parallel requests (default 6, since each download keeps 2 ranged requests in flight) and bytes per rolling 24 h (default 50 GB). Env: `DOWNLOADS_ENABLED`, `DOWNLOAD_MAX_CONCURRENT`, `DOWNLOAD_DAILY_BYTES_CAP`.
+- **Download settings are device-local** (`tiwi_download_settings` in localStorage, not synced): simultaneous downloads (1-3), progress notifications, delete watched downloads after 1/7/30 days. "Wi-Fi only" was left out: the Network Information API exists only in Chromium and cannot tell Wi-Fi from a phone hotspot.
+- **Logout** shows "Log out, keep downloads" and "Log out and remove downloads" when anything is downloaded.
+- **Subtitle languages**: the web app has no subtitle language setting, so downloads save Polish and English (Polish is always saved when voice-over is on).
+- **Voice-over clips** are rendered at the default speaking pace (`DEFAULT_NATURAL_MS_PER_CHAR`); the player corrects the remaining difference with its residual playback speed, as it does online.
+- **Not done in v1**: intro/credits skip data offline, offline subtitle auto-alignment, Background Fetch.
+
+## 20. Manual test checklist before release
+
+Automated tests cover the pure logic (398 tests). These need a real browser:
+
+1. Chrome desktop: download an MP4 source, kill the tab at ~30%, reopen, confirm it resumes from the same point, then play it with the network off (DevTools offline).
+2. Same with an HLS source, including seeking in the offline player.
+3. Voice-over: download with Lektor on (Marek), play offline, confirm speech lines up and ducking works.
+4. Background tab: confirm the progress notification updates and Pause/Cancel work.
+5. Offline cold start (airplane mode, restart browser): cached Home or the offline empty state, Downloads tab, offline details of a downloaded series.
+6. iOS Safari installed PWA: storage persistence and notifications.
+7. Logout both ways; confirm downloads stay or go.

@@ -14,6 +14,10 @@ import { removeSnapshotsFor, saveSnapshotsFor } from './metadataSnapshot.js';
 import { getMediaDetails } from '../data/api/tmdbClient.js';
 import { connectDownloadNotifications } from './downloadNotifications.js';
 import { openDownloads, playDownload } from './offlineNav.js';
+import { downloadSettingsStore, expiredWatchedDownloads } from './downloadSettings.js';
+import { progressStore } from '../data/local/progressStore.js';
+import { analytics } from '../telemetry/analytics.js';
+import { AnalyticsEvent, contentData } from '../telemetry/analyticsEvents.js';
 import {
   closeSystemNotification,
   isDocumentHidden,
@@ -23,8 +27,8 @@ import {
 } from './notificationsClient.js';
 
 const engines = { file: fileEngine, hls: hlsEngine };
-let concurrency = () => 1;
-let notificationsEnabled = () => true;
+let concurrency = () => downloadSettingsStore.get().concurrency;
+let notificationsEnabled = () => downloadSettingsStore.get().notifications;
 
 function acquireEngineLock(fn) {
   if (typeof navigator !== 'undefined' && navigator.locks?.request) {
@@ -115,12 +119,47 @@ export function retryDownloadExtras(id, patch = null) {
   return (patch ? downloadsStore.patch(id, patch) : Promise.resolve()).then(() => downloadManager.retryExtras(id));
 }
 
+// Analytics: what gets downloaded and how it ends (sources are described, URLs never sent)
+downloadManager.subscribe((event) => {
+  const rec = downloadsStore.getRecord(event.id) || event.record;
+  if (!rec) return;
+  const base = { ...contentData(rec.url, rec.isTvShow), provider: rec.source?.serverName || undefined };
+  if (event.type === 'queued') {
+    analytics.track(AnalyticsEvent.DOWNLOAD_STARTED, { ...base, quality: rec.source?.quality || undefined, lektor: Boolean(rec.options?.lektor) });
+  } else if (event.type === 'completed') {
+    analytics.track(AnalyticsEvent.DOWNLOAD_COMPLETED, { ...base, protocol: rec.protocol, size_mb: Math.round((rec.media?.totalBytes || 0) / 1048576) });
+  } else if (event.type === 'failed') {
+    analytics.track(AnalyticsEvent.DOWNLOAD_FAILED, { ...base, code: event.decision?.code, action: event.decision?.action });
+  } else if (event.type === 'removed') {
+    analytics.track(AnalyticsEvent.DOWNLOAD_REMOVED, { ...base, status: rec.status });
+  }
+});
+
+const AUTO_DELETE_CHECK_MS = 60 * 60 * 1000;
+
+/** Removes watched downloads older than the chosen number of days. Runs in the engine tab only. */
+export async function deleteExpiredWatchedDownloads(now = Date.now()) {
+  if (!downloadManager.isEngine()) return 0;
+  const expired = expiredWatchedDownloads(
+    downloadsStore.list(),
+    progressStore.get(),
+    downloadSettingsStore.get().deleteWatchedAfterDays,
+    now,
+  );
+  for (const rec of expired) await downloadManager.remove(rec.id);
+  return expired.length;
+}
+
 let started = false;
 export function startDownloadEngine() {
   if (started || typeof window === 'undefined') return;
   started = true;
   downloadManager.start();
   connectivity.onReconnect(() => downloadManager.onReconnect());
+  // More parallel downloads allowed: start the waiting ones now
+  downloadSettingsStore.subscribe(() => downloadManager._reconcile());
+  setTimeout(() => deleteExpiredWatchedDownloads().catch(() => {}), 30_000);
+  setInterval(() => deleteExpiredWatchedDownloads().catch(() => {}), AUTO_DELETE_CHECK_MS);
   connectDownloadNotifications({
     manager: downloadManager,
     store: downloadsStore,

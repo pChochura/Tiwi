@@ -26,6 +26,7 @@ import { startDownloadEngine } from './offline/downloads.js';
 import { downloadsStore } from './offline/downloadsStore.js';
 import { DownloadStatus, downloadIdFor } from './offline/downloadModel.js';
 import { isDownloaded, useDownloads } from './offline/downloadsStore.js';
+import { useDownloadSettings } from './offline/downloadSettings.js';
 import TiwiFullscreenLoader from './components/TiwiFullscreenLoader.jsx';
 import {
   ActorScreen,
@@ -182,6 +183,9 @@ function AppSettingsOverlay({
   const session = useSession();
   const syncStatus = useSyncStatus();
   const diagnosticsEnabled = useDiagnosticsEnabled();
+  // Downloads group of the menu shows live counts and device-local download preferences
+  const downloads = useDownloads();
+  const downloadSettings = useDownloadSettings();
 
   const menuData = useMemo(
     () =>
@@ -196,7 +200,7 @@ function AppSettingsOverlay({
         onClose,
         onToast,
       }),
-    [buildMenu, settings, disliked, session, syncStatus, diagnosticsEnabled, systemVoices, onRefreshSystemVoices, onNavigate, onClose, onToast],
+    [buildMenu, settings, disliked, session, syncStatus, diagnosticsEnabled, downloads, downloadSettings, systemVoices, onRefreshSystemVoices, onNavigate, onClose, onToast],
   );
 
   return <TiwiOverlayMenu menuData={menuData} onClose={onClose} onResetInactivity={onResetInactivity} />;

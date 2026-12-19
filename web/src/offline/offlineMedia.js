@@ -1,5 +1,7 @@
 import { mimeForExtension } from './chunkPlanner.js';
 import { getDownloadedFile } from './opfs.js';
+import { openOfflineHls } from './hlsOffline.js';
+import { loadHlsIndex } from './hlsDownloader.js';
 
 const openers = {
   /** Single file: an OPFS File is disk backed, so a blob URL seeks without loading it into memory. */
@@ -9,6 +11,8 @@ const openers = {
     const url = URL.createObjectURL(typed);
     return { kind: 'file', url, mime: typed.type, revoke: () => URL.revokeObjectURL(url) };
   },
+  /** HLS needs Media Source Extensions (hls.js); segments are read from the single stored file. */
+  hls: (record) => openOfflineHls(record, loadHlsIndex),
 };
 
 /** Registers how another protocol is opened for playback (HLS adds one). */

@@ -612,4 +612,5 @@ export const STRINGS_EN = {
   download_source_disabled: 'Downloads are turned off',
   download_source_busy: 'Server busy, try later',
   download_source_no_space: 'Not enough space',
+  offline_player_hls_unsupported: 'This browser cannot play this download offline',
 };

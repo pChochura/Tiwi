@@ -3,13 +3,14 @@
 import { downloadsStore } from './downloadsStore.js';
 import { createDownloadManager } from './downloadManager.js';
 import { fileEngine } from './mp4Downloader.js';
+import { hlsEngine } from './hlsDownloader.js';
 import { probeSource } from './sourceProbe.js';
 import { runWorkerJob } from './workerRunner.js';
 import { deleteDownloadedFile, isDownloadSupported, listDownloadedFiles } from './opfs.js';
 import { connectivity } from './connectivity.js';
 import { requestPersistentStorage } from './storageQuota.js';
 
-const engines = { file: fileEngine };
+const engines = { file: fileEngine, hls: hlsEngine };
 let concurrency = () => 1;
 
 function acquireEngineLock(fn) {

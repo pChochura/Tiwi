@@ -64,7 +64,15 @@ export default function OfflinePlayerScreen({ id, onBack, onPlaybackChange }) {
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !media) return undefined;
-    if (media.attach) return media.attach(video);
+    if (media.attach) {
+      const onUnsupported = () => setError(t('offline_player_hls_unsupported'));
+      video.addEventListener('offline-unsupported', onUnsupported);
+      const detach = media.attach(video);
+      return () => {
+        video.removeEventListener('offline-unsupported', onUnsupported);
+        detach?.();
+      };
+    }
     video.src = media.url;
     return () => {
       video.removeAttribute('src');

@@ -628,4 +628,5 @@ export const STRINGS_PL = {
   download_source_disabled: 'Pobieranie jest wyłączone',
   download_source_busy: 'Serwer zajęty, spróbuj później',
   download_source_no_space: 'Za mało miejsca',
+  offline_player_hls_unsupported: 'Ta przeglądarka nie może odtworzyć tego pobrania offline',
 };

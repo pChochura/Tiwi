@@ -219,6 +219,9 @@ export async function extractBysePlayback(embedUrl, options = {}) {
   if (!videoId) return null;
 
   const fetchImpl = options.fetchImpl || defaultFetch();
+  // The CDN binds the media URL to the network that requested it: when the server asked for it
+  // (through /api/proxy), the media has to be fetched through the server too.
+  const viaServer = fetchImpl === proxiedFetch;
   const timeout = options.timeout ?? 12000;
   const origin = `${parsed.protocol}//${parsed.host}`;
   const endpoint = `${origin}/api/videos/${videoId}/embed`;
@@ -256,6 +259,7 @@ export async function extractBysePlayback(embedUrl, options = {}) {
         Referer: `${origin}/`,
         Origin: origin,
       },
+      viaServer,
     };
     storePlayback(embedUrl, stream, now());
     return stream;

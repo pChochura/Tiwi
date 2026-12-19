@@ -112,7 +112,9 @@ export async function resolveExtractedVideo(stream, extract = extractBysePlaybac
       ...video,
       url: extracted.url,
       headers: extracted.headers && typeof extracted.headers === 'object' ? extracted.headers : video.headers,
-      directOnly: true,
+      // Extracted in the browser: only the browser's network may fetch it. Extracted through the
+      // server: only the server may (the CDN answers 404 to any other network).
+      ...(extracted.viaServer ? { proxyOnly: true } : { directOnly: true }),
     };
   } catch (error) {
     diag.w('[Stream API] Local Byse extraction failed', error);

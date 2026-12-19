@@ -100,3 +100,14 @@ function jsonResponse(body) {
     json: async () => body,
   };
 }
+
+test('Byse media extracted through the server is played and downloaded through the server', async () => {
+  const resolved = await resolveExtractedVideo({
+    url: 'https://api.test/m3u8-proxy?url=signed',
+    byseEmbed: { url: 'https://byse.test/e/mockvid123' },
+  }, async () => ({ url: 'https://cdn.test/hls2/master.m3u8?asn=31898', headers: {}, viaServer: true }));
+  assert.equal(resolved.directOnly, undefined);
+  assert.equal(resolved.proxyOnly, true);
+  assert.equal(needsProxyByDefault(resolved, 'https:'), true, 'proxy from the first attempt, even without headers');
+  assert.equal(needsProxyByDefault(resolved, 'http:'), true);
+});

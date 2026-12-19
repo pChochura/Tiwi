@@ -132,6 +132,7 @@ export function pickNextSource(sources, current, failedUrls, { sameGroupOnly = f
 
 export function needsProxyByDefault(src, pageProtocol) {
   if (!src?.url || src.directOnly) return false;
+  if (src.proxyOnly) return true;
   return Boolean(
     (src.headers && Object.keys(src.headers).length > 0) ||
     (pageProtocol === 'https:' && String(src.url).startsWith('http:'))

@@ -20,6 +20,7 @@ export function createLektorPlaybackController({
   nativePosition = () => null,
   nativeIsPlaying = () => null,
   onError = () => {},
+  synthesize = undefined,
 }) {
   const volumeDucker = createLektorVolumeDucker(onDuckingVolumeChange);
   const edgePlayback = createEdgeLektorPlayback({
@@ -27,6 +28,7 @@ export function createLektorPlaybackController({
     onSpeechEnd: () => volumeDucker.restore(),
     nativePosition,
     onError,
+    ...(synthesize ? { synthesize } : {}),
   });
 
   let enabled = false;

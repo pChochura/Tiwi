@@ -636,4 +636,13 @@ export const STRINGS_PL = {
   downloads_remove_all_episodes: 'Usuń wszystkie pobrane odcinki',
   download_option_subtitles: 'Zapisz napisy',
   download_option_off: 'Wyłączone',
+  download_option_lektor: 'Zapisz lektora',
+  download_option_lektor_value: '%1$s, około 25 MB',
+  download_option_lektor_unavailable: 'Zapisać można tylko głosy Edge. Wybierz Marka lub Zofię w ustawieniach lektora',
+  offline_player_lektor_on: 'Włącz lektora',
+  offline_player_lektor_off: 'Wyłącz lektora',
+  downloads_voiceover_progress: 'Lektor %1$d%',
+  downloads_voiceover_partial: 'Lektor niekompletny (brakuje %1$d kwestii)',
+  downloads_voiceover_no_subtitles: 'Brak polskich napisów dla lektora',
+  downloads_retry_extras: 'Ponów napisy i lektora',
 };

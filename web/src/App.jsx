@@ -22,7 +22,6 @@ import OfflineBanner from './components/OfflineBanner.jsx';
 import { connectivity, useOnlineStatus } from './offline/connectivity.js';
 import { setOpenDownloadsHandler } from './offline/offlineNav.js';
 import { setDownloadSourcesOpener } from './offline/downloadUi.js';
-import DownloadSourcesOverlay from './components/DownloadSourcesOverlay.jsx';
 import { startDownloadEngine } from './offline/downloads.js';
 import { downloadsStore } from './offline/downloadsStore.js';
 import { DownloadStatus, downloadIdFor } from './offline/downloadModel.js';
@@ -31,6 +30,7 @@ import TiwiFullscreenLoader from './components/TiwiFullscreenLoader.jsx';
 import {
   ActorScreen,
   CollectionScreen,
+  DownloadSourcesOverlay,
   DownloadsScreen,
   FavoritesScreen,
   LoginScreen,
@@ -825,13 +825,15 @@ export default function App() {
           onResetInactivity={resetInactivity}
         />
       ) : downloadSourcesMovie ? (
-        <DownloadSourcesOverlay
-          key={downloadSourcesMovie.url}
-          movie={downloadSourcesMovie}
-          onClose={closeOverlay}
-          onResetInactivity={resetInactivity}
-          onToast={showToast}
-        />
+        <Suspense fallback={null}>
+          <DownloadSourcesOverlay
+            key={downloadSourcesMovie.url}
+            movie={downloadSourcesMovie}
+            onClose={closeOverlay}
+            onResetInactivity={resetInactivity}
+            onToast={showToast}
+          />
+        </Suspense>
       ) : (
         <TiwiOverlayMenu
           menuData={customMenuData}

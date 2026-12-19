@@ -620,4 +620,13 @@ export const STRINGS_EN = {
   downloads_remove_all_episodes: 'Remove all downloaded episodes',
   download_option_subtitles: 'Save subtitles',
   download_option_off: 'Off',
+  download_option_lektor: 'Save voice-over (Lektor)',
+  download_option_lektor_value: '%1$s, about 25 MB',
+  download_option_lektor_unavailable: 'Only Edge voices can be saved. Pick Marek or Zofia in the Lektor settings',
+  offline_player_lektor_on: 'Turn on voice-over',
+  offline_player_lektor_off: 'Turn off voice-over',
+  downloads_voiceover_progress: 'Voice-over %1$d%',
+  downloads_voiceover_partial: 'Voice-over incomplete (%1$d lines missing)',
+  downloads_voiceover_no_subtitles: 'No Polish subtitles for the voice-over',
+  downloads_retry_extras: 'Retry subtitles and voice-over',
 };

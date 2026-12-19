@@ -12,8 +12,6 @@ import { requestPersistentStorage } from './storageQuota.js';
 import { hasIndexedDb, idbDelete, idbDeleteByFirstKey } from './db.js';
 import { removeSnapshotsFor, saveSnapshotsFor } from './metadataSnapshot.js';
 import { getMediaDetails } from '../data/api/tmdbClient.js';
-import { fetchRawSubtitleContent, findBestPolishSubtitle } from '../data/api/subtitleRepository.js';
-import { createSubtitleProcessor } from './subtitleDownloader.js';
 
 const engines = { file: fileEngine, hls: hlsEngine };
 let concurrency = () => 1;
@@ -91,29 +89,17 @@ downloadManager.subscribe(async (event) => {
   }
 });
 
-// Subtitles follow the video: the source's own tracks first, then the subtitle search for Polish
-downloadManager.addExtraProcessor(
-  createSubtitleProcessor({
-    fetchText: async (url, headers) => {
-      const res = await fetchRawSubtitleContent({ url, isDownloaded: !headers, videoHeaders: headers || {} });
-      return res.ok ? res.body : null;
-    },
-    loadDetails: (record) => getMediaDetails({ url: record.url, isTvShow: record.isTvShow }),
-    findPolish: async (record, details) => {
-      if (!details) return null;
-      const result = await findBestPolishSubtitle({
-        detailedMedia: details,
-        videoUrl: record.source?.url,
-        videoHeaders: record.source?.headers || {},
-        durationMs: (record.media?.durationSec || 0) * 1000,
-        serverName: record.source?.serverName,
-        quality: record.source?.quality,
-        filename: record.source?.filename,
-      });
-      return result?.found ? result.subtitle : null;
-    },
-  }),
-);
+// Subtitles, then the voice-over that reads them. Loaded on first use: they pull in the subtitle
+// search and the Lektor text pipeline, which the first paint does not need.
+const loadExtras = () => import('./downloadExtras.js');
+downloadManager.addExtraProcessor(async (record, ctx) => (await loadExtras()).subtitleProcessor(record, ctx));
+downloadManager.addExtraProcessor(async (record, ctx) => (await loadExtras()).lektorProcessor(record, ctx));
+addRemovalHook(async (record) => (await loadExtras()).deleteLektorClips(record));
+
+/** Re-runs subtitles and voice-over of a finished download (after a failure or a new voice). */
+export function retryDownloadExtras(id, patch = null) {
+  return (patch ? downloadsStore.patch(id, patch) : Promise.resolve()).then(() => downloadManager.retryExtras(id));
+}
 
 let started = false;
 export function startDownloadEngine() {

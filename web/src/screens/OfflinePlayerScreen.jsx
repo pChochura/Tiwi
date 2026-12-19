@@ -6,6 +6,12 @@ import { getProgressForUrl, savePlaybackProgress } from '../data/local/progressS
 import { downloadsStore } from '../offline/downloadsStore.js';
 import { DownloadStatus } from '../offline/downloadModel.js';
 import { loadSubtitles, srtToVtt } from '../offline/subtitleDownloader.js';
+import { loadLektorPacks } from '../offline/lektorDownloader.js';
+import { createOfflineSynthesize } from '../offline/offlineClipProvider.js';
+import { connectivity } from '../offline/connectivity.js';
+import { createLektorPlaybackController } from '../player/lektor/lektorPlaybackController.js';
+import { useSettings } from '../data/local/settingsStore.js';
+import { IconMic } from '../components/Icons.jsx';
 import { IconBack } from '../components/Icons.jsx';
 import TiwiIconButton from '../components/TiwiIconButton.jsx';
 import TiwiFullscreenLoader from '../components/TiwiFullscreenLoader.jsx';
@@ -27,6 +33,70 @@ export default function OfflinePlayerScreen({ id, onBack, onPlaybackChange }) {
 
   const ready = record?.status === DownloadStatus.COMPLETED;
   const [tracks, setTracks] = useState([]);
+  const settings = useSettings();
+  const [lektorPack, setLektorPack] = useState(null);
+  const [lektorOn, setLektorOn] = useState(false);
+  const lektorRef = useRef(null);
+  const polishSrtRef = useRef(null);
+
+  // Voice-over: a downloaded pack plays the same way as online Lektor, from local clips
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([loadLektorPacks(id), loadSubtitles(id)]).then(([packs, subs]) => {
+      if (cancelled) return;
+      const pack = packs.find((p) => p.done > 0) || null;
+      polishSrtRef.current = subs.find((sub) => sub.lang === 'pl')?.text || null;
+      if (pack && polishSrtRef.current) {
+        setLektorPack(pack);
+        setLektorOn(Boolean(settings.lektorEnabled));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  useEffect(() => {
+    if (!lektorPack || !polishSrtRef.current) return undefined;
+    const ctrl = createLektorPlaybackController({
+      onDuckingVolumeChange: (vol) => {
+        if (videoRef.current) videoRef.current.volume = Math.max(0, Math.min(1, Number(vol) || 1));
+      },
+      nativePosition: () => {
+        const v = videoRef.current;
+        return v && Number.isFinite(v.currentTime) ? Math.round(v.currentTime * 1000) : null;
+      },
+      nativeIsPlaying: () => {
+        const v = videoRef.current;
+        return Boolean(v && !v.paused && !v.ended && v.readyState >= 2);
+      },
+      synthesize: createOfflineSynthesize({ downloadId: id, isOnline: () => connectivity.isOnline() }),
+    });
+    const o = lektorPack.options || {};
+    ctrl.setVoiceId(o.voiceId || settings.lektorVoice);
+    ctrl.setDuckingVolume(settings.lektorDuckingVolume);
+    ctrl.setTimingOffsetMs(settings.lektorTimingOffsetMs);
+    ctrl.setEdgeVoiceOptions({ rate: o.rate, pitch: o.pitch, volume: o.volume, calmMode: o.calmMode });
+    ctrl.setSubtitles(polishSrtRef.current);
+    lektorRef.current = ctrl;
+    const timer = setInterval(() => {
+      const v = videoRef.current;
+      if (v) ctrl.updatePlaybackState(Math.round(v.currentTime * 1000), !v.paused);
+    }, 100);
+    return () => {
+      clearInterval(timer);
+      ctrl.release();
+      lektorRef.current = null;
+    };
+    // Settings are read once per pack: they must match how the pack was rendered
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lektorPack, id]);
+
+  useEffect(() => {
+    lektorRef.current?.setEnabled(lektorOn);
+    if (lektorOn) lektorRef.current?.unlockAudio();
+  }, [lektorOn, lektorPack]);
 
   // Saved subtitles become <track> elements (blob URLs of WebVTT); Polish is shown by default
   useEffect(() => {
@@ -151,14 +221,35 @@ export default function OfflinePlayerScreen({ id, onBack, onPlaybackChange }) {
           saveProgress(true);
         }}
         onTimeUpdate={() => saveProgress(false)}
+        onSeeked={() => {
+          const v = videoRef.current;
+          if (v) lektorRef.current?.onSeek(Math.round(v.currentTime * 1000));
+        }}
       >
         {tracks.map((tr) => (
-          <track key={tr.key} kind="subtitles" srcLang={tr.lang} label={tr.label} src={tr.url} default={tr.isDefault} />
+          <track
+            key={tr.key}
+            kind="subtitles"
+            srcLang={tr.lang}
+            label={tr.label}
+            src={tr.url}
+            default={tr.isDefault && !(lektorOn && settings.lektorHideSubtitles)}
+          />
         ))}
       </video>
       <div className="offline-player__top">
         <TiwiIconButton icon={<IconBack size={20} />} tooltip={t('common_back')} tooltipPosition="below" variant="surface" onClick={onBack} />
         <div className="offline-player__title type-title-medium">{record.title}</div>
+        {lektorPack && (
+          <TiwiIconButton
+            icon={<IconMic size={20} />}
+            tooltip={lektorOn ? t('offline_player_lektor_off') : t('offline_player_lektor_on')}
+            tooltipPosition="below"
+            variant="surface"
+            primaryTint={lektorOn}
+            onClick={() => setLektorOn((v) => !v)}
+          />
+        )}
       </div>
     </div>
   );

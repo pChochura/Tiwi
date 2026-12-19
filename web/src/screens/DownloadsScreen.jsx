@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { t, tp } from '../i18n/index.js';
 import { useDownloadList, useDownloadSummary } from '../offline/downloadsStore.js';
 import { DownloadStatus, isActiveStatus, needsAttention, percentOf, videoFraction } from '../offline/downloadModel.js';
-import { pauseDownload, removeDownload, resumeDownload, retryDownload } from '../offline/downloads.js';
+import { pauseDownload, removeDownload, resumeDownload, retryDownload, retryDownloadExtras } from '../offline/downloads.js';
 import { formatBytes, formatEta, formatSpeed } from '../offline/format.js';
 import { estimateStorage } from '../offline/storageQuota.js';
 import { toGridItems } from '../offline/downloadsGrid.js';
@@ -15,6 +15,16 @@ import MoviesGridSection from '../components/sections/MoviesGridSection.jsx';
 import EmptySection from '../components/sections/EmptySection.jsx';
 
 const FOCUS_PREFIX = 'downloads_item_';
+
+/** Voice-over state of a finished download, or null when there is nothing to say. */
+export function voiceoverText(rec) {
+  const vo = rec.voiceover;
+  if (!rec.options?.lektor || !vo) return null;
+  if (vo.state === 'running') return t('downloads_voiceover_progress', Math.floor((rec.progress?.voiceover || 0) * 100));
+  if (vo.state === 'partial') return t('downloads_voiceover_partial', Math.max(1, (vo.total || 0) - (vo.done || 0)));
+  if (vo.state === 'no_subtitles') return t('downloads_voiceover_no_subtitles');
+  return null;
+}
 
 /** Status line of a download that is not finished yet. */
 export function statusText(rec) {
@@ -62,11 +72,23 @@ function ActiveRow({ rec, onOpenMenu }) {
             {[rec.source.serverName, rec.source.quality, rec.source.version].filter(Boolean).join(' · ')}
           </div>
         )}
-        {!attention && <TiwiProgressBar progress={videoFraction(rec)} className="download-row__progress" />}
-        <div className={`download-row__status type-body-small ${attention ? 'is-error' : ''}`}>{statusText(rec)}</div>
+        {!attention && rec.status !== DownloadStatus.COMPLETED && (
+          <TiwiProgressBar progress={videoFraction(rec)} className="download-row__progress" />
+        )}
+        {rec.status === DownloadStatus.COMPLETED && rec.voiceover?.state === 'running' && (
+          <TiwiProgressBar progress={rec.progress?.voiceover || 0} className="download-row__progress" />
+        )}
+        <div className={`download-row__status type-body-small ${attention ? 'is-error' : ''}`}>
+          {rec.status === DownloadStatus.COMPLETED ? t('download_badge_available') : statusText(rec)}
+        </div>
+        {voiceoverText(rec) && <div className="download-row__status type-body-small">{voiceoverText(rec)}</div>}
       </div>
       <div className="download-row__actions">
-        {attention ? (
+        {rec.status === DownloadStatus.COMPLETED ? (
+          rec.voiceover?.state !== 'running' && (
+            <TiwiButton text={t('downloads_retry')} variant="secondary" onClick={() => retryDownloadExtras(rec.id)} />
+          )
+        ) : attention ? (
           <TiwiButton text={t('downloads_retry')} variant="secondary" onClick={() => retryDownload(rec.id)} />
         ) : paused ? (
           <TiwiButton text={t('downloads_resume')} variant="secondary" onClick={() => resumeDownload(rec.id)} />
@@ -94,7 +116,10 @@ export default function DownloadsScreen({ onNavigate, onOpenOverlay, onCloseOver
   }, [summary.completed, summary.total]);
 
   const active = useMemo(
-    () => list.filter((r) => isActiveStatus(r.status) || r.status === DownloadStatus.PAUSED || needsAttention(r.status)),
+    () =>
+      list.filter(
+        (r) => isActiveStatus(r.status) || r.status === DownloadStatus.PAUSED || needsAttention(r.status) || voiceoverText(r),
+      ),
     [list],
   );
   const done = useMemo(

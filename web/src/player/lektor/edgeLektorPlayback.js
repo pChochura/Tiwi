@@ -40,7 +40,7 @@ function estimateWavDurationMs(audioBytes) {
 function estimateTtsDurationMs(result) {
   return result?.mimeType === 'audio/wav'
     ? estimateWavDurationMs(result.audioBytes)
-    : estimateTtsDurationMs(result);
+    : estimateMp3DurationMs(result.audioBytes);
 }
 
 export async function synthesizeEdgeTtsOverHttp({
@@ -82,6 +82,8 @@ export function createEdgeLektorPlayback({
   onSpeechEnd,
   nativePosition,
   onError,
+  // Offline playback answers from downloaded clips instead of the network
+  synthesize = synthesizeEdgeTtsOverHttp,
 }) {
   const cache = new Map();
   const pendingControllers = new Map();
@@ -266,7 +268,7 @@ export function createEdgeLektorPlayback({
     const controller = new AbortController();
     pendingControllers.set(cue.index, controller);
 
-    synthesizeEdgeTtsOverHttp({
+    synthesize({
       text: cue.text,
       voiceName: generationVoice.edgeVoiceName,
       provider: generationVoice.piperVoiceName ? 'piper' : 'edge',

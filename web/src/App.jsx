@@ -20,13 +20,19 @@ import TiwiOverlayMenu from './components/TiwiOverlayMenu.jsx';
 import TiwiToast from './components/TiwiToast.jsx';
 import OfflineBanner from './components/OfflineBanner.jsx';
 import { connectivity } from './offline/connectivity.js';
+import { setOpenDownloadsHandler } from './offline/offlineNav.js';
+import { startDownloadEngine } from './offline/downloads.js';
+import { downloadsStore } from './offline/downloadsStore.js';
+import { DownloadStatus, downloadIdFor } from './offline/downloadModel.js';
 import TiwiFullscreenLoader from './components/TiwiFullscreenLoader.jsx';
 import {
   ActorScreen,
   CollectionScreen,
+  DownloadsScreen,
   FavoritesScreen,
   LoginScreen,
   MovieDetailsScreen,
+  OfflinePlayerScreen,
   OnboardingScreen,
   PairDeviceScreen,
   PlayerScreen,
@@ -43,7 +49,8 @@ import { diag, describeNavigation, telemetry } from './telemetry/telemetry.js';
 import { analytics } from './telemetry/analytics.js';
 import { useDiagnosticsEnabled } from './telemetry/diagnostics.js';
 
-const TOP_LEVEL_TABS = new Set(['search', 'home', 'movies', 'tvshows', 'forkids']);
+const TOP_LEVEL_TABS = new Set(['search', 'home', 'movies', 'tvshows', 'forkids', 'downloads']);
+const FULLSCREEN_ROUTES = new Set(['player', 'offlineplayer']);
 const BACK_BAR_ROUTES = new Set(['details', 'theme', 'collection', 'actor', 'favorites', 'watchhistory', 'login', 'pair']);
 const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
@@ -64,6 +71,9 @@ function routeToHash(route) {
   }
   if (route.name === 'player' && route.url) {
     return `player/${encodeURIComponent(route.url)}`;
+  }
+  if (route.name === 'offlineplayer' && route.id) {
+    return `offline/${encodeURIComponent(route.id)}`;
   }
   if (route.name === 'pair') {
     return route.code ? `pair?code=${encodeURIComponent(route.code)}` : 'pair';
@@ -133,7 +143,20 @@ function parseInitialStack() {
     const id = decodeURIComponent(raw.slice('player/'.length));
     if (id) return [{ name: 'home' }, { name: 'player', url: id }];
   }
+  if (raw.startsWith('offline/')) {
+    const id = decodeURIComponent(raw.slice('offline/'.length));
+    if (id) return [{ name: 'downloads' }, { name: 'offlineplayer', id }];
+  }
   return [{ name: 'home' }];
+}
+
+/** Playing a title that is downloaded uses the local copy: it starts at once and works offline. */
+function preferDownloadedPlayback(route) {
+  if (route.name !== 'player' || route.isTrailer || !route.url) return route;
+  const id = downloadIdFor(route.url, route.isTvShow ?? null);
+  const record = id ? downloadsStore.getRecord(id) : null;
+  if (record?.status !== DownloadStatus.COMPLETED) return route;
+  return { name: 'offlineplayer', id, replace: route.replace };
 }
 
 /**
@@ -282,8 +305,9 @@ export default function App() {
       .catch((error) => diag.w('[App] Failed to load settings menu', error));
   }, []);
 
-  const navigate = useCallback((route) => {
-    if (!route?.name) return;
+  const navigate = useCallback((rawRoute) => {
+    if (!rawRoute?.name) return;
+    const route = preferDownloadedPlayback(rawRoute);
     setScreensaverActive(false);
     resetOverlayHistory();
     setOverlayState(null);
@@ -303,7 +327,7 @@ export default function App() {
       let cleaned = prev;
       // If navigating to player from a details route that had autoPlay: true,
       // clear autoPlay so returning from player later doesn't loop back!
-      if (route.name === 'player' && prev.length > 0) {
+      if (FULLSCREEN_ROUTES.has(route.name) && prev.length > 0) {
         const top = prev[prev.length - 1];
         if (top?.name === 'details' && top.autoPlay) {
           cleaned = [...prev.slice(0, -1), { ...top, autoPlay: false }];
@@ -350,10 +374,13 @@ export default function App() {
     }
   }, []);
 
+  const openDownloadsTab = useCallback(() => selectTopTab('downloads'), [selectTopTab]);
+  useEffect(() => setOpenDownloadsHandler(openDownloadsTab), [openDownloadsTab]);
+
   const goBackInternal = useCallback(() => {
     const cur = currentRef.current;
     // When on the player screen, unconditionally close the player (never get blocked by stale overlays)
-    if (cur.name === 'player') {
+    if (FULLSCREEN_ROUTES.has(cur.name)) {
       setOverlayState(null);
       setScreensaverActive(false);
       setStack((prev) => {
@@ -431,6 +458,7 @@ export default function App() {
   // Install D-pad spatial focus & startup background services
   useEffect(() => {
     const uninstallFocus = installTvFocusManager();
+    startDownloadEngine();
     wakeUpStreamApi();
     triggerSync();
     checkForNewEpisodes({ getTvSummaryForEpisodeCheck });
@@ -455,7 +483,7 @@ export default function App() {
   // Global Back (Escape / Backspace) outside Player / Overlay / Screensaver
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (current.name === 'player' || activeMenuData || screensaverActive) return;
+      if (FULLSCREEN_ROUTES.has(current.name) || activeMenuData || screensaverActive) return;
       const tag = document.activeElement?.tagName;
       const isTextInput = tag === 'INPUT' || tag === 'TEXTAREA';
       if (e.key === 'Escape' || (e.key === 'Backspace' && !isTextInput)) {
@@ -475,7 +503,7 @@ export default function App() {
   const screensaverSuppressed =
     !screensaverEnabled ||
     isVideoPlaying ||
-    current.name === 'player' ||
+    FULLSCREEN_ROUTES.has(current.name) ||
     current.name === 'login' ||
     current.name === 'onboarding' ||
     Boolean(activeMenuData);
@@ -535,7 +563,7 @@ export default function App() {
 
   return (
     <div className={`tiwi-scaffold ${isOverlayOpen ? 'tiwi-scaffold--overlay-active' : ''}`}>
-      {current.name !== 'player' && (
+      {!FULLSCREEN_ROUTES.has(current.name) && (
         <div
           className="tiwi-nav-container"
           inert={isOverlayOpen ? '' : undefined}
@@ -659,6 +687,22 @@ export default function App() {
             onToast={showToast}
           />
         )}
+        {current.name === 'downloads' && (
+          <DownloadsScreen
+            onNavigate={navigate}
+            onOpenOverlay={openCustomOverlay}
+            onCloseOverlay={closeOverlay}
+            onToast={showToast}
+          />
+        )}
+        {current.name === 'offlineplayer' && (
+          <OfflinePlayerScreen
+            key={current.id}
+            id={current.id}
+            onBack={goBack}
+            onPlaybackChange={setIsVideoPlaying}
+          />
+        )}
         {current.name === 'login' && (
           <LoginScreen
             onSuccess={({ isRegister } = {}) => {
@@ -698,7 +742,7 @@ export default function App() {
         </Suspense>
       </main>
 
-      {missingEnvItems.length > 0 && !envBannerDismissed && current.name !== 'player' && (
+      {missingEnvItems.length > 0 && !envBannerDismissed && !FULLSCREEN_ROUTES.has(current.name) && (
         <div
           style={{
             position: 'fixed',
@@ -788,7 +832,10 @@ export default function App() {
         </Suspense>
       )}
 
-      <OfflineBanner hidden={current.name === 'player'} />
+      <OfflineBanner
+        hidden={FULLSCREEN_ROUTES.has(current.name) || current.name === 'downloads'}
+        onOpenDownloads={openDownloadsTab}
+      />
 
       <TiwiToast message={toastMessage} onDismiss={() => setToastMessage(null)} />
     </div>

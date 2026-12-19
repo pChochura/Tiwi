@@ -1,6 +1,10 @@
 import { Readable } from 'node:stream';
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import { createDownloadLimiter, downloadLimitsFromEnv, downloadUserKey } from './downloadLimits.js';
+
+const downloadConfig = downloadLimitsFromEnv();
+const downloadLimiter = createDownloadLimiter(downloadConfig);
 
 export const PLAYER_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36';
@@ -110,7 +114,7 @@ export async function handleProxyRequest(req, res) {
   res.setHeader('Access-Control-Allow-Headers', '*');
   res.setHeader(
     'Access-Control-Expose-Headers',
-    'Content-Length, Content-Range, Accept-Ranges, X-Final-Url, X-Content-Disposition',
+    'Content-Length, Content-Range, Accept-Ranges, Content-Type, ETag, X-Final-Url, X-Content-Disposition, Retry-After, X-Download-Error',
   );
 
   if (req.method === 'OPTIONS') {
@@ -161,6 +165,27 @@ export async function handleProxyRequest(req, res) {
   };
   if (req.headers?.range) {
     fetchHeaders['Range'] = req.headers.range;
+  }
+
+  // Offline downloads are billed per user: a cap on parallel requests and a rolling daily byte budget
+  let downloadTicket = null;
+  if (params.get('download') === '1') {
+    if (!downloadConfig.enabled) {
+      res.statusCode = 403;
+      res.setHeader('X-Download-Error', 'disabled');
+      res.end('Downloads are disabled on this server');
+      return;
+    }
+    const ticket = downloadLimiter.acquire(downloadUserKey(req));
+    if (!ticket.ok) {
+      res.statusCode = 429;
+      res.setHeader('Retry-After', String(ticket.retryAfterSec));
+      res.setHeader('X-Download-Error', ticket.reason);
+      res.setHeader('Access-Control-Expose-Headers', 'Retry-After, X-Download-Error');
+      res.end('Download limit reached');
+      return;
+    }
+    downloadTicket = ticket;
   }
 
   const abortController = new AbortController();
@@ -221,6 +246,7 @@ export async function handleProxyRequest(req, res) {
     }
 
     const nodeStream = Readable.fromWeb(upstream.body);
+    if (downloadTicket) nodeStream.on('data', (chunk) => downloadTicket.addBytes(chunk.length));
     nodeStream.on('error', () => {
       if (!res.writableEnded) res.end();
     });
@@ -238,5 +264,13 @@ export async function handleProxyRequest(req, res) {
     }
   } finally {
     req.off?.('close', onClose);
+    if (downloadTicket) {
+      // The body may still be streaming: release once the response is done
+      if (res.writableEnded) downloadTicket.release();
+      else {
+        res.once?.('close', () => downloadTicket.release());
+        res.once?.('finish', () => downloadTicket.release());
+      }
+    }
   }
 }

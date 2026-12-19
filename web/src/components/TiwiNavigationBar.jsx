@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { t } from '../i18n/index.js';
 import {
   IconBack,
+  IconDownload,
   IconHome,
   IconKids,
   IconMovie,
@@ -16,6 +17,7 @@ export const NAV_TABS = [
   { id: 'movies', type: 'text', icon: IconMovie, labelKey: 'common_tab_movies' },
   { id: 'tvshows', type: 'text', icon: IconTv, labelKey: 'common_tab_series' },
   { id: 'forkids', type: 'text', icon: IconKids, labelKey: 'common_tab_kids' },
+  { id: 'downloads', type: 'icon', icon: IconDownload, labelKey: 'downloads_title' },
 ];
 
 export const MOBILE_NAV_ITEMS = [
@@ -23,6 +25,7 @@ export const MOBILE_NAV_ITEMS = [
   { id: 'movies', icon: IconMovie, labelKey: 'common_tab_movies' },
   { id: 'tvshows', icon: IconTv, labelKey: 'common_tab_series' },
   { id: 'forkids', icon: IconKids, labelKey: 'common_tab_kids' },
+  { id: 'downloads', icon: IconDownload, labelKey: 'downloads_title' },
 ];
 
 export default function TiwiNavigationBar({

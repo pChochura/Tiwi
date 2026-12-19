@@ -355,3 +355,9 @@ Browser spikes (OPFS with 2 GB `Range` serving, iOS Safari quota) cannot be run 
 5. **Latent bug:** `estimateTtsDurationMs` in `edgeLektorPlayback.js` calls itself for non-WAV audio (infinite recursion if ever reached). It is only reached when the speech headers are missing. It is fixed in phase 8, where the same file is touched (it should call `estimateMp3DurationMs`).
 6. **Static serving:** `sw.js` is served `no-cache` and `/assets/*` is immutable, so a build-generated precache manifest with versioned cache names is safe. `dist/` is precompressed by `compress-dist.js` after `vite build`, so the SW must be emitted before that step (it is, via a Vite `closeBundle` hook).
 7. **Auth:** `server.js` answers `401` to unauthenticated requests. The SW only caches `2xx` responses, so a challenge page is never stored as the shell.
+
+## 19. Implementation notes (deviations from the plan)
+
+- **Offline playback uses blob URLs, not service worker routes.** A `File` from OPFS is disk backed, so `URL.createObjectURL(file)` seeks without loading the file into memory and does not depend on OPFS access from the service worker (support for that varies). HLS uses an hls.js loader that reads segments from OPFS. The `/offline/*` service worker routes are not needed.
+- **A separate offline player** (`OfflinePlayerScreen`) instead of an offline mode inside `PlayerScreen.jsx` (3,000+ lines). It uses native controls and has no source switching, proxying or network fallback. Progress goes to the same progress store.
+- **Server download cap** counts parallel requests (default 6, since each download keeps 2 ranged requests in flight) and bytes per rolling 24 h (default 50 GB). Env: `DOWNLOADS_ENABLED`, `DOWNLOAD_MAX_CONCURRENT`, `DOWNLOAD_DAILY_BYTES_CAP`.

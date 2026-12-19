@@ -13,6 +13,8 @@ export const loadLoginScreen = createLoader(() => import('./screens/LoginScreen.
 export const loadOnboardingScreen = createLoader(() => import('./screens/OnboardingScreen.jsx'));
 export const loadPairDeviceScreen = createLoader(() => import('./screens/PairDeviceScreen.jsx'));
 export const loadScreensaverOverlay = createLoader(() => import('./screens/ScreensaverOverlay.jsx'));
+export const loadDownloadsScreen = createLoader(() => import('./screens/DownloadsScreen.jsx'));
+export const loadOfflinePlayerScreen = createLoader(() => import('./screens/OfflinePlayerScreen.jsx'));
 export const loadAppSettingsMenu = createLoader(() => import('./menus/appSettingsMenu.js'));
 
 export const MovieDetailsScreen = lazy(loadMovieDetailsScreen);
@@ -26,6 +28,8 @@ export const LoginScreen = lazy(loadLoginScreen);
 export const OnboardingScreen = lazy(loadOnboardingScreen);
 export const PairDeviceScreen = lazy(loadPairDeviceScreen);
 export const ScreensaverOverlay = lazy(loadScreensaverOverlay);
+export const DownloadsScreen = lazy(loadDownloadsScreen);
+export const OfflinePlayerScreen = lazy(loadOfflinePlayerScreen);
 
 /** Idempotent: safe to call on every focus/hover. Errors are swallowed (prefetch only). */
 export function preloadDetails() {

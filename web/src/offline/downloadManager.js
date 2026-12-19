@@ -336,12 +336,12 @@ export function createDownloadManager({
     addExtraProcessor(processor) {
       extraProcessors.push(processor);
     },
-    async enqueue({ url, isTvShow = null, title = '', posterUrl = '', source, options = {}, context = {} }) {
+    async enqueue({ url, isTvShow = null, title = '', posterUrl = '', source, options = {}, showTitle = null, episodeTitle = null, rating = null, context = {} }) {
       const existing = store.getRecord(url);
       if (existing && existing.status !== DownloadStatus.FAILED && existing.status !== DownloadStatus.NEEDS_SOURCE) {
         return existing;
       }
-      const record = newDownloadRecord({ url, isTvShow, title, posterUrl, source, options, now: now() });
+      const record = newDownloadRecord({ url, isTvShow, title, posterUrl, source, options, showTitle, episodeTitle, rating, now: now() });
       if (existing) {
         // Choosing a new source for a failed title starts from scratch
         await deleteFile(existing.media?.opfsName);

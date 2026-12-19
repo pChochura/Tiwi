@@ -15,6 +15,7 @@ export default function PosterSection({
   onWatchTrailerClick,
   onMoreOptionsClick,
   watchButtonRef,
+  downloadAction = null,
 }) {
   if (!detailedMedia?.baseItem) return null;
   const base = detailedMedia.baseItem;
@@ -119,6 +120,8 @@ export default function PosterSection({
             focusKey={`${SectionFocusPrefix.FEATURED}trailer`}
             onClick={() => trailerUrl && onWatchTrailerClick?.(trailerUrl)}
           />
+
+          {downloadAction}
 
           <TiwiIconButton
             icon={<IconMoreVert size={24} />}

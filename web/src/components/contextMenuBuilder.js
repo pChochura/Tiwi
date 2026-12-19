@@ -11,6 +11,13 @@ import {
   markAsWatched,
   removeProgress,
 } from '../data/local/progressStore.js';
+import { parseMediaRef } from '../data/models/mediaRef.js';
+import { downloadsStore } from '../offline/downloadsStore.js';
+import { DownloadStatus, downloadIdFor } from '../offline/downloadModel.js';
+import { isDownloadSupported, removeDownload } from '../offline/downloads.js';
+import { openDownloadSources } from '../offline/downloadUi.js';
+import { openDownloads } from '../offline/offlineNav.js';
+import { isOffline } from '../offline/connectivity.js';
 
 export const ContextOption = {
   PLAY_ON_TV: 'PLAY_ON_TV',
@@ -22,6 +29,7 @@ export const ContextOption = {
   FAVORITES: 'FAVORITES',
   WATCHLIST: 'WATCHLIST',
   DONT_RECOMMEND: 'DONT_RECOMMEND',
+  DOWNLOAD: 'DOWNLOAD',
 };
 
 export const DEFAULT_CONTEXT_OPTIONS = [
@@ -30,6 +38,7 @@ export const DEFAULT_CONTEXT_OPTIONS = [
   ContextOption.WATCHLIST,
   ContextOption.MARK_AS_WATCHED,
   ContextOption.MARK_AS_NOT_WATCHED,
+  ContextOption.DOWNLOAD,
 ];
 
 /** Options of screens that show recommendation rows, where a title can be hidden for good. */
@@ -161,6 +170,11 @@ export function buildMediaContextMenu({
     });
   }
 
+  if (options.includes(ContextOption.DOWNLOAD)) {
+    const download = buildDownloadAction(movie, onAfterMutate);
+    if (download) actions.push(download);
+  }
+
   if (options.includes(ContextOption.DONT_RECOMMEND)) {
     actions.push({
       id: 'ctx_dont_recommend',
@@ -277,5 +291,44 @@ function buildCastItem({
     label: t('player_menu_play_on_tv'),
     value: connectedDevices?.length ? `${connectedDevices.length}` : null,
     items: deviceItems,
+  };
+}
+
+/** Movies and single episodes can be downloaded; a whole series cannot (episodes go one by one). */
+function buildDownloadAction(movie, onAfterMutate) {
+  const ref = parseMediaRef(movie.url, movie.isTvShow);
+  if (!ref || (ref.isTvShow && !ref.isEpisode)) return null;
+  const id = downloadIdFor(movie.url, movie.isTvShow);
+  const record = id ? downloadsStore.getRecord(id) : null;
+
+  if (record?.status === DownloadStatus.COMPLETED) {
+    return {
+      id: 'ctx_download_remove',
+      icon: 'delete',
+      label: t('downloads_remove'),
+      run: () => {
+        removeDownload(id);
+        showAppToast(t('downloads_removed'));
+        onAfterMutate?.('download_removed', movie);
+      },
+    };
+  }
+  if (record) {
+    return {
+      id: 'ctx_download_open',
+      icon: 'download',
+      label: t('download_open_progress'),
+      closeFirst: true,
+      run: () => openDownloads(),
+    };
+  }
+  if (!isDownloadSupported() || isOffline()) return null;
+  return {
+    id: 'ctx_download',
+    icon: 'download',
+    label: t('download_action'),
+    quickOrder: 3,
+    closeFirst: true,
+    run: () => openDownloadSources(movie),
   };
 }

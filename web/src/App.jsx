@@ -21,6 +21,8 @@ import TiwiToast from './components/TiwiToast.jsx';
 import OfflineBanner from './components/OfflineBanner.jsx';
 import { connectivity } from './offline/connectivity.js';
 import { setOpenDownloadsHandler } from './offline/offlineNav.js';
+import { setDownloadSourcesOpener } from './offline/downloadUi.js';
+import DownloadSourcesOverlay from './components/DownloadSourcesOverlay.jsx';
 import { startDownloadEngine } from './offline/downloads.js';
 import { downloadsStore } from './offline/downloadsStore.js';
 import { DownloadStatus, downloadIdFor } from './offline/downloadModel.js';
@@ -294,6 +296,14 @@ export default function App() {
     setOverlayState({ kind: 'custom', menuData });
   }, []);
 
+  // Overlays that keep their own live state (the download source chooser)
+  const openDownloadSourcesOverlay = useCallback((movie) => {
+    if (!movie?.url) return;
+    overlayDismissRef.current = null;
+    setOverlayState({ kind: 'download_sources', movie });
+  }, []);
+  useEffect(() => setDownloadSourcesOpener(openDownloadSourcesOverlay), [openDownloadSourcesOverlay]);
+
   const openAppSettings = useCallback(() => {
     overlayDismissRef.current = null;
     // Load the settings menu builder on first open, then show the overlay
@@ -453,7 +463,8 @@ export default function App() {
 
   const isAppSettingsOpen = overlayState?.kind === 'app_settings' && Boolean(buildAppSettingsMenu);
   const customMenuData = overlayState?.kind === 'custom' ? overlayState.menuData : null;
-  const activeMenuData = isAppSettingsOpen || customMenuData;
+  const downloadSourcesMovie = overlayState?.kind === 'download_sources' ? overlayState.movie : null;
+  const activeMenuData = isAppSettingsOpen || customMenuData || downloadSourcesMovie;
 
   // Install D-pad spatial focus & startup background services
   useEffect(() => {
@@ -792,6 +803,14 @@ export default function App() {
           onClose={closeOverlay}
           onToast={showToast}
           onResetInactivity={resetInactivity}
+        />
+      ) : downloadSourcesMovie ? (
+        <DownloadSourcesOverlay
+          key={downloadSourcesMovie.url}
+          movie={downloadSourcesMovie}
+          onClose={closeOverlay}
+          onResetInactivity={resetInactivity}
+          onToast={showToast}
         />
       ) : (
         <TiwiOverlayMenu

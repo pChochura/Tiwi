@@ -56,6 +56,7 @@ import PromptCard from '../components/PromptCard.jsx';
 import { IconBlock, IconDice, IconFavorite } from '../components/Icons.jsx';
 import ThemeCardsSection from '../components/sections/ThemeCardsSection.jsx';
 import ErrorSection from '../components/sections/ErrorSection.jsx';
+import DownloadButton from '../components/DownloadButton.jsx';
 import { localizeKeywordName } from '../data/models/keywordLabels.js';
 import { isPolish } from '../i18n/locale.js';
 
@@ -154,6 +155,31 @@ function collectEpisodesUpTo(detailedMedia, targetSeasonNum, targetEpisodeNum) {
       isTvShow: true,
     };
   });
+}
+
+/** What the download chooser needs for the movie itself or for one episode of a series. */
+export function downloadTargetFor(base, targetUrl) {
+  if (!base) return null;
+  if (!base.isTvShow) return { ...base, downloadTitle: base.titlePl };
+  const ref = parseMediaRef(targetUrl, true);
+  if (!ref?.isEpisode) return null;
+  let episode = null;
+  for (const s of base.seasons || []) {
+    episode = (s.episodes || []).find((e) => e.url === ref.canonicalKey) || episode;
+  }
+  return {
+    url: ref.canonicalKey,
+    isTvShow: true,
+    seriesUrl: base.url,
+    posterUrl: base.posterUrl,
+    titlePl: `${base.titlePl} - S${ref.season}E${ref.episode}`,
+    downloadTitle: base.titlePl,
+    seriesTitle: base.titlePl,
+    episodeTitle: episode?.title || null,
+    seasonNumber: ref.season,
+    episodeNumber: ref.episode,
+    tiwiRating: base.tiwiRating ?? null,
+  };
 }
 
 export default function MovieDetailsScreen({
@@ -437,6 +463,7 @@ export default function MovieDetailsScreen({
             ContextOption.MARK_AS_NOT_WATCHED,
             ContextOption.FAVORITES,
             ContextOption.WATCHLIST,
+            ContextOption.DOWNLOAD,
             ...(canDislike ? [ContextOption.DONT_RECOMMEND] : []),
           ],
           { progressMap, useQuickActions },
@@ -467,6 +494,7 @@ export default function MovieDetailsScreen({
       episodeNumber: ep.episodeNumber,
       hasNextEpisode: hasNext,
       isTvShow: true,
+      downloadTitle: base.titlePl,
     };
 
     pushFocusKey(`${SectionFocusPrefix.EPISODES}${ep.url}`);
@@ -475,8 +503,8 @@ export default function MovieDetailsScreen({
         buildContextMenuProps(
           epMovie,
           isWatched
-            ? [ContextOption.PLAY_ON_TV, ContextOption.MARK_AS_NOT_WATCHED]
-            : [ContextOption.PLAY_ON_TV, ContextOption.MARK_AS_WATCHED, ContextOption.MARK_PREVIOUS_AS_WATCHED],
+            ? [ContextOption.PLAY_ON_TV, ContextOption.MARK_AS_NOT_WATCHED, ContextOption.DOWNLOAD]
+            : [ContextOption.PLAY_ON_TV, ContextOption.MARK_AS_WATCHED, ContextOption.MARK_PREVIOUS_AS_WATCHED, ContextOption.DOWNLOAD],
           {
             progressMap,
             onMarkPreviousAsWatched: () => {
@@ -525,6 +553,17 @@ export default function MovieDetailsScreen({
         watchButtonState={watchButtonState}
         trailerUrl={detailedMedia.trailerUrl}
         watchButtonRef={watchButtonRef}
+        downloadAction={
+          <DownloadButton
+            movie={downloadTargetFor(detailedMedia.baseItem, watchButtonState.url)}
+            label={
+              detailedMedia.baseItem.isTvShow && parseMediaRef(watchButtonState.url, true)?.isEpisode
+                ? t('download_episode_action', parseMediaRef(watchButtonState.url, true).season, parseMediaRef(watchButtonState.url, true).episode)
+                : null
+            }
+            focusKey={`${SectionFocusPrefix.FEATURED}download`}
+          />
+        }
         onPlayClick={(targetUrl) => onNavigate?.({ name: 'player', url: targetUrl })}
         onWatchTrailerClick={(trailerUrl) =>
           onNavigate?.({

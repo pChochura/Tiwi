@@ -34,7 +34,18 @@ export function showUrlOf(url) {
   return ref && ref.isTvShow ? ref.parentKey : null;
 }
 
-export function newDownloadRecord({ url, isTvShow = null, title = '', posterUrl = '', source = null, options = {}, now = Date.now() }) {
+export function newDownloadRecord({
+  url,
+  isTvShow = null,
+  title = '',
+  posterUrl = '',
+  source = null,
+  options = {},
+  showTitle = null,
+  episodeTitle = null,
+  rating = null,
+  now = Date.now(),
+}) {
   const ref = parseMediaRef(url, isTvShow);
   if (!ref) throw new Error(`Not a downloadable title: ${url}`);
   return {
@@ -46,6 +57,9 @@ export function newDownloadRecord({ url, isTvShow = null, title = '', posterUrl 
     episode: ref.episode,
     showUrl: ref.isTvShow ? ref.parentKey : null,
     title,
+    showTitle,
+    episodeTitle,
+    rating,
     posterUrl,
     status: DownloadStatus.QUEUED,
     source,

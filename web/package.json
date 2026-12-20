@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "start": "node server.js",
     "test": "node --test test/*.test.js",
-    "check:size": "node scripts/check-bundle-size.js"
+    "check:size": "node scripts/check-bundle-size.js",
+    "test:e2e": "node e2e/run.mjs"
   },
   "dependencies": {
     "hls.js": "^1.5.17",
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
+    "playwright-core": "^1.66.1",
     "vite": "^6.0.7"
   }
 }

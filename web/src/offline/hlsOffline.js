@@ -54,8 +54,12 @@ export function createOfflineHlsResolver(id, index) {
   };
 }
 
+function nowMs() {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
+
 function newStats() {
-  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const now = nowMs();
   return {
     aborted: false,
     loaded: 0,
@@ -63,39 +67,61 @@ function newStats() {
     retry: 0,
     chunkCount: 0,
     bwEstimate: 0,
-    loading: { start: now, first: now, end: now },
-    parsing: { start: now, end: now },
-    buffering: { start: now, first: now, end: now },
+    loading: { start: now, first: 0, end: 0 },
+    parsing: { start: 0, end: 0 },
+    buffering: { start: 0, first: 0, end: 0 },
   };
 }
 
-/** hls.js loader class bound to one download. */
+/**
+ * hls.js loader class bound to one download. It follows hls.js's own XhrLoader: the `stats`
+ * object is created once and only mutated (hls.js keeps a reference to it as `frag.stats`), and
+ * data goes to `onProgress` before `onSuccess`, because the stream controller feeds fragments to
+ * the transmuxer from `onProgress`.
+ */
 export function createOfflineLoaderClass(resolve, file) {
   return class OfflineHlsLoader {
     constructor() {
       this.context = null;
+      this.callbacks = null;
       this.stats = newStats();
-      this.aborted = false;
     }
 
     load(context, _config, callbacks) {
       this.context = context;
-      this.stats = newStats();
+      this.callbacks = callbacks;
+      const stats = this.stats;
+      stats.aborted = false;
+      stats.loaded = 0;
+      stats.total = 0;
+      stats.loading.start = nowMs();
+      stats.loading.first = 0;
+      stats.loading.end = 0;
+
       const target = resolve(context.url);
-      const fail = (text) => callbacks.onError({ code: 404, text }, context, null, this.stats);
+      const fail = (text) => {
+        if (stats.aborted) return;
+        stats.loading.end = nowMs();
+        this.callbacks?.onError({ code: 404, text }, context, null, stats);
+      };
       if (!target) {
         fail('Not in the offline copy');
         return;
       }
       const finish = (data) => {
-        if (this.aborted) return;
+        if (stats.aborted || !this.callbacks) return;
+        const end = nowMs();
+        stats.loading.first = Math.max(stats.loading.start, end);
+        stats.loading.end = stats.loading.first;
         const size = typeof data === 'string' ? data.length : data.byteLength;
-        const end = typeof performance !== 'undefined' ? performance.now() : Date.now();
-        this.stats.loaded = size;
-        this.stats.total = size;
-        this.stats.loading.first = end;
-        this.stats.loading.end = end;
-        callbacks.onSuccess({ url: context.url, data, code: 200 }, this.stats, context, null);
+        stats.loaded = size;
+        stats.total = size;
+        stats.chunkCount += 1;
+        // Local reads are near instant; a large estimate keeps ABR from second-guessing
+        stats.bwEstimate = size > 0 ? Math.max((size * 8000) / Math.max(1, end - stats.loading.start), 1e9) : 0;
+        const { onProgress, onSuccess } = this.callbacks;
+        onProgress?.(stats, context, data, null);
+        onSuccess({ url: context.url, data, code: 200 }, stats, context, null);
       };
       const wantsText = context.responseType !== 'arraybuffer';
       if (target.type === 'text') {
@@ -103,23 +129,25 @@ export function createOfflineLoaderClass(resolve, file) {
       } else if (target.type === 'bytes') {
         finish(target.bytes.buffer.slice(target.bytes.byteOffset, target.bytes.byteOffset + target.bytes.byteLength));
       } else {
+        // hls.js range ends are exclusive, like Blob.slice
         const start = target.offset + (context.rangeStart || 0);
         const end = context.rangeEnd ? target.offset + context.rangeEnd : target.offset + target.length;
         file
           .slice(start, end)
           .arrayBuffer()
           .then(finish)
-          .catch((error) => !this.aborted && fail(error?.message || 'Read failed'));
+          .catch((error) => fail(error?.message || 'Read failed'));
       }
     }
 
     abort() {
-      this.aborted = true;
       this.stats.aborted = true;
+      this.callbacks = null;
     }
 
     destroy() {
       this.abort();
+      this.context = null;
     }
 
     getCacheAge() {
@@ -151,6 +179,11 @@ export async function openOfflineHls(record, loadIndex) {
           return;
         }
         hls = new Hls({ loader: Loader, enableWorker: true, maxBufferLength: 60 });
+        hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (!data?.fatal) return;
+          // A broken copy must show an error, not an endless spinner
+          video.dispatchEvent(new CustomEvent('offline-error', { detail: `${data.type}: ${data.details}` }));
+        });
         hls.loadSource(offlineHlsUrl(record.id, 'master.m3u8'));
         hls.attachMedia(video);
       });

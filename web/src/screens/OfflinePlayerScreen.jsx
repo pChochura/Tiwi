@@ -166,9 +166,12 @@ export default function OfflinePlayerScreen({ id, onBack, onPlaybackChange }) {
     if (!video || !media) return undefined;
     if (media.attach) {
       const onUnsupported = () => setError(t('offline_player_hls_unsupported'));
+      const onFatal = (event) => setError(`${t('offline_player_missing_file')} (${event.detail || 'error'})`);
       video.addEventListener('offline-unsupported', onUnsupported);
+      video.addEventListener('offline-error', onFatal);
       const detach = media.attach(video);
       return () => {
+        video.removeEventListener('offline-error', onFatal);
         video.removeEventListener('offline-unsupported', onUnsupported);
         detach?.();
       };

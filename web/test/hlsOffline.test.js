@@ -156,14 +156,33 @@ test('loader answers hls.js from the stored file', async () => {
   const file = new Blob([bytes]);
   const Loader = createOfflineLoaderClass(createOfflineHlsResolver('movie_1', sampleIndex()), file);
   const load = (url, responseType) => new Promise((resolve, reject) => {
-    new Loader().load({ url, responseType }, {}, {
-      onSuccess: (res, stats) => resolve({ res, stats }),
+    const loader = new Loader();
+    // hls.js keeps this reference as frag.stats, so the loader must not replace it
+    const statsRef = loader.stats;
+    let progressData = null;
+    loader.load({ url, responseType }, {}, {
+      onProgress: (stats, ctx, data) => { progressData = data; },
+      onSuccess: (res, stats) => {
+        assert.equal(stats, statsRef);
+        assert.equal(statsRef.loaded, statsRef.total);
+        resolve({ res, stats, progressData });
+      },
       onError: (err) => reject(err),
     });
   });
   const seg = await load(offlineHlsUrl('movie_1', 'v/seg/0'), 'arraybuffer');
   assert.deepEqual([...new Uint8Array(seg.res.data)].slice(0, 3), [10, 11, 12]);
   assert.equal(seg.stats.loaded, 20);
+  assert.equal(seg.progressData, seg.res.data, 'fragments reach the transmuxer through onProgress');
+  assert.ok(seg.stats.loading.end >= seg.stats.loading.start);
+  // rangeStart/rangeEnd are relative to the part and exclusive, like Blob.slice
+  const ranged = await new Promise((resolve) => {
+    new Loader().load({ url: offlineHlsUrl('movie_1', 'v/seg/0'), responseType: 'arraybuffer', rangeStart: 2, rangeEnd: 5 }, {}, {
+      onSuccess: (res) => resolve(res),
+      onError: () => resolve(null),
+    });
+  });
+  assert.deepEqual([...new Uint8Array(ranged.data)], [12, 13, 14]);
   const playlist = await load(offlineHlsUrl('movie_1', 'v.m3u8'), 'text');
   assert.ok(playlist.res.data.startsWith('#EXTM3U'));
   await assert.rejects(load(offlineHlsUrl('movie_1', 'v/seg/99'), 'arraybuffer'));

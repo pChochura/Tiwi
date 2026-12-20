@@ -164,37 +164,14 @@ export function createOfflineLoaderClass(resolve, file) {
   };
 }
 
-/** Opener for OfflinePlayerScreen: attaches hls.js with the offline loader to a video element. */
-export async function openOfflineHls(record, loadIndex) {
+/**
+ * Source for the player: a playlist URL on the reserved offline origin plus the hls.js config
+ * whose loader answers it from the stored file.
+ */
+export async function openOfflineHlsSource(record, loadIndex) {
   const index = await loadIndex(record.id);
   if (!index?.complete) throw new Error('Offline copy is incomplete');
   const file = await getDownloadedFile(record.media.opfsName);
-  const resolve = createOfflineHlsResolver(record.id, index);
-  const Loader = createOfflineLoaderClass(resolve, file);
-  return {
-    kind: 'hls',
-    attach(video) {
-      let hls = null;
-      let disposed = false;
-      import('hls.js').then(({ default: Hls }) => {
-        if (disposed) return;
-        if (!Hls.isSupported()) {
-          video.dispatchEvent(new CustomEvent('offline-unsupported'));
-          return;
-        }
-        hls = new Hls({ loader: Loader, enableWorker: true, maxBufferLength: 60 });
-        hls.on(Hls.Events.ERROR, (_event, data) => {
-          if (!data?.fatal) return;
-          // A broken copy must show an error, not an endless spinner
-          video.dispatchEvent(new CustomEvent('offline-error', { detail: `${data.type}: ${data.details}` }));
-        });
-        hls.loadSource(offlineHlsUrl(record.id, 'master.m3u8'));
-        hls.attachMedia(video);
-      });
-      return () => {
-        disposed = true;
-        hls?.destroy();
-      };
-    },
-  };
+  const Loader = createOfflineLoaderClass(createOfflineHlsResolver(record.id, index), file);
+  return { kind: 'hls', url: offlineHlsUrl(record.id, 'master.m3u8'), hlsConfig: { loader: Loader } };
 }

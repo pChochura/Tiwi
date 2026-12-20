@@ -37,7 +37,6 @@ import {
   LoginScreen,
   MovieDetailsScreen,
   OfflineDetailsScreen,
-  OfflinePlayerScreen,
   OnboardingScreen,
   PairDeviceScreen,
   PlayerScreen,
@@ -732,10 +731,13 @@ export default function App() {
           />
         )}
         {current.name === 'offlineplayer' && (
-          <OfflinePlayerScreen
-            key={current.id}
-            id={current.id}
+          <PlayerScreen
+            key={`offline_${current.id}`}
+            url={current.id}
+            offline
             onBack={goBack}
+            onNavigate={navigate}
+            onToast={showToast}
             onPlaybackChange={setIsVideoPlaying}
           />
         )}

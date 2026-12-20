@@ -1,6 +1,6 @@
 import { mimeForExtension } from './chunkPlanner.js';
 import { getDownloadedFile } from './opfs.js';
-import { openOfflineHls } from './hlsOffline.js';
+import { openOfflineHlsSource } from './hlsOffline.js';
 import { loadHlsIndex } from './hlsDownloader.js';
 
 const openers = {
@@ -12,7 +12,7 @@ const openers = {
     return { kind: 'file', url, mime: typed.type, revoke: () => URL.revokeObjectURL(url) };
   },
   /** HLS needs Media Source Extensions (hls.js); segments are read from the single stored file. */
-  hls: (record) => openOfflineHls(record, loadHlsIndex),
+  hls: (record) => openOfflineHlsSource(record, loadHlsIndex),
 };
 
 /** Registers how another protocol is opened for playback (HLS adds one). */

@@ -1,26 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/index.js';
-import { getMediaDetails } from '../data/api/tmdbClient.js';
-import { reportBrokenStream, subscribeProviderDisabled } from '../data/api/providerReport.js';
 import { createPlaybackHealthTracker, HealthVerdict, loadTimeoutFor } from '../data/api/playbackHealth.js';
 import {
   extractYoutubeVideoId,
   findBestSource,
   isEmbedUrl,
   needsProxyByDefault,
-  prefetchStreamsForMediaUrl,
-  resolveStreamsWithUpdates,
   shouldRetryWithProxy,
 } from '../data/api/videoUrlResolver.js';
 import {
-  downloadSubtitleCandidate,
-  fetchRawSubtitleContent,
-  findBestPolishSubtitle,
   findMatchingSubtitle,
-  findReferenceSubtitleForAlignment,
   isPolishSubtitle,
   pickTimingSubtitle,
-  searchSubtitleCandidates,
 } from '../data/api/subtitleRepository.js';
 import { SubtitleWarning, diagnoseSubtitle } from '../data/api/subtitleDiagnostics.js';
 import {
@@ -54,7 +45,7 @@ import {
   saveTvShowSourceSettings,
 } from '../data/local/tvShowSettingsStore.js';
 import { getMediaKey, getTvShowKey, parseMediaRef } from '../data/models/mediaRef.js';
-import { IntroSource, fetchIntroSegment } from '../data/api/introSegments.js';
+import { IntroSource } from '../data/api/introSegments.js';
 import { resolvePlaybackFinished } from '../data/api/watchCompletion.js';
 import {
   alignSegmentToSubtitles,
@@ -111,6 +102,8 @@ import ErrorSection from '../components/sections/ErrorSection.jsx';
 import PlayerControls from './PlayerControls.jsx';
 import { diag, redactUrl, telemetry } from '../telemetry/telemetry.js';
 import { createPlaybackAnalytics } from '../telemetry/playbackAnalytics.js';
+import { onlinePlayerViewModel } from '../player/onlinePlayerViewModel.js';
+import { createOfflinePlayerViewModel } from '../player/offlinePlayerViewModel.js';
 
 function sourceTags(source) {
   const path = String(source?.url || '').split('?')[0].toLowerCase();
@@ -279,11 +272,21 @@ function VideoPlayerCore({
   url,
   isTvShow: isTvShowProp,
   isKids: isKidsProp,
+  offline = false,
   onBack,
   onNavigate,
   onToast,
   onPlaybackChange,
 }) {
+  // Where details, sources and subtitles come from: the network, or a download (`offline`)
+  const viewModel = useMemo(
+    () => (offline ? createOfflinePlayerViewModel(url) : onlinePlayerViewModel),
+    [offline, url],
+  );
+  const vmRef = useRef(viewModel);
+  vmRef.current = viewModel;
+  const capabilities = viewModel.capabilities;
+  useEffect(() => () => viewModel.release(), [viewModel]);
   const settings = useSettings();
   const session = useSession();
   const [connectedDevices, setConnectedDevices] = useState([]);
@@ -347,7 +350,7 @@ function VideoPlayerCore({
   }, []);
 
   const loadDevices = useCallback(async () => {
-    if (!session?.isLoggedIn) return;
+    if (!session?.isLoggedIn || !vmRef.current.capabilities.casting) return;
     setIsLoadingDevices(true);
     try {
       const devs = await fetchConnectedDevices();
@@ -621,6 +624,7 @@ function VideoPlayerCore({
         return !v.paused && !v.ended && v.readyState >= 2;
       },
       onError: (msg) => onToast?.(msg),
+      synthesize: vmRef.current.lektorSynthesize || undefined,
     });
     lektorRef.current = ctrl;
     return () => {
@@ -687,7 +691,7 @@ function VideoPlayerCore({
       setPositionMs(existing.progressMs);
     }
 
-    getMediaDetails(url)
+    vmRef.current.loadDetails(url)
       .then((details) => {
         if (cancelled || !details) return;
         setDetailedMedia(details);
@@ -754,7 +758,7 @@ function VideoPlayerCore({
     setIsConnectionLost(false);
     setIsBuffering(true);
 
-    const unsubscribe = resolveStreamsWithUpdates({
+    const unsubscribe = vmRef.current.subscribeSources({
       mediaUrl: url,
       onSourcesUpdate: (sorted, status, msg) => {
         setAlternativeSources(sorted);
@@ -824,7 +828,7 @@ function VideoPlayerCore({
   // A provider the server just disabled: drop its streams from the list.
   useEffect(
     () =>
-      subscribeProviderDisabled((provider) => {
+      vmRef.current.subscribeProviderDisabled((provider) => {
         setAlternativeSources((prev) => prev.filter((s) => s.reportProvider !== provider));
       }),
     [],
@@ -832,7 +836,7 @@ function VideoPlayerCore({
 
   const handleReportSource = useCallback(
     (source) => {
-      void reportBrokenStream(source);
+      void vmRef.current.reportBrokenStream(source);
       onToast?.(t('player_report_sent'));
     },
     [onToast],
@@ -859,6 +863,13 @@ function VideoPlayerCore({
   const handleSourcePlaybackFailure = useCallback(() => {
     const current = activeSource;
     if (!current) return;
+    // Local media has no other source to try and no connection to blame
+    if (!vmRef.current.capabilities.failover) {
+      telemetry.event('playback_offline_failed', 'warning', sourceTags(current));
+      setIsBuffering(false);
+      setFatalError(t('offline_player_missing_file'));
+      return;
+    }
     // Offline: every source would fail the same way. Say so instead of burning through all of them
     // and blaming the providers.
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -884,7 +895,7 @@ function VideoPlayerCore({
     // Step 2: mark current failed and advance to next untried alternative source
     failedUrlsRef.current.add(current.url);
     // Fire and forget: the report never blocks failover. Offline failures are not the provider's fault.
-    void reportBrokenStream(current, { skipWhenOffline: true });
+    void vmRef.current.reportBrokenStream(current, { skipWhenOffline: true });
     const nextCandidate = pickFallbackForMode(
       alternativeSources,
       current,
@@ -916,7 +927,7 @@ function VideoPlayerCore({
     if (!current) return;
     telemetry.event(sameGroupOnly ? 'playback_unhealthy' : 'playback_load_timeout', 'warning', sourceTags(current));
     // Only "never started" counts as a load failure; stalls and rebuffers are not reported.
-    if (!sameGroupOnly) void reportBrokenStream(current, { skipWhenOffline: true });
+    if (!sameGroupOnly) void vmRef.current.reportBrokenStream(current, { skipWhenOffline: true });
     const failed = new Set(failedUrlsRef.current);
     failed.add(current.url);
     const next = pickFallbackForMode(
@@ -1089,6 +1100,7 @@ function VideoPlayerCore({
         enableWorker: true,
         lowLatencyMode: false,
         startPosition: startPosSec,
+        ...(activeSource.hlsConfig || {}),
       });
       hlsRef.current = hls;
 
@@ -1327,7 +1339,7 @@ function VideoPlayerCore({
     if (baseItemRef.current) {
       markAsWatched(baseItemRef.current);
     }
-    onNavigate?.({ name: 'player', url: nextUrl, replace: true });
+    onNavigate?.(vmRef.current.nextEpisodeRoute(nextUrl));
   }, [detailedMedia, onNavigate]);
 
   // Video DOM event bindings (play/pause/timeupdate/waiting/playing/ended)
@@ -1486,7 +1498,7 @@ function VideoPlayerCore({
   // Caches a subtitle body so selecting it later needs no network request.
   const cacheSubtitleBody = useCallback((subUrl, isDownloaded, headers) => {
     if (!subUrl || rawSubtitleCacheRef.current.has(subUrl)) return;
-    fetchRawSubtitleContent({ url: subUrl, isDownloaded, videoHeaders: headers || {} })
+    vmRef.current.fetchSubtitleText({ url: subUrl, isDownloaded, videoHeaders: headers || {} })
       .then((res) => {
         if (res.ok && String(res.body || '').includes('-->')) rawSubtitleCacheRef.current.set(subUrl, res.body);
       })
@@ -1510,7 +1522,7 @@ function VideoPlayerCore({
       if (!dm) return Promise.resolve({ found: false });
       polishFetchCountRef.current += 1;
       const saved = tvShowSettingsRef.current;
-      const promise = findBestPolishSubtitle({
+      const promise = vmRef.current.findPolishSubtitle({
         detailedMedia: dm,
         videoUrl: source.url,
         videoHeaders: source.headers,
@@ -1612,7 +1624,7 @@ function VideoPlayerCore({
     const accept = (result) => {
       if (!controller.signal.aborted) setProviderIntro(result);
     };
-    fetchIntroSegment({
+    vmRef.current.fetchIntroSegment({
       tmdbId: detailedMedia?.tmdbId,
       imdbId: detailedMedia?.imdbId,
       season: introSeason,
@@ -1699,7 +1711,7 @@ function VideoPlayerCore({
       const isDownloaded = !(source.subtitles || []).some((s) => s.url === picked.url);
       let body = rawSubtitleCacheRef.current.get(picked.url);
       if (!body) {
-        const res = await fetchRawSubtitleContent({
+        const res = await vmRef.current.fetchSubtitleText({
           url: picked.url,
           isDownloaded,
           videoHeaders: source.headers || {},
@@ -1812,7 +1824,7 @@ function VideoPlayerCore({
 
     const load = cachedBody
       ? Promise.resolve({ ok: true, body: cachedBody })
-      : fetchRawSubtitleContent({
+      : vmRef.current.fetchSubtitleText({
           url: selectedSubtitleUrl,
           isDownloaded,
           videoHeaders: activeSource?.headers || {},
@@ -1934,7 +1946,7 @@ function VideoPlayerCore({
     const remainingMs = Math.max(0, durationMs - positionMs);
     if (remainingMs <= PREFETCH_THRESHOLD_MS) {
       prefetchedNextRef.current = true;
-      prefetchStreamsForMediaUrl(nextEpisodeUrl);
+      vmRef.current.prefetchNext(nextEpisodeUrl);
     }
   }, [nextEpisodeUrl, durationMs, positionMs]);
 
@@ -2435,7 +2447,7 @@ function VideoPlayerCore({
       if (!activeSource) return;
       setIsSearchingSubtitles(true);
       try {
-        const { candidates } = await searchSubtitleCandidates({
+        const { candidates } = await vmRef.current.searchSubtitleCandidates({
           detailedMedia,
           language: lang,
           videoUrl: activeSource.url,
@@ -2460,7 +2472,7 @@ function VideoPlayerCore({
   const handleDownloadCandidate = useCallback(
     async (cand) => {
       try {
-        const track = await downloadSubtitleCandidate(cand);
+        const track = await vmRef.current.downloadSubtitleCandidate(cand);
         if (!track) {
           onToast?.(t('player_subtitle_download_failed'));
           return;
@@ -2511,7 +2523,7 @@ function VideoPlayerCore({
           return;
         }
         const isDownloaded = downloadedSubtitles.some((s) => s.url === selectedSubtitleUrl);
-        const curRes = await fetchRawSubtitleContent({
+        const curRes = await vmRef.current.fetchSubtitleText({
           url: selectedSubtitleUrl,
           isDownloaded,
           videoHeaders: activeSource?.headers || {},
@@ -2529,7 +2541,7 @@ function VideoPlayerCore({
       setIsAutoAligning(true);
       try {
         const isDownloaded = downloadedSubtitles.some((s) => s.url === refUrl);
-        const raw = await fetchRawSubtitleContent({
+        const raw = await vmRef.current.fetchSubtitleText({
           url: refUrl,
           isDownloaded,
           videoHeaders: activeSource?.headers || {},
@@ -2571,7 +2583,7 @@ function VideoPlayerCore({
       let targetCues = parsedCuesRef.current;
       if (!targetCues || targetCues.length < 5) {
         const isDownloaded = downloadedSubtitles.some((s) => s.url === selectedSubtitleUrl);
-        const curRes = await fetchRawSubtitleContent({
+        const curRes = await vmRef.current.fetchSubtitleText({
           url: selectedSubtitleUrl,
           isDownloaded,
           videoHeaders: activeSource?.headers || {},
@@ -2611,7 +2623,7 @@ function VideoPlayerCore({
         const currentSub =
           downloadedSubtitles.find((s) => s.url === selectedSubtitleUrl) ||
           sourceSubtitles.find((s) => s.url === selectedSubtitleUrl);
-        const refBody = await findReferenceSubtitleForAlignment({
+        const refBody = await vmRef.current.findReferenceSubtitle({
           detailedMedia,
           videoUrl: activeSource?.url,
           videoHeaders: activeSource?.headers,
@@ -2897,8 +2909,8 @@ function VideoPlayerCore({
   const playerMenuData = useMemo(() => {
     if (!menuOpenTarget) return null;
     return buildPlayerMenu({
-      alternativeSources,
-      isLoadingSources: !streamsSettled,
+      alternativeSources: capabilities.sources ? alternativeSources : [],
+      isLoadingSources: capabilities.sources && !streamsSettled,
       videoUrl: activeSource?.url,
       audioTracks,
       selectedAudioTrackId,
@@ -2915,11 +2927,11 @@ function VideoPlayerCore({
       settings,
       systemVoices,
       initialMenuId: menuOpenTarget === MENU_SOURCES_ID ? MENU_SOURCES_ID : null,
-      isLoggedIn: Boolean(session?.isLoggedIn),
+      isLoggedIn: Boolean(session?.isLoggedIn && capabilities.casting),
       connectedDevices,
       isLoadingDevices,
       onCastToDevice: handleCastToDevice,
-      onReportSource: handleReportSource,
+      onReportSource: capabilities.reportSource ? handleReportSource : undefined,
       onSelectSource: (src) => {
         playbackAnalyticsRef.current.onSourceSwitched(playbackCtx(), 'user');
         failedUrlsRef.current.delete(src.url);
@@ -2975,7 +2987,7 @@ function VideoPlayerCore({
       },
       onSelectAudioTrack: handleSelectAudioTrack,
       onSelectSubtitle: handleSelectSubtitle,
-      onSearchSubtitles: handleSearchSubtitles,
+      onSearchSubtitles: capabilities.subtitleSearch ? handleSearchSubtitles : undefined,
       onDownloadSubtitleCandidate: handleDownloadCandidate,
       onAutoAlign: handleAutoAlign,
       onAlignWithTrack: handleAlignWithTrack,
@@ -3051,6 +3063,7 @@ function VideoPlayerCore({
     ensurePolishLektorSubtitle,
     refreshSystemVoices,
     onToast,
+    capabilities,
   ]);
 
   // Subtitle visual styles

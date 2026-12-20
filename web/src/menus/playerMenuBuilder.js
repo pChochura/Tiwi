@@ -653,19 +653,22 @@ export function buildPlayerMenu({
       }),
     });
   }
-  subtitleMenuItems.push({
-    id: 'menu_download_subtitles',
-    type: 'nested',
-    label: isSearchingSubtitles ? t('common_loading') : t('player_download_subtitles'),
-    items: SUBTITLE_LANGUAGES.map((lang) => ({
-      id: `dl_lang_${lang}`,
-      type: 'button',
-      label: lang.toUpperCase(),
-      onClick: () => {
-        onSearchSubtitles?.(lang);
-      },
-    })),
-  });
+  // Searching for more subtitles needs the network; downloads offer only what was saved
+  if (onSearchSubtitles) {
+    subtitleMenuItems.push({
+      id: 'menu_download_subtitles',
+      type: 'nested',
+      label: isSearchingSubtitles ? t('common_loading') : t('player_download_subtitles'),
+      items: SUBTITLE_LANGUAGES.map((lang) => ({
+        id: `dl_lang_${lang}`,
+        type: 'button',
+        label: lang.toUpperCase(),
+        onClick: () => {
+          onSearchSubtitles(lang);
+        },
+      })),
+    });
+  }
 
   items.push({
     id: 'menu_subtitles',

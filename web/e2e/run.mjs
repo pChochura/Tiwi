@@ -138,22 +138,27 @@ async function downloadFixture(page, { url, title, source }) {
     },
     { url, title, source },
   );
-  await waitFor(
-    page,
-    async (id) => {
+  // Polled from here: waitForFunction would treat an async predicate's Promise as truthy
+  const deadline = Date.now() + 40_000;
+  let last = null;
+  while (Date.now() < deadline) {
+    last = await page.evaluate(async (id) => {
       const { downloadsStore } = await import('/src/offline/downloadsStore.js');
       const rec = downloadsStore.getRecord(id);
-      if (rec?.status === 'failed' || rec?.status === 'needs_source') throw new Error(`download ${rec.status}: ${rec.error?.code}`);
-      return rec?.status === 'completed' && rec.progress?.subtitles === 1;
-    },
-    url,
-    { timeout: 40_000, message: `download of ${url} did not complete` },
-  );
+      return rec ? { status: rec.status, subtitles: rec.progress?.subtitles, code: rec.error?.code } : null;
+    }, url);
+    if (last?.status === 'failed' || last?.status === 'needs_source') throw new Error(`download ${last.status}: ${last.code}`);
+    if (last?.status === 'completed' && last.subtitles > 0) return;
+    await page.waitForTimeout(250);
+  }
+  throw new Error(`download of ${url} did not complete (${JSON.stringify(last)})`);
 }
 
 const scenarios = (base) => {
   const fixture = (p) => `${base}/e2e/fixtures/${p}`;
+  // Raw stream API shape (lang) for online, saved source shape (language) for downloads
   const subtitles = [{ url: fixture('subs.pl.srt'), lang: 'pl', label: 'Polski' }];
+  const savedSubtitles = [{ url: fixture('subs.pl.srt'), language: 'pl', label: 'Polski' }];
   return [
     {
       name: 'online HLS fails over from a broken source and shows subtitles',
@@ -184,11 +189,11 @@ const scenarios = (base) => {
         await downloadFixture(page, {
           url: 'movie_901',
           title: 'E2E HLS',
-          source: { url: fixture('hls/master.m3u8'), directOnly: true, serverName: 'Fixture', quality: '720p', subtitles },
+          source: { url: fixture('hls/master.m3u8'), directOnly: true, serverName: 'Fixture', quality: '720p', subtitles: savedSubtitles },
         });
         await openFresh(page, `${base}/#offline/movie_901`);
         await expectPlays(page, 2);
-        if (scenarioExpectsSharedPlayer) await expectSubtitle(page);
+        await expectSubtitle(page);
       },
     },
     {
@@ -198,7 +203,7 @@ const scenarios = (base) => {
         await downloadFixture(page, {
           url: 'movie_902',
           title: 'E2E MP4',
-          source: { url: fixture('movie.mp4'), directOnly: true, serverName: 'Fixture', quality: '720p', subtitles },
+          source: { url: fixture('movie.mp4'), directOnly: true, serverName: 'Fixture', quality: '720p', subtitles: savedSubtitles },
         });
         await openFresh(page, `${base}/#offline/movie_902`);
         await expectPlays(page, 1);
@@ -208,9 +213,6 @@ const scenarios = (base) => {
     },
   ];
 };
-
-// The offline subtitle check needs the shared player (the old offline player used native tracks)
-const scenarioExpectsSharedPlayer = fs.existsSync(path.join(ROOT, 'src', 'player', 'offlinePlayerViewModel.js'));
 
 async function main() {
   const server = await createServer({
@@ -264,7 +266,7 @@ async function main() {
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
-      if (process.env.E2E_DEBUG) page.on('console', (m) => m.type() === 'error' && console.log('  [console]', m.text().slice(0, 200)));
+      if (process.env.E2E_DEBUG) page.on('console', (m) => /error|warn/.test(m.type()) && console.log('  [console]', m.text().slice(0, 200)));
       const started = Date.now();
       try {
         await scenario.run(page);
@@ -272,7 +274,10 @@ async function main() {
       } catch (error) {
         failed += 1;
         console.log(`✖ ${scenario.name}: ${error.message}`);
-        if (process.env.E2E_DEBUG) console.log(`  page text: ${(await page.evaluate(() => document.body.innerText).catch(() => '')).slice(0, 300)}`);
+        if (process.env.E2E_DEBUG) {
+          console.log(`  page: ${await page.evaluate(() => location.hash).catch(() => '')} ${(await page.evaluate(() => document.body.innerText).catch(() => '')).slice(0, 200)}`);
+          await page.screenshot({ path: `/tmp/e2e-${scenario.name.replace(/\W+/g, '_')}.png` }).catch(() => {});
+        }
         if (errors.length) console.log(`  page errors: ${errors.slice(0, 3).join(' | ')}`);
       }
       await context.close();

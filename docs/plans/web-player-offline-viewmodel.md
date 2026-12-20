@@ -127,3 +127,21 @@ Each step keeps the online player working and is committed separately. Steps 1-3
 - Changing how online playback picks or switches sources.
 - Offline casting to a TV (the TV cannot reach browser storage).
 - Android changes.
+
+## 8. What was built (deviation from steps 1-3)
+
+The view model became the **network boundary of the existing player**, not a three-way split of `PlayerScreen.jsx`:
+
+- `src/player/onlinePlayerViewModel.js` passes straight through to today's functions: TMDB details, stream resolution, provider reports, the subtitle repository, intro lookups, prefetching.
+- `src/player/offlinePlayerViewModel.js` gives the same contract from local storage:
+  - saved details shaped for the player, with the next downloaded episode;
+  - one local source (blob URL, or an HLS playlist with the OPFS loader in `source.hlsConfig`);
+  - saved subtitles behind `offline-subtitle:` URLs;
+  - downloaded Lektor clips, falling back to the pack's own voice settings;
+  - intro data and Polish subtitle search from the network only while online.
+- `PlayerScreen` calls the view model through a ref at every network point (about 15), and reads `capabilities` to hide sources, casting, reports and subtitle search. The offline route renders `<PlayerScreen offline url={id} />`.
+- `OfflinePlayerScreen.jsx` is deleted.
+
+Why: moving 3,000 lines into `PlayerView`, `usePlaybackEngine` and `useOnlinePlayerViewModel` (steps 1-3) gives no extra behaviour for this goal and carries most of the regression risk (resume after source switch, stall recovery, mode switch timing). With the boundary in place, that split can follow later as a pure refactor under `npm run test:e2e`.
+
+Found while testing: routing a downloaded MP4 (blob URL) through the Web Audio volume normalizer leaves the video stuck at 0:00 when the audio context is suspended. Downloaded MP4s skip normalization, as they did in the old offline player; downloaded HLS keeps it.

@@ -2184,36 +2184,3 @@ body.has-overlay-open .tiwi-bottom-nav {
   }
 }
 
-/* Offline player */
-.offline-player {
-  position: fixed;
-  inset: 0;
-  z-index: 300;
-  background: #000;
-}
-
-.offline-player__video {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  background: #000;
-}
-
-.offline-player__top {
-  position: absolute;
-  top: var(--spacing-md);
-  left: var(--spacing-md);
-  right: var(--spacing-md);
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-md);
-  pointer-events: none;
-}
-
-.offline-player__top > * {
-  pointer-events: auto;
-}
-
-.offline-player__title {
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
-}

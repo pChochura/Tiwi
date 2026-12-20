@@ -1346,3 +1346,22 @@ test('distinctBySeries breaks timestamp ties by highest season and episode', () 
 
   assert.deepEqual(distinctBySeries([ep(1, 2), ep(1, 3), ep(1, 1)]), [ep(1, 3)]);
 });
+
+test('player menu for a download hides sources and subtitle search', () => {
+  const findIn = (items, id) => {
+    for (const item of items || []) {
+      if (item.id === id) return item;
+      const nested = findIn(item.items, id);
+      if (nested) return nested;
+    }
+    return null;
+  };
+  const base = { settings: { ...DEFAULT_SETTINGS }, sourceSubtitles: [{ url: 'offline-subtitle:movie_1:pl', label: 'Polski', language: 'pl' }] };
+  const online = buildPlayerMenu({ ...base, alternativeSources: [{ url: 'https://a', serverName: 'A' }], onSearchSubtitles: () => {} });
+  assert.ok(findIn(online.items, MENU_SOURCES_ID));
+  assert.ok(findIn(online.items, 'menu_download_subtitles'));
+  const offline = buildPlayerMenu({ ...base, alternativeSources: [] });
+  assert.equal(findIn(offline.items, MENU_SOURCES_ID), null);
+  assert.equal(findIn(offline.items, 'menu_download_subtitles'), null);
+  assert.ok(findIn(offline.items, 'menu_subtitles'), 'saved subtitles stay selectable');
+});

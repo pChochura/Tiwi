@@ -105,7 +105,7 @@ export function createOfflineLoaderClass(resolve, file) {
         this.callbacks?.onError({ code: 404, text }, context, null, stats);
       };
       if (!target) {
-        fail('Not in the offline copy');
+        setTimeout(() => fail('Not in the offline copy'), 0);
         return;
       }
       const finish = (data) => {
@@ -124,10 +124,14 @@ export function createOfflineLoaderClass(resolve, file) {
         onSuccess({ url: context.url, data, code: 200 }, stats, context, null);
       };
       const wantsText = context.responseType !== 'arraybuffer';
+      // Always answer asynchronously, like a network request. hls.js dispatches MANIFEST_LOADING to
+      // several controllers in turn; a synchronous answer lands before the stream controller's own
+      // MANIFEST_LOADING handler, which then wipes the levels and no fragment is ever loaded.
+      const later = (fn) => setTimeout(fn, 0);
       if (target.type === 'text') {
-        finish(wantsText ? target.text : new TextEncoder().encode(target.text).buffer);
+        later(() => finish(wantsText ? target.text : new TextEncoder().encode(target.text).buffer));
       } else if (target.type === 'bytes') {
-        finish(target.bytes.buffer.slice(target.bytes.byteOffset, target.bytes.byteOffset + target.bytes.byteLength));
+        later(() => finish(target.bytes.buffer.slice(target.bytes.byteOffset, target.bytes.byteOffset + target.bytes.byteLength)));
       } else {
         // hls.js range ends are exclusive, like Blob.slice
         const start = target.offset + (context.rangeStart || 0);

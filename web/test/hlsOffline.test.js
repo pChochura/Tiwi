@@ -187,3 +187,19 @@ test('loader answers hls.js from the stored file', async () => {
   assert.ok(playlist.res.data.startsWith('#EXTM3U'));
   await assert.rejects(load(offlineHlsUrl('movie_1', 'v/seg/99'), 'arraybuffer'));
 });
+
+test('loader never answers synchronously (hls.js event order depends on it)', async () => {
+  const Loader = createOfflineLoaderClass(createOfflineHlsResolver('movie_1', sampleIndex()), new Blob([new Uint8Array(40)]));
+  for (const path of ['master.m3u8', 'v.m3u8', 'v/key/0', 'v/seg/99']) {
+    let called = false;
+    const done = new Promise((resolve) => {
+      new Loader().load({ url: offlineHlsUrl('movie_1', path), responseType: path.includes('key') ? 'arraybuffer' : 'text' }, {}, {
+        onSuccess: () => { called = true; resolve(); },
+        onError: () => { called = true; resolve(); },
+      });
+    });
+    assert.equal(called, false, `${path} answered inside load()`);
+    await done;
+    assert.equal(called, true);
+  }
+});

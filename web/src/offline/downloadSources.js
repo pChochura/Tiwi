@@ -1,7 +1,6 @@
 import { t } from '../i18n/index.js';
 import { sourceSizeGb } from '../data/api/videoUrlResolver.js';
 import { formatBytes } from './format.js';
-import { fitsInStorage } from './storageQuota.js';
 import { ProbeState } from './sourceProbe.js';
 
 export const NEW_SOURCE_HIGHLIGHT_MS = 2500;
@@ -54,7 +53,7 @@ export function sourceBytes(source, probe) {
   return gb ? Math.round(gb * 1024 ** 3) : 0;
 }
 
-function describeSource(source, probe, storage) {
+function describeSource(source, probe) {
   const parts = [];
   if (source.quality) parts.push(source.quality);
   const bytes = sourceBytes(source, probe);
@@ -67,8 +66,6 @@ function describeSource(source, probe, storage) {
     parts.push(t('download_source_checking'));
   } else if (probe.state === ProbeState.UNSUPPORTED) {
     disabledReason = t(PROBE_REASON_KEYS[probe.reason] || 'download_source_unreachable');
-  } else if (!fitsInStorage(bytes, storage)) {
-    disabledReason = t('download_source_no_space');
   }
   if (disabledReason) parts.push(disabledReason);
   return { value: parts.join(' · '), disabled: Boolean(disabledReason) };
@@ -84,7 +81,6 @@ export function buildDownloadSourcesMenu({
   sources,
   probes = {},
   firstSeenAt = {},
-  storage = null,
   now = Date.now(),
   optionItems = [],
   online = true,
@@ -100,7 +96,7 @@ export function buildDownloadSourcesMenu({
   }
 
   const usable = sources.filter((s) => probes[s.url]?.state !== ProbeState.UNSUPPORTED);
-  const recommended = usable.find((s) => probes[s.url]?.state === ProbeState.OK && describeSource(s, probes[s.url], storage).disabled === false);
+  const recommended = usable.find((s) => probes[s.url]?.state === ProbeState.OK && describeSource(s, probes[s.url]).disabled === false);
 
   items.push({
     id: 'dl_status',
@@ -118,7 +114,7 @@ export function buildDownloadSourcesMenu({
 
   const row = (source, { recommendedRow = false } = {}) => {
     const probe = probes[source.url];
-    const { value, disabled } = describeSource(source, probe, storage);
+    const { value, disabled } = describeSource(source, probe);
     const isNew = !recommendedRow && firstSeenAt[source.url] && now - firstSeenAt[source.url] < NEW_SOURCE_HIGHLIGHT_MS;
     return {
       id: recommendedRow ? 'dl_recommended' : sourceItemId(source),

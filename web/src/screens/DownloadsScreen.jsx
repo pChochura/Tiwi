@@ -1,10 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { t, tp } from '../i18n/index.js';
 import { useDownloadList, useDownloadSummary } from '../offline/downloadsStore.js';
 import { DownloadStatus, isActiveStatus, needsAttention, percentOf, videoFraction } from '../offline/downloadModel.js';
 import { pauseDownload, removeDownload, resumeDownload, retryDownload, retryDownloadExtras } from '../offline/downloads.js';
 import { formatBytes, formatEta, formatSpeed } from '../offline/format.js';
-import { estimateStorage } from '../offline/storageQuota.js';
 import { toGridItems } from '../offline/downloadsGrid.js';
 import { useOnlineStatus } from '../offline/connectivity.js';
 import { pushFocusKey } from '../focus/focusRestoration.js';
@@ -105,16 +104,6 @@ export default function DownloadsScreen({ onNavigate, onOpenOverlay, onCloseOver
   const list = useDownloadList();
   const summary = useDownloadSummary();
   const online = useOnlineStatus();
-  const [storage, setStorage] = useState(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    estimateStorage().then((s) => !cancelled && setStorage(s));
-    return () => {
-      cancelled = true;
-    };
-  }, [summary.completed, summary.total]);
-
   const active = useMemo(
     () =>
       list.filter(
@@ -212,7 +201,6 @@ export default function DownloadsScreen({ onNavigate, onOpenOverlay, onCloseOver
 
       <div className="downloads-storage type-body-medium">
         <span>{t('downloads_storage_used', formatBytes(summary.bytes))}</span>
-        {storage?.known && <span>{t('downloads_storage_free', formatBytes(storage.free))}</span>}
       </div>
 
       {list.length === 0 && <EmptySection message={t('downloads_empty')} />}

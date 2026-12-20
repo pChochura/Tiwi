@@ -10,7 +10,6 @@ import {
   IconSettings,
   IconTv,
 } from './Icons.jsx';
-import { isOfflineModeEnabled } from '../featureFlags.js';
 
 export const NAV_TABS = [
   { id: 'search', type: 'icon', icon: IconSearch, labelKey: 'common_search' },
@@ -18,7 +17,6 @@ export const NAV_TABS = [
   { id: 'movies', type: 'text', icon: IconMovie, labelKey: 'common_tab_movies' },
   { id: 'tvshows', type: 'text', icon: IconTv, labelKey: 'common_tab_series' },
   { id: 'forkids', type: 'text', icon: IconKids, labelKey: 'common_tab_kids' },
-  { id: 'downloads', type: 'icon', icon: IconDownload, labelKey: 'downloads_title' },
 ];
 
 export const MOBILE_NAV_ITEMS = [
@@ -26,7 +24,6 @@ export const MOBILE_NAV_ITEMS = [
   { id: 'movies', icon: IconMovie, labelKey: 'common_tab_movies' },
   { id: 'tvshows', icon: IconTv, labelKey: 'common_tab_series' },
   { id: 'forkids', icon: IconKids, labelKey: 'common_tab_kids' },
-  { id: 'downloads', icon: IconDownload, labelKey: 'downloads_title' },
 ];
 
 export default function TiwiNavigationBar({
@@ -44,9 +41,7 @@ export default function TiwiNavigationBar({
   useEffect(() => () => clearTimeout(focusTimerRef.current), []);
 
   if (!showNavigationBar && !showBackButton) return null;
-  const showDownloads = isOfflineModeEnabled();
-  const navTabs = showDownloads ? NAV_TABS : NAV_TABS.filter((tab) => tab.id !== 'downloads');
-  const mobileItems = showDownloads ? MOBILE_NAV_ITEMS : MOBILE_NAV_ITEMS.filter((item) => item.id !== 'downloads');
+
 
   const handleTabFocus = (tabId) => {
     if (pointerDownRef.current) {
@@ -94,7 +89,7 @@ export default function TiwiNavigationBar({
               <IconBack size={16} />
             </button>
           ) : (
-            navTabs.map((tab) => {
+            NAV_TABS.map((tab) => {
               const isSelected = currentRouteName === tab.id;
               const Icon = tab.icon;
               const isSearchIcon = tab.type === 'icon';
@@ -129,6 +124,18 @@ export default function TiwiNavigationBar({
           <div className="tiwi-nav-pill tiwi-nav-pill--settings">
             <button
               type="button"
+              className={`tiwi-nav-item tiwi-nav-item--icon selectable-pulse ${currentRouteName === 'downloads' ? 'is-selected' : ''}`}
+              onClick={() => handleTabClick('downloads')}
+              aria-label={t('downloads_title')}
+              aria-current={currentRouteName === 'downloads' ? 'page' : undefined}
+              data-focusable="true"
+              data-focus-zone="navbar"
+              data-selected={currentRouteName === 'downloads' ? 'true' : 'false'}
+            >
+              <IconDownload size={16} />
+            </button>
+            <button
+              type="button"
               className="tiwi-nav-item tiwi-nav-item--icon selectable-pulse"
               onClick={onOpenSettings}
               aria-label={t('common_settings')}
@@ -143,7 +150,7 @@ export default function TiwiNavigationBar({
 
       {showNavigationBar && (
         <nav className="tiwi-bottom-nav" role="navigation" aria-label={t('common_nav_mobile')}>
-          {mobileItems.map((item) => {
+          {MOBILE_NAV_ITEMS.map((item) => {
             const isSelected = item.id === currentRouteName;
             const Icon = item.icon;
             return (

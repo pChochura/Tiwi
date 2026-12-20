@@ -1,11 +1,9 @@
 // Page side of the service worker: registration and the few messages the worker understands.
-import { isOfflineModeEnabled } from '../featureFlags.js';
 
 export function registerServiceWorker() {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   window.addEventListener('load', () => {
-    // The script URL tells the worker whether to cache (offline mode) or stay a plain PWA worker
-    navigator.serviceWorker.register(isOfflineModeEnabled() ? '/sw.js?offline=1' : '/sw.js').catch(() => {});
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
 }
 

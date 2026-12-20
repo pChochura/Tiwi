@@ -45,13 +45,11 @@ test('recommended row is the best probed source that fits', () => {
   assert.ok(beta.value.includes('1.00 GB'));
 });
 
-test('sources that do not fit in storage are disabled', () => {
-  const probes = { [b.url]: { state: ProbeState.OK, totalBytes: 5 * 1024 ** 3 } };
-  const menu = buildDownloadSourcesMenu({
-    title: 'T', status: 'READY', sources: [b], probes, storage: { known: true, free: 1024 ** 3 },
-  });
-  assert.equal(rows(menu)[0].disabled, true);
-  assert.equal(menu.items.find((i) => i.id === 'dl_recommended'), undefined);
+test('large sources are never blocked by free space', () => {
+  const probes = { [b.url]: { state: ProbeState.OK, totalBytes: 50 * 1024 ** 3 } };
+  const menu = buildDownloadSourcesMenu({ title: 'T', status: 'READY', sources: [b], probes });
+  assert.equal(rows(menu)[0].disabled, false);
+  assert.ok(menu.items.find((i) => i.id === 'dl_recommended'));
 });
 
 test('new sources are marked for a moment', () => {

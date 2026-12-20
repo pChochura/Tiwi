@@ -4,12 +4,11 @@ import TiwiButton from '../TiwiButton.jsx';
 import OfflineEmptyState from '../OfflineEmptyState.jsx';
 import { useOnlineStatus } from '../../offline/connectivity.js';
 import { canOpenDownloads, openDownloads } from '../../offline/offlineNav.js';
-import { isOfflineModeEnabled } from '../../featureFlags.js';
 
 export default function ErrorSection({ message, onRetry }) {
   const online = useOnlineStatus();
   // Without a connection a load error means "nothing cached", which has its own screen
-  if (!online && isOfflineModeEnabled()) {
+  if (!online) {
     return (
       <OfflineEmptyState
         onOpenDownloads={canOpenDownloads() ? openDownloads : undefined}

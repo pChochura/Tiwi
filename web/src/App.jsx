@@ -20,7 +20,6 @@ import TiwiOverlayMenu from './components/TiwiOverlayMenu.jsx';
 import TiwiToast from './components/TiwiToast.jsx';
 import OfflineBanner from './components/OfflineBanner.jsx';
 import { connectivity, useOnlineStatus } from './offline/connectivity.js';
-import { isOfflineModeEnabled } from './featureFlags.js';
 import { setOpenDownloadsHandler, setPlayDownloadHandler } from './offline/offlineNav.js';
 import { setDownloadSourcesOpener } from './offline/downloadUi.js';
 import { startDownloadEngine } from './offline/downloads.js';
@@ -89,14 +88,6 @@ function routeToHash(route) {
 
 function parseInitialStack() {
   if (typeof window === 'undefined') return [{ name: 'home' }];
-  const stack = parseInitialStackRaw();
-  // Offline screens exist only with the offline mode flag
-  const top = stack[stack.length - 1]?.name;
-  if (!isOfflineModeEnabled() && (top === 'downloads' || top === 'offlineplayer')) return [{ name: 'home' }];
-  return stack;
-}
-
-function parseInitialStackRaw() {
   const path = window.location.pathname.replace(/^\/+/, '').replace(/\/+$/, '');
   const urlParams = new URLSearchParams(window.location.search);
   const codeParam = urlParams.get('code') || '';
@@ -166,7 +157,7 @@ function parseInitialStackRaw() {
 
 /** Playing a title that is downloaded uses the local copy: it starts at once and works offline. */
 function preferDownloadedPlayback(route) {
-  if (route.name !== 'player' || route.isTrailer || !route.url || !isOfflineModeEnabled()) return route;
+  if (route.name !== 'player' || route.isTrailer || !route.url) return route;
   const id = downloadIdFor(route.url, route.isTvShow ?? null);
   const record = id ? downloadsStore.getRecord(id) : null;
   if (record?.status !== DownloadStatus.COMPLETED) return route;

@@ -5,7 +5,6 @@ import { parseMediaRef } from '../data/models/mediaRef.js';
 import { useOnlineStatus } from '../offline/connectivity.js';
 import { ProbeState, probeSource } from '../offline/sourceProbe.js';
 import { buildDownloadSourcesMenu, sourceSnapshot, sourcesToProbe } from '../offline/downloadSources.js';
-import { estimateStorage } from '../offline/storageQuota.js';
 import { startDownload } from '../offline/downloads.js';
 import { getDownloadOptionProviders } from '../offline/downloadUi.js';
 import { installDownloadOptions } from '../offline/downloadOptions.js';
@@ -24,7 +23,6 @@ export default function DownloadSourcesOverlay({ movie, onClose, onResetInactivi
   const ref = useMemo(() => parseMediaRef(movie.url, movie.isTvShow), [movie.url, movie.isTvShow]);
   const [streams, setStreams] = useState({ status: 'PENDING', links: [] });
   const [probes, setProbes] = useState({});
-  const [storage, setStorage] = useState(null);
   const [now, setNow] = useState(() => Date.now());
   const [options, setOptions] = useState({});
   const firstSeenRef = useRef({});
@@ -34,7 +32,6 @@ export default function DownloadSourcesOverlay({ movie, onClose, onResetInactivi
 
   useEffect(() => {
     controllerRef.current = new AbortController();
-    estimateStorage().then(setStorage);
     return () => controllerRef.current?.abort();
   }, []);
 
@@ -127,14 +124,13 @@ export default function DownloadSourcesOverlay({ movie, onClose, onResetInactivi
         sources: streams.links,
         probes,
         firstSeenAt: firstSeenRef.current,
-        storage,
         now,
         online,
         optionItems,
         onPick: pick,
         onRetry: () => setAttempt((a) => a + 1),
       }),
-    [movie, streams, probes, storage, now, online, optionItems, pick],
+    [movie, streams, probes, now, online, optionItems, pick],
   );
 
   return <TiwiOverlayMenu menuData={menuData} onClose={onClose} onResetInactivity={onResetInactivity} />;

@@ -7,7 +7,6 @@ import { hlsEngine } from './hlsDownloader.js';
 import { probeSource } from './sourceProbe.js';
 import { checkWorkerCanWrite, runWorkerJob } from './workerRunner.js';
 import { deleteDownloadedFile, isDownloadSupported as browserCanDownload, listDownloadedFiles } from './opfs.js';
-import { isOfflineModeEnabled } from '../featureFlags.js';
 import { connectivity } from './connectivity.js';
 import { requestPersistentStorage } from './storageQuota.js';
 import { hasIndexedDb, idbDelete, idbDeleteByFirstKey } from './db.js';
@@ -153,7 +152,7 @@ export async function deleteExpiredWatchedDownloads(now = Date.now()) {
 
 let started = false;
 export function startDownloadEngine() {
-  if (started || typeof window === 'undefined' || !isOfflineModeEnabled()) return;
+  if (started || typeof window === 'undefined') return;
   started = true;
   if (browserCanDownload()) {
     checkWorkerCanWrite().then((ok) => {
@@ -201,7 +200,7 @@ export async function removeAllDownloads() {
 // null until the worker answers; only a definite "no" hides the download actions
 let workerCanWrite = null;
 
-/** Download actions show only with offline mode on and in browsers that can store files. */
+/** Download actions show only in browsers that can store files. */
 export function isDownloadSupported() {
-  return isOfflineModeEnabled() && browserCanDownload() && workerCanWrite !== false;
+  return browserCanDownload() && workerCanWrite !== false;
 }

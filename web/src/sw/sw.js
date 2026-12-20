@@ -19,8 +19,6 @@ const VERSION = typeof __SW_VERSION__ === 'string' ? __SW_VERSION__ : 'dev';
 const PRECACHE = typeof __PRECACHE_MANIFEST__ === 'object' ? __PRECACHE_MANIFEST__ : [];
 const SHELL_CACHE = shellCacheName(VERSION);
 const ORIGIN = self.location.origin;
-// Offline mode is behind a feature flag; without it the worker only makes the app installable
-const OFFLINE_ENABLED = new URL(self.location.href).searchParams.get('offline') === '1';
 
 async function cacheSanitizedText(cache, key, response, contentType) {
   if (!isCacheableResponse(response.status, response.type)) return;
@@ -46,12 +44,10 @@ async function refreshDynamicShell(cache) {
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
-      if (OFFLINE_ENABLED) {
-        const cache = await caches.open(SHELL_CACHE);
-        // index.html and env.js are user specific, so a failure (for example 401) must not block install
-        await refreshDynamicShell(cache);
-        if (PRECACHE.length > 0) await cache.addAll(PRECACHE);
-      }
+      const cache = await caches.open(SHELL_CACHE);
+      // index.html and env.js are user specific, so a failure (for example 401) must not block install
+      await refreshDynamicShell(cache);
+      if (PRECACHE.length > 0) await cache.addAll(PRECACHE);
       await self.skipWaiting();
     })(),
   );
@@ -61,11 +57,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       const names = await caches.keys();
-      // With offline mode off, no shell or browsing cache is kept (downloads are left alone)
-      const stale = OFFLINE_ENABLED
-        ? staleShellCaches(names, SHELL_CACHE)
-        : names.filter((name) => name.startsWith('tiwi-shell-') || name === IMAGE_CACHE_NAME);
-      await Promise.all(stale.map((name) => caches.delete(name)));
+      await Promise.all(staleShellCaches(names, SHELL_CACHE).map((name) => caches.delete(name)));
       await self.clients.claim();
     })(),
   );
@@ -151,7 +143,6 @@ async function handleImage(request) {
 }
 
 self.addEventListener('fetch', (event) => {
-  if (!OFFLINE_ENABLED) return;
   const { request } = event;
   const kind = classifyRequest(
     { url: request.url, method: request.method, mode: request.mode },

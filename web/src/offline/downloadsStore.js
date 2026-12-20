@@ -1,7 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { hasIndexedDb, idbDelete, idbGetAll, idbPut } from './db.js';
 import { badgeKeyFor, parseBadgeKey, summarizeDownloads } from './downloadModel.js';
-import { isOfflineModeEnabled } from '../featureFlags.js';
 
 const STORE_NAME = 'downloads';
 const CHANNEL_NAME = 'tiwi-downloads';
@@ -118,7 +117,7 @@ export function createDownloadsStore({ persistence = indexedDbPersistence(), cha
 }
 
 export const downloadsStore = createDownloadsStore();
-if (typeof window !== 'undefined' && isOfflineModeEnabled()) downloadsStore.hydrate();
+if (typeof window !== 'undefined') downloadsStore.hydrate();
 
 const subscribe = downloadsStore.subscribe;
 const getState = downloadsStore.get;

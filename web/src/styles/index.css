@@ -2113,12 +2113,12 @@ body.has-overlay-open .tiwi-bottom-nav {
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-md);
-  padding: 0 var(--spacing-xl) var(--spacing-md);
+  padding: 0 0 var(--spacing-md);
   color: var(--color-on-surface-variant);
 }
 
 .downloads-section {
-  padding: 0 var(--spacing-xl) var(--spacing-lg);
+  padding: 0 0 var(--spacing-lg);
 }
 
 .downloads-list {

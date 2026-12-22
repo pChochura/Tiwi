@@ -46,7 +46,7 @@ Companion document: [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) (visual language, compo
 | Images | Coil (`AsyncImage`) |
 | Playback | Media3 / ExoPlayer (HLS, OkHttp datasource, session), WebView embeds |
 | Background | WorkManager (`SyncWorker`, `NewEpisodeWorker`), TV Provider channels |
-| Extraction | NewPipe Extractor (YouTube trailers), Jsoup |
+| Extraction | NewPipe Extractor (YouTube trailers; web uses it through TMDB-Embed-API), Jsoup |
 | Tests | JUnit4, MockK, Turbine, kotlinx-coroutines-test |
 | Perf | Baseline profiles (`:benchmark`), Compose stability config |
 
@@ -622,7 +622,7 @@ The **"Watch on YouTube"** feature (available under the Movie Details overlay co
 1. **Native JVM NewPipe Extractor Dependency:** Android embeds `NewPipeExtractor` (`v0.26.4`) directly in-process via Kotlin/JVM. It executes on-device YouTube deciphering and search extraction locally without third-party services. The web client runs in a browser and cannot execute JVM libraries.
 2. **Browser CORS & Anti-Scraping Restrictions:** Browsers strictly block cross-origin scraping of YouTube search pages. Offloading search scraping to the web Node.js server (`web/server/`) would funnel all users through a single server IP, rapidly triggering YouTube bot verification, Cloudflare/CAPTCHA challenges, or datacenter IP blocks.
 3. **ExoPlayer MergingMediaSource:** YouTube splits 1080p+ streams into separated video-only and audio-only streams. On Android, ExoPlayer natively stitches these streams on-the-fly using `MergingMediaSource`. On web browsers, the standard HTML5 `<video>` element cannot stitch separate video and audio streams without server-side FFmpeg remuxing or third-party MSE player pipelines.
-4. **Embed Permissions (`allowEmbedding`):** While web supports trailers via YouTube iframe embeds (`youtube-nocookie.com/embed`), full-length movies on YouTube frequently have embed permissions disabled by rights holders (`playback forbidden in embedded players`), causing immediate playback failures in browser iframes.
+4. **Embed Permissions (`allowEmbedding`):** While web can fall back to YouTube iframe embeds (`youtube-nocookie.com/embed`) for trailers, full-length movies on YouTube frequently have embed permissions disabled by rights holders (`playback forbidden in embedded players`), causing immediate playback failures in browser iframes.
 
 Consequently, "Watch on YouTube" remains an Android-specific feature taking advantage of Android's native runtime environment.
 

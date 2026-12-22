@@ -80,6 +80,7 @@ export default function PlayerControls({
   seekTargetMs,
   quickSeekDeltaMs,
   mediaItem,
+  description = null,
   activeSource,
   nextEpisodeUrl,
   nextEpisodeState,
@@ -168,12 +169,14 @@ export default function PlayerControls({
           />
           {isEmbed && (
             <>
-              <TiwiButton
-                text={t('player_switch_source')}
-                variant="secondary"
-                focusZone="player"
-                onClick={onOpenSourcesMenu}
-              />
+              {onOpenSourcesMenu && (
+                <TiwiButton
+                  text={t('player_switch_source')}
+                  variant="secondary"
+                  focusZone="player"
+                  onClick={onOpenSourcesMenu}
+                />
+              )}
               <TiwiIconButton
                 icon={isFullscreen ? <IconExitFullscreen size={20} /> : <IconFullscreen size={20} />}
                 tooltip={isFullscreen ? t('player_exit_fullscreen') : t('player_fullscreen')}
@@ -252,6 +255,7 @@ export default function PlayerControls({
                   {epLine}
                 </div>
               )}
+              {description && <div className="player-description type-body-medium">{description}</div>}
               {sourceLabel && (
                 <div
                   className="type-body-small"
@@ -302,68 +306,70 @@ export default function PlayerControls({
             />
           </div>
 
-          <div className="player-watch-modes-row" aria-busy={isSwitchingWatchMode ? 'true' : 'false'}>
-            <button
-              type="button"
-              className={`player-mode-btn selectable-pulse ${
-                watchMode === 'original' ? 'is-selected' : ''
-              }`}
-              data-focusable="true"
-              data-focus-zone="player"
-              data-selected={watchMode === 'original' ? 'true' : 'false'}
-              onClick={() => onSelectWatchMode?.('original')}
-            >
-              <span>{t('player_mode_original')}</span>
-            </button>
-            <button
-              type="button"
-              className={`player-mode-btn selectable-pulse ${
-                watchMode === 'subtitles' ? 'is-selected' : ''
-              }`}
-              data-focusable="true"
-              data-focus-zone="player"
-              data-selected={watchMode === 'subtitles' ? 'true' : 'false'}
-              onClick={() => onSelectWatchMode?.('subtitles')}
-            >
-              <span>{t('player_mode_subtitles')}</span>
-            </button>
-            <button
-              type="button"
-              className={`player-mode-btn selectable-pulse ${
-                watchMode === 'lektor' ? 'is-selected' : ''
-              }`}
-              data-focusable="true"
-              data-focus-zone="player"
-              data-selected={watchMode === 'lektor' ? 'true' : 'false'}
-              onClick={() => onSelectWatchMode?.('lektor')}
-            >
-              <span>{t('player_mode_lektor')}</span>
-            </button>
-            {hasDubbing && (
+          {onSelectWatchMode && (
+            <div className="player-watch-modes-row" aria-busy={isSwitchingWatchMode ? 'true' : 'false'}>
               <button
                 type="button"
                 className={`player-mode-btn selectable-pulse ${
-                  watchMode === 'dubbing' ? 'is-selected' : ''
+                  watchMode === 'original' ? 'is-selected' : ''
                 }`}
                 data-focusable="true"
                 data-focus-zone="player"
-                data-selected={watchMode === 'dubbing' ? 'true' : 'false'}
-                onClick={() => onSelectWatchMode?.('dubbing')}
+                data-selected={watchMode === 'original' ? 'true' : 'false'}
+                onClick={() => onSelectWatchMode('original')}
               >
-                <span>{t('player_mode_dubbing')}</span>
+                <span>{t('player_mode_original')}</span>
               </button>
-            )}
-            <button
-              type="button"
-              className="player-mode-btn player-mode-btn--icon selectable-pulse"
-              data-focusable="true"
-              data-focus-zone="player"
-              aria-label={t('player_mode_more')}
-              onClick={onOpenSettings}
-            >
-              <IconMoreHoriz size={14} />
-            </button>
-          </div>
+              <button
+                type="button"
+                className={`player-mode-btn selectable-pulse ${
+                  watchMode === 'subtitles' ? 'is-selected' : ''
+                }`}
+                data-focusable="true"
+                data-focus-zone="player"
+                data-selected={watchMode === 'subtitles' ? 'true' : 'false'}
+                onClick={() => onSelectWatchMode('subtitles')}
+              >
+                <span>{t('player_mode_subtitles')}</span>
+              </button>
+              <button
+                type="button"
+                className={`player-mode-btn selectable-pulse ${
+                  watchMode === 'lektor' ? 'is-selected' : ''
+                }`}
+                data-focusable="true"
+                data-focus-zone="player"
+                data-selected={watchMode === 'lektor' ? 'true' : 'false'}
+                onClick={() => onSelectWatchMode('lektor')}
+              >
+                <span>{t('player_mode_lektor')}</span>
+              </button>
+              {hasDubbing && (
+                <button
+                  type="button"
+                  className={`player-mode-btn selectable-pulse ${
+                    watchMode === 'dubbing' ? 'is-selected' : ''
+                  }`}
+                  data-focusable="true"
+                  data-focus-zone="player"
+                  data-selected={watchMode === 'dubbing' ? 'true' : 'false'}
+                  onClick={() => onSelectWatchMode('dubbing')}
+                >
+                  <span>{t('player_mode_dubbing')}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="player-mode-btn player-mode-btn--icon selectable-pulse"
+                data-focusable="true"
+                data-focus-zone="player"
+                aria-label={t('player_mode_more')}
+                onClick={onOpenSettings}
+              >
+                <IconMoreHoriz size={14} />
+              </button>
+            </div>
+          )}
         </div>
       )}
     </>

@@ -680,6 +680,15 @@
   object-fit: fill;
 }
 
+.player-description {
+  max-width: 600px;
+  color: var(--color-on-surface-variant);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .player-iframe {
   width: 100%;
   height: 100%;
@@ -1435,19 +1444,18 @@
   white-space: nowrap;
 }
 
-/* DiscoverScreen: the trailer feed. One page per title; the single player sits in the scroller at
-   the current page, between that page's image and its tap area. */
+/* DiscoverScreen: the trailer feed. Every page is a full screen trailer with the title at the
+   bottom left and a column of actions at the bottom right. */
 .discover {
-  --discover-media-top: env(safe-area-inset-top, 0px);
-  --discover-media-width: 100%;
   position: fixed;
   inset: 0;
   z-index: 300;
-  background: var(--color-background);
+  background: #000000;
+  --discover-edge: 12px;
+  --discover-bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 8px));
 }
 
 .discover__scroller {
-  position: relative;
   height: 100%;
   overflow-x: hidden;
   overflow-y: scroll;
@@ -1462,61 +1470,40 @@
 
 .discover__top {
   position: absolute;
-  top: calc(var(--discover-media-top) + var(--spacing-sm));
-  left: calc(env(safe-area-inset-left, 0px) + var(--spacing-sm));
-  right: calc(env(safe-area-inset-right, 0px) + var(--spacing-sm));
-  z-index: 3;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  left: calc(env(safe-area-inset-left, 0px) + var(--discover-edge));
+  right: calc(env(safe-area-inset-right, 0px) + var(--discover-edge));
   display: flex;
   justify-content: space-between;
   pointer-events: none;
 }
 
-.discover__top > * {
+.discover__top-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: var(--shape-circle);
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
   pointer-events: auto;
-}
-
-.discover__player {
-  position: absolute;
-  left: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.discover-player,
-.discover-slide__media,
-.discover-slide__tap {
-  position: absolute;
-  top: var(--discover-media-top);
-  left: 0;
-  width: var(--discover-media-width);
-  aspect-ratio: 16 / 9;
-}
-
-.discover-player {
-  opacity: 0;
-  background: #000000;
-}
-
-.discover-player--visible {
-  opacity: 1;
-  transition: opacity 0.3s ease;
-}
-
-.discover-player iframe {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  pointer-events: none;
 }
 
 .discover-slide {
   position: relative;
   height: 100%;
+  overflow: hidden;
   scroll-snap-align: start;
   scroll-snap-stop: always;
+  color: #ffffff;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .discover-slide--status {
@@ -1526,142 +1513,313 @@
   padding: var(--spacing-lg);
 }
 
-.discover-slide__img {
+/* Fills the page around a landscape trailer, and all of it until the trailer is there */
+.discover-slide__poster {
+  position: absolute;
+  inset: 0;
   width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(28px) brightness(0.55);
+  transform: scale(1.15);
+}
+
+.discover-video,
+.discover-slide__still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  /* Landscape: centred in the space above the title */
+  height: 78%;
+  object-fit: contain;
+}
+
+.discover-video {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.discover-video--ready {
+  opacity: 1;
+}
+
+.discover-video--portrait {
   height: 100%;
   object-fit: cover;
 }
 
+.discover-slide__loading {
+  position: absolute;
+  top: 39%;
+  left: 50%;
+  margin: -20px 0 0 -20px;
+}
+
 .discover-slide__tap {
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-on-background);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  touch-action: pan-y;
+  color: #ffffff;
+}
+
+.discover-slide__paused,
+.discover-slide__failed {
+  position: absolute;
+  top: 39%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 18px;
+  border-radius: var(--shape-circle);
+  background: rgba(0, 0, 0, 0.45);
 }
 
 .discover-slide__paused {
   display: inline-flex;
-  padding: var(--spacing-md);
-  border-radius: var(--shape-circle);
-  background: rgba(0, 0, 0, 0.6);
+  animation: discover-pop 0.18s ease-out;
 }
 
 .discover-slide__failed {
-  align-self: flex-end;
-  margin-bottom: var(--spacing-sm);
-  padding: var(--spacing-xs) var(--spacing-md);
-  border-radius: var(--shape-circle);
+  padding: var(--spacing-sm) var(--spacing-md);
   background: rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
 }
 
-.discover-slide__details {
+.discover-slide__heart {
   position: absolute;
-  /* Below the 16:9 trailer */
-  top: calc(var(--discover-media-top) + 56.25vw);
-  right: 0;
-  bottom: 0;
-  left: 0;
+  margin: -48px 0 0 -48px;
+  color: var(--color-primary);
+  filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.5));
+  animation: discover-heart 0.8s ease-out forwards;
+}
+
+@keyframes discover-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.4);
+  }
+}
+
+@keyframes discover-heart {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) rotate(-12deg);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1.15) rotate(-12deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1) rotate(-12deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-60px) scale(1.2) rotate(-12deg);
+  }
+}
+
+.discover-slide__shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.45) 28%, transparent 55%),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.45), transparent 16%);
+  pointer-events: none;
+}
+
+/* Swipes and taps between the texts reach the video */
+.discover-slide__info {
+  position: absolute;
+  left: calc(env(safe-area-inset-left, 0px) + 16px);
+  right: calc(env(safe-area-inset-right, 0px) + 92px);
+  bottom: var(--discover-bottom);
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-md) var(--spacing-md)
-    max(var(--spacing-lg), env(safe-area-inset-bottom, 0px));
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
 }
 
-.discover-slide__details > * {
-  flex-shrink: 0;
+.discover-slide__info button {
+  pointer-events: auto;
+}
+
+.discover-slide__title {
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 700;
 }
 
 .discover-slide__logo {
-  max-width: 70%;
-  max-height: 72px;
+  max-width: min(100%, 240px);
+  max-height: 80px;
   object-fit: contain;
-  object-position: left center;
+  object-position: left bottom;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
 }
 
 .discover-slide__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--spacing-md);
+  gap: 12px;
+  font-weight: 600;
 }
 
 .discover-slide__rating {
   display: inline-flex;
   align-items: center;
-  gap: var(--spacing-xs);
-  color: var(--color-imdb);
+  gap: 4px;
+  color: #ffc83d;
 }
 
 .discover-slide__genres {
-  color: var(--color-on-surface-variant);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.discover-slide__details > .discover-slide__desc {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow: hidden;
+.discover-slide__genres span {
+  padding: 2px 10px;
+  border-radius: var(--shape-circle);
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 12px;
+  font-weight: 600;
+  text-shadow: none;
+}
+
+.discover-slide__desc {
   text-align: left;
+  font-size: inherit;
+  line-height: inherit;
+  text-shadow: inherit;
 }
 
-.discover-slide__desc > span {
+.discover-slide__desc-text {
   display: -webkit-box;
-  -webkit-line-clamp: 5;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-.discover-slide__details > .discover-slide__desc--expanded {
+.discover-slide__desc--expanded .discover-slide__desc-text {
+  display: block;
+  max-height: 38vh;
   overflow-y: auto;
 }
 
-.discover-slide__desc--expanded > span {
-  display: block;
+.discover-slide__desc-toggle {
+  font-weight: 700;
+  opacity: 0.8;
 }
 
-.discover-slide__buttons {
-  display: flex;
-  gap: var(--spacing-sm);
-  margin-top: auto;
+.discover-slide__watch {
+  width: 100%;
+  margin-top: 4px;
+  background: #ffffff;
 }
 
-.discover-slide__buttons .tiwi-btn {
-  flex: 1 1 0;
-}
-
-.discover-slide__actions {
-  display: flex;
-}
-
-.discover-action {
-  flex: 1 1 0;
+.discover-slide__rail {
+  position: absolute;
+  right: calc(env(safe-area-inset-right, 0px) + 6px);
+  bottom: var(--discover-bottom);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-sm) var(--spacing-xs);
-  border-radius: var(--shape-medium);
-  font-size: 12px;
-  color: var(--color-on-surface-variant);
+  gap: 14px;
 }
 
-.discover-action[aria-pressed='true'] {
-  color: var(--color-on-background);
+.discover-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 76px;
+  color: #ffffff;
 }
 
-/* A phone turned sideways: the trailer on the left, the details on the right. */
+.discover-action__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--shape-circle);
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: transform 0.15s ease;
+}
+
+.discover-action:active .discover-action__icon {
+  transform: scale(0.86);
+}
+
+.discover-action[aria-pressed='true'] .discover-action__icon {
+  color: var(--color-primary);
+  background: #ffffff;
+}
+
+.discover-action__label {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  text-align: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+.discover-slide__progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.25);
+  pointer-events: none;
+}
+
+.discover-slide__progress > div {
+  height: 100%;
+  background: var(--color-primary);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s linear;
+}
+
+/* A phone turned sideways: a portrait trailer keeps its shape, the title takes less room */
 @media (orientation: landscape) {
-  .discover {
-    --discover-media-width: 55%;
+  .discover-video,
+  .discover-slide__still {
+    height: 100%;
+    object-fit: contain;
   }
 
-  .discover-slide__details {
-    top: var(--discover-media-top);
-    left: 55%;
-    padding-right: max(var(--spacing-md), env(safe-area-inset-right, 0px));
+  .discover-slide__info {
+    right: auto;
+    width: min(38%, 420px);
   }
 
-  .discover-slide__desc > span {
-    -webkit-line-clamp: 3;
+  .discover-slide__genres,
+  .discover-slide__desc {
+    display: none;
+  }
+
+  .discover-slide__rail {
+    gap: 8px;
+  }
+
+  .discover-action__label {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .discover-slide__heart,
+  .discover-slide__paused {
+    animation-duration: 0.01s;
   }
 }

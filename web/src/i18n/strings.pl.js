@@ -521,6 +521,8 @@ export const STRINGS_PL = {
   discover_title: 'Zwiastuny dla Ciebie',
   discover_mute: 'Wycisz',
   discover_unmute: 'Włącz dźwięk',
+  discover_more: 'więcej',
+  discover_less: 'mniej',
   discover_trailer_unavailable: 'Ten zwiastun jest niedostępny',
   discover_load_failed: 'Nie udało się wczytać kolejnych zwiastunów',
   common_watch_now: 'Oglądaj teraz',

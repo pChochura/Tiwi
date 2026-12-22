@@ -66,39 +66,6 @@ async function serveFixture(route, url) {
   return route.fulfill({ status: 200, headers, body });
 }
 
-// Stands in for the YouTube IFrame Player API: records what the app asks for and "plays" at once
-function fakeYoutubeApi() {
-  window.__yt = { players: 0, video: null, muted: true, playing: false };
-  window.YT = {
-    PlayerState: { ENDED: 0, PLAYING: 1, PAUSED: 2 },
-    Player: class {
-      constructor(host, { videoId, events }) {
-        window.__yt.players += 1;
-        this.frame = document.createElement('iframe');
-        host.replaceWith(this.frame);
-        this.events = events;
-        this.video = videoId;
-        setTimeout(() => events.onReady({ target: this }), 20);
-      }
-      emit(playing) {
-        Object.assign(window.__yt, { playing, video: this.video });
-        setTimeout(() => this.events.onStateChange({ target: this, data: playing ? 1 : 2 }), 20);
-      }
-      getIframe() { return this.frame; }
-      getVideoUrl() { return `https://www.youtube.com/watch?v=${this.video}`; }
-      loadVideoById(id) { this.video = id; this.emit(true); }
-      playVideo() { this.emit(true); }
-      pauseVideo() { this.emit(false); }
-      seekTo() {}
-      mute() { window.__yt.muted = true; }
-      unMute() { window.__yt.muted = false; }
-      isMuted() { return window.__yt.muted; }
-      destroy() { this.frame.remove(); }
-    },
-  };
-  window.onYouTubeIframeAPIReady();
-}
-
 const trailerId = (id) => `trailer${String(id).padStart(4, '0')}`;
 
 // Popular movies with images, each with a trailer
@@ -132,9 +99,6 @@ async function installMocks(context, base, scenario) {
     const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
     if (url.origin !== base) {
-      if (url.hostname === 'www.youtube.com' && url.pathname === '/iframe_api') {
-        return route.fulfill({ status: 200, contentType: 'application/javascript', body: `(${fakeYoutubeApi})();` });
-      }
       if (url.hostname === 'api.themoviedb.org') {
         const custom = scenario.tmdb?.(url.pathname.replace(/^\/3/, ''));
         if (custom) return json(custom);
@@ -161,6 +125,7 @@ async function installMocks(context, base, scenario) {
       }
       return json({ data: [] }, 404);
     }
+    if (url.pathname === '/api/trailer' && scenario.trailer) return json(scenario.trailer(url.searchParams.get('video_id')));
     if (url.pathname.startsWith('/api/')) return json({ error: 'mocked' }, 404);
     if (url.pathname.startsWith('/e2e/fixtures/')) return serveFixture(route, url);
     return route.fallback();
@@ -277,9 +242,44 @@ const scenarios = (base) => {
       },
     },
     {
+      name: 'fullscreen trailer plays with sound, pauses and seeks',
+      trailer: () => ({ videoUrl: fixture('movie.mp4?picture'), audioUrl: fixture('movie.mp4?sound'), portrait: false }),
+      async run(page) {
+        await page.goto(`${base}/#player/${encodeURIComponent('https://www.youtube.com/watch?v=trailer0001')}`);
+        await expectPlays(page, 1);
+        const state = () => page.evaluate(() => {
+          const [video, audio] = ['video', 'audio'].map((tag) => document.querySelector(tag));
+          return { video: !video.paused, audio: !audio.paused, drift: Math.abs(video.currentTime - audio.currentTime) };
+        });
+        const expectState = async (playing) => {
+          await page.waitForTimeout(400);
+          const now = await state();
+          if (now.video !== playing || now.audio !== playing || now.drift > 0.4) throw new Error(`playing ${playing}: ${JSON.stringify(now)}`);
+        };
+        await expectState(true);
+        await page.locator('video').click();
+        await expectState(false);
+        await page.locator('video').click();
+        await expectState(true);
+        await page.mouse.move(5, 5);
+        const track = await page.locator('[role="slider"]').boundingBox();
+        await page.mouse.click(track.x + track.width * 0.6, track.y + track.height / 2);
+        await expectPlays(page, 4);
+        await expectState(true);
+      },
+    },
+    {
+      name: 'fullscreen trailer falls back to the YouTube player',
+      async run(page) {
+        await page.goto(`${base}/#player/${encodeURIComponent('https://www.youtube.com/watch?v=trailer0002')}`);
+        await page.waitForSelector('iframe[src*="youtube-nocookie.com/embed/trailer0002"]', { state: 'attached' });
+      },
+    },
+    {
       name: 'discover feed opens from Home on a phone and plays the trailer of each page',
       viewport: { width: 390, height: 844 },
       tmdb: tmdbWithTrailers,
+      trailer: (id) => ({ videoUrl: fixture(`movie.mp4?${id}`), audioUrl: fixture('movie.mp4?sound'), portrait: true }),
       async run(page) {
         const activeTitle = () => page.locator('.discover-slide:not([inert]) h2').first().textContent();
         const swipeTo = (n) =>
@@ -287,17 +287,25 @@ const scenarios = (base) => {
             const el = document.querySelector('.discover__scroller');
             el.scrollTo({ top: i * el.clientHeight });
           }, n);
-        // The trailer on screen belongs to the title of the page
-        const expectTrailer = async () => {
+        // Only the trailer of the page's title plays, and the sound is with it unless muted
+        const expectTrailer = async ({ muted }) => {
           const id = /\d+$/.exec(await activeTitle())[0];
           await waitFor(
             page,
-            (video) => window.__yt?.video === video && window.__yt.playing && document.querySelector('.discover-player--visible'),
-            trailerId(id),
-            { timeout: 5000 },
+            ({ video, muted: silent }) => {
+              const active = document.querySelector('.discover-slide:not([inert]) video');
+              const playing = [...document.querySelectorAll('.discover video')].filter((v) => !v.paused);
+              const audio = document.querySelector('.discover audio');
+              return (
+                playing.length === 1 && playing[0] === active && active.src.endsWith(video) && active.currentTime > 0.5 &&
+                (silent ? audio.paused : !audio.paused && Math.abs(audio.currentTime - active.currentTime) < 0.4)
+              );
+            },
+            { video: trailerId(id), muted },
+            { timeout: 8000 },
           ).catch(async () => {
-            const state = await page.evaluate(() => ({ ...window.__yt, player: document.querySelector('.discover-player')?.className }));
-            throw new Error(`trailer of ${id} does not play (${JSON.stringify(state)})`);
+            const state = await page.evaluate(() => [...document.querySelectorAll('.discover video, .discover audio')].map((v) => [v.src.slice(-14), v.paused, v.currentTime, v.readyState]));
+            throw new Error(`trailer of ${id} does not play, muted ${muted} (${JSON.stringify(state)})`);
           });
         };
         const check = (ok, message) => { if (!ok) throw new Error(message); };
@@ -314,31 +322,34 @@ const scenarios = (base) => {
         const first = await activeTitle();
         const scrollTop = await page.evaluate(() => document.querySelector('.discover__scroller').scrollTop);
         check(scrollTop === 0, `the feed opened at ${scrollTop} instead of the first title`);
-        await expectTrailer();
-        check(await page.evaluate(() => window.__yt.muted), 'the feed did not start muted');
-
+        await expectTrailer({ muted: true });
         await page.getByRole('button', { name: /^(Unmute|Włącz dźwięk)$/ }).click();
-        check(!(await page.evaluate(() => window.__yt.muted)), 'unmute did not reach the player');
+        await expectTrailer({ muted: false });
 
         await swipeTo(1);
         await waitFor(page, (t) => document.querySelector('.discover-slide:not([inert]) h2')?.textContent !== t, first);
         const second = await activeTitle();
-        await expectTrailer();
-        check(!(await page.evaluate(() => window.__yt.muted)), 'sound was lost on swipe');
-        check((await page.evaluate(() => window.__yt.players)) <= 2, 'a new player was created on swipe');
+        await expectTrailer({ muted: false });
 
-        await page.locator('.discover-slide:not([inert]) .discover-slide__tap').click();
-        await waitFor(page, () => !window.__yt.playing, null, { message: 'tap did not pause' });
+        const tap = page.locator('.discover-slide:not([inert]) .discover-slide__tap');
+        await tap.click({ position: { x: 150, y: 250 } });
+        await waitFor(page, () => [...document.querySelectorAll('.discover video, .discover audio')].every((v) => v.paused), null, { message: 'tap did not pause picture and sound' });
+        await tap.click({ position: { x: 150, y: 250 } });
+        await expectTrailer({ muted: false });
+        await tap.dblclick({ position: { x: 150, y: 250 } });
+        await page.locator('.discover-slide:not([inert]) .discover-action[aria-pressed="true"]').waitFor();
+        await page.waitForTimeout(400);
+        await expectTrailer({ muted: false });
 
         // Details and back returns to the same title
-        await page.locator('.discover-slide:not([inert]) .discover-slide__buttons .tiwi-btn').last().click();
+        await page.locator('.discover-slide:not([inert]) .discover-action').last().click();
         await waitFor(page, () => location.hash.startsWith('#details/') && !document.querySelector('.discover'));
         await page.goBack();
         await page.locator('.discover-slide h2').first().waitFor();
         await waitFor(page, (t) => document.querySelector('.discover-slide:not([inert]) h2')?.textContent === t, second, {
           message: 'back did not return to the same title',
         });
-        await expectTrailer();
+        await expectTrailer({ muted: false });
         await page.goBack();
         await card.waitFor();
       },

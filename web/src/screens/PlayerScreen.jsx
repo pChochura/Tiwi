@@ -100,6 +100,7 @@ import TiwiOverlayMenu from '../components/TiwiOverlayMenu.jsx';
 import { IconBack, IconClose, IconStar } from '../components/Icons.jsx';
 import ErrorSection from '../components/sections/ErrorSection.jsx';
 import PlayerControls from './PlayerControls.jsx';
+import TrailerPlayer from './TrailerPlayer.jsx';
 import { diag, redactUrl, telemetry } from '../telemetry/telemetry.js';
 import { createPlaybackAnalytics } from '../telemetry/playbackAnalytics.js';
 import { onlinePlayerViewModel } from '../player/onlinePlayerViewModel.js';
@@ -147,125 +148,6 @@ function getAspectClass(mode) {
   if (mode === AspectRatio.CROP) return 'player-video player-video--crop';
   if (mode === AspectRatio.STRETCH) return 'player-video player-video--stretch';
   return 'player-video player-video--fit';
-}
-
-function YoutubeTrailerPlayer({
-  youtubeId,
-  title,
-  description,
-  isTrailer = true,
-  onBack,
-  onPlaybackChange,
-}) {
-  const [hudVisible, setHudVisible] = useState(true);
-  const hideTimeoutRef = useRef(null);
-
-  useEffect(() => {
-    onPlaybackChange?.(true);
-    return () => onPlaybackChange?.(false);
-  }, [onPlaybackChange]);
-
-  const scheduleHudHide = useCallback(() => {
-    if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
-    hideTimeoutRef.current = setTimeout(() => {
-      setHudVisible(false);
-    }, HUD_HIDE_DELAY_MS);
-  }, []);
-
-  useEffect(() => {
-    scheduleHudHide();
-    const handleMouseMove = () => {
-      setHudVisible(true);
-      scheduleHudHide();
-    };
-    window.addEventListener('mousemove', handleMouseMove);
-    return () => {
-      if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
-      window.removeEventListener('mousemove', handleMouseMove);
-    };
-  }, [scheduleHudHide]);
-
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      setHudVisible(true);
-      scheduleHudHide();
-      if (e.key === 'Escape' || e.key === 'Backspace') {
-        e.preventDefault();
-        e.stopPropagation();
-        onBack?.();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onBack, scheduleHudHide]);
-
-  const trailerLabel = t('player_trailer');
-  const fullTitle = useMemo(() => {
-    if (!title) return '';
-    const lower = title.toLowerCase();
-    if (isTrailer && !lower.includes('trailer') && !lower.includes('zwiastun')) {
-      return `${title} - ${trailerLabel}`;
-    }
-    return title;
-  }, [title, isTrailer, trailerLabel]);
-
-  return (
-    <div className="player-root" data-hud-visible={hudVisible ? 'true' : 'false'}>
-      <iframe
-        className="player-iframe"
-        src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(youtubeId)}?autoplay=1&rel=0`}
-        title={fullTitle || 'Trailer'}
-        allow="autoplay; encrypted-media; fullscreen"
-        allowFullScreen
-      />
-      {hudVisible && (
-        <div className="player-top-controls">
-          <TiwiIconButton
-            icon={<IconBack size={20} />}
-            tooltip={t('common_back')}
-            tooltipPosition="below"
-            variant="surface"
-            focusZone="player"
-            onClick={(e) => {
-              e?.preventDefault?.();
-              e?.stopPropagation?.();
-              onBack?.();
-            }}
-          />
-        </div>
-      )}
-      {hudVisible && (fullTitle || description) && (
-        <div
-          className="player-bottom-controls"
-          style={{
-            pointerEvents: 'none',
-            background: 'linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0) 100%)',
-          }}
-        >
-          <div className="player-details-and-next">
-            <div className="player-media-details">
-              {fullTitle && <div className="type-title-large">{fullTitle}</div>}
-              {description && (
-                <div
-                  className="type-body-medium"
-                  style={{
-                    color: 'var(--color-on-surface-variant)',
-                    maxWidth: '600px',
-                    display: '-webkit-box',
-                    WebkitLineClamp: 3,
-                    WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                  }}
-                >
-                  {description}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
 }
 
 function VideoPlayerCore({
@@ -3362,7 +3244,7 @@ export default function PlayerScreen(props) {
   const youtubeId = extractYoutubeVideoId(props.url);
   if (youtubeId) {
     return (
-      <YoutubeTrailerPlayer
+      <TrailerPlayer
         youtubeId={youtubeId}
         title={props.title}
         description={props.description}

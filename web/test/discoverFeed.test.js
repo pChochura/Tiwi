@@ -108,6 +108,6 @@ test('the feed card takes a free slot, moves no question and can be dismissed', 
 
 test('feed strings exist in English and Polish', () => {
   const keys = Object.keys(STRINGS_EN).filter((k) => /^(home_prompt_)?discover_/.test(k));
-  assert.equal(keys.length, 8);
+  assert.equal(keys.length, 10);
   for (const key of keys) assert.ok(STRINGS_PL[key], key);
 });

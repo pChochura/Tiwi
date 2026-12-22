@@ -81,10 +81,19 @@ export function useDiscoverFeed(feedId) {
     [feed],
   );
 
+  /** Takes a title below the current one out of the feed. */
+  const drop = useCallback(
+    (item) => {
+      feed.items = feed.items.filter((other) => other !== item);
+      setItems(feed.items);
+    },
+    [feed],
+  );
+
   const needsMore = index >= items.length - LOAD_AHEAD;
   useEffect(() => {
     if (needsMore && !failed) load();
   }, [needsMore, failed, load, items.length]);
 
-  return { items, index, setIndex, failed, retry: load };
+  return { items, index, setIndex, drop, failed, retry: load };
 }

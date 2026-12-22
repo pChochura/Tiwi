@@ -10,6 +10,7 @@ import { handleSubtitlesRequest } from './server/subtitlesHandler.js';
 import { handleTtsRequest } from './server/ttsHandler.js';
 import { handleDevicesRequest } from './server/devicesHandler.js';
 import { handleIntroDbRequest } from './server/introDbHandler.js';
+import { handleTrailerRequest } from './server/trailerHandler.js';
 import { collectPrecacheManifest, manifestVersion } from './scripts/sw-manifest.js';
 
 function attachApiMiddleware(middlewares, viteEnv) {
@@ -33,6 +34,7 @@ function attachApiMiddleware(middlewares, viteEnv) {
   middlewares.use('/api/tts', (req, res) => handleTtsRequest(req, res));
   middlewares.use('/api/devices', (req, res) => handleDevicesRequest(req, res, viteEnv));
   middlewares.use('/api/introdb', (req, res) => handleIntroDbRequest(req, res));
+  middlewares.use('/api/trailer', (req, res) => handleTrailerRequest(req, res));
 }
 
 

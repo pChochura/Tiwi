@@ -1,6 +1,6 @@
-import React, { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { t } from '../i18n/index.js';
-import { backdropImageProps } from '../data/api/imageUrls.js';
+import { getTrailer } from '../data/api/trailerClient.js';
 import { useStore } from '../data/local/createStore.js';
 import { discoverMutedStore } from '../data/local/discoverSoundStore.js';
 import { dislikeTitle, dislikedKeyOf, undoDislike, useDislikedKeys } from '../data/local/dislikedStore.js';
@@ -12,174 +12,36 @@ import { useDiscoverFeed } from '../hooks/useDiscoverFeed.js';
 import { useStableCallback } from '../hooks/useStableCallback.js';
 import { analytics } from '../telemetry/analytics.js';
 import { AnalyticsEvent, contentData, trackItemOpened } from '../telemetry/analyticsEvents.js';
-import DiscoverPlayer from '../components/DiscoverPlayer.jsx';
-import TiwiButton from '../components/TiwiButton.jsx';
-import TiwiIconButton from '../components/TiwiIconButton.jsx';
+import DiscoverSlide from '../components/DiscoverSlide.jsx';
 import ErrorSection from '../components/sections/ErrorSection.jsx';
-import {
-  IconBack,
-  IconBlock,
-  IconBookmark,
-  IconBookmarkBorder,
-  IconFavorite,
-  IconFavoriteBorder,
-  IconInfo,
-  IconPlay,
-  IconStar,
-  IconVolumeOff,
-  IconVolumeOn,
-} from '../components/Icons.jsx';
+import { IconBack, IconVolumeOff, IconVolumeOn } from '../components/Icons.jsx';
 
-function SlideAction({ icon, label, pressed, onClick }) {
-  return (
-    <button
-      type="button"
-      className="discover-action selectable-pulse"
-      aria-pressed={pressed}
-      onClick={onClick}
-      data-focusable="true"
-    >
-      {icon}
-      <span>{label}</span>
-    </button>
+/** Whether the app is in the background, where trailers must not play on. */
+function usePageHidden() {
+  return useSyncExternalStore(
+    (listener) => {
+      document.addEventListener('visibilitychange', listener);
+      return () => document.removeEventListener('visibilitychange', listener);
+    },
+    () => document.hidden,
   );
 }
 
-/** One title: room for the trailer on top (its image until the trailer plays), details below. */
-const DiscoverSlide = memo(function DiscoverSlide({
-  item,
-  active,
-  paused,
-  trailerFailed,
-  isSaved,
-  isFavorite,
-  isDisliked,
-  onTogglePlay,
-  onWatch,
-  onDetails,
-  onToggleSaved,
-  onToggleFavorite,
-  onToggleDisliked,
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const rating = item.tiwiRating;
-  const meta = [item.year, item.certification, item.duration].filter(Boolean);
-  return (
-    <article className="discover-slide" aria-label={item.titlePl} inert={active ? undefined : ''}>
-      <div className="discover-slide__media">
-        <img
-          src={item.backgroundUrl}
-          alt=""
-          className="discover-slide__img"
-          {...backdropImageProps(item.backgroundUrl)}
-        />
-      </div>
-      <button
-        type="button"
-        className="discover-slide__tap"
-        onClick={onTogglePlay}
-        disabled={trailerFailed}
-        aria-label={paused ? t('player_play') : t('player_pause')}
-      >
-        {active && paused && !trailerFailed && (
-          <span className="discover-slide__paused">
-            <IconPlay size={32} />
-          </span>
-        )}
-        {active && trailerFailed && (
-          <span className="discover-slide__failed type-body-medium">
-            {t('discover_trailer_unavailable')}
-          </span>
-        )}
-      </button>
-      <div className="discover-slide__details">
-        {item.logoUrl ? (
-          <h2 className="discover-slide__title">
-            <img src={item.logoUrl} alt={item.titlePl} className="discover-slide__logo" />
-          </h2>
-        ) : (
-          <h2 className="discover-slide__title type-headline-medium">{item.titlePl}</h2>
-        )}
-        <p className="discover-slide__meta type-body-medium">
-          {rating > 0 && (
-            <span className="discover-slide__rating">
-              <IconStar size={14} /> {rating.toFixed(1)}
-            </span>
-          )}
-          {meta.map((value) => (
-            <span key={value}>{value}</span>
-          ))}
-        </p>
-        {item.genres.length > 0 && (
-          <p className="discover-slide__genres type-body-medium">
-            {item.genres.slice(0, 3).join(' · ')}
-          </p>
-        )}
-        {item.description && (
-          <button
-            type="button"
-            className={`discover-slide__desc type-body-medium ${expanded ? 'discover-slide__desc--expanded' : ''}`}
-            aria-expanded={expanded}
-            onClick={() => setExpanded((v) => !v)}
-          >
-            <span>{item.description}</span>
-          </button>
-        )}
-        <div className="discover-slide__buttons">
-          {/* A series has to be opened to choose an episode */}
-          {!item.isTvShow && (
-            <TiwiButton
-              text={t('common_watch_now')}
-              icon={<IconPlay size={18} />}
-              onClick={() => onWatch(item)}
-            />
-          )}
-          <TiwiButton
-            text={t('common_open_details')}
-            icon={<IconInfo size={18} />}
-            variant={item.isTvShow ? 'default' : 'secondary'}
-            onClick={() => onDetails(item)}
-          />
-        </div>
-        <div className="discover-slide__actions">
-          <SlideAction
-            icon={isSaved ? <IconBookmark size={24} /> : <IconBookmarkBorder size={24} />}
-            label={t('common_watchlist')}
-            pressed={isSaved}
-            onClick={() => onToggleSaved(item)}
-          />
-          <SlideAction
-            icon={isFavorite ? <IconFavorite size={24} /> : <IconFavoriteBorder size={24} />}
-            label={t('home_prompt_like_it')}
-            pressed={isFavorite}
-            onClick={() => onToggleFavorite(item)}
-          />
-          <SlideAction
-            icon={<IconBlock size={24} />}
-            label={t('home_prompt_not_interested')}
-            pressed={isDisliked}
-            onClick={() => onToggleDisliked(item, isDisliked)}
-          />
-        </div>
-      </div>
-    </article>
-  );
-});
-
 /**
- * The trailer feed: one title per screen, swiped vertically, with its trailer playing on top and
- * the details below. Opened from its question card on Home (mobile layout only).
+ * The trailer feed: one title per screen, swiped vertically, with its trailer filling the
+ * screen. Opened from its question card on Home (mobile layout only).
  */
 export default function DiscoverScreen({ feedId, onBack, onNavigate }) {
-  const { items, index, setIndex, failed, retry } = useDiscoverFeed(feedId);
+  const { items, index, setIndex, drop, failed, retry } = useDiscoverFeed(feedId);
   const current = items[index] || null;
   const mutedPreference = useStore(discoverMutedStore);
   // The browser refused sound for now; the preference stays.
   const [soundBlocked, setSoundBlocked] = useState(false);
   const muted = mutedPreference || soundBlocked;
-  const [pausedId, setPausedId] = useState(null);
-  const paused = Boolean(current) && pausedId === current.youtubeId;
-  const [failedIds, setFailedIds] = useState(() => new Set());
+  const audioRef = useRef(null);
+  const [userPaused, setUserPaused] = useState(false);
+  const pageHidden = usePageHidden();
+  const paused = userPaused || pageHidden;
 
   const favorites = useFavorites();
   const watchlist = useWatchlist();
@@ -230,7 +92,7 @@ export default function DiscoverScreen({ feedId, onBack, onNavigate }) {
     // On the page after the last title, that title stays current.
     const next = Math.min(items.length - 1, pageRef.current);
     if (next === index) return;
-    setPausedId(null);
+    setUserPaused(false);
     setIndex(next);
   };
 
@@ -248,9 +110,20 @@ export default function DiscoverScreen({ feedId, onBack, onNavigate }) {
     return () => analytics.track(AnalyticsEvent.DISCOVER_CLOSED, { swipe_depth: deepest.current + 1 });
   }, []);
 
-  const togglePlay = useStableCallback(() => {
-    if (current) setPausedId(paused ? null : current.youtubeId);
-  });
+  // The slides next to the current one load their trailers. The one after them is looked up already,
+  // so it starts at once, or is left out when it turns out to have no playable trailer.
+  const upcoming = items[index + 2];
+  useEffect(() => {
+    if (!upcoming) return;
+    getTrailer(upcoming).then(
+      (trailer) => {
+        if (!trailer && latestIndex.current < items.indexOf(upcoming)) drop(upcoming);
+      },
+      () => {},
+    );
+  }, [upcoming, items, drop]);
+
+  const togglePlay = useCallback(() => setUserPaused((v) => !v), []);
 
   const toggleMuted = useStableCallback(() => {
     setSoundBlocked(false);
@@ -325,32 +198,18 @@ export default function DiscoverScreen({ feedId, onBack, onNavigate }) {
   );
 
   const handleSoundBlocked = useCallback(() => setSoundBlocked(true), []);
-  const handleAutoplayBlocked = useStableCallback(() => setPausedId(current?.youtubeId ?? null));
-  const handleFailed = useStableCallback((youtubeId) => {
-    setFailedIds((prev) => new Set(prev).add(youtubeId));
-    if (current) {
-      analytics.track(AnalyticsEvent.TRAILER_FAILED, contentData(current.url, current.isTvShow));
-    }
-  });
+  const handleAutoplayBlocked = useCallback(() => setUserPaused(true), []);
+  const handleTrailerFailed = useCallback(
+    (item) => analytics.track(AnalyticsEvent.TRAILER_FAILED, contentData(item.url, item.isTvShow)),
+    [],
+  );
 
   return (
     <div className="discover" role="region" aria-label={t('discover_title')}>
       <div className="discover__scroller" ref={scrollerRef} onScroll={handleScroll}>
-        {current && (
-          <div className="discover__player" style={{ top: `${index * 100}%` }}>
-            <DiscoverPlayer
-              videoId={current.youtubeId}
-              muted={muted}
-              paused={paused}
-              onSoundBlocked={handleSoundBlocked}
-              onAutoplayBlocked={handleAutoplayBlocked}
-              onFailed={handleFailed}
-            />
-          </div>
-        )}
         {items.map((item, i) =>
-          // Pages far from the current one only keep their place.
-          Math.abs(i - index) > 2 ? (
+          // The pages next to the current one load ahead; the others only keep their place.
+          Math.abs(i - index) > 1 ? (
             <div key={item.url} className="discover-slide" />
           ) : (
             <DiscoverSlide
@@ -358,11 +217,15 @@ export default function DiscoverScreen({ feedId, onBack, onNavigate }) {
               item={item}
               active={i === index}
               paused={i === index && paused}
-              trailerFailed={failedIds.has(item.youtubeId)}
+              muted={muted}
+              audioRef={audioRef}
               isSaved={has(watchlist, item)}
               isFavorite={has(favorites, item)}
               isDisliked={dislikedKeys.has(dislikedKeyOf(item.url, item.isTvShow))}
               onTogglePlay={togglePlay}
+              onSoundBlocked={handleSoundBlocked}
+              onAutoplayBlocked={handleAutoplayBlocked}
+              onTrailerFailed={handleTrailerFailed}
               onWatch={handleWatch}
               onDetails={handleDetails}
               onToggleSaved={handleToggleSaved}
@@ -379,22 +242,28 @@ export default function DiscoverScreen({ feedId, onBack, onNavigate }) {
           )}
         </div>
       </div>
+      <audio ref={audioRef} preload="auto" />
       <div className="discover__top">
-        <TiwiIconButton
-          icon={<IconBack size={20} />}
-          tooltip={t('common_back')}
-          tooltipPosition="below"
-          variant="surface"
+        <button
+          type="button"
+          className="discover__top-btn"
+          aria-label={t('common_back')}
           onClick={onBack}
-        />
+          data-focusable="true"
+        >
+          <IconBack size={26} />
+        </button>
         {current && (
-          <TiwiIconButton
-            icon={muted ? <IconVolumeOff size={20} /> : <IconVolumeOn size={20} />}
-            tooltip={t(muted ? 'discover_unmute' : 'discover_mute')}
-            tooltipPosition="below"
-            variant="surface"
+          <button
+            type="button"
+            className="discover__top-btn"
+            aria-label={t(muted ? 'discover_unmute' : 'discover_mute')}
             onClick={toggleMuted}
-          />
+            data-focusable="true"
+          >
+            {muted ? <IconVolumeOff size={24} /> : <IconVolumeOn size={24} />}
+            {muted && <span>{t('discover_unmute')}</span>}
+          </button>
         )}
       </div>
     </div>

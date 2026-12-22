@@ -511,6 +511,8 @@ export const STRINGS_EN = {
   discover_title: 'Trailers for you',
   discover_mute: 'Mute',
   discover_unmute: 'Unmute',
+  discover_more: 'more',
+  discover_less: 'less',
   discover_trailer_unavailable: 'This trailer is not available',
   discover_load_failed: 'Could not load more trailers',
   common_watch_now: 'Watch now',

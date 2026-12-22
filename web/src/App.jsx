@@ -31,6 +31,7 @@ import TiwiFullscreenLoader from './components/TiwiFullscreenLoader.jsx';
 import {
   ActorScreen,
   CollectionScreen,
+  DiscoverScreen,
   DownloadSourcesOverlay,
   DownloadsScreen,
   FavoritesScreen,
@@ -54,7 +55,7 @@ import { analytics } from './telemetry/analytics.js';
 import { useDiagnosticsEnabled } from './telemetry/diagnostics.js';
 
 const TOP_LEVEL_TABS = new Set(['search', 'home', 'movies', 'tvshows', 'forkids', 'downloads']);
-const FULLSCREEN_ROUTES = new Set(['player', 'offlineplayer']);
+const FULLSCREEN_ROUTES = new Set(['player', 'offlineplayer', 'discover']);
 const BACK_BAR_ROUTES = new Set(['details', 'theme', 'collection', 'actor', 'favorites', 'watchhistory', 'login', 'pair']);
 const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
@@ -104,7 +105,7 @@ function parseInitialStack() {
   }
   if (!raw || raw === 'home') return [{ name: 'home' }];
   if (TOP_LEVEL_TABS.has(raw)) return [{ name: raw }];
-  if (raw === 'favorites' || raw === 'watchhistory' || raw === 'login') {
+  if (raw === 'favorites' || raw === 'watchhistory' || raw === 'login' || raw === 'discover') {
     return [{ name: 'home' }, { name: raw }];
   }
   if (raw.startsWith('details/')) {
@@ -721,6 +722,9 @@ export default function App() {
             onCloseOverlay={closeOverlay}
             onToast={showToast}
           />
+        )}
+        {current.name === 'discover' && (
+          <DiscoverScreen feedId={current.feedId ?? null} onBack={goBack} onNavigate={navigate} />
         )}
         {current.name === 'downloads' && (
           <DownloadsScreen

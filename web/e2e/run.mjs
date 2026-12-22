@@ -66,13 +66,78 @@ async function serveFixture(route, url) {
   return route.fulfill({ status: 200, headers, body });
 }
 
+// Stands in for the YouTube IFrame Player API: records what the app asks for and "plays" at once
+function fakeYoutubeApi() {
+  window.__yt = { players: 0, video: null, muted: true, playing: false };
+  window.YT = {
+    PlayerState: { ENDED: 0, PLAYING: 1, PAUSED: 2 },
+    Player: class {
+      constructor(host, { videoId, events }) {
+        window.__yt.players += 1;
+        this.frame = document.createElement('iframe');
+        host.replaceWith(this.frame);
+        this.events = events;
+        this.video = videoId;
+        setTimeout(() => events.onReady({ target: this }), 20);
+      }
+      emit(playing) {
+        Object.assign(window.__yt, { playing, video: this.video });
+        setTimeout(() => this.events.onStateChange({ target: this, data: playing ? 1 : 2 }), 20);
+      }
+      getIframe() { return this.frame; }
+      getVideoUrl() { return `https://www.youtube.com/watch?v=${this.video}`; }
+      loadVideoById(id) { this.video = id; this.emit(true); }
+      playVideo() { this.emit(true); }
+      pauseVideo() { this.emit(false); }
+      seekTo() {}
+      mute() { window.__yt.muted = true; }
+      unMute() { window.__yt.muted = false; }
+      isMuted() { return window.__yt.muted; }
+      destroy() { this.frame.remove(); }
+    },
+  };
+  window.onYouTubeIframeAPIReady();
+}
+
+const trailerId = (id) => `trailer${String(id).padStart(4, '0')}`;
+
+// Popular movies with images, each with a trailer
+function tmdbWithTrailers(pathname) {
+  const m = /^\/movie\/(\d+)$/.exec(pathname);
+  if (m) {
+    const id = Number(m[1]);
+    return {
+      ...tmdbMovie(id),
+      runtime: 100,
+      poster_path: `/p${id}.jpg`,
+      backdrop_path: `/b${id}.jpg`,
+      videos: { results: [{ site: 'YouTube', type: 'Trailer', iso_639_1: 'en', key: trailerId(id) }] },
+    };
+  }
+  if (pathname !== '/movie/popular' && pathname !== '/trending/all/day') return null;
+  const results = Array.from({ length: 20 }, (_, i) => ({
+    ...tmdbMovie(100 + i),
+    media_type: 'movie',
+    genre_ids: [18],
+    vote_count: 1000,
+    poster_path: `/p${100 + i}.jpg`,
+    backdrop_path: `/b${100 + i}.jpg`,
+  }));
+  return { page: 1, results, total_pages: 1 };
+}
+
 async function installMocks(context, base, scenario) {
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
     if (url.origin !== base) {
+      if (url.hostname === 'www.youtube.com' && url.pathname === '/iframe_api') {
+        return route.fulfill({ status: 200, contentType: 'application/javascript', body: `(${fakeYoutubeApi})();` });
+      }
       if (url.hostname === 'api.themoviedb.org') {
+        const custom = scenario.tmdb?.(url.pathname.replace(/^\/3/, ''));
+        if (custom) return json(custom);
         const m = /\/3\/movie\/(\d+)$/.exec(url.pathname);
         return m ? json(tmdbMovie(Number(m[1]))) : json({ results: [], genres: [], total_pages: 1 });
       }
@@ -211,6 +276,73 @@ const scenarios = (base) => {
         await expectPlays(page, 5.5);
       },
     },
+    {
+      name: 'discover feed opens from Home on a phone and plays the trailer of each page',
+      viewport: { width: 390, height: 844 },
+      tmdb: tmdbWithTrailers,
+      async run(page) {
+        const activeTitle = () => page.locator('.discover-slide:not([inert]) h2').first().textContent();
+        const swipeTo = (n) =>
+          page.evaluate((i) => {
+            const el = document.querySelector('.discover__scroller');
+            el.scrollTo({ top: i * el.clientHeight });
+          }, n);
+        // The trailer on screen belongs to the title of the page
+        const expectTrailer = async () => {
+          const id = /\d+$/.exec(await activeTitle())[0];
+          await waitFor(
+            page,
+            (video) => window.__yt?.video === video && window.__yt.playing && document.querySelector('.discover-player--visible'),
+            trailerId(id),
+            { timeout: 5000 },
+          ).catch(async () => {
+            const state = await page.evaluate(() => ({ ...window.__yt, player: document.querySelector('.discover-player')?.className }));
+            throw new Error(`trailer of ${id} does not play (${JSON.stringify(state)})`);
+          });
+        };
+        const check = (ok, message) => { if (!ok) throw new Error(message); };
+
+        await page.goto(`${base}/#home`);
+        const card = page.locator('[data-prompt-id="discover"]');
+        await card.waitFor();
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await card.waitFor({ state: 'detached' });
+        await page.setViewportSize({ width: 390, height: 844 });
+        await card.locator('[data-prompt-default]').click();
+
+        await page.locator('.discover-slide h2').first().waitFor();
+        const first = await activeTitle();
+        const scrollTop = await page.evaluate(() => document.querySelector('.discover__scroller').scrollTop);
+        check(scrollTop === 0, `the feed opened at ${scrollTop} instead of the first title`);
+        await expectTrailer();
+        check(await page.evaluate(() => window.__yt.muted), 'the feed did not start muted');
+
+        await page.getByRole('button', { name: /^(Unmute|Włącz dźwięk)$/ }).click();
+        check(!(await page.evaluate(() => window.__yt.muted)), 'unmute did not reach the player');
+
+        await swipeTo(1);
+        await waitFor(page, (t) => document.querySelector('.discover-slide:not([inert]) h2')?.textContent !== t, first);
+        const second = await activeTitle();
+        await expectTrailer();
+        check(!(await page.evaluate(() => window.__yt.muted)), 'sound was lost on swipe');
+        check((await page.evaluate(() => window.__yt.players)) <= 2, 'a new player was created on swipe');
+
+        await page.locator('.discover-slide:not([inert]) .discover-slide__tap').click();
+        await waitFor(page, () => !window.__yt.playing, null, { message: 'tap did not pause' });
+
+        // Details and back returns to the same title
+        await page.locator('.discover-slide:not([inert]) .discover-slide__buttons .tiwi-btn').last().click();
+        await waitFor(page, () => location.hash.startsWith('#details/') && !document.querySelector('.discover'));
+        await page.goBack();
+        await page.locator('.discover-slide h2').first().waitFor();
+        await waitFor(page, (t) => document.querySelector('.discover-slide:not([inert]) h2')?.textContent === t, second, {
+          message: 'back did not return to the same title',
+        });
+        await expectTrailer();
+        await page.goBack();
+        await card.waitFor();
+      },
+    },
   ];
 };
 
@@ -261,7 +393,7 @@ async function main() {
   let failed = 0;
   try {
     for (const scenario of scenarios(base).filter((s) => s.name.includes(filter))) {
-      const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+      const context = await browser.newContext({ viewport: scenario.viewport || { width: 1280, height: 720 } });
       await installMocks(context, base, scenario);
       const page = await context.newPage();
       const errors = [];

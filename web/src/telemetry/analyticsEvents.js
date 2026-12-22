@@ -52,6 +52,11 @@ export const AnalyticsEvent = Object.freeze({
   DOWNLOAD_REMOVED: 'download_removed',
   OFFLINE_PLAY_STARTED: 'offline_play_started',
 
+  // Trailer feed (web on mobile viewports only)
+  DISCOVER_OPENED: 'discover_opened',
+  DISCOVER_CLOSED: 'discover_closed',
+  TRAILER_FAILED: 'trailer_failed',
+
   // Other
   SETTING_CHANGED: 'setting_changed',
   SCREENSAVER_SHOWN: 'screensaver_shown',

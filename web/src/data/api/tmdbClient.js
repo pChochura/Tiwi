@@ -977,7 +977,7 @@ export async function getTvSummaryForEpisodeCheck(tmdbId) {
 // ---------------------------------------------------------------------------
 // Lightweight detail fetches built on append_to_response. Used for the taste
 // profile (keywords, credits, recommendations, similar in one request) and for
-// hero enrichment (logo, trailer, age rating in one request).
+// hero enrichment (logo, trailer, age rating, genres and runtime in one request).
 // ---------------------------------------------------------------------------
 
 const profileDetailsCache = new Map();
@@ -1046,6 +1046,8 @@ export async function getHeroEnrichment(rawRequest) {
       logoUrl: cached.logoUrl || null,
       trailerUrl: cached.trailerUrl || null,
       certification: cached.certification || null,
+      genres: (cached.categories || []).map((c) => c.name),
+      duration: cached.metaInfo?.duration || null,
     };
   }
   const ref =
@@ -1068,6 +1070,10 @@ export async function getHeroEnrichment(rawRequest) {
     logoUrl: extractLogoUrl(data.images, langCode),
     trailerUrl: extractTrailerUrl(data.videos, langCode),
     certification: extractCertification(data, ref.isTvShow, countryCode()),
+    genres: (data.genres || []).map((g) => g.name),
+    duration: formatDuration(
+      ref.isTvShow ? data.episode_run_time?.[0] || data.last_episode_to_air?.runtime : data.runtime,
+    ),
   };
   rememberLight(heroEnrichmentCache, key, result);
   return result;

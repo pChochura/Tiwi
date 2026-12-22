@@ -27,6 +27,8 @@ export const PromptType = {
   WATCHLIST_NUDGE: 'watchlist_nudge',
   /** "What are you in the mood for?": three genre buttons. */
   MOOD: 'mood',
+  /** "Judge it by the trailer?": opens the trailer feed (web on mobile viewports only). */
+  DISCOVER: 'discover',
 };
 
 /** Types that come first: they go right below the top section (one at a time) before anything else. */
@@ -871,6 +873,15 @@ export function planHomePrompts({
   };
   if (pinnedImportant.length === 0) return { pinned: [surprise], inline: placeInline(mixed) };
   return { pinned: pinnedImportant, inline: placeInline([...mixed, surprise]) };
+}
+
+/**
+ * The plan with the trailer feed card after the first section, a slot the question cards never
+ * use. Kept out of planHomePrompts, which Android mirrors.
+ */
+export function withDiscoverPrompt(plan) {
+  const discover = { type: PromptType.DISCOVER, id: PromptType.DISCOVER, item: null, afterRow: 0 };
+  return { ...plan, inline: [discover, ...plan.inline] };
 }
 
 /**

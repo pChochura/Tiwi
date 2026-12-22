@@ -7,6 +7,7 @@ import {
   DISMISSED_KEY,
   scopedSpotKey,
   titlesOf,
+  withDiscoverPrompt,
   withoutDismissed,
 } from '../data/api/homeSectionPlanner.js';
 import { canonicalUrl } from '../data/models/mediaRef.js';
@@ -89,7 +90,7 @@ const autoPlays = (item) => !item?.isTvShow;
  * Plans the prompt cards of a screen (`scope`) and builds their text and actions.
  * `pinned` goes right below the top section, `inline` cards carry `afterRow`.
  * `candidates` are the titles the screen loaded; `newEpisodes` the series with a new episode out
- * (Home and TV Shows only).
+ * (Home and TV Shows only). With `onOpenDiscover` the trailer feed card is shown too.
  */
 export function useHomePrompts({
   scope = PromptScope.HOME,
@@ -101,6 +102,7 @@ export function useHomePrompts({
   dislikedKeys,
   onOpenDetails,
   onResume,
+  onOpenDiscover = null,
 }) {
   const promptState = usePromptState();
   // Which button is waiting for a title: 'surprise' or a mood key.
@@ -148,9 +150,10 @@ export function useHomePrompts({
     seed,
   ]);
 
+  const hasDiscover = Boolean(onOpenDiscover);
   const visible = useMemo(
-    () => withoutDismissed(plan, dismissedSpots, scope),
-    [plan, dismissedSpots, scope],
+    () => withoutDismissed(hasDiscover ? withDiscoverPrompt(plan) : plan, dismissedSpots, scope),
+    [plan, hasDiscover, dismissedSpots, scope],
   );
 
   // A card about a title hides that title from every prompt card for a while (it stays in the
@@ -252,6 +255,13 @@ export function useHomePrompts({
           primaryLabel: t(`home_prompt_mood_${prompt.moods[0].key}`),
           secondaryLabel: t(`home_prompt_mood_${prompt.moods[1].key}`),
           tertiaryLabel: t(`home_prompt_mood_${prompt.moods[2].key}`),
+        };
+      case PromptType.DISCOVER:
+        return {
+          title: t('home_prompt_discover_title'),
+          description: t('home_prompt_discover_desc'),
+          primaryLabel: t('home_prompt_discover_button'),
+          secondaryLabel: null,
         };
       default:
         return {
@@ -364,11 +374,14 @@ export function useHomePrompts({
         case PromptType.MOOD:
           runSurprise(prompt.moods[0]);
           break;
+        case PromptType.DISCOVER:
+          onOpenDiscover();
+          break;
         default:
           runSurprise();
       }
     },
-    [addToFavorites, addToWatchlist, onResume, openTitle, runSurprise],
+    [addToFavorites, addToWatchlist, onOpenDiscover, onResume, openTitle, runSurprise],
   );
 
   const secondary = useCallback(

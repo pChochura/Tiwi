@@ -50,6 +50,7 @@ import CollectionBannerSection from '../components/sections/CollectionBannerSect
 import PromptSlot, { useSurpriseBackdrops } from '../components/PromptSlot.jsx';
 import { PromptScope, collectionBannerSlot } from '../data/api/homeSectionPlanner.js';
 import { useHomePrompts } from '../hooks/useHomePrompts.js';
+import { useMobileViewport } from '../hooks/useMobileViewport.js';
 import { useCollectionBanner } from '../hooks/useCollectionBanner.js';
 
 function appendUniqueMovies(existing, incoming) {
@@ -539,6 +540,12 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
   const handlePromptResume = useStableCallback((item) =>
     handleContinueWatchingClick(item, 'prompt_resume_'),
   );
+  // The trailer feed is made for swiping, so only the mobile layout offers it.
+  const isMobileViewport = useMobileViewport();
+  const handleOpenDiscover = useStableCallback(() => {
+    pushFocusKey('prompt_discover_primary');
+    onNavigate?.({ name: 'discover', feedId: Date.now() });
+  });
   const prompts = useHomePrompts({
     scope: PromptScope.HOME,
     candidates: promptCandidates,
@@ -549,6 +556,7 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
     dislikedKeys,
     onOpenDetails: openDetails,
     onResume: handlePromptResume,
+    onOpenDiscover: isMobileViewport ? handleOpenDiscover : null,
   });
   const backdropTitles = useMemo(
     () => [...featuredItems, ...promptCandidates],

@@ -11,6 +11,7 @@ import {
   IconPlay,
   IconRemove,
   IconReplay,
+  IconTrailer,
   IconVisibilityOff,
 } from './Icons.jsx';
 
@@ -49,11 +50,14 @@ const ICONS = {
   [PromptType.RATE]: [<IconFavorite size={18} />, <IconCheck size={18} />, <IconBlock size={18} />],
   [PromptType.WATCHLIST_NUDGE]: [<IconPlay size={18} />, <IconRemove size={18} />],
   [PromptType.MOOD]: [null, null, null],
+  [PromptType.DISCOVER]: [<IconTrailer size={18} />, null],
 };
 
-/** Moods and Surprise me sit centered on a blurred collage; the others show their title's image. */
+/** Moods, the trailer feed and Surprise me sit centered on a blurred collage; the others show their title's image. */
 function isCentered(type) {
-  return type === PromptType.SURPRISE || type === PromptType.MOOD;
+  return (
+    type === PromptType.SURPRISE || type === PromptType.MOOD || type === PromptType.DISCOVER
+  );
 }
 
 /** Busy flags of the three buttons, from `prompts.busy` ('surprise' or a mood key). */

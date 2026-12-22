@@ -13,6 +13,7 @@ export const loadLoginScreen = createLoader(() => import('./screens/LoginScreen.
 export const loadOnboardingScreen = createLoader(() => import('./screens/OnboardingScreen.jsx'));
 export const loadPairDeviceScreen = createLoader(() => import('./screens/PairDeviceScreen.jsx'));
 export const loadScreensaverOverlay = createLoader(() => import('./screens/ScreensaverOverlay.jsx'));
+export const loadDiscoverScreen = createLoader(() => import('./screens/DiscoverScreen.jsx'));
 export const loadDownloadsScreen = createLoader(() => import('./screens/DownloadsScreen.jsx'));
 export const loadOfflineDetailsScreen = createLoader(() => import('./screens/OfflineDetailsScreen.jsx'));
 export const loadDownloadSourcesOverlay = createLoader(() => import('./components/DownloadSourcesOverlay.jsx'));
@@ -29,6 +30,7 @@ export const LoginScreen = lazy(loadLoginScreen);
 export const OnboardingScreen = lazy(loadOnboardingScreen);
 export const PairDeviceScreen = lazy(loadPairDeviceScreen);
 export const ScreensaverOverlay = lazy(loadScreensaverOverlay);
+export const DiscoverScreen = lazy(loadDiscoverScreen);
 export const DownloadsScreen = lazy(loadDownloadsScreen);
 export const OfflineDetailsScreen = lazy(loadOfflineDetailsScreen);
 export const DownloadSourcesOverlay = lazy(loadDownloadSourcesOverlay);

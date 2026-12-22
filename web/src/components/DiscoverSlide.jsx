@@ -62,11 +62,12 @@ function useTrailer(item) {
 /**
  * One page of the trailer feed: the trailer fills the screen (a landscape one sits on the blurred
  * poster), the title is at the bottom and the actions are in a column on the right. A tap pauses,
- * a double tap likes.
+ * a double tap likes. The `next` page gets its trailer ready.
  */
 function DiscoverSlide({
   item,
   active,
+  next,
   paused,
   muted,
   audioRef,
@@ -120,10 +121,11 @@ function DiscoverSlide({
     >
       <img src={item.posterUrl} alt="" className="discover-slide__poster" {...posterImageProps(item.posterUrl)} />
       {failed && <img src={item.backgroundUrl} alt="" className="discover-slide__still" />}
-      {active && trailer && !trailer.videoUrl && (
+      {(active || next) && trailer && !trailer.videoUrl && (
         <DiscoverEmbed
           youtubeId={trailer.youtubeId}
           portrait={trailer.portrait}
+          active={active}
           paused={paused}
           muted={muted}
           onSoundBlocked={onSoundBlocked}

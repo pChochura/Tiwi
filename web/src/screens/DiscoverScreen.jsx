@@ -216,7 +216,8 @@ export default function DiscoverScreen({ feedId, onBack, onNavigate }) {
               key={item.url}
               item={item}
               active={i === index}
-              paused={i === index && paused}
+              next={i === index + 1}
+              paused={i === index ? paused : pageHidden}
               muted={muted}
               audioRef={audioRef}
               isSaved={has(watchlist, item)}

@@ -202,6 +202,7 @@ const YOUTUBE_API = `
     mute() { this.frame.dataset.muted = 'true'; }
     unMute() { this.frame.dataset.muted = 'false'; }
     playVideo() { this.events.onStateChange({ target: this, data: 1 }); }
+    setPlaybackRate(rate) { this.frame.dataset.rate = rate; }
     pauseVideo() { this.events.onStateChange({ target: this, data: 2 }); }
     destroy() { this.frame.remove(); }
   } };
@@ -312,17 +313,31 @@ const scenarios = (base) => {
         const expectPlayer = (muted) =>
           waitFor(page, (m) => {
             const title = document.querySelector('.discover-slide:not([inert]) h2')?.textContent;
-            const players = [...document.querySelectorAll('.discover-embed--ready iframe')];
-            return players.length === 1 && players[0].dataset.muted === m && players[0].dataset.video.endsWith(/\d+$/.exec(title)[0]);
+            const players = [...document.querySelectorAll('article.discover-slide:not([inert]) .discover-embed--ready iframe')];
+            const [player] = players;
+            return players.length === 1 && player.dataset.muted === m && player.dataset.rate === '1' && player.dataset.video.endsWith(/\d+$/.exec(title)[0]);
           }, String(muted), { timeout: 8000, message: `no YouTube player, muted ${muted}` });
+        await page.waitForSelector('.discover-embed iframe');
+        await page.waitForTimeout(2000);
+        if (await page.locator('.discover-embed--ready').count()) throw new Error('shown with the YouTube overlay');
         await expectPlayer(true);
+        // The next trailer gets ready behind its poster, silent and slow
+        await page.waitForSelector('article.discover-slide[inert] .discover-embed--ready iframe[data-muted="true"][data-rate="0.25"]');
         await page.getByRole('button', { name: /^(Unmute|Włącz dźwięk)$/ }).click();
         await expectPlayer(false);
         await page.evaluate(() => {
           const el = document.querySelector('.discover__scroller');
           el.scrollTo({ top: el.clientHeight });
         });
-        await waitFor(page, () => document.querySelector('.discover__scroller').children[1].querySelector('.discover-embed--ready'));
+        await waitFor(page, () => document.querySelector('.discover__scroller').children[1].matches('article:not([inert])'));
+        await page.waitForTimeout(300);
+        if (!(await page.locator('article.discover-slide:not([inert]) .discover-embed--ready').count())) throw new Error('the next trailer was not ready');
+        await expectPlayer(false);
+        // A pause shows the overlay, so the poster covers it until some time after the resume
+        const tap = page.locator('article.discover-slide:not([inert]) .discover-slide__tap');
+        await tap.click({ position: { x: 150, y: 250 } });
+        await waitFor(page, () => !document.querySelector('article.discover-slide:not([inert]) .discover-embed--ready'));
+        await tap.click({ position: { x: 150, y: 250 } });
         await expectPlayer(false);
       },
     },

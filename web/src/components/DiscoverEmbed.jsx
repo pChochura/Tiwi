@@ -4,20 +4,33 @@ import { useStableCallback } from '../hooks/useStableCallback.js';
 
 /** A pause this soon after unmuting comes from the browser refusing sound, not from the user. */
 const SOUND_BLOCK_WINDOW_MS = 1500;
+/** How long YouTube shows its title and logo over the video after every start, resume and rewind. */
+const OVERLAY_MS = 4300;
+/** A trailer waiting for its page plays on, as a pause brings the overlay back, but hardly advances. */
+const WAITING_RATE = 0.25;
 
 /**
- * The trailer of the current feed page in YouTube's own player, for videos the server cannot get.
- * Starts muted, since browsers only autoplay muted videos, and is unmuted once it plays. It takes no
- * touches, so swipes and taps reach the page. The callbacks are those of DiscoverVideo.
+ * The trailer of a feed page in YouTube's own player, for videos the server cannot get. It is hidden
+ * while YouTube's overlay is on it, so the next page's player starts before the page is `active`.
+ * Starts muted, since browsers only autoplay muted videos, and gets its sound when it is shown. It
+ * takes no touches, so swipes and taps reach the page. The callbacks are those of DiscoverVideo.
  */
-export default function DiscoverEmbed({ youtubeId, portrait, paused, muted, onSoundBlocked, onAutoplayBlocked, onFailed }) {
+export default function DiscoverEmbed({ youtubeId, portrait, active, paused, muted, onSoundBlocked, onAutoplayBlocked, onFailed }) {
   const wrapRef = useRef(null);
   const playerRef = useRef(null);
   const unmutedAt = useRef(0);
-  const [ready, setReady] = useState(false);
+  const overlayTimer = useRef(null);
+  const [clean, setClean] = useState(false);
 
+  const coverOverlay = () => {
+    clearTimeout(overlayTimer.current);
+    overlayTimer.current = null;
+    setClean(false);
+  };
+
+  const audible = active && clean && !muted;
   const applySound = (player) => {
-    if (muted) {
+    if (!audible) {
       player.mute();
     } else if (player.isMuted()) {
       unmutedAt.current = Date.now();
@@ -28,6 +41,7 @@ export default function DiscoverEmbed({ youtubeId, portrait, paused, muted, onSo
   const handleReady = useStableCallback(({ target }) => {
     playerRef.current = target;
     target.getIframe().tabIndex = -1;
+    target.setPlaybackRate(active ? 1 : WAITING_RATE);
     if (!paused) target.playVideo();
   });
   const handleState = useStableCallback(({ target, data }) => {
@@ -37,19 +51,24 @@ export default function DiscoverEmbed({ youtubeId, portrait, paused, muted, onSo
         target.pauseVideo();
         return;
       }
-      setReady(true);
-      applySound(target);
+      if (!clean && !overlayTimer.current) overlayTimer.current = setTimeout(() => setClean(true), OVERLAY_MS);
     } else if (data === ENDED) {
+      coverOverlay();
       target.seekTo(0);
       target.playVideo();
-    } else if (data === PAUSED && !paused && Date.now() - unmutedAt.current < SOUND_BLOCK_WINDOW_MS) {
-      unmutedAt.current = 0;
-      target.mute();
-      target.playVideo();
-      onSoundBlocked();
+    } else if (data === PAUSED) {
+      coverOverlay();
+      if (!paused && Date.now() - unmutedAt.current < SOUND_BLOCK_WINDOW_MS) {
+        unmutedAt.current = 0;
+        target.mute();
+        target.playVideo();
+        onSoundBlocked();
+      }
     }
   });
-  const handleAutoplayBlocked = useStableCallback(() => onAutoplayBlocked());
+  const handleAutoplayBlocked = useStableCallback(() => {
+    if (active) onAutoplayBlocked();
+  });
   const handleFailed = useStableCallback(() => onFailed());
 
   useEffect(() => {
@@ -59,7 +78,6 @@ export default function DiscoverEmbed({ youtubeId, portrait, paused, muted, onSo
     const unlessDisposed = (handler) => (event) => {
       if (!disposed) handler(event);
     };
-    setReady(false);
     loadYoutubeApi().then(
       unlessDisposed((YT) => {
         const host = document.createElement('div');
@@ -92,6 +110,7 @@ export default function DiscoverEmbed({ youtubeId, portrait, paused, muted, onSo
     );
     return () => {
       disposed = true;
+      coverOverlay();
       playerRef.current = null;
       created?.destroy();
       wrap.replaceChildren();
@@ -99,23 +118,26 @@ export default function DiscoverEmbed({ youtubeId, portrait, paused, muted, onSo
   }, [youtubeId, handleReady, handleState, handleAutoplayBlocked, handleFailed]);
 
   useEffect(() => {
-    if (paused) playerRef.current?.pauseVideo();
-    else playerRef.current?.playVideo();
-  }, [paused]);
+    const player = playerRef.current;
+    if (!player) return;
+    player.setPlaybackRate(active ? 1 : WAITING_RATE);
+    if (paused) player.pauseVideo();
+    else player.playVideo();
+  }, [active, paused]);
 
   useEffect(() => {
     if (playerRef.current) applySound(playerRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [muted]);
+  }, [audible]);
 
   return (
     <>
       <div
         ref={wrapRef}
-        className={`discover-embed ${portrait ? 'discover-embed--portrait' : ''} ${ready ? 'discover-embed--ready' : ''}`}
+        className={`discover-embed ${portrait ? 'discover-embed--portrait' : ''} ${clean ? 'discover-embed--ready' : ''}`}
         aria-hidden="true"
       />
-      {!ready && !paused && <span className="discover-slide__loading spinner" />}
+      {active && !clean && !paused && <span className="discover-slide__loading spinner" />}
     </>
   );
 }

@@ -105,6 +105,9 @@ async function installMocks(context, base, scenario) {
         const m = /\/3\/movie\/(\d+)$/.exec(url.pathname);
         return m ? json(tmdbMovie(Number(m[1]))) : json({ results: [], genres: [], total_pages: 1 });
       }
+      if (url.href === 'https://www.youtube.com/iframe_api' && scenario.youtubeApi) {
+        return route.fulfill({ status: 200, contentType: 'application/javascript', body: scenario.youtubeApi });
+      }
       return route.abort();
     }
     if (url.pathname === '/env.js') {
@@ -183,6 +186,27 @@ async function downloadFixture(page, { url, title, source }) {
   }
   throw new Error(`download of ${url} did not complete (${JSON.stringify(last)})`);
 }
+
+/** The part of YouTube's IFrame API the feed uses, "playing" every video but `noembed`. */
+const YOUTUBE_API = `
+  window.YT = { PlayerState: { ENDED: 0, PLAYING: 1, PAUSED: 2 }, Player: class {
+    constructor(host, { videoId, events }) {
+      this.frame = document.createElement('iframe');
+      host.replaceWith(this.frame);
+      Object.assign(this.frame.dataset, { video: videoId, muted: 'true' });
+      this.events = events;
+      setTimeout(() => (videoId === 'noembed' ? events.onError({ target: this, data: 150 }) : events.onReady({ target: this })));
+    }
+    getIframe() { return this.frame; }
+    isMuted() { return this.frame.dataset.muted === 'true'; }
+    mute() { this.frame.dataset.muted = 'true'; }
+    unMute() { this.frame.dataset.muted = 'false'; }
+    playVideo() { this.events.onStateChange({ target: this, data: 1 }); }
+    pauseVideo() { this.events.onStateChange({ target: this, data: 2 }); }
+    destroy() { this.frame.remove(); }
+  } };
+  window.onYouTubeIframeAPIReady();
+`;
 
 const scenarios = (base) => {
   const fixture = (p) => `${base}/e2e/fixtures/${p}`;
@@ -273,6 +297,33 @@ const scenarios = (base) => {
       async run(page) {
         await page.goto(`${base}/#player/${encodeURIComponent('https://www.youtube.com/watch?v=trailer0002')}`);
         await page.waitForSelector('iframe[src*="youtube-nocookie.com/embed/trailer0002"]', { state: 'attached' });
+      },
+    },
+    {
+      name: 'discover feed uses the YouTube player when the trailer has no streams',
+      viewport: { width: 390, height: 844 },
+      tmdb: tmdbWithTrailers,
+      // The searched video refuses to be embedded, the listed one plays
+      trailer: () => ({ youtubeId: 'noembed', videoUrl: null, audioUrl: null, portrait: true }),
+      youtubeApi: YOUTUBE_API,
+      async run(page) {
+        await page.goto(`${base}/#home`);
+        await page.locator('[data-prompt-id="discover"] [data-prompt-default]').click();
+        const expectPlayer = (muted) =>
+          waitFor(page, (m) => {
+            const title = document.querySelector('.discover-slide:not([inert]) h2')?.textContent;
+            const players = [...document.querySelectorAll('.discover-embed--ready iframe')];
+            return players.length === 1 && players[0].dataset.muted === m && players[0].dataset.video.endsWith(/\d+$/.exec(title)[0]);
+          }, String(muted), { timeout: 8000, message: `no YouTube player, muted ${muted}` });
+        await expectPlayer(true);
+        await page.getByRole('button', { name: /^(Unmute|Włącz dźwięk)$/ }).click();
+        await expectPlayer(false);
+        await page.evaluate(() => {
+          const el = document.querySelector('.discover__scroller');
+          el.scrollTo({ top: el.clientHeight });
+        });
+        await waitFor(page, () => document.querySelector('.discover__scroller').children[1].querySelector('.discover-embed--ready'));
+        await expectPlayer(false);
       },
     },
     {

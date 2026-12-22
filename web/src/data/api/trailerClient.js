@@ -4,8 +4,8 @@ import { createTtlCache } from './ttlCache.js';
 const cache = createTtlCache({ ttlMs: 60 * 60 * 1000, maxEntries: 100 });
 
 /**
- * The trailer streams of a feed title: `{ videoUrl, audioUrl, portrait }`, sound separate from the
- * picture. Null when there is no playable trailer; throws when the lookup itself failed.
+ * The trailer of a feed title: `{ youtubeId, videoUrl, audioUrl, portrait }`, sound separate from the
+ * picture. Without `videoUrl` it plays only in YouTube's own player. Null when there is no playable trailer; throws when the lookup itself failed.
  */
 export function getTrailer(item) {
   const params = new URLSearchParams({

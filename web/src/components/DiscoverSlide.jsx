@@ -3,6 +3,7 @@ import { t } from '../i18n/index.js';
 import { posterImageProps } from '../data/api/imageUrls.js';
 import { getTrailer } from '../data/api/trailerClient.js';
 import { useStableCallback } from '../hooks/useStableCallback.js';
+import DiscoverEmbed from './DiscoverEmbed.jsx';
 import DiscoverVideo from './DiscoverVideo.jsx';
 import TiwiButton from './TiwiButton.jsx';
 import {
@@ -34,13 +35,22 @@ function RailAction({ icon, label, pressed, onClick }) {
   );
 }
 
+/** The trailer TMDB lists, in YouTube's own player. */
+const listedEmbed = (item) => ({ youtubeId: item.youtubeId, videoUrl: null, portrait: false });
+
+/** What to try when `trailer` cannot be played; null when nothing is left. */
+function fallbackOf(trailer, item) {
+  if (trailer.videoUrl) return { ...trailer, videoUrl: null };
+  return trailer.youtubeId === item.youtubeId ? null : listedEmbed(item);
+}
+
 /** Looks the trailer up: undefined while loading, null when there is none. */
 function useTrailer(item) {
   const [trailer, setTrailer] = useState(undefined);
   useEffect(() => {
     let cancelled = false;
     getTrailer(item)
-      .catch(() => null)
+      .catch(() => listedEmbed(item))
       .then((result) => !cancelled && setTrailer(result));
     return () => {
       cancelled = true;
@@ -81,7 +91,7 @@ function DiscoverSlide({
   useEffect(() => {
     if (active && failed) onTrailerFailed(item);
   }, [active, failed, item, onTrailerFailed]);
-  const handleFailed = useStableCallback(() => setTrailer(null));
+  const handleFailed = useStableCallback(() => setTrailer((last) => last && fallbackOf(last, item)));
 
   const tapTimer = useRef(null);
   useEffect(() => () => clearTimeout(tapTimer.current), []);
@@ -110,7 +120,18 @@ function DiscoverSlide({
     >
       <img src={item.posterUrl} alt="" className="discover-slide__poster" {...posterImageProps(item.posterUrl)} />
       {failed && <img src={item.backgroundUrl} alt="" className="discover-slide__still" />}
-      {trailer && (
+      {active && trailer && !trailer.videoUrl && (
+        <DiscoverEmbed
+          youtubeId={trailer.youtubeId}
+          portrait={trailer.portrait}
+          paused={paused}
+          muted={muted}
+          onSoundBlocked={onSoundBlocked}
+          onAutoplayBlocked={onAutoplayBlocked}
+          onFailed={handleFailed}
+        />
+      )}
+      {trailer?.videoUrl && (
         <DiscoverVideo
           trailer={trailer}
           active={active}

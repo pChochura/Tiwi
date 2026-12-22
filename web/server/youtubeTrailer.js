@@ -103,6 +103,19 @@ async function search(query, filter, language) {
       }));
 }
 
+/**
+ * The video, null when YouTube says it cannot be played. When it could not be extracted, which
+ * happens to servers YouTube takes for bots, the viewer's browser can still play it in an embed.
+ */
+async function getVideoOrEmbed(videoId, portrait) {
+  try {
+    return await getVideo(videoId);
+  } catch (err) {
+    console.warn(`[Trailer] ${videoId} is left to the YouTube player: ${err.message}`);
+    return { videoId, portrait, embedOnly: true };
+  }
+}
+
 /** The first playable search result that is a trailer of `title` and passes `accept`. */
 async function findTrailer(title, filter, accept) {
   const { titleEn, titlePl, year, language } = title;
@@ -120,14 +133,11 @@ async function findTrailer(title, filter, accept) {
     .flat()
     .filter((r) => r.id && isTrailerOf(r.name, { ...title, titles }))
     .map((r) => r.id);
-  let failure = null;
   for (const id of [...new Set(ids)].slice(0, MAX_CHECKED)) {
-    const video = await getVideo(id).catch((err) => {
-      failure = err;
-      return null;
-    });
+    const video = await getVideoOrEmbed(id, filter === FILTER_SHORTS);
+    if (!video) continue;
+    if (video.embedOnly) return video;
     if (
-      video &&
       video.durationMs >= MIN_TRAILER_SEC * 1000 &&
       video.durationMs <= MAX_TRAILER_SEC * 1000 &&
       accept(video)
@@ -135,21 +145,19 @@ async function findTrailer(title, filter, accept) {
       return video;
     }
   }
-  // "Could not look" is not "there is none"
-  if (failure) throw failure;
   return null;
 }
 
 /**
  * The trailer of a title: a portrait one, else the one TMDB lists (`videoId`), else a landscape one
- * found by searching. Null when there is none. `title` is
+ * found by searching. Null when there is none. With `embedOnly` it has no streams. `title` is
  * `{ titleEn, titlePl, year, isTvShow, language, videoId }`.
  */
 export async function resolveTrailer(title) {
   if (title.year >= FIRST_SHORTS_YEAR) {
-    const portrait = await findTrailer(title, FILTER_SHORTS, (v) => v.portrait).catch(() => null);
+    const portrait = await findTrailer(title, FILTER_SHORTS, (v) => v.portrait);
     if (portrait) return portrait;
   }
-  const listed = title.videoId ? await getVideo(title.videoId) : null;
+  const listed = title.videoId ? await getVideoOrEmbed(title.videoId, false) : null;
   return listed || findTrailer(title, FILTER_VIDEOS, () => true);
 }

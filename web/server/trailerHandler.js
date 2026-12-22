@@ -5,7 +5,7 @@ import { resolveTrailer } from './youtubeTrailer.js';
 import { fetchStream, getVideo } from './youtubeVideo.js';
 
 const CACHE_TTL_MS = 3 * 60 * 60 * 1000;
-/** Titles without a trailer are looked up again sooner. */
+/** Titles without a trailer, or without its streams, are looked up again sooner. */
 const MISS_TTL_MS = 10 * 60 * 1000;
 const MAX_CACHED = 500;
 
@@ -25,7 +25,7 @@ function lookUp(title) {
   const entry = { expiresAt: Date.now() + CACHE_TTL_MS, promise: resolveTrailer(title).then(describe) };
   entry.promise.then(
     (trailer) => {
-      if (!trailer) entry.expiresAt = Date.now() + MISS_TTL_MS;
+      if (!trailer || trailer.embedOnly) entry.expiresAt = Date.now() + MISS_TTL_MS;
     },
     () => {
       if (cache.get(key) === entry) cache.delete(key);
@@ -39,7 +39,7 @@ function lookUp(title) {
 
 /** Only what is worth keeping: the stream links end sooner than the choice of the trailer. */
 const describe = (video) =>
-  video && { videoId: video.videoId, portrait: video.portrait, sound: Boolean(video.audio) };
+  video && { videoId: video.videoId, portrait: video.portrait, sound: Boolean(video.audio), embedOnly: Boolean(video.embedOnly) };
 
 function sendTrailer(res, trailer, height) {
   if (!trailer) {
@@ -48,7 +48,8 @@ function sendTrailer(res, trailer, height) {
   }
   const link = (play) => `/api/trailer?play=${play}&video_id=${trailer.videoId}&height=${height}`;
   sendJson(res, 200, {
-    videoUrl: link('video'),
+    youtubeId: trailer.videoId,
+    videoUrl: trailer.embedOnly ? null : link('video'),
     audioUrl: trailer.sound ? link('audio') : null,
     portrait: trailer.portrait,
   });
@@ -82,7 +83,8 @@ async function relayStream(req, res, videoId, params) {
 }
 
 /**
- * GET /api/trailer, answering with `{ videoUrl, audioUrl, portrait }`, sound apart from the picture:
+ * GET /api/trailer, answering with `{ youtubeId, videoUrl, audioUrl, portrait }`, sound apart from the
+ * picture and no `videoUrl` when only YouTube's own player can play it:
  * - ?title_en&title_pl&year&tv&lang&video_id: the trailer of a title, for the feed
  * - ?video_id: that very video, for the fullscreen player
  * The links in the answer (?play=video|audio&video_id&height) lead back here for the streams.

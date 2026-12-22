@@ -30,7 +30,7 @@ async function extract(videoId) {
   const res = await apiFetch(`/api/youtube/extract?id=${videoId}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   const data = await res.json().catch(() => ({}));
   if (data.error === 'VIDEO_UNAVAILABLE') return null;
-  if (!res.ok || !data.success) throw new Error(`YouTube extraction answered ${res.status} ${data.error || ''}`);
+  if (!res.ok || !data.success) throw new Error(`YouTube extraction answered ${res.status} ${data.error || ''} ${data.message || ''}`);
   // H.264 and AAC play in every browser
   const videos = data.video.filter((v) => /^avc1/.test(v.codec) && v.width && v.height);
   if (!videos.length) return null;

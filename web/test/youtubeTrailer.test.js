@@ -185,12 +185,17 @@ test('missing trailers, failures and bad requests have their own answers', async
   });
 });
 
-test('a failing extraction is an error, not a missing trailer, and is tried again', async () => {
-  const videos = { refused____: { name: 'Film E trailer', ...landscape, refused: true } };
+test('a video that cannot be extracted is left to the YouTube player, portrait first', async () => {
+  const videos = {
+    blockedshrt: { name: 'Film E trailer', short: true, ...portrait, refused: true },
+    blockedlist: { name: 'x', ...landscape, refused: true },
+  };
   await withYoutube(videos, async () => {
-    assert.equal((await request({ title_en: 'Film E', year: '2010' })).statusCode, 502);
-    videos.refused____.refused = false;
-    assert.equal((await request({ title_en: 'Film E', year: '2010' })).statusCode, 200);
+    const short = await request({ title_en: 'Film E', year: '2024', video_id: 'blockedlist' });
+    assert.deepEqual(short.body, { youtubeId: 'blockedshrt', videoUrl: null, audioUrl: null, portrait: true });
+    const listed = await request({ title_en: 'Film F', year: '2024', video_id: 'blockedlist' });
+    assert.deepEqual(listed.body, { youtubeId: 'blockedlist', videoUrl: null, audioUrl: null, portrait: false });
+    assert.equal((await request({ video_id: 'blockedlist' })).statusCode, 502);
   });
 });
 

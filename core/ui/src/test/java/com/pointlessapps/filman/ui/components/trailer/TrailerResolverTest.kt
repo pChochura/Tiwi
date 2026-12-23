@@ -19,6 +19,13 @@ class TrailerResolverTest {
     }
 
     @Test
+    fun `a fullscreen trailer may use a higher quality`() {
+        val picked = YoutubeTrailerResolver.pickStream(listOf(video("2160p"), video("1080p"), video("720p")), 1080)
+
+        assertEquals("1080p", picked?.quality)
+    }
+
+    @Test
     fun `prefers a stream with its own audio at the same height`() {
         val picked = YoutubeTrailerResolver.pickStream(
             listOf(video("720p", audio = "a"), video("720p")),

@@ -275,6 +275,39 @@ class ScreensaverViewModelTest {
     }
 
     @Test
+    fun `a trailer that failed is looked up again when its slide returns`() = runTest(dispatcher) {
+        val hot = MovieItem(url = "movie_10", titlePl = "Hit", posterUrl = "p", popularity = 900.0)
+        coEvery { repository.getFeedPage(any(), any()) } returns PageResult(
+            featuredItems = emptyList(),
+            movies = listOf(hot),
+        )
+        coEvery { repository.getHeroEnrichment(any()) } returns HeroEnrichment(
+            logoUrl = null,
+            certification = null,
+            trailerUrl = "https://www.youtube.com/watch?v=abc",
+        )
+        val links = listOf("expired", "fresh")
+        var lookups = 0
+        val viewModel = ScreensaverViewModel(
+            repository, manager,
+            trailerResolverOverride = { _, _ -> ResolvedTrailer(links[lookups++], 30_000L) },
+        )
+        advanceUntilIdle()
+        assertEquals("expired", viewModel.trailers.value.getValue("movie_10").streamUrl)
+
+        viewModel.onTrailerFailed(hot)
+        advanceUntilIdle()
+        assertTrue(viewModel.trailers.value.isEmpty())
+        assertEquals(1, lookups)
+
+        viewModel.loadExtras(hot)
+        viewModel.loadExtras(hot)
+        advanceUntilIdle()
+        assertEquals("fresh", viewModel.trailers.value.getValue("movie_10").streamUrl)
+        assertEquals(2, lookups)
+    }
+
+    @Test
     fun `order is random per open`() = runTest(dispatcher) {
         val items = (1..30).map { MovieItem(url = "movie_$it", titlePl = "T$it", posterUrl = "p") }
         coEvery { repository.getFeedPage(any(), any()) } returns PageResult(

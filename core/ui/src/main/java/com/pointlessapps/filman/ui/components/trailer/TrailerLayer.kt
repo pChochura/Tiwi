@@ -28,6 +28,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -35,18 +36,21 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.pointlessapps.filman.data.api.createPlaybackOkHttpClient
 import kotlinx.coroutines.delay
 import com.pointlessapps.filman.data.telemetry.Diag
 
 /**
- * Plays a trailer muted, scaled to cover the whole area like the backdrop it replaces. The
+ * Plays a trailer, muted unless [withSound], scaled to cover the whole area like the backdrop it replaces. The
  * caller keeps the image visible until [onFirstFrame] reports that a frame reached the screen.
- * Nothing is drawn, and [onFirstFrame] never fires, when the stream cannot be played.
+ * Nothing is drawn when the stream cannot be played; [onFailed] then gets the position reached,
+ * which can be passed as [startPositionMs] of a fresh stream.
  *
  * The video pauses while [playing] is false, while the app is in the background and while
  * another window (a dialog, the screensaver, a menu) has the focus.
@@ -62,11 +66,17 @@ fun TrailerLayer(
     modifier: Modifier = Modifier,
     playing: Boolean = true,
     onEnded: () -> Unit = {},
+    withSound: Boolean = false,
+    /** Sound of a stream that has none of its own. Ignored when muted. */
+    audioUrl: String? = null,
+    startPositionMs: Long = 0L,
+    onFailed: (positionMs: Long) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnFirstFrame by rememberUpdatedState(onFirstFrame)
     val currentOnEnded by rememberUpdatedState(onEnded)
+    val currentOnFailed by rememberUpdatedState(onFailed)
     var videoSize by remember(streamUrl) { mutableStateOf(VideoSize.UNKNOWN) }
     var failed by remember(streamUrl) { mutableStateOf(false) }
     var rendered by remember(streamUrl) { mutableStateOf(false) }
@@ -75,22 +85,32 @@ fun TrailerLayer(
         val headers = mapOf("User-Agent" to Util.getUserAgent(context, "Tiwi"))
         val dataSourceFactory = OkHttpDataSource.Factory(createPlaybackOkHttpClient { headers })
             .setUserAgent(null)
-        // Muted, so no audio track is selected or downloaded.
+        val mediaSourceFactory = DefaultMediaSourceFactory(
+            DataSource.Factory { YoutubeChunkedDataSource(dataSourceFactory.createDataSource()) },
+        )
+        // When muted, no audio track is selected or downloaded.
         val trackSelector = DefaultTrackSelector(context).apply {
             setParameters(
                 buildUponParameters()
-                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !withSound)
                     .setViewportSizeToPhysicalDisplaySize(context, true),
             )
         }
         ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setMediaSourceFactory(mediaSourceFactory)
             .setTrackSelector(trackSelector)
             .build()
             .apply {
-                volume = 0f
+                if (withSound) {
+                    setAudioAttributes(MOVIE_AUDIO, /* handleAudioFocus = */ true)
+                } else {
+                    volume = 0f
+                }
                 repeatMode = Player.REPEAT_MODE_OFF
-                setMediaItem(MediaItem.fromUri(streamUrl))
+                val video = mediaSourceFactory.createMediaSource(MediaItem.fromUri(streamUrl))
+                val audio = audioUrl?.takeIf { withSound }
+                    ?.let { mediaSourceFactory.createMediaSource(MediaItem.fromUri(it)) }
+                setMediaSource(if (audio == null) video else MergingMediaSource(true, video, audio), startPositionMs)
                 playWhenReady = false
                 prepare()
             }
@@ -122,7 +142,9 @@ fun TrailerLayer(
             override fun onPlayerError(error: PlaybackException) {
                 Diag.w(TAG, "Trailer playback failed (${error.errorCodeName})", error)
                 failed = true
+                val position = player.currentPosition
                 player.stop()
+                currentOnFailed(position)
             }
         }
         player.addListener(listener)
@@ -223,6 +245,10 @@ fun Modifier.fadeToBlackAtBottom(share: Float = 0.35f): Modifier = drawWithCache
 }
 
 private val LETTERBOX_SAMPLE_DELAYS_MS = listOf(1_200L, 2_500L, 4_000L, 7_000L)
+private val MOVIE_AUDIO = AudioAttributes.Builder()
+    .setUsage(C.USAGE_MEDIA)
+    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+    .build()
 private const val SAMPLE_WIDTH = 160
 private const val SAMPLE_HEIGHT = 90
 

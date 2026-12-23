@@ -70,7 +70,10 @@ class ScreensaverViewModel(
     private val trailerRequests = HashMap<String, Pair<MovieItem, String?>>()
     private val startedTrailers = HashSet<String>()
     private val trailerResolver: TrailerResolver = trailerResolverOverride
-        ?: YoutubeTrailerResolver(language = { repository.currentLanguageTag().substringBefore('-') })
+        ?: YoutubeTrailerResolver(
+            language = { repository.currentLanguageTag().substringBefore('-') },
+            checkLinks = true,
+        )
 
     init {
         Analytics.instance.track(AnalyticsEvent.SCREENSAVER_SHOWN)
@@ -141,7 +144,13 @@ class ScreensaverViewModel(
     }
 
     fun loadExtras(movie: MovieItem): Job {
-        heroJobs[movie.url]?.let { return it }
+        heroJobs[movie.url]?.let { job ->
+            // The slide comes up again: a trailer that stopped working is looked up again.
+            trailerRequests[movie.url]?.let { (item, pageUrl) ->
+                if (movie.url in trailerUrls) startTrailer(item, pageUrl)
+            }
+            return job
+        }
         val job = viewModelScope.launch {
             val hero = repository.getHeroEnrichment(movie)
             if (hero == null) {
@@ -181,6 +190,16 @@ class ScreensaverViewModel(
             null
         }
         if (trailer != null) _trailers.update { it + (movie.url to trailer) }
+    }
+
+    /**
+     * Drops a trailer that could not be played, so the backdrop returns. Stream links expire after
+     * a few hours, which a screensaver left on reaches; the next time the slide comes up a new
+     * link is looked up.
+     */
+    fun onTrailerFailed(movie: MovieItem) {
+        _trailers.update { it - movie.url }
+        startedTrailers -= movie.url
     }
 
     // True once the user stopped the trailers, until the app process ends.

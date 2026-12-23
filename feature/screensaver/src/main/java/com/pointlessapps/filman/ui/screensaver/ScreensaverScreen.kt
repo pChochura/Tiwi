@@ -64,6 +64,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.tv.material3.MaterialTheme
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -88,7 +89,9 @@ fun ScreensaverScreen(
     onDismiss: () -> Unit,
     slideDuration: Long = 10_000L,
     onNavigateTo: ((Route) -> Unit)? = null,
-    viewModel: ScreensaverViewModel = koinViewModel(),
+    // Scoped to this opening, not to the activity: a new one gets new slides, and trailer links
+    // that did not expire in the meantime.
+    viewModel: ScreensaverViewModel = koinViewModel(viewModelStoreOwner = rememberViewModelStoreOwner()),
 ) {
     val movies by viewModel.movies.collectAsStateWithLifecycle()
     val watchlist by viewModel.watchlist.collectAsStateWithLifecycle()
@@ -126,6 +129,7 @@ fun ScreensaverScreen(
                     trailersStopped = trailersStopped,
                     onToggleTrailers = if (trailersToggleable) viewModel::toggleTrailers else null,
                     onSlideShown = viewModel::loadExtras,
+                    onTrailerFailed = viewModel::onTrailerFailed,
                     onToggleWatchlist = { movie ->
                         toastMessage =
                             if (viewModel.toggleWatchlist(movie)) successMsg else removedMsg
@@ -177,6 +181,7 @@ internal fun ScreensaverBackground(
     trailersStopped: Boolean = false,
     onToggleTrailers: (() -> Unit)? = null,
     onSlideShown: (MovieItem) -> Unit = {},
+    onTrailerFailed: (MovieItem) -> Unit = {},
     random: Random = Random.Default,
     forcedLayout: SlideLayout? = null,
 ) {
@@ -369,6 +374,7 @@ internal fun ScreensaverBackground(
                 TrailerLayer(
                     streamUrl = trailerStream,
                     onFirstFrame = { trailerRendered = true },
+                    onFailed = { onTrailerFailed(movie) },
                     modifier = Modifier
                         .fillMaxSize()
                         .alpha(trailerAlpha)

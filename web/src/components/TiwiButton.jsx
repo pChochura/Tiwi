@@ -20,11 +20,13 @@ export default function TiwiButton({
   const variantClass =
     variant === 'secondary'
       ? 'tiwi-btn--secondary'
-      : variant === 'primaryFocus'
-        ? 'tiwi-btn--primary-focus'
-        : variant === 'danger'
-          ? 'tiwi-btn--danger'
-          : '';
+      : variant === 'tertiary'
+        ? 'tiwi-btn--tertiary'
+        : variant === 'primaryFocus'
+          ? 'tiwi-btn--primary-focus'
+          : variant === 'danger'
+            ? 'tiwi-btn--danger'
+            : '';
 
   return (
     <button

@@ -396,6 +396,12 @@ html::-webkit-scrollbar-track {
   color: var(--color-on-surface);
 }
 
+/* No container until focused: for actions that should not compete with the main buttons */
+.tiwi-btn--tertiary {
+  background: transparent;
+  color: var(--color-on-surface);
+}
+
 .tiwi-btn--danger,
 .filman-btn--danger {
   background: rgba(255, 255, 255, 0.7);

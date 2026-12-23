@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.ui.xml.views
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.util.AttributeSet
 import android.view.Gravity
@@ -132,6 +133,9 @@ class TiwiButtonView @JvmOverloads constructor(
             content = ContextCompat.getColor(context, R.color.tiwi_on_background),
             focusedContent = ContextCompat.getColor(context, R.color.tiwi_surface),
         )
+
+        /** No container until focused: for actions that should not compete with the main buttons. */
+        fun tertiaryColors(context: Context) = translucentColors(context).copy(container = Color.TRANSPARENT)
 
         /** `TiwiButton` with surfaceVariant / onSurface, focused primary / onPrimary. */
         fun surfaceVariantColors(context: Context) = Colors(

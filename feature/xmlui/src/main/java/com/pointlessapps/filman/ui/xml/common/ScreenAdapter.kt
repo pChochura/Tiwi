@@ -936,7 +936,7 @@ internal class HeroHolder(
         b.nextRandomButton.bind(
             text = hero.nextRandomText,
             iconRes = UiR.drawable.ic_casino,
-            newColors = TiwiButtonView.translucentColors(context),
+            newColors = TiwiButtonView.tertiaryColors(context),
         )
         b.nextRandomButton.setOnClickListener { callbacks.onNextRandomClick() }
         // No focus request here: a holder recreated on return would pull the list up to the hero.
@@ -969,16 +969,15 @@ internal class HeroHolder(
         }
         // The title moves down to where the buttons end, the bottom of the video. Only drawn
         // there: the layout stays, so the hidden buttons keep their place and the focus.
-        val lastButtons = if (b.nextRandomButton.visibility == View.VISIBLE) b.nextRandomButton else b.buttonsRow
-        val titleShift = if (chromeHidden) (lastButtons.bottom - b.titleText.bottom).toFloat() else 0f
+        val titleShift = if (chromeHidden) (b.buttonsRow.bottom - b.titleText.bottom).toFloat() else 0f
         b.titleText.animate().translationY(titleShift.coerceAtLeast(0f)).setDuration(700).start()
     }
 
-    /** The description (when shown), the buttons, "next random" (when shown). */
+    /** "Next random" in the top corner (when shown), the description (when shown), the buttons. */
     private fun lines(): List<List<View>> = buildList {
+        if (b.nextRandomButton.visibility == View.VISIBLE) add(listOf(b.nextRandomButton))
         if (b.descriptionBox.visibility == View.VISIBLE) add(listOf(b.descriptionBox))
         add(listOf(b.watchButton, b.trailerButton, b.moreButton).filter { it.visibility == View.VISIBLE })
-        if (b.nextRandomButton.visibility == View.VISIBLE) add(listOf(b.nextRandomButton))
     }
 
     override val lineCount get() = lines().size

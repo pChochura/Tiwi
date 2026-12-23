@@ -132,6 +132,15 @@
   margin: var(--spacing-xl) 0 var(--spacing-lg);
 }
 
+/* Top right corner, level with the back button; in the flow, so tall content never slides under it */
+.poster-next-random {
+  position: relative;
+  align-self: flex-end;
+  flex-shrink: 0;
+  margin: max(env(safe-area-inset-top, 0px), 12px) 0 auto;
+  z-index: 4;
+}
+
 .poster-info {
   position: absolute;
   left: var(--spacing-xl);

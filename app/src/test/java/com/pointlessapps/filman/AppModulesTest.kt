@@ -21,14 +21,18 @@ import com.pointlessapps.filman.ui.watchhistory.WatchHistoryViewModel
 import com.pointlessapps.filman.utils.MainDispatcherRule
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import java.io.IOException
 import java.nio.file.Files
 
 class AppModulesTest {
@@ -53,6 +57,8 @@ class AppModulesTest {
                     every { mockCatalog.voices } returns MutableStateFlow(SystemVoiceList())
                     single { mockCatalog }
                     single { mockk<LektorVoiceTester>(relaxed = true) }
+                    // Some view models call the API as soon as they are created.
+                    single { OkHttpClient.Builder().addInterceptor { throw IOException("offline") }.build() }
                     single<com.pointlessapps.filman.data.api.TiwiRepository> { mockk(relaxed = true) }
                 },
             )
@@ -76,7 +82,9 @@ class AppModulesTest {
             viewModels.add(koin.get<FavoritesViewModel>())
             viewModels.forEach { assertNotNull(it) }
         } finally {
-            viewModels.forEach { it.viewModelScope.cancel() }
+            // Wait for their Dispatchers.IO work too: it resumes on Main, and doing so after the rule
+            // resets Main fails whichever test runs next.
+            runBlocking { viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } }
             koinApp.close()
             tempDir.deleteRecursively()
         }

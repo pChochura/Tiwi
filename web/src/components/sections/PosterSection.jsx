@@ -56,6 +56,18 @@ export default function PosterSection({
       )}
       <div className="hero-scrim" />
 
+      {onNextRandomClick && (
+        <TiwiButton
+          text={t('details_next_random')}
+          icon={<IconDice size={20} />}
+          isLoading={isNextRandomBusy}
+          variant="tertiary"
+          className="poster-next-random"
+          focusKey={`${SectionFocusPrefix.FEATURED}next_random`}
+          onClick={onNextRandomClick}
+        />
+      )}
+
       <div className="poster-info">
         <h1 className="featured-title type-display-medium">{base.titlePl}</h1>
 
@@ -123,17 +135,6 @@ export default function PosterSection({
             focusKey={`${SectionFocusPrefix.FEATURED}trailer`}
             onClick={() => trailerUrl && onWatchTrailerClick?.(trailerUrl)}
           />
-
-          {onNextRandomClick && (
-            <TiwiButton
-              text={t('details_next_random')}
-              icon={<IconDice size={20} />}
-              isLoading={isNextRandomBusy}
-              variant="secondary"
-              focusKey={`${SectionFocusPrefix.FEATURED}next_random`}
-              onClick={onNextRandomClick}
-            />
-          )}
 
           {downloadAction}
 

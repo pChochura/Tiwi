@@ -134,13 +134,6 @@
                     android:layout_marginStart="@dimen/spacing_l"
                     android:contentDescription="@string/common_more_options" />
             </LinearLayout>
-
-            <com.pointlessapps.filman.ui.xml.views.TiwiButtonView
-                android:id="@+id/nextRandomButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/spacing_l"
-                android:visibility="gone" />
         </LinearLayout>
 
         <View
@@ -148,4 +141,13 @@
             android:layout_height="0dp"
             android:layout_weight="4" />
     </LinearLayout>
+
+    <com.pointlessapps.filman.ui.xml.views.TiwiButtonView
+        android:id="@+id/nextRandomButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="@dimen/spacing_xl"
+        android:layout_marginEnd="@dimen/spacing_xl"
+        android:visibility="gone" />
 </com.pointlessapps.filman.ui.xml.views.FillFrameLayout>

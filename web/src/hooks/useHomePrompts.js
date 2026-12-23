@@ -18,6 +18,7 @@ import { isInWatchlist, toggleWatchlist, watchlistStore } from '../data/local/wa
 import { progressStore } from '../data/local/progressStore.js';
 import { dislikeTitle, dislikedStore, dislikedKeyOf } from '../data/local/dislikedStore.js';
 import { snoozePrompt, usePromptState } from '../data/local/promptStateStore.js';
+import { promptFocusKey, pushFocusKey } from '../focus/focusRestoration.js';
 import { showAppToast } from '../data/local/toaster.js';
 import { analytics } from '../telemetry/analytics.js';
 import { AnalyticsEvent, contentData } from '../telemetry/analyticsEvents.js';
@@ -299,19 +300,20 @@ export function useHomePrompts({
   }, []);
 
   const openTitle = useCallback(
-    (item, autoPlay = false, episodeUrl = null) =>
+    ({ id, item }, autoPlay = false, episodeUrl = null) =>
       onOpenDetails(
         item.detailsRequest || { url: item.url, isTvShow: item.isTvShow },
         autoPlay,
         episodeUrl,
-        null,
+        promptFocusKey(id),
       ),
     [onOpenDetails],
   );
 
   // "Surprise me" (no mood) or a mood button: a random title of the screen's kind, opened.
+  // `focusKey` is the pressed button, focused again on the way back.
   const runSurprise = useCallback(
-    async (mood = null) => {
+    async (focusKey, mood = null) => {
       if (busy) return;
       setBusy(mood ? mood.key : 'surprise');
       try {
@@ -336,6 +338,7 @@ export function useHomePrompts({
           showAppToast(t('home_prompt_surprise_failed'));
           return;
         }
+        pushFocusKey(focusKey);
         onNavigate?.(surpriseRoute(pick, source));
       } finally {
         setBusy(null);
@@ -353,33 +356,33 @@ export function useHomePrompts({
           snoozePrompt(prompt.type, item.url);
           break;
         case PromptType.FINISH_STARTED:
-          onResume(prompt.progressItem);
+          onResume(prompt.progressItem, promptFocusKey(prompt.id));
           break;
         case PromptType.WHAT_THINK:
           addToWatchlist(item);
           break;
         case PromptType.REWATCH:
         case PromptType.WATCHLIST_NUDGE:
-          openTitle(item, autoPlays(item));
+          openTitle(prompt, autoPlays(item));
           break;
         case PromptType.SIMILAR:
-          openTitle(item);
+          openTitle(prompt);
           break;
         case PromptType.NEW_SEASON:
-          openTitle(item, true, prompt.episodeUrl);
+          openTitle(prompt, true, prompt.episodeUrl);
           break;
         case PromptType.RATE:
           addToFavorites(item);
           snoozePrompt(prompt.type, item.url);
           break;
         case PromptType.MOOD:
-          runSurprise(prompt.moods[0]);
+          runSurprise(promptFocusKey(prompt.id), prompt.moods[0]);
           break;
         case PromptType.DISCOVER:
           onOpenDiscover();
           break;
         default:
-          runSurprise();
+          runSurprise(promptFocusKey(prompt.id));
       }
     },
     [addToFavorites, addToWatchlist, onOpenDiscover, onResume, openTitle, runSurprise],
@@ -405,7 +408,7 @@ export function useHomePrompts({
           snoozePrompt(prompt.type, item.url);
           break;
         case PromptType.MOOD:
-          runSurprise(prompt.moods[1]);
+          runSurprise(promptFocusKey(prompt.id, 'secondary'), prompt.moods[1]);
           break;
         default:
           dislike(prompt);
@@ -416,15 +419,18 @@ export function useHomePrompts({
 
   const tertiary = useCallback(
     (prompt) => {
-      if (prompt.type === PromptType.MOOD) runSurprise(prompt.moods[2]);
-      else dislike(prompt);
+      if (prompt.type === PromptType.MOOD) {
+        runSurprise(promptFocusKey(prompt.id, 'tertiary'), prompt.moods[2]);
+      } else {
+        dislike(prompt);
+      }
     },
     [dislike, runSurprise],
   );
 
   const open = useCallback(
     (prompt) => {
-      if (prompt.item) openTitle(prompt.item);
+      if (prompt.item) openTitle(prompt);
     },
     [openTitle],
   );

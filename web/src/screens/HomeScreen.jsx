@@ -395,7 +395,7 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
     });
   });
 
-  const handleContinueWatchingClick = useStableCallback((item, prefix) => {
+  const openProgressItem = useStableCallback((item, focusKey) => {
     const isEp = item.parentUrl && item.parentUrl !== item.url;
     const targetUrl = isEp ? item.parentUrl : item.url;
     const epUrl = isEp && item.kind !== 'NextEpisode' ? item.url : null;
@@ -403,9 +403,13 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
       { url: targetUrl, isTvShow: Boolean(isEp) },
       true,
       epUrl,
-      `${prefix}${item.url}`,
+      focusKey,
     );
   });
+
+  const handleContinueWatchingClick = useStableCallback((item, prefix) =>
+    openProgressItem(item, `${prefix}${item.url}`),
+  );
 
   const openStandardContextMenu = useStableCallback((movie, focusKey) => {
     if (focusKey) pushFocusKey(focusKey);
@@ -537,9 +541,6 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
 
   // Prompt cards ask about titles from the fixed rows only, so scrolling never reshuffles them.
   const promptCandidates = useMemo(() => sections.flatMap((sec) => sec.movies), [sections]);
-  const handlePromptResume = useStableCallback((item) =>
-    handleContinueWatchingClick(item, 'prompt_resume_'),
-  );
   // The trailer feed is made for swiping, so only the mobile layout offers it.
   const isMobileViewport = useMobileViewport();
   const handleOpenDiscover = useStableCallback(() => {
@@ -556,7 +557,7 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
     dislikedKeys,
     onOpenDetails: openDetails,
     onNavigate,
-    onResume: handlePromptResume,
+    onResume: openProgressItem,
     onOpenDiscover: isMobileViewport ? handleOpenDiscover : null,
   });
   const backdropTitles = useMemo(

@@ -62,6 +62,7 @@ internal fun MutableState<List<String>>.push(focusKey: String) {
 /**
  * The focus restoration every Compose screen does: after loading and on every resume (coming back
  * from Details), and when its overlay menu closes, focus goes back to the last remembered key.
+ * Without a key (a question card's button), it goes back to where it was in the list.
  * [onNothingToRestore] runs on resume when nothing is remembered.
  */
 @Composable
@@ -84,7 +85,7 @@ internal fun FocusReturnEffects(
                     val restored = handle.view?.restoreFocus(stack.last()) == true
                     if (!restored) handle.view?.focusFirst()
                     focusStack.value = stack.dropLast(1)
-                } else {
+                } else if (handle.view?.returnToLastSpot() != true) {
                     currentOnNothingToRestore()
                 }
             }

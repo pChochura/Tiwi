@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { PromptType } from '../data/api/homeSectionPlanner.js';
 import { seededShuffle } from '../data/api/rowRandom.js';
+import { promptCardId } from '../focus/focusRestoration.js';
 import PromptCard from './PromptCard.jsx';
 import {
   IconBlock,
@@ -77,7 +78,7 @@ export default function PromptSlot({ prompt, prompts, backdrops }) {
   const [primaryBusy, secondaryBusy, tertiaryBusy] = busyFlags(prompt, prompts.busy);
   return (
     <PromptCard
-      id={prompt.id.replace(/[^a-zA-Z0-9_]/g, '_')}
+      id={promptCardId(prompt.id)}
       title={text.title}
       subtitle={text.subtitle}
       description={text.description}

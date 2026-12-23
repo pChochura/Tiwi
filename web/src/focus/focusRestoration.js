@@ -9,6 +9,12 @@ export const SectionFocusPrefix = {
   moviesRowPrefix: (title) => `movies_row_${title}_`,
 };
 
+/** The id a question card has in the page. */
+export const promptCardId = (id) => id.replace(/[^a-zA-Z0-9_]/g, '_');
+
+/** Focus key of a question card's button: 'primary', 'secondary' or 'tertiary'. */
+export const promptFocusKey = (id, button = 'primary') => `prompt_${promptCardId(id)}_${button}`;
+
 const focusStack = [];
 
 export function pushFocusKey(key) {

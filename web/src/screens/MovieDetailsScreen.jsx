@@ -38,7 +38,7 @@ import { canonicalUrl, parseMediaRef } from '../data/models/mediaRef.js';
 import { analytics } from '../telemetry/analytics.js';
 import { AnalyticsEvent, contentData } from '../telemetry/analyticsEvents.js';
 import { WatchTargetKind, pickSeriesWatchTarget } from '../data/models/watchTargetResolver.js';
-import { SectionFocusPrefix, pushFocusKey } from '../focus/focusRestoration.js';
+import { SectionFocusPrefix, promptFocusKey, pushFocusKey } from '../focus/focusRestoration.js';
 import {
   ContextOption,
   buildMediaContextMenu,
@@ -356,7 +356,7 @@ export default function MovieDetailsScreen({
   }, [detailedMedia, progressMap, actorTitles, directorTitles]);
 
   /** Opens a random title drawn from `source`; `replace` puts it in place of this page. */
-  const openRandom = async (source, { extra = [], replace = false } = {}) => {
+  const openRandom = async (source, { extra = [], replace = false, focusKey = null } = {}) => {
     if (isSurpriseBusy) return;
     setIsSurpriseBusy(true);
     try {
@@ -369,8 +369,12 @@ export default function MovieDetailsScreen({
         extra,
         source,
       });
-      if (pick) onNavigate?.({ ...surpriseRoute(pick, source), replace });
-      else showAppToast(t('home_prompt_surprise_failed'));
+      if (pick) {
+        pushFocusKey(focusKey);
+        onNavigate?.({ ...surpriseRoute(pick, source), replace });
+      } else {
+        showAppToast(t('home_prompt_surprise_failed'));
+      }
     } finally {
       setIsSurpriseBusy(false);
     }
@@ -385,7 +389,7 @@ export default function MovieDetailsScreen({
         genreIds: surpriseGenres(base.genreIds, loaded.flat()),
         shown: [dislikedKeyOf(base.url, base.isTvShow)],
       }),
-      { extra: surpriseExtraPool(loaded, base.url) },
+      { extra: surpriseExtraPool(loaded, base.url), focusKey: promptFocusKey('details_surprise') },
     );
   };
 

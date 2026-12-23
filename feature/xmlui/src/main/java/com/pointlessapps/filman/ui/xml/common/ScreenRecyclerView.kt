@@ -39,6 +39,9 @@ internal class ScreenRecyclerView(
 
     private var lastFocus: FocusSpot? = null
 
+    /** The screen was left from inside this list, and focus has not been brought back yet. */
+    private var returnsToLastSpot = false
+
     private val gridManager = CenteringGridLayoutManager(context, ScreenAdapter.SPAN_COUNT).apply {
         spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
             override fun getSpanSize(position: Int) = screenAdapter.spanSizeAt(position)
@@ -115,6 +118,17 @@ internal class ScreenRecyclerView(
         lastFocus = bundle.getString(KEY_FOCUS_ITEM)?.let {
             FocusSpot(it, bundle.getInt(KEY_FOCUS_LINE), bundle.getInt(KEY_FOCUS_INDEX))
         }
+        returnsToLastSpot = lastFocus != null
+    }
+
+    /**
+     * Focuses what had focus when the screen was left, once after [restoreState]. False when there
+     * is nothing to return to (a screen opened anew, or one that was never left).
+     */
+    fun returnToLastSpot(): Boolean {
+        if (!returnsToLastSpot) return false
+        returnsToLastSpot = false
+        return hasFocus() || requestFocus()
     }
 
     override fun requestChildFocus(child: View?, focused: View?) {

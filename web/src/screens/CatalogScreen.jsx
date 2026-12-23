@@ -383,12 +383,13 @@ export function CatalogScreen({
   const promptCandidates = useMemo(() => visibleSections.flatMap((sec) => sec.movies), [visibleSections]);
   const allNewEpisodes = useNewEpisodes();
   const newEpisodes = promptScope === PromptScope.TV_SHOWS ? allNewEpisodes : NO_NEW_EPISODES;
-  const handlePromptResume = (item) => {
+  const handlePromptResume = (item, focusKey) => {
     const isEpisode = item.parentUrl && item.parentUrl !== item.url;
     openDetails(
       { url: isEpisode ? item.parentUrl : item.url, isTvShow: Boolean(isEpisode) },
       true,
       isEpisode && item.kind !== 'NextEpisode' ? item.url : null,
+      focusKey,
     );
   };
   const prompts = useHomePrompts({

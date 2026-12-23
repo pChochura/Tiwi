@@ -51,6 +51,8 @@ sealed interface HomeEffect {
 
     data object NavigateToAuth : HomeEffect
 
+    data object NavigateToDiscover : HomeEffect
+
     data class NavigateToDetails(
         val request: DetailsRequest,
         val autoplay: Boolean,

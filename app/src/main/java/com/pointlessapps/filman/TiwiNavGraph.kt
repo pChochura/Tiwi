@@ -18,6 +18,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.ui.components.TiwiNavigationBar
 import com.pointlessapps.filman.ui.components.TiwiNavigationItem
+import com.pointlessapps.filman.ui.discover.DiscoverScreen
 import com.pointlessapps.filman.ui.login.LoginScreen
 import com.pointlessapps.filman.ui.login.OnboardingScreen
 import com.pointlessapps.filman.ui.player.PlayerScreen
@@ -141,6 +142,9 @@ internal fun AppContent(
                             contentFocusRequester = contentFocusRequester,
                             paddingValues = paddingValues,
                         )
+                    }
+                    entry<Route.Discover> {
+                        DiscoverScreen(onNavigateTo = onNavigateTo)
                     }
                     entry<Route.Movies> {
                         XmlMoviesScreen(

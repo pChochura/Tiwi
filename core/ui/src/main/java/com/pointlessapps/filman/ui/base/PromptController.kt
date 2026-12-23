@@ -11,6 +11,7 @@ import com.pointlessapps.filman.data.home.PromptSessionDismissals
 import com.pointlessapps.filman.data.home.PromptType
 import com.pointlessapps.filman.data.home.PromptVisit
 import com.pointlessapps.filman.data.home.chooseSurpriseTitle
+import com.pointlessapps.filman.data.home.withDiscover
 import com.pointlessapps.filman.data.home.withoutDismissed
 import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.FavoritesManager
@@ -128,7 +129,8 @@ class PromptController(
                     newEpisodes = lib.newEpisodes,
                 )
                 plannedPrompts = plan
-                _state.update { it.copy(plan = plan.withoutDismissed(dismissed, scope)) }
+                val cards = if (scope == PromptScope.HOME) plan.withDiscover() else plan
+                _state.update { it.copy(plan = cards.withoutDismissed(dismissed, scope)) }
             }
         }
     }
@@ -184,6 +186,7 @@ class PromptController(
             }
 
             PromptType.MOOD -> prompt.moods.getOrNull(0)?.let(::surprise)
+            PromptType.DISCOVER -> dispatch(BaseEvent.OpenDiscover)
         }
     }
 
@@ -198,7 +201,7 @@ class PromptController(
             }
 
             PromptType.WHAT_THINK -> movie?.let { dispatch(BaseEvent.DontRecommend(it)) }
-            PromptType.SURPRISE -> Unit
+            PromptType.SURPRISE, PromptType.DISCOVER -> Unit
             PromptType.REWATCH, PromptType.RATE -> snooze(prompt)
             PromptType.NEW_SEASON -> {
                 if (movie == null) return

@@ -75,6 +75,9 @@ sealed interface BaseEvent : TiwiEvent {
         val movie: MovieItem,
     ) : BaseEvent
 
+    /** The trailer feed card was clicked. */
+    data object OpenDiscover : BaseEvent
+
     /** The screen is close to its last row: generate the next discovery row. */
     data object RequestNextGeneratedRow : BaseEvent
 

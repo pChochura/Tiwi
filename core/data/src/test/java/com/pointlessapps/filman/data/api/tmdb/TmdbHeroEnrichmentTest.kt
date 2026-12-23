@@ -39,6 +39,18 @@ class TmdbHeroEnrichmentTest {
     }
 
     @Test
+    fun `parses genres, length and seasons`() {
+        val movie = parse("""{"genres": [{"id": 18, "name": "Dramat"}], "runtime": 117}""")
+        assertEquals(listOf("Dramat"), movie.genres)
+        assertEquals(117, movie.runtimeMinutes)
+        assertNull(movie.seasonsCount)
+
+        val series = parse("""{"runtime": 0, "number_of_seasons": 3}""")
+        assertNull(series.runtimeMinutes)
+        assertEquals(3, series.seasonsCount)
+    }
+
+    @Test
     fun `missing videos and credits give no trailer and no cast`() {
         val result = parse("{}")
 

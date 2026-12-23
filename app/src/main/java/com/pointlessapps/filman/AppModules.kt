@@ -39,6 +39,7 @@ import com.pointlessapps.filman.ui.actor.ActorViewModel
 import com.pointlessapps.filman.ui.details.CollectionViewModel
 import com.pointlessapps.filman.ui.details.MovieDetailsViewModel
 import com.pointlessapps.filman.ui.components.trailer.YoutubeTrailerResolver
+import com.pointlessapps.filman.ui.discover.DiscoverViewModel
 import com.pointlessapps.filman.ui.favorites.FavoritesViewModel
 import com.pointlessapps.filman.ui.forkids.ForKidsViewModel
 import com.pointlessapps.filman.ui.home.HomeSnapshotStore
@@ -155,6 +156,23 @@ private val viewModelModule = module {
                 searchService = get(),
             ),
             heroTrailerEnabled = { get<SettingsManager>().isDetailsTrailerAutoplayEnabled.value },
+        )
+    }
+    viewModel {
+        DiscoverViewModel(
+            repository = get(),
+            recommendationManager = get(),
+            favoritesManager = get(),
+            watchlistManager = get(),
+            progressManager = get(),
+            dislikedManager = get(),
+            trailerResolver = YoutubeTrailerResolver(
+                language = { get<TiwiRepository>().currentLanguageTag().substringBefore('-') },
+                searchService = get(),
+                // Fullscreen and nothing else plays next to it.
+                preferredHeight = 1080,
+                checkLinks = true,
+            ),
         )
     }
     viewModelOf(::CollectionViewModel)

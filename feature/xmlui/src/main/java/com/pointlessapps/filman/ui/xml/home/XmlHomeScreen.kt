@@ -107,6 +107,7 @@ fun XmlHomeScreen(
         when (effect) {
             is HomeEffect.ScrollToTop -> handle.view?.scrollToPosition(0)
             is HomeEffect.NavigateToAuth -> onNavigateTo(Route.Login())
+            is HomeEffect.NavigateToDiscover -> onNavigateTo(Route.Discover)
             is HomeEffect.NavigateToDetails ->
                 onNavigateTo(Route.Details(effect.request, effect.autoplay, effect.episodeUrl))
 

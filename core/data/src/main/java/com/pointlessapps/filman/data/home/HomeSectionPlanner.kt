@@ -40,6 +40,9 @@ enum class PromptType(val key: String) {
 
     /** "What are you in the mood for?": three genre buttons. */
     MOOD("mood"),
+
+    /** "In the mood for trailers?": opens the trailer feed. Added by [withDiscover], not planned. */
+    DISCOVER("discover"),
 }
 
 /** Types that come first: they go right below the hero (one at a time) before anything else. */
@@ -724,6 +727,14 @@ object HomeSectionPlanner {
  */
 val HomePrompt.spotKey: String
     get() = if (afterRow < 0) "pinned" else "row_$afterRow"
+
+/**
+ * The plan with the trailer feed card after the first section, a slot the question cards never
+ * use. Only Home shows it.
+ */
+fun HomePromptPlan.withDiscover(): HomePromptPlan = copy(
+    inline = listOf(HomePrompt(type = PromptType.DISCOVER, id = PromptType.DISCOVER.key, afterRow = 0)) + inline,
+)
 
 /** [spotKey] of the screen [scope], as kept in [PromptSessionDismissals]. */
 fun HomePrompt.scopedSpotKey(scope: PromptScope): String = "${scope.key}:$spotKey"

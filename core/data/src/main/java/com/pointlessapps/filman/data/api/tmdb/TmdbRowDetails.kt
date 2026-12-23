@@ -38,4 +38,10 @@ data class HeroEnrichment(
     val trailerUrl: String? = null,
     /** Billed cast in billing order. */
     val cast: List<CastMember> = emptyList(),
+    /** Genre names in the app language. */
+    val genres: List<String> = emptyList(),
+    /** Length of a movie; null for series. */
+    val runtimeMinutes: Int? = null,
+    /** Number of seasons of a series; null for movies. */
+    val seasonsCount: Int? = null,
 )

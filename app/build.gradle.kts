@@ -17,8 +17,8 @@ android {
         applicationId = "com.pointlessapps.filman"
         minSdk = 24
         targetSdk = 37
-        versionCode = 203
-        versionName = "2.134"
+        versionCode = 204
+        versionName = "2.135"
 
         ndk {
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86_64"))
@@ -147,6 +147,7 @@ dependencies {
     implementation(project(":feature:login"))
     implementation(project(":feature:home"))
     implementation(project(":feature:forkids"))
+    implementation(project(":feature:discover"))
     implementation(project(":feature:details"))
     implementation(project(":feature:actor"))
     implementation(project(":feature:xmlui"))

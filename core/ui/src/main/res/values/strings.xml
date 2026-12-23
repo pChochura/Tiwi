@@ -515,6 +515,11 @@
     <string name="home_prompt_surprise_desc">A random movie or series that fits your taste.</string>
     <string name="home_prompt_surprise_button">Surprise me</string>
     <string name="home_prompt_surprise_failed">Could not find a title, try again</string>
+    <string name="home_prompt_discover_title">In the mood for trailers?</string>
+    <string name="home_prompt_discover_desc">Scroll through trailers picked for you and find your next title.</string>
+    <string name="home_prompt_discover_button">Watch trailers</string>
+    <string name="discover_trailer_unavailable">This trailer is not available</string>
+    <string name="discover_load_failed">Could not load more trailers</string>
     <string name="home_prompt_dismiss">Dismiss</string>
     <string name="common_watch_now">Watch now</string>
     <string name="home_prompt_rewatch_title">Want to watch it again?</string>

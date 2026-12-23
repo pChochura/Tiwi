@@ -450,7 +450,13 @@ internal fun JsonObject.toHeroEnrichment(
     certification = extractCertification(isTvShow, country),
     trailerUrl = extractTrailerUrl(languageCode),
     cast = extractCastMembers(),
+    genres = parseGenres().map { it.name },
+    runtimeMinutes = positiveInt("runtime"),
+    seasonsCount = positiveInt("number_of_seasons"),
 )
+
+private fun JsonObject.positiveInt(key: String): Int? =
+    this[key]?.jsonPrimitive?.contentOrNull?.toIntOrNull()?.takeIf { it > 0 }
 
 internal fun JsonObject.extractCastMembers(limit: Int = 8): List<CastMember> =
     this["credits"]?.jsonObject?.get("cast")?.jsonArray.orEmpty().mapNotNull { element ->

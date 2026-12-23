@@ -154,6 +154,17 @@ class HomeSectionPlannerTest {
     }
 
     @Test
+    fun `the trailer feed card follows the first row and can be dismissed`() {
+        val planned = plan(candidates = (100 until 130).map { movie(it) })
+        val result = planned.withDiscover()
+
+        assertEquals(PromptType.DISCOVER, result.inline.first().type)
+        assertEquals(0, result.inline.first().afterRow)
+        assertTrue(planned.inline.none { it.afterRow == 0 })
+        assertEquals(planned, result.withoutDismissed(setOf(result.inline.first().scopedSpotKey(PromptScope.HOME))))
+    }
+
+    @Test
     fun `Surprise me is available with an empty library`() {
         val result = plan()
         assertEquals(listOf(PromptType.SURPRISE), result.pinned.map { it.type })

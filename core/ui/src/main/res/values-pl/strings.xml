@@ -525,6 +525,11 @@
     <string name="home_prompt_surprise_desc">Losowy film lub serial dopasowany do Twojego gustu.</string>
     <string name="home_prompt_surprise_button">Zaskocz mnie</string>
     <string name="home_prompt_surprise_failed">Nie udało się znaleźć tytułu, spróbuj ponownie</string>
+    <string name="home_prompt_discover_title">Masz ochotę na zwiastuny?</string>
+    <string name="home_prompt_discover_desc">Przewijaj zwiastuny dobrane dla Ciebie i znajdź kolejny tytuł.</string>
+    <string name="home_prompt_discover_button">Oglądaj zwiastuny</string>
+    <string name="discover_trailer_unavailable">Ten zwiastun jest niedostępny</string>
+    <string name="discover_load_failed">Nie udało się wczytać kolejnych zwiastunów</string>
     <string name="home_prompt_dismiss">Ukryj</string>
     <string name="common_watch_now">Oglądaj teraz</string>
     <string name="home_prompt_rewatch_title">Obejrzeć jeszcze raz?</string>

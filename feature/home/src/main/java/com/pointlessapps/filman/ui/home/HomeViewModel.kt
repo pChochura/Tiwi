@@ -237,6 +237,8 @@ class HomeViewModel(
                 fallbackId?.let { sendEffect(HomeEffect.OverrideFocus(it)) }
             }
 
+            is BaseEvent.OpenDiscover -> sendEffect(HomeEffect.NavigateToDiscover)
+
             else -> super.handleBaseEvent(event)
         }
     }

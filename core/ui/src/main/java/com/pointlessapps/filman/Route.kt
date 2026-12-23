@@ -51,6 +51,14 @@ sealed interface Route : Parcelable {
     @Parcelize
     data object Home : Route
 
+    /** The feed of fullscreen trailers, opened from its card on Home. */
+    @Serializable
+    @Parcelize
+    data object Discover : Route {
+        override val showNavigationBar: Boolean
+            get() = false
+    }
+
     @Serializable
     @Parcelize
     data object Movies : Route

@@ -63,6 +63,11 @@ object AnalyticsEvent {
     const val SUBTITLES_SELECTED = "subtitles_selected"
     const val LEKTOR_TOGGLED = "lektor_toggled"
 
+    // Trailer feed
+    const val DISCOVER_OPENED = "discover_opened"
+    const val DISCOVER_CLOSED = "discover_closed"
+    const val TRAILER_FAILED = "trailer_failed"
+
     // Account and devices
     const val LOGIN_SUCCESS = "login_success"
     const val LOGIN_FAILED = "login_failed"

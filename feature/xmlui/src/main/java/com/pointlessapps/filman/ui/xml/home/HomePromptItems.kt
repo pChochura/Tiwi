@@ -93,6 +93,21 @@ internal fun HomePrompt.toScreenItem(
             isBusy = isBusy,
         )
 
+        PromptType.DISCOVER -> ScreenItem.Prompt(
+            id = id,
+            title = resources.getString(UiR.string.home_prompt_discover_title),
+            subtitle = null,
+            description = resources.getString(UiR.string.home_prompt_discover_desc),
+            imageUrl = null,
+            backgroundUrls = surpriseBackdrops,
+            centered = true,
+            primaryLabel = resources.getString(UiR.string.home_prompt_discover_button),
+            primaryIconRes = UiR.drawable.ic_trailer,
+            secondaryLabel = null,
+            secondaryIconRes = null,
+            isBusy = false,
+        )
+
         PromptType.REWATCH -> ScreenItem.Prompt(
             id = id,
             title = resources.getString(UiR.string.home_prompt_rewatch_title),

@@ -277,6 +277,7 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
 
             is BaseEvent.MarkPreviousAsWatched -> Unit
             is BaseEvent.WatchOnYoutube -> Unit
+            is BaseEvent.OpenDiscover -> Unit
             is BaseEvent.OpenContextMenu -> {
                 val menuData = buildStandardOverlayContextMenu(
                     movie = event.movie,

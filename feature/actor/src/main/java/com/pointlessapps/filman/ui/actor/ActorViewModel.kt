@@ -3,11 +3,15 @@ package com.pointlessapps.filman.ui.actor
 import androidx.compose.runtime.Immutable
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.TiwiRepository
+import com.pointlessapps.filman.data.follow.FollowedPeopleManager
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.WatchlistManager
 import com.pointlessapps.filman.data.model.ActorDetails
+import com.pointlessapps.filman.data.model.ActorInfo
+import com.pointlessapps.filman.data.model.ActorRole
 import com.pointlessapps.filman.data.model.DetailsRequest
+import com.pointlessapps.filman.ui.base.BaseEvent
 import com.pointlessapps.filman.ui.base.BaseViewModel
 import com.pointlessapps.filman.ui.base.SharedState
 import com.pointlessapps.filman.ui.base.StateWithShared
@@ -22,13 +26,19 @@ sealed interface ActorEvent : TiwiEvent {
     ) : ActorEvent
 
     data object LoadNextPage : ActorEvent
+
+    data object ToggleFollow : ActorEvent
 }
 
 @Immutable
 data class ActorState(
     override val shared: SharedState = SharedState(),
     val actorDetails: ActorDetails? = null,
+    /** TMDB id of the person. */
+    val url: String = "",
 ) : StateWithShared<ActorState> {
+    val isFollowed: Boolean get() = url in shared.followedPersonIds
+
     override fun copyWithShared(shared: SharedState) = copy(shared = shared)
 }
 
@@ -45,11 +55,13 @@ class ActorViewModel(
     favoritesManager: FavoritesManager,
     watchlistManager: WatchlistManager,
     progressManager: ProgressManager,
+    followedPeopleManager: FollowedPeopleManager? = null,
 ) : BaseViewModel<ActorState, ActorEvent, ActorEffect>(
     initialState = ActorState(),
     favoritesManager = favoritesManager,
     watchlistManager = watchlistManager,
     progressManager = progressManager,
+    followedPeopleManager = followedPeopleManager,
 ) {
     private var currentPage = 1
     private var currentUrl = ""
@@ -68,6 +80,9 @@ class ActorViewModel(
         when (event) {
             is ActorEvent.LoadDetails -> loadDetails(event.url)
             ActorEvent.LoadNextPage -> loadNextPage()
+            ActorEvent.ToggleFollow -> currentState.actorDetails?.let {
+                onEvent(BaseEvent.ToggleFollow(ActorInfo(ActorRole.UNKNOWN, it.name, it.avatarUrl, currentUrl)))
+            }
         }
     }
 
@@ -83,6 +98,7 @@ class ActorViewModel(
         updateState {
             it.copy(
                 actorDetails = null,
+                url = url,
                 shared =
                     it.shared.copy(
                         isLoading = false,

@@ -6,12 +6,15 @@ import com.pointlessapps.filman.data.api.dto.Movie
 import com.pointlessapps.filman.data.api.dto.TvShow
 import com.pointlessapps.filman.data.api.tmdb.TmdbApiClient
 import com.pointlessapps.filman.data.api.tmdb.TmdbUrlBuilder
+import com.pointlessapps.filman.data.follow.PersonRelease
+import com.pointlessapps.filman.data.follow.releaseCandidates
 import com.pointlessapps.filman.data.search.DescribedQuery
 import com.pointlessapps.filman.data.model.ActorDetails
 import com.pointlessapps.filman.data.model.DetailedMedia
 import com.pointlessapps.filman.data.model.FilterOption
 import com.pointlessapps.filman.data.model.MediaRef
 import com.pointlessapps.filman.data.model.PageResult
+import com.pointlessapps.filman.data.model.ReleaseInfo
 import com.pointlessapps.filman.data.model.SearchResults
 import com.pointlessapps.filman.data.model.TmdbFeed
 import com.pointlessapps.filman.data.api.tmdb.HeroEnrichment
@@ -225,7 +228,7 @@ class TiwiRepository(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Diag.e("FilmanRepository", "Error during TMDB search for $what", e)
+        Diag.e("FilmanRepository", "Error loading $what from TMDB", e)
         null
     }
 
@@ -298,6 +301,37 @@ class TiwiRepository(
             throw e
         } catch (e: Exception) {
             Diag.e("FilmanRepository", "Error getting actor details", e)
+            null
+        }
+    }
+
+    /**
+     * Recent and upcoming titles of a person, or null when they could not be loaded. The credits
+     * come in one request; only released movies need another one, for their digital release day.
+     */
+    suspend fun getPersonReleases(personId: String): List<PersonRelease>? {
+        val id = personId.toIntOrNull() ?: return null
+        return try {
+            val today = TmdbUrlBuilder.todayIsoDate()
+            val candidates = tmdbApiClient.getActorDetails(id).releaseCandidates(today)
+            coroutineScope {
+                candidates.map { (title, role) ->
+                    async {
+                        val date = title.releaseDate
+                        val release = when {
+                            title.mediaType == "TV_SHOW" -> ReleaseInfo(releaseDate = date, homeDate = date)
+                            date != null && date > today -> ReleaseInfo(releaseDate = date)
+                            else -> optional("release dates") { tmdbApiClient.getReleaseInfo(title.id) }
+                                ?: ReleaseInfo(releaseDate = date)
+                        }
+                        PersonRelease(title.toMovieItem(), role, release)
+                    }
+                }.awaitAll()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Diag.e("FilmanRepository", "Error getting releases of a person", e)
             null
         }
     }

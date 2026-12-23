@@ -39,6 +39,12 @@ import {
   promptStateSnapshotForSync,
   promptStateStore,
 } from '../local/promptStateStore.js';
+import {
+  FOLLOWED_SYNC_PREFERENCE_KEY,
+  applyFollowedSnapshot,
+  followedPeopleStore,
+  followedSnapshotForSync,
+} from '../local/followedPeopleStore.js';
 import { mergeSyncedProgress, progressStore } from '../local/progressStore.js';
 import {
   applySettingsSnapshotMap,
@@ -88,6 +94,7 @@ deletedWatchlistStore.subscribe(handleAutoSyncTrigger);
 deletedFavoritesStore.subscribe(handleAutoSyncTrigger);
 settingsStore.subscribe(handleAutoSyncTrigger);
 dislikedStore.subscribe(handleAutoSyncTrigger);
+followedPeopleStore.subscribe(handleAutoSyncTrigger);
 promptStateStore.subscribe(handleAutoSyncTrigger);
 onboardingStore.subscribe(handleAutoSyncTrigger);
 
@@ -333,6 +340,8 @@ export async function syncNow() {
         applySettingsSnapshotMap(pullResponse.preferences);
         const dislikedSnapshot = pullResponse.preferences[DISLIKED_SYNC_PREFERENCE_KEY];
         if (dislikedSnapshot) applyDislikedSnapshot(dislikedSnapshot);
+        const followedSnapshot = pullResponse.preferences[FOLLOWED_SYNC_PREFERENCE_KEY];
+        if (followedSnapshot) applyFollowedSnapshot(followedSnapshot);
         const promptSnapshot = pullResponse.preferences[PROMPT_STATE_SYNC_PREFERENCE_KEY];
         if (promptSnapshot) applyPromptStateSnapshot(promptSnapshot);
         const onboardingSnapshot = pullResponse.preferences[ONBOARDING_SYNC_PREFERENCE_KEY];
@@ -421,6 +430,9 @@ export async function syncNow() {
           ...toSettingsSnapshotMap(),
           ...(dislikedSnapshotForSync()
             ? { [DISLIKED_SYNC_PREFERENCE_KEY]: dislikedSnapshotForSync() }
+            : {}),
+          ...(followedSnapshotForSync()
+            ? { [FOLLOWED_SYNC_PREFERENCE_KEY]: followedSnapshotForSync() }
             : {}),
           ...(promptStateSnapshotForSync()
             ? { [PROMPT_STATE_SYNC_PREFERENCE_KEY]: promptStateSnapshotForSync() }

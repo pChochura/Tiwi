@@ -1,7 +1,8 @@
-import React, { memo, useEffect, useRef } from 'react';
+import React, { memo } from 'react';
 import { posterImageProps } from '../data/api/imageUrls.js';
 import { t } from '../i18n/index.js';
 import { MARK_AS_WATCHED_PROGRESS_THRESHOLD } from '../data/local/progressStore.js';
+import { useLongPress } from '../hooks/useLongPress.js';
 import TiwiProgressBar from './TiwiProgressBar.jsx';
 import { IconStar } from './Icons.jsx';
 import { preloadDetails } from '../lazyScreens.js';
@@ -29,17 +30,7 @@ function MediaCard({
   onMouseEnter,
   onMouseLeave,
 }) {
-  const internalRef = useRef(null);
-  const longPressTimerRef = useRef(null);
-  const pointerLongFiredRef = useRef(false);
-
-  useEffect(() => {
-    const el = internalRef.current;
-    if (!el || !onLongClick) return undefined;
-    const onTvLongPress = () => onLongClick();
-    el.addEventListener('tv-long-press', onTvLongPress);
-    return () => el.removeEventListener('tv-long-press', onTvLongPress);
-  }, [onLongClick]);
+  const { ref: internalRef, props: pressProps } = useLongPress(onClick, onLongClick);
 
   const showWatched = Boolean(isFinished || (progress !== null && progress >= MARK_AS_WATCHED_PROGRESS_THRESHOLD));
   const showProgressBar =
@@ -70,7 +61,6 @@ function MediaCard({
       data-focus-group={focusGroup}
       data-focus-wrap={focusWrap ? 'true' : undefined}
       data-focus-zone={focusZone}
-      data-has-context-menu={onLongClick ? 'true' : undefined}
       onFocus={(e) => {
         preloadDetails();
         onFocusCard?.(e);
@@ -80,36 +70,7 @@ function MediaCard({
         onMouseEnter?.(e);
       }}
       onMouseLeave={onMouseLeave}
-      onClick={() => {
-        if (pointerLongFiredRef.current) {
-          pointerLongFiredRef.current = false;
-          return;
-        }
-        onClick?.();
-      }}
-      onContextMenu={
-        onLongClick
-          ? (e) => {
-              e.preventDefault();
-              onLongClick();
-            }
-          : undefined
-      }
-      onPointerDown={
-        onLongClick
-          ? (e) => {
-              if (e.pointerType === 'touch') {
-                pointerLongFiredRef.current = false;
-                longPressTimerRef.current = setTimeout(() => {
-                  pointerLongFiredRef.current = true;
-                  onLongClick();
-                }, 520);
-              }
-            }
-          : undefined
-      }
-      onPointerUp={() => clearTimeout(longPressTimerRef.current)}
-      onPointerCancel={() => clearTimeout(longPressTimerRef.current)}
+      {...pressProps}
     >
       <div className="media-card__poster-wrap gradient-foreground">
         {imageUrl ? (

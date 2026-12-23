@@ -11,6 +11,7 @@ import com.pointlessapps.filman.data.api.dto.Season
 import com.pointlessapps.filman.data.api.dto.TvShow
 import com.pointlessapps.filman.data.api.dto.TmdbKeyword
 import com.pointlessapps.filman.data.model.ActorRole
+import com.pointlessapps.filman.data.model.ReleaseInfo
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -173,6 +174,28 @@ internal fun JsonObject.toFullMovie(preferredLanguageCode: String): Movie {
         trailerUrl = extractTrailerUrl(preferredLanguageCode),
         originalLanguage = this["original_language"]?.jsonPrimitive?.contentOrNull,
         keywords = keywords,
+        releaseInfo = parseReleaseInfo(),
+    )
+}
+
+private val CINEMA_RELEASE_TYPES = setOf(2, 3)
+private val HOME_RELEASE_TYPES = setOf(4, 5, 6)
+
+/** Release days of a movie loaded with `release_dates` appended (TMDB types: 1 premiere, 2-3 cinema, 4 digital, 5 disc, 6 TV). */
+internal fun JsonObject.parseReleaseInfo(): ReleaseInfo {
+    val releases = this["release_dates"]?.jsonObject?.get("results")?.jsonArray.orEmpty()
+        .flatMap { it.jsonObject["release_dates"]?.jsonArray.orEmpty() }
+        .mapNotNull { element ->
+            val type = element.jsonObject["type"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+            val day = element.jsonObject["release_date"]?.jsonPrimitive?.contentOrNull?.take(10)
+            if (type == null || day.isNullOrBlank()) null else type to day
+        }
+    fun firstOf(types: Set<Int>) = releases.filter { it.first in types }.minOfOrNull { it.second }
+    return ReleaseInfo(
+        // `release_date` can be a festival premiere, so it only counts when nothing better is known.
+        releaseDate = firstOf(CINEMA_RELEASE_TYPES)
+            ?: this["release_date"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() && releases.isEmpty() },
+        homeDate = firstOf(HOME_RELEASE_TYPES),
     )
 }
 
@@ -336,6 +359,7 @@ private fun JsonElement.toMediaSummary(defaultMediaType: String? = null): MediaS
         voteCount = voteCount,
         originalLanguage = obj["original_language"]?.jsonPrimitive?.contentOrNull,
         popularity = obj["popularity"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull(),
+        character = obj["character"]?.jsonPrimitive?.contentOrNull,
     )
 }
 

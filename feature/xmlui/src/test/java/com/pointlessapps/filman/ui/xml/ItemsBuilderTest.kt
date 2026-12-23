@@ -1,5 +1,8 @@
 package com.pointlessapps.filman.ui.xml
 
+import com.pointlessapps.filman.ui.xml.common.CardSource
+import com.pointlessapps.filman.data.model.ReleaseStatus
+import com.pointlessapps.filman.data.follow.FollowedRelease
 import com.pointlessapps.filman.data.home.SurpriseSource
 import com.pointlessapps.filman.data.model.DetailedMedia
 import com.pointlessapps.filman.data.model.MovieItem
@@ -310,5 +313,26 @@ class ItemsBuilderTest {
         assertEquals(listOf("Dan", "Wes", "Ann", "Bob"), row.cards.map { it.title })
         assertEquals(listOf("Director", "Writer", "Cast", null), row.cards.map { it.badge })
         assertEquals(listOf("Director", "Writer", "Neo", null), row.cards.map { it.subtitle })
+    }
+
+    @Test
+    fun `followed releases sit between new episodes and the watchlist`() {
+        val input = homeInput().copy(
+            newEpisodes = listOf(movie(1)),
+            watchlist = listOf(movie(2)),
+            followedReleases = listOf(
+                FollowedRelease(movie(3), emptyList(), ReleaseStatus.IN_CINEMAS, "2026-06-01"),
+                FollowedRelease(movie(4), emptyList(), ReleaseStatus.UPCOMING, "2026-07-01"),
+            ),
+        )
+        val texts = homeTexts.copy(releaseBadge = { it.status.name }, releaseCredits = { "With Ann" })
+        val rows = buildHomeItems(input, texts).filterIsInstance<ScreenItem.Row>()
+        val index = rows.indexOfFirst { it.key == "followed_releases" }
+        assertEquals(movie(1), rows[index - 1].cards.first().payload)
+        val cards = rows[index].cards
+        assertEquals(listOf(CardSource.FOLLOWED_RELEASE, CardSource.FOLLOWED_UPCOMING), cards.map { it.source })
+        assertEquals(listOf("IN_CINEMAS", "UPCOMING"), cards.map { it.releaseBadge })
+        assertEquals("With Ann", cards.first().badge)
+        assertEquals(movie(2), rows[index + 1].cards.first().payload)
     }
 }

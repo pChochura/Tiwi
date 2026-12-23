@@ -4,7 +4,7 @@ import { SectionFocusPrefix } from '../../focus/focusRestoration.js';
 import SectionHeader from '../SectionHeader.jsx';
 import MediaCard from '../MediaCard.jsx';
 
-const RowCard = memo(function RowCard({ item, badge, progress, focusKey, focusGroup, onItemClick, onItemLongClick }) {
+const RowCard = memo(function RowCard({ item, badge, pill, progress, focusKey, focusGroup, onItemClick, onItemLongClick }) {
   return (
     <MediaCard
       rowVariant="portrait"
@@ -12,6 +12,7 @@ const RowCard = memo(function RowCard({ item, badge, progress, focusKey, focusGr
       mediaUrl={item.url}
       title={item.titlePl}
       badgeText={badge || (item.isTvShow ? t('common_tab_series') : null)}
+      sourceLabels={pill ? <span className="media-card__pill type-label-small">{pill}</span> : null}
       rating={item.tiwiRating ?? item.filmanRating}
       progress={progress}
       focusKey={focusKey}
@@ -26,6 +27,8 @@ const RowCard = memo(function RowCard({ item, badge, progress, focusKey, focusGr
 function MoviesRowSection({
   title,
   badgeFor = null,
+  // Short label in the corner of the poster, e.g. "In cinemas"
+  pillFor = null,
   items = [],
   progressMap = {},
   onItemClick,
@@ -43,6 +46,7 @@ function MoviesRowSection({
             key={item.url}
             item={item}
             badge={badgeFor ? badgeFor(item) : null}
+            pill={pillFor ? pillFor(item) : null}
             progress={progressMap[item.url] ?? null}
             focusKey={`${prefix}${item.url}`}
             focusGroup={`row_${title}`}

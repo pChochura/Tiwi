@@ -17,6 +17,22 @@
         android:foreground="@drawable/bg_gradient_foreground"
         android:scaleType="centerCrop" />
 
+    <!-- "In cinemas" or the release day of a title that cannot be watched yet. -->
+    <TextView
+        android:id="@+id/releasePill"
+        style="@style/TiwiText.LabelSmall"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_margin="@dimen/spacing_s"
+        android:background="@drawable/bg_rating_chip"
+        android:paddingStart="@dimen/spacing_s"
+        android:paddingTop="@dimen/spacing_xxs"
+        android:paddingEnd="@dimen/spacing_s"
+        android:paddingBottom="@dimen/spacing_xxs"
+        android:textColor="@color/tiwi_inverse_on_surface"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/ratingChip"
         android:layout_width="wrap_content"

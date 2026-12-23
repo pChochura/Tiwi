@@ -59,6 +59,8 @@ import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import com.pointlessapps.filman.data.follow.FollowedPeopleManager
+import com.pointlessapps.filman.data.follow.FollowedReleasesManager
 import java.io.File
 
 private val networkModule = module {
@@ -97,6 +99,8 @@ private val dataModule = module {
     singleOf(::WatchlistManager)
     singleOf(::DislikedManager)
     singleOf(::PromptStateManager)
+    singleOf(::FollowedPeopleManager)
+    single { FollowedReleasesManager(get(), get(), File(androidContext().cacheDir, "followed_releases.json")) }
     singleOf(::NewEpisodesManager)
     singleOf(::SearchHistoryManager)
     singleOf(::ProgressManager)
@@ -156,6 +160,7 @@ private val viewModelModule = module {
                 searchService = get(),
             ),
             heroTrailerEnabled = { get<SettingsManager>().isDetailsTrailerAutoplayEnabled.value },
+            followedPeopleManager = get(),
         )
     }
     viewModel {

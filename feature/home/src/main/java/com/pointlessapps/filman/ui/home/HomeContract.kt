@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.ui.home
 
 import androidx.compose.runtime.Immutable
+import com.pointlessapps.filman.data.follow.FollowedRelease
 import com.pointlessapps.filman.data.home.HomePrompt
 import com.pointlessapps.filman.data.home.HomePromptPlan
 import com.pointlessapps.filman.data.model.DetailsRequest
@@ -38,6 +39,7 @@ data class HomeState(
     val jumpBackInItems: List<ProgressItem> = emptyList(),
     val watchlist: List<MovieItem> = emptyList(),
     val newEpisodes: List<MovieItem> = emptyList(),
+    val followedReleases: List<FollowedRelease> = emptyList(),
     val prompts: HomePromptPlan = HomePromptPlan(),
     val isSurpriseBusy: Boolean = false,
 ) : StateWithShared<HomeState> {

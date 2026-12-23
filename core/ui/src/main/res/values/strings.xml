@@ -573,4 +573,20 @@
     <string name="home_prompt_mood_action">Get your pulse up</string>
     <string name="home_prompt_mood_puzzle">Solve a case</string>
     <string name="home_prompt_mood_space_out">Space out</string>
+
+    <!-- Followed people -->
+    <string name="home_followed_releases">New from people you follow</string>
+    <string name="person_follow">Follow</string>
+    <string name="person_unfollow">Unfollow</string>
+    <string name="person_following">Following</string>
+    <string name="favorites_following">People you follow</string>
+    <string name="toast_person_followed">Following. New releases will show up on Home</string>
+    <string name="toast_person_unfollowed">No longer following</string>
+    <string name="toast_follow_limit">You can follow up to 50 people</string>
+    <string name="release_in_cinemas">In cinemas</string>
+    <string name="release_coming">Coming %1$s</string>
+    <string name="release_with">With %1$s</string>
+    <string name="release_directed_by">Directed by %1$s</string>
+    <string name="release_written_by">Written by %1$s</string>
+    <string name="common_notification_followed_release_title">New from %1$s</string>
 </resources>

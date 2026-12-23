@@ -1,8 +1,10 @@
 package com.pointlessapps.filman.ui.xml.home
 
+import com.pointlessapps.filman.data.follow.FollowedRelease
 import com.pointlessapps.filman.data.home.PromptScope
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
+import com.pointlessapps.filman.data.model.ReleaseStatus
 import com.pointlessapps.filman.ui.components.sections.MoviesSection
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.CONTINUE_WATCHING
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.Companion.moviesRowPrefix
@@ -26,6 +28,7 @@ internal data class HomeInput(
     val featuredItems: List<MovieItem>,
     val progressItems: List<ProgressItem>,
     val newEpisodes: List<MovieItem>,
+    val followedReleases: List<FollowedRelease> = emptyList(),
     val watchlist: List<MovieItem>,
     val jumpBackInItems: List<ProgressItem>,
     val moviesSections: List<MoviesSection>,
@@ -52,6 +55,9 @@ internal data class HomeTexts(
     val nextEpisode: (seriesTitle: String) -> String,
     val sectionTitles: List<String>,
     val generatedTitles: List<String>,
+    val followedReleases: String = "",
+    val releaseBadge: (FollowedRelease) -> String? = { null },
+    val releaseCredits: (FollowedRelease) -> String = { "" },
 )
 
 /** Sections between the top of Home and its collection banner. */
@@ -95,6 +101,7 @@ internal fun buildHomeItems(input: HomeInput, texts: HomeTexts): List<ScreenItem
     )
 
     moviesRow(items, texts.newEpisodes, input.newEpisodes, CardSource.NEW_EPISODES, input.progressMap)
+    followedReleasesRow(items, input.followedReleases, input.progressMap, texts)
     moviesRow(items, texts.watchlist, input.watchlist, CardSource.WATCHLIST, input.progressMap)
 
     progressSection(
@@ -172,6 +179,31 @@ private fun moviesRow(
         kind = RowKind.POSTER,
         cards = movies.mapIndexed { index, item ->
             movieCard(item, index, source, prefix, progressMap[item.url])
+        },
+    )
+}
+
+private fun followedReleasesRow(
+    items: MutableList<ScreenItem>,
+    releases: List<FollowedRelease>,
+    progressMap: Map<String, Float>,
+    texts: HomeTexts,
+) {
+    if (releases.isEmpty()) return
+    items += ScreenItem.Header("followed_releases_header", texts.followedReleases)
+    items += ScreenItem.Row(
+        key = "followed_releases",
+        kind = RowKind.POSTER,
+        cards = releases.mapIndexed { index, release ->
+            val isUpcoming = release.status == ReleaseStatus.UPCOMING
+            movieCard(
+                item = release.movie,
+                index = index,
+                source = if (isUpcoming) CardSource.FOLLOWED_UPCOMING else CardSource.FOLLOWED_RELEASE,
+                sectionPrefix = moviesRowPrefix("followed_releases"),
+                progress = progressMap[release.movie.url],
+                badge = texts.releaseCredits(release),
+            ).copy(releaseBadge = texts.releaseBadge(release))
         },
     )
 }

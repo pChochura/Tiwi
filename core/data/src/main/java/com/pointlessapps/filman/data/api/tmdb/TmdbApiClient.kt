@@ -11,6 +11,7 @@ import com.pointlessapps.filman.data.api.dto.PaginatedResponse
 import com.pointlessapps.filman.data.api.dto.Season
 import com.pointlessapps.filman.data.api.dto.TvShow
 import com.pointlessapps.filman.data.model.MediaRef
+import com.pointlessapps.filman.data.model.ReleaseInfo
 import com.pointlessapps.filman.data.model.MediaType
 import com.pointlessapps.filman.data.model.TmdbFeed
 import kotlinx.coroutines.CancellationException
@@ -330,6 +331,10 @@ class TmdbApiClient(
         val url = TmdbUrlBuilder.actorDetailsUrl(getApiKey(), id, resolvedLanguage)
         return executeGet(url).jsonObject.toActorDetail(id)
     }
+
+    /** Cinema and home release days of a movie. */
+    suspend fun getReleaseInfo(id: Int): ReleaseInfo =
+        executeGet(TmdbUrlBuilder.movieReleaseDatesUrl(getApiKey(), id)).jsonObject.parseReleaseInfo()
 
     /** Keywords, credits, recommendations and similar titles in one request. */
     suspend fun getProfileDetails(ref: MediaRef): ProfileDetails {

@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.data.api.dto
 
 import com.pointlessapps.filman.data.model.ActorRole
+import com.pointlessapps.filman.data.model.ReleaseInfo
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -26,6 +27,8 @@ data class MediaSummary(
     val voteCount: Int? = null,
     val originalLanguage: String? = null,
     val popularity: Double? = null,
+    /** Role in the title; only set in the credits of a person. */
+    val character: String? = null,
 )
 
 @Serializable
@@ -62,6 +65,7 @@ data class Movie(
     val trailerUrl: String? = null,
     val originalLanguage: String? = null,
     val keywords: List<TmdbKeyword> = emptyList(),
+    val releaseInfo: ReleaseInfo? = null,
 )
 
 @Serializable

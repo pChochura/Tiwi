@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.data.sync
 
 import android.util.Log
+import com.pointlessapps.filman.data.follow.FollowedPeopleManager
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SessionManager
@@ -50,6 +51,7 @@ class SyncManager(
     private val settingsManager: SettingsManager,
     private val dislikedManager: DislikedManager,
     private val promptStateManager: PromptStateManager? = null,
+    private val followedPeopleManager: FollowedPeopleManager? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val syncMutex = Mutex()
@@ -74,6 +76,7 @@ class SyncManager(
                 dislikedManager.state,
                 promptStateManager?.state ?: MutableStateFlow(Unit),
                 sessionManager.onboardingPendingFlow,
+                followedPeopleManager?.state ?: MutableStateFlow(Unit),
             ) { _ -> System.currentTimeMillis() }
                 .drop(1)
                 .collect {
@@ -238,6 +241,10 @@ class SyncManager(
                     pullResponse.preferences[PromptStateManager.SYNC_PREFERENCE_KEY]
                         ?.let(manager::applySyncedSnapshot)
                 }
+                followedPeopleManager?.let { manager ->
+                    pullResponse.preferences[FollowedPeopleManager.SYNC_PREFERENCE_KEY]
+                        ?.let(manager::applySyncedSnapshot)
+                }
                 pullResponse.preferences[ONBOARDING_SYNC_PREFERENCE_KEY]
                     ?.let(sessionManager::applyOnboardingSnapshot)
             }
@@ -334,6 +341,8 @@ class SyncManager(
                         ?.let { DislikedManager.SYNC_PREFERENCE_KEY to it },
                     promptStateManager?.snapshotForSync()
                         ?.let { PromptStateManager.SYNC_PREFERENCE_KEY to it },
+                    followedPeopleManager?.snapshotForSync()
+                        ?.let { FollowedPeopleManager.SYNC_PREFERENCE_KEY to it },
                     sessionManager.onboardingSnapshotForSync()
                         ?.let { ONBOARDING_SYNC_PREFERENCE_KEY to it },
                 )

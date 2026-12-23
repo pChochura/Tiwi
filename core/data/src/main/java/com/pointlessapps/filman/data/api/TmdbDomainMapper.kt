@@ -17,6 +17,7 @@ import com.pointlessapps.filman.data.model.MediaRef
 import com.pointlessapps.filman.data.model.TagInfo
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.Rating
+import com.pointlessapps.filman.data.model.ReleaseInfo
 import com.pointlessapps.filman.data.model.Season
 import kotlin.time.Duration
 
@@ -149,6 +150,7 @@ internal fun TvShow.toDetailedMedia(ref: MediaRef): DetailedMedia {
             .map { it.toMovieItem() },
         recommendationsTotalPages = recommendationsTotalPages,
         trailerUrl = trailerUrl,
+        releaseInfo = ReleaseInfo(releaseDate = firstAirDate?.takeIf { it.isNotBlank() }, homeDate = firstAirDate?.takeIf { it.isNotBlank() }),
     )
 }
 
@@ -189,6 +191,7 @@ internal fun Movie.toDetailedMedia(): DetailedMedia = DetailedMedia(
         .map { it.toMovieItem() },
     recommendationsTotalPages = recommendationsTotalPages,
     trailerUrl = trailerUrl,
+    releaseInfo = releaseInfo,
 )
 
 internal fun ActorDetail.toActorDetails(): ActorDetails = ActorDetails(

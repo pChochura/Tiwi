@@ -86,6 +86,12 @@
             android:gravity="center_vertical"
             android:orientation="horizontal" />
 
+        <com.pointlessapps.filman.ui.xml.views.TiwiButtonView
+            android:id="@+id/followButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_m" />
+
         <com.pointlessapps.filman.ui.xml.views.PulseFrameLayout
             android:id="@+id/descriptionBox"
             android:layout_width="match_parent"

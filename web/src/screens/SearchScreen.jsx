@@ -33,6 +33,8 @@ import LoadingMoreFooter from '../components/LoadingMoreFooter.jsx';
 import SearchBarSection from '../components/sections/SearchBarSection.jsx';
 import SearchHistorySection from '../components/sections/SearchHistorySection.jsx';
 import CategoriesGridSection from '../components/sections/CategoriesGridSection.jsx';
+import { useFollowedIds } from '../data/local/followedPeopleStore.js';
+import { buildPersonMenu } from '../components/personMenu.js';
 import { PeopleRow } from '../components/sections/MovieDetailsSection.jsx';
 import MoviesGridSection from '../components/sections/MoviesGridSection.jsx';
 import { EmptyFilterResultsSection } from '../components/sections/FilterBarSection.jsx';
@@ -77,6 +79,7 @@ export default function SearchScreen({
 
   const searchHistory = useSearchHistory();
   const progressItems = useProgressItems();
+  const followedIds = useFollowedIds();
   useFavorites();
   useWatchlist();
   const progressMap = useMemo(() => buildProgressMap(progressItems), [progressItems]);
@@ -400,6 +403,11 @@ export default function SearchScreen({
         pushFocusKey(`${SectionFocusPrefix.CREW}${role}_${id}`);
         onNavigate?.({ name: 'actor', url: id });
       }}
+      onPersonLongClick={(person, focusKey) => {
+        pushFocusKey(focusKey);
+        onOpenOverlay?.(buildPersonMenu(person, onCloseOverlay));
+      }}
+      followedIds={followedIds}
     />
   );
   const titlesGrid = showResults && hasQuery && filteredTextResults.length > 0 && (

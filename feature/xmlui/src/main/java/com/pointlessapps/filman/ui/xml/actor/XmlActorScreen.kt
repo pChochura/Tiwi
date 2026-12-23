@@ -106,6 +106,7 @@ fun XmlActorScreen(
                 progressMap = state.shared.progressMap,
                 topPaddingPx = config.topPaddingPx,
                 tvShowsBadge = context.getString(UiR.string.common_results_tv_shows),
+                isFollowed = state.isFollowed,
             ),
         )
     }
@@ -119,6 +120,7 @@ fun XmlActorScreen(
             onCardClick = { currentOnCardClick(it) },
             onCardLongClick = { card -> card.contextMenuEvent()?.let(viewModel::onEvent) },
             onRetry = { viewModel.onEvent(ActorEvent.LoadDetails(actorUrl)) },
+            onFollowToggle = { viewModel.onEvent(ActorEvent.ToggleFollow) },
             onDescriptionToggle = { descriptionExpanded = it },
             onLoadNextPage = { viewModel.onEvent(ActorEvent.LoadNextPage) },
         )

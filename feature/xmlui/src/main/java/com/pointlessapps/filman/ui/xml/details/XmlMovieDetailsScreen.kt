@@ -75,6 +75,7 @@ import com.pointlessapps.filman.ui.xml.common.ScreenCallbacks
 import com.pointlessapps.filman.ui.xml.common.ScreenConfig
 import com.pointlessapps.filman.ui.xml.common.ScreenRecyclerView
 import com.pointlessapps.filman.ui.xml.common.ScreenHandle
+import com.pointlessapps.filman.ui.xml.common.releaseBadge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -213,6 +214,7 @@ fun XmlMovieDetailsScreen(
             surpriseDescription = resources.getString(UiR.string.details_surprise_desc),
             surpriseButton = resources.getString(UiR.string.home_prompt_surprise_button),
             nextRandom = resources.getString(UiR.string.details_next_random),
+            releaseBadge = { info -> info.status().let { resources.releaseBadge(it, info.dateOf(it)) } },
         )
     }
     val config = remember(paddingValues, density) {
@@ -346,6 +348,7 @@ fun XmlMovieDetailsScreen(
                 )
             }
 
+            CardSource.ACTOR -> viewModel.onEvent(BaseEvent.OpenPersonMenu(card.payload as ActorInfo))
             else -> Unit
         }
     }

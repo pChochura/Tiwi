@@ -632,6 +632,13 @@ html::-webkit-scrollbar-track {
   z-index: 3;
 }
 
+.media-card__pill {
+  padding: 2px 6px;
+  border-radius: var(--shape-small);
+  background: rgba(230, 225, 229, 0.8);
+  color: var(--color-inverse-on-surface);
+}
+
 .media-card__rating {
   position: absolute;
   top: var(--spacing-sm);

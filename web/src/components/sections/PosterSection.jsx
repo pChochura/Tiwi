@@ -2,6 +2,9 @@ import React from 'react';
 import { backdropImageProps } from '../../data/api/imageUrls.js';
 import { t, tp } from '../../i18n/index.js';
 import { SectionFocusPrefix } from '../../focus/focusRestoration.js';
+import { todayIsoDate } from '../../data/api/tmdbClient.js';
+import { releaseDateOf, releaseStatus } from '../../data/models/releaseInfo.js';
+import { releaseBadge } from '../releaseLabels.js';
 import CollapsibleDescription from '../CollapsibleDescription.jsx';
 import TiwiButton from '../TiwiButton.jsx';
 import TiwiIconButton from '../TiwiIconButton.jsx';
@@ -27,6 +30,10 @@ export default function PosterSection({
   const rating = base.imdbRating ?? base.tiwiRating ?? base.filmanRating;
   const isTv = Boolean(base.isTvShow);
   const seasonsCount = base.seasons?.length || 0;
+
+  const release = detailedMedia.releaseInfo;
+  const status = release ? releaseStatus(release, todayIsoDate()) : null;
+  const badge = release ? releaseBadge(status, releaseDateOf(release, status)) : null;
 
   const metaParts = [];
   if (isTv && seasonsCount > 0) {
@@ -71,8 +78,9 @@ export default function PosterSection({
       <div className="poster-info">
         <h1 className="featured-title type-display-medium">{base.titlePl}</h1>
 
-        {(rating || metaParts.length > 0) && (
+        {(badge || rating || metaParts.length > 0) && (
           <div className="meta-info-row type-body-medium">
+            {badge && <span className="release-badge type-label-small">{badge}</span>}
             {rating && (
               <>
                 {base.imdbRating ? (

@@ -4,6 +4,7 @@ import com.pointlessapps.filman.data.telemetry.Analytics
 import com.pointlessapps.filman.data.telemetry.AnalyticsEvent
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.TiwiRepository
+import com.pointlessapps.filman.data.follow.FollowedPeopleManager
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.SearchHistoryManager
@@ -29,11 +30,13 @@ class SearchViewModel(
     watchlistManager: WatchlistManager,
     progressManager: ProgressManager,
     private val searchHistoryManager: SearchHistoryManager,
+    followedPeopleManager: FollowedPeopleManager? = null,
 ) : BaseViewModel<SearchState, SearchEvent, SearchEffect>(
     initialState = SearchState(),
     favoritesManager = favoritesManager,
     watchlistManager = watchlistManager,
     progressManager = progressManager,
+    followedPeopleManager = followedPeopleManager,
 ) {
     private var currentLoadJob: Job? = null
     private var historySaveJob: Job? = null

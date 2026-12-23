@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import com.pointlessapps.filman.data.telemetry.Telemetry
@@ -14,6 +15,8 @@ import androidx.work.WorkerParameters
 import com.pointlessapps.filman.config.TiwiConfig
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.TiwiRepository
+import com.pointlessapps.filman.data.follow.FollowedReleasesManager
+import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.NewEpisodesManager
 import com.pointlessapps.filman.data.local.ProgressManager
@@ -22,6 +25,7 @@ import com.pointlessapps.filman.data.local.SettingsManager
 import com.pointlessapps.filman.data.local.TvShowSettingsManager
 import com.pointlessapps.filman.data.local.canonicalUrl
 import com.pointlessapps.filman.data.local.distinctBySeries
+import com.pointlessapps.filman.data.local.extractFullyWatchedUrls
 import com.pointlessapps.filman.data.local.extractWatchedUrls
 import com.pointlessapps.filman.data.local.isActive
 import com.pointlessapps.filman.data.local.isSampled
@@ -44,6 +48,8 @@ class NewEpisodeWorker(
     private val tvShowSettingsManager: TvShowSettingsManager by inject()
     private val repository: TiwiRepository by inject()
     private val settingsManager: SettingsManager by inject()
+    private val followedReleasesManager: FollowedReleasesManager by inject()
+    private val dislikedManager: DislikedManager by inject()
 
     override suspend fun doWork(): Result = try {
         checkForNewEpisodes()
@@ -130,7 +136,13 @@ class NewEpisodeWorker(
 
                     newEpisodesManager.addNewEpisode(episodeItem)
 
-                    postNotification(show.titlePl, latestEpisode.title, latestEpisode.url)
+                    postNotification(
+                        channelId = "new_episodes_channel",
+                        channelName = R.string.common_new_episodes,
+                        title = context.getString(R.string.common_notification_new_episode_title, show.titlePl),
+                        text = latestEpisode.title,
+                        url = latestEpisode.url,
+                    )
                 }
             } else if (lastKnown == 0) {
                 tvShowSettingsManager.saveSettingsForTvShow(
@@ -140,18 +152,43 @@ class NewEpisodeWorker(
             }
         }
 
+        checkFollowedPeople(distinctSeries.extractFullyWatchedUrls())
         return Result.success()
     }
 
-    private fun postNotification(showTitle: String, episodeTitle: String, url: String) {
+    /** Announces titles of followed people once they can be watched at home. */
+    private suspend fun checkFollowedPeople(watchedUrls: Set<String>) {
+        followedReleasesManager.refresh()
+        followedReleasesManager.takeNewReleases()
+            .filterNot { it.movie.url.canonicalUrl() in watchedUrls || dislikedManager.isDisliked(it.movie.url) }
+            .forEach { release ->
+                postNotification(
+                    channelId = "followed_people_channel",
+                    channelName = R.string.home_followed_releases,
+                    title = context.getString(
+                        R.string.common_notification_followed_release_title,
+                        release.people.joinToString { it.name },
+                    ),
+                    text = release.movie.titlePl,
+                    url = release.movie.url,
+                )
+            }
+    }
+
+    private fun postNotification(
+        channelId: String,
+        @StringRes channelName: Int,
+        title: String,
+        text: String,
+        url: String,
+    ) {
         val notificationManager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = "new_episodes_channel"
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
-                context.getString(R.string.common_new_episodes),
+                context.getString(channelName),
                 NotificationManager.IMPORTANCE_DEFAULT,
             )
             notificationManager.createNotificationChannel(channel)
@@ -169,13 +206,8 @@ class NewEpisodeWorker(
 
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_movie)
-            .setContentTitle(
-                context.getString(
-                    R.string.common_notification_new_episode_title,
-                    showTitle,
-                ),
-            )
-            .setContentText(episodeTitle)
+            .setContentTitle(title)
+            .setContentText(text)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .build()

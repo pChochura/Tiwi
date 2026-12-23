@@ -1,5 +1,6 @@
 package com.pointlessapps.filman.ui.base
 
+import com.pointlessapps.filman.data.model.ActorInfo
 import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.MovieItem
 
@@ -43,6 +44,12 @@ sealed interface BaseEvent : TiwiEvent {
         /** When false the full overlay menu opens straight away instead of the quick actions. */
         val useQuickActions: Boolean = true,
     ) : BaseEvent
+
+    /** Long press on a person: the menu with "Follow" or "Unfollow". */
+    data class OpenPersonMenu(val person: ActorInfo) : BaseEvent
+
+    /** Follows the person, or stops when they are followed already. */
+    data class ToggleFollow(val person: ActorInfo) : BaseEvent
 
     data object CloseContextMenu : BaseEvent
 

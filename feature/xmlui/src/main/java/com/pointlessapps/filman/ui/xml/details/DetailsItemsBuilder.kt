@@ -7,6 +7,7 @@ import com.pointlessapps.filman.data.model.ActorInfo
 import com.pointlessapps.filman.data.model.ActorRole
 import com.pointlessapps.filman.data.model.FilterOption
 import com.pointlessapps.filman.data.model.MovieItem
+import com.pointlessapps.filman.data.model.ReleaseInfo
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.CREW
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.Companion.moviesRowPrefix
 import com.pointlessapps.filman.ui.core.SectionFocusRestorationId.EPISODES
@@ -67,6 +68,7 @@ internal data class DetailsTexts(
     val surpriseDescription: String,
     val surpriseButton: String,
     val nextRandom: String,
+    val releaseBadge: (ReleaseInfo) -> String? = { null },
 )
 
 /** Space between the hero and a collection banner that directly follows it. */
@@ -108,6 +110,7 @@ internal fun buildDetailsItems(
                 seasonsNumber = details.seasonsNumber,
                 duration = details.metaInfo?.duration?.toString(),
                 year = details.metaInfo?.year,
+                releaseBadge = details.releaseInfo?.let(texts.releaseBadge),
                 countries = details.metaInfo?.countries.orEmpty(),
                 categories = details.categories.map { it.name.titlecase() },
                 description = base.description,
@@ -186,7 +189,7 @@ internal fun buildDetailsItems(
         recommendations.forEach { shown += it.url.canonicalUrl() }
     }
 
-    details?.actors?.takeIf { it.isNotEmpty() }?.let { castAndCrewRow(items, texts, it) }
+    details?.actors?.takeIf { it.isNotEmpty() }?.let { castAndCrewRow(items, texts, it, state.shared.followedPersonIds) }
 
     state.knownForName?.let { name ->
         state.knownFor.unseen().takeIf { it.isNotEmpty() }?.let { moviesRow(items, texts.knownFor(name), it, progressMap) }
@@ -291,7 +294,12 @@ private fun moviesRow(
  * One row: directors, then writers, then the cast. Its first card of each group has a pill with
  * the group, and the line under a name is the person's role or, for actors, their character.
  */
-private fun castAndCrewRow(items: MutableList<ScreenItem>, texts: DetailsTexts, actors: List<ActorInfo>) {
+private fun castAndCrewRow(
+    items: MutableList<ScreenItem>,
+    texts: DetailsTexts,
+    actors: List<ActorInfo>,
+    followedIds: Set<String>,
+) {
     val directors = actors.filter { it.role == ActorRole.DIRECTOR }
     val writers = actors.filter { it.role == ActorRole.WRITER }
     val cast = actors.filter { it.role != ActorRole.DIRECTOR && it.role != ActorRole.WRITER }
@@ -321,6 +329,7 @@ private fun castAndCrewRow(items: MutableList<ScreenItem>, texts: DetailsTexts, 
                     else -> actor.character
                 },
                 badge = group.takeIf { actor in firstOfGroup },
+                isFollowed = actor.url in followedIds,
             )
         },
     )

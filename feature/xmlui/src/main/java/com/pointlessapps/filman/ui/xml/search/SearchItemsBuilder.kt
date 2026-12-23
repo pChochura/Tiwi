@@ -25,6 +25,7 @@ internal data class SearchInput(
     val moviesSections: List<MoviesSection>,
     val people: List<ActorInfo> = emptyList(),
     val peopleFirst: Boolean = false,
+    val followedPersonIds: Set<String> = emptySet(),
     val sectionTitles: List<String>,
     val progressMap: Map<String, Float>,
     /** `MaterialTheme.spacing.extraLarge` in pixels. */
@@ -95,7 +96,7 @@ internal fun buildSearchItems(input: SearchInput, texts: SearchTexts): List<Scre
         )
     }
 
-    if (input.peopleFirst) addPeople(people, texts)
+    if (input.peopleFirst) addPeople(people, texts, input.followedPersonIds)
     input.moviesSections.forEachIndexed { index, section ->
         addGridSection(
             GridSectionSpec(
@@ -110,10 +111,14 @@ internal fun buildSearchItems(input: SearchInput, texts: SearchTexts): List<Scre
             texts.tvShowsBadge,
         )
     }
-    if (!input.peopleFirst) addPeople(people, texts)
+    if (!input.peopleFirst) addPeople(people, texts, input.followedPersonIds)
 }
 
-private fun MutableList<ScreenItem>.addPeople(people: List<ActorInfo>, texts: SearchTexts) {
+private fun MutableList<ScreenItem>.addPeople(
+    people: List<ActorInfo>,
+    texts: SearchTexts,
+    followedIds: Set<String>,
+) {
     if (people.isEmpty()) return
     add(
         ScreenItem.ActorsRow(
@@ -133,6 +138,7 @@ private fun MutableList<ScreenItem>.addPeople(people: List<ActorInfo>, texts: Se
                         ActorRole.WRITER -> texts.roleWriter
                         else -> texts.roleActor
                     },
+                    isFollowed = person.url in followedIds,
                 )
             },
         ),

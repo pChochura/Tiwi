@@ -568,7 +568,6 @@ private class ActorInfoHolder(
         b.avatar.aspectRatio = 0.75f
         b.avatar.clipToRoundRect(b.root.dp(12).toFloat())
         b.ratingStar.setImageResource(UiR.drawable.ic_star)
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) b.root.defaultFocusHighlightEnabled = false
     }
 
     fun bind(item: ScreenItem.ActorInfo) {
@@ -581,6 +580,13 @@ private class ActorInfoHolder(
         b.name.text = item.name
         bindFacts(item.facts)
 
+        b.followButton.bind(
+            text = context.getString(if (item.isFollowed) UiR.string.person_following else UiR.string.person_follow),
+            iconRes = if (item.isFollowed) UiR.drawable.ic_check else UiR.drawable.ic_person_add,
+            newColors = if (item.isFollowed) TiwiButtonView.translucentColors(context) else TiwiButtonView.primaryColors(context),
+        )
+        b.followButton.setOnClickListener { callbacks.onFollowToggle() }
+
         val description = item.description?.takeIf { it.isNotEmpty() }
         hasDescription = description != null
         b.descriptionBox.visibility = if (hasDescription) View.VISIBLE else View.GONE
@@ -590,7 +596,6 @@ private class ActorInfoHolder(
             if (item.descriptionExpanded) UiR.string.common_show_less else UiR.string.common_read_more,
         )
         b.descriptionBox.setOnClickListener { callbacks.onDescriptionToggle(!item.descriptionExpanded) }
-        b.root.isFocusable = !hasDescription
     }
 
     private fun bindFacts(facts: List<ActorFact>) {
@@ -633,11 +638,17 @@ private class ActorInfoHolder(
         }
     }
 
-    override val lineCount = 1
+    /** The follow button, then the description (when there is one). */
+    override val lineCount get() = if (hasDescription) 2 else 1
     override fun itemCount(line: Int) = 1
-    override fun locate(focused: View) = if (focused === b.descriptionBox || focused === b.root) 0 to 0 else null
+    override fun locate(focused: View) = when {
+        focused === b.followButton -> 0 to 0
+        focused === b.descriptionBox -> 1 to 0
+        else -> null
+    }
+
     override fun focus(line: Int, index: Int) =
-        if (hasDescription) b.descriptionBox.requestFocus() else b.root.requestFocus()
+        if (line == 1 && hasDescription) b.descriptionBox.requestFocus() else b.followButton.requestFocus()
 }
 
 /**
@@ -1007,6 +1018,15 @@ internal class HeroHolder(
     private fun bindMeta(hero: HeroUi) {
         val row = b.metaRow
         row.removeAllViews()
+        hero.releaseBadge?.let { badge ->
+            row.addView(
+                text(badge, R.style.TiwiText_LabelSmall).apply {
+                    setBackgroundResource(R.drawable.bg_rating_chip)
+                    setTextColor(ContextCompat.getColor(context, R.color.tiwi_inverse_on_surface))
+                    setPadding(dp(8), dp(4), dp(8), dp(4))
+                },
+            )
+        }
         val hasTail = hero.duration != null || hero.year != null || hero.countries.isNotEmpty()
         val rating = hero.imdbRating ?: hero.tiwiRating
         if (hero.imdbRating != null) {
@@ -1054,7 +1074,7 @@ internal class HeroHolder(
             if (hero.countries.isNotEmpty()) row.addView(separator())
         }
         if (hero.countries.isNotEmpty()) row.addView(text(hero.countries.joinToString(), R.style.TiwiText_BodySmall))
-        if (!hasTail && rating == null && hero.seasonsNumber == null) row.visibility = View.GONE else row.visibility = View.VISIBLE
+        if (!hasTail && hero.releaseBadge == null && rating == null && hero.seasonsNumber == null) row.visibility = View.GONE else row.visibility = View.VISIBLE
     }
 
     private fun bindCategories(categories: List<String>) {

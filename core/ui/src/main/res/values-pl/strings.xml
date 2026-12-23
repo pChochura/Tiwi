@@ -585,4 +585,20 @@
     <string name="home_prompt_mood_action">Dawka adrenaliny</string>
     <string name="home_prompt_mood_puzzle">Rozwikłać zagadkę</string>
     <string name="home_prompt_mood_space_out">Odlecieć w kosmos</string>
+
+    <!-- Followed people -->
+    <string name="home_followed_releases">Nowości od obserwowanych osób</string>
+    <string name="person_follow">Obserwuj</string>
+    <string name="person_unfollow">Przestań obserwować</string>
+    <string name="person_following">Obserwujesz</string>
+    <string name="favorites_following">Obserwowane osoby</string>
+    <string name="toast_person_followed">Obserwujesz. Nowości pojawią się na stronie głównej</string>
+    <string name="toast_person_unfollowed">Już nie obserwujesz</string>
+    <string name="toast_follow_limit">Możesz obserwować maksymalnie 50 osób</string>
+    <string name="release_in_cinemas">W kinach</string>
+    <string name="release_coming">Premiera %1$s</string>
+    <string name="release_with">Obsada: %1$s</string>
+    <string name="release_directed_by">Reżyseria: %1$s</string>
+    <string name="release_written_by">Scenariusz: %1$s</string>
+    <string name="common_notification_followed_release_title">Nowość: %1$s</string>
 </resources>

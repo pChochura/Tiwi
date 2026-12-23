@@ -44,6 +44,8 @@ import com.pointlessapps.filman.ui.xml.common.rememberPromptBackdrops
 import com.pointlessapps.filman.ui.xml.common.collectionBanner
 import com.pointlessapps.filman.ui.xml.common.rememberScreenConfig
 import com.pointlessapps.filman.ui.xml.common.ScreenItem
+import com.pointlessapps.filman.ui.xml.common.releaseBadge
+import com.pointlessapps.filman.ui.xml.common.releaseCredits
 import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
@@ -140,6 +142,9 @@ fun XmlHomeScreen(
             tvShowsBadge = resources.getString(UiR.string.common_results_tv_shows),
             nextEpisode = { resources.getString(UiR.string.common_next_episode_format, it) },
             sectionTitles = state.moviesSections.map { resources.getString(it.title) },
+            followedReleases = resources.getString(UiR.string.home_followed_releases),
+            releaseBadge = { resources.releaseBadge(it.status, it.date) },
+            releaseCredits = { resources.releaseCredits(it.people) },
             generatedTitles = state.generatedRows.map { it.displayTitle(resources) },
         )
     }
@@ -165,6 +170,7 @@ fun XmlHomeScreen(
                 featuredItems = state.featuredItems,
                 progressItems = state.progressItems,
                 newEpisodes = state.newEpisodes,
+                followedReleases = state.followedReleases,
                 watchlist = state.watchlist,
                 jumpBackInItems = state.jumpBackInItems,
                 moviesSections = state.moviesSections,
@@ -269,6 +275,15 @@ private fun handleCardClick(card: CardUi, onEvent: (com.pointlessapps.filman.ui.
             open(it.url, true, it.url, it.detailsRequest)
         }
 
+        // Nothing to play yet: the quick actions start with "Add to watchlist".
+        CardSource.FOLLOWED_UPCOMING -> onEvent(
+            BaseEvent.OpenContextMenu(
+                movie = card.payload as MovieItem,
+                options = setOf(ContextMenuOption.WATCHLIST, ContextMenuOption.OPEN_DETAILS),
+            ),
+        )
+
+        CardSource.FOLLOWED_RELEASE,
         CardSource.WATCHLIST -> (card.payload as MovieItem).let { open(it.url, false, null, it.detailsRequest) }
         CardSource.GRID -> (card.payload as MoviesGridItem).movieItem.let { open(it.url, false, null, it.detailsRequest) }
         else -> Unit

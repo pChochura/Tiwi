@@ -25,10 +25,16 @@ internal fun ItemCardBinding.bindCard(card: CardUi, callbacks: ScreenCallbacks) 
     title.text = card.title
     badge.text = card.badge?.uppercase()
     badge.visibility = if (card.badge != null) View.VISIBLE else View.GONE
+    releasePill.text = card.releaseBadge
+    releasePill.visibility = if (card.releaseBadge != null) View.VISIBLE else View.GONE
     ratingChip.visibility = if (card.rating != null) View.VISIBLE else View.GONE
     ratingText.text = card.rating?.let { "%.1f".format(it) }
     bindOverlay(card.overlay, card.progress)
-    this.card.setOnClickListener { callbacks.onCardClick(card) }
+    this.card.setOnClickListener {
+        // This click opens the quick actions instead of the title.
+        if (card.source == CardSource.FOLLOWED_UPCOMING) it.anchorQuickActions()
+        callbacks.onCardClick(card)
+    }
     this.card.setOnLongClickListener {
         it.anchorQuickActions()
         callbacks.onCardLongClick(card)
@@ -117,7 +123,12 @@ internal class ActorRowAdapter(
             b.avatar.dispose()
             b.avatar.setImageDrawable(null)
         }
+        b.followedBadge.visibility = if (card.isFollowed) View.VISIBLE else View.GONE
         b.card.setOnClickListener { callbacks.onCardClick(card) }
+        b.card.setOnLongClickListener {
+            callbacks.onCardLongClick(card)
+            true
+        }
     }
 }
 

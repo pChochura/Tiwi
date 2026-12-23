@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pointlessapps.filman.Route
 import com.pointlessapps.filman.core.ui.R as UiR
+import com.pointlessapps.filman.data.model.ActorInfo
 import com.pointlessapps.filman.ui.base.BaseEvent
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenu
 import com.pointlessapps.filman.ui.core.CollectEffect
@@ -39,6 +40,7 @@ fun XmlFavoritesScreen(
     viewModel: FavoritesViewModel = koinViewModel(),
 ) {
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
+    val followedPeople by viewModel.followedPeople.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val handle = remember { ScreenHandle() }
     val focusStack = rememberFocusStack()
@@ -67,25 +69,32 @@ fun XmlFavoritesScreen(
             title = context.getString(UiR.string.favorites_title),
             empty = context.getString(UiR.string.favorites_empty),
             tvShowsBadge = context.getString(UiR.string.common_results_tv_shows),
+            following = context.getString(UiR.string.favorites_following),
         )
     }
-    val items = remember(favorites, state.shared.progressMap, texts, config) {
+    val items = remember(favorites, followedPeople, state.shared.progressMap, texts, config) {
         buildFavoritesItems(
             favorites = favorites,
             progressMap = state.shared.progressMap,
             texts = texts,
             topPaddingPx = config.topPaddingPx + context.dp(32),
+            followedPeople = followedPeople,
         )
     }
 
     val currentOnCardClick by rememberUpdatedState<(CardUi) -> Unit> { card ->
         focusStack.push(card.focusKey)
+        (card.payload as? ActorInfo)?.let { onNavigateTo(Route.Actor(it.url)) }
         card.openDetailsEvent()?.let(viewModel::onEvent)
     }
     val callbacks = remember {
         ScreenCallbacks(
             onCardClick = { currentOnCardClick(it) },
-            onCardLongClick = { card -> card.contextMenuEvent()?.let(viewModel::onEvent) },
+            onCardLongClick = { card ->
+                val person = card.payload as? ActorInfo
+                val event = if (person != null) BaseEvent.OpenPersonMenu(person) else card.contextMenuEvent()
+                event?.let(viewModel::onEvent)
+            },
         )
     }
 

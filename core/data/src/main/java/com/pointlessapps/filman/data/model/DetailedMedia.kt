@@ -19,6 +19,7 @@ data class DetailedMedia(
     val trailerUrl: String? = null,
     val tmdbId: Int? = null,
     val imdbId: String? = null,
+    val releaseInfo: ReleaseInfo? = null,
 ) {
     val seasonsNumber: Int?
         get() = baseItem.seasons?.size

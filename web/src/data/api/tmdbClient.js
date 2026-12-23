@@ -10,6 +10,7 @@ import { formatDuration } from '../../i18n/index.js';
 import { createTtlCache } from './ttlCache.js';
 import { connectivity } from '../../offline/connectivity.js';
 import { isNetworkFailure, loadLastKnown, saveLastKnown } from '../../offline/persistentApiCache.js';
+import { isoDayPlus, parseReleaseInfo } from '../models/releaseInfo.js';
 import { makeEpisodeKey, makeMovieKey, makeShowKey, parseMediaRef } from '../models/mediaRef.js';
 
 export let TMDB_API_KEY =
@@ -782,6 +783,7 @@ async function fetchMediaDetailsDirect(ref) {
       recommendationsTotalPages: data.recommendations?.total_pages || 1,
       trailerUrl: extractTrailerUrl(data.videos, langCode),
       certification: extractCertification(data, false, countryCode()),
+      releaseInfo: parseReleaseInfo(data),
       logoUrl: extractLogoUrl(data.images, langCode),
     };
   }
@@ -891,6 +893,7 @@ async function fetchMediaDetailsDirect(ref) {
     recommendationsTotalPages: tvData.recommendations?.total_pages || 1,
     trailerUrl: extractTrailerUrl(tvData.videos, langCode),
     certification: extractCertification(tvData, true, countryCode()),
+    releaseInfo: { releaseDate: tvData.first_air_date || null, homeDate: tvData.first_air_date || null },
     logoUrl: extractLogoUrl(tvData.images, langCode),
   };
 }
@@ -930,6 +933,18 @@ export async function getMediaDetails(rawRequest) {
   return fetchPromise;
 }
 
+const WRITER_JOBS = new Set(['Writer', 'Screenplay', 'Story', 'Creator', 'Novel']);
+
+/** Credits of a person loaded with `combined_credits` appended. */
+function splitCredits(person) {
+  const crew = person.combined_credits?.crew || [];
+  return {
+    directed: crew.filter((c) => c.job === 'Director'),
+    written: crew.filter((c) => c.department === 'Writing' || WRITER_JOBS.has(c.job)),
+    acted: person.combined_credits?.cast || [],
+  };
+}
+
 export async function getActorDetails(personId) {
   const id = Number.parseInt(String(personId), 10);
   if (!Number.isFinite(id) || id <= 0) return null;
@@ -951,9 +966,7 @@ export async function getActorDetails(personId) {
     return out;
   };
 
-  const crew = data.combined_credits?.crew || [];
-  const cast = data.combined_credits?.cast || [];
-  const writerJobs = new Set(['Writer', 'Screenplay', 'Story', 'Creator', 'Novel']);
+  const { directed, written, acted } = splitCredits(data);
 
   return {
     name: data.name || '',
@@ -961,12 +974,69 @@ export async function getActorDetails(personId) {
     birthDate: data.birthday || null,
     birthPlace: data.place_of_birth || null,
     description: data.biography || '',
-    moviesDirector: dedupeMap(crew.filter((c) => c.job === 'Director')),
-    moviesWriter: dedupeMap(
-      crew.filter((c) => c.department === 'Writing' || writerJobs.has(c.job)),
-    ),
-    moviesCast: dedupeMap(cast),
+    moviesDirector: dedupeMap(directed),
+    moviesWriter: dedupeMap(written),
+    moviesCast: dedupeMap(acted),
   };
+}
+
+/** Cinema releases this old may still have a digital release that is news. */
+const CREDIT_LOOKBACK_DAYS = 270;
+const CREDIT_LOOKAHEAD_DAYS = 180;
+const MAX_TITLES_PER_PERSON = 20;
+const TALK_AND_NEWS_GENRES = [10767, 10763];
+const SELF_APPEARANCE = /^\s*(self|himself|herself|themselves)\b|archive footage/i;
+
+/** Credits worth checking: near today, with a poster, and not a guest seat in a talk show. */
+export function releaseCandidates(person, today) {
+  const from = isoDayPlus(today, -CREDIT_LOOKBACK_DAYS);
+  const to = isoDayPlus(today, CREDIT_LOOKAHEAD_DAYS);
+  const { directed, written, acted } = splitCredits(person);
+  const seen = new Set();
+  return [
+    ...directed.map((raw) => ({ raw, role: 'DIRECTOR' })),
+    ...acted
+      .filter(
+        (raw) =>
+          !(raw.genre_ids || []).some((id) => TALK_AND_NEWS_GENRES.includes(id)) &&
+          !SELF_APPEARANCE.test(raw.character || ''),
+      )
+      .map((raw) => ({ raw, role: 'ACTOR' })),
+    ...written.map((raw) => ({ raw, role: 'WRITER' })),
+  ]
+    .filter(({ raw }) => {
+      const date = raw.release_date || raw.first_air_date || '';
+      const key = `${raw.media_type}_${raw.id}`;
+      if (!raw.poster_path || date < from || date > to || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => (b.raw.popularity || 0) - (a.raw.popularity || 0))
+    .slice(0, MAX_TITLES_PER_PERSON);
+}
+
+/** Recent and upcoming titles of a person: `{ movie, role, release }`. */
+export async function getPersonReleases(personId) {
+  const lang = languageTag();
+  const today = todayIsoDate();
+  const person = await fetchJson(
+    `${BASE_URL}/person/${personId}?api_key=${TMDB_API_KEY}&language=${lang}&append_to_response=combined_credits`,
+  );
+  return Promise.all(
+    releaseCandidates(person, today).map(async ({ raw, role }) => {
+      // The list is kept in localStorage, so without the texts the row does not show.
+      const { description, genreIds, ...movie } = mapSummaryToMovieItem(raw);
+      const date = raw.release_date || raw.first_air_date;
+      let release = { releaseDate: date, homeDate: movie.isTvShow ? date : null };
+      if (!movie.isTvShow && date <= today) {
+        // Only the movie itself knows whether it left the cinemas.
+        release = await fetchJson(
+          `${BASE_URL}/movie/${raw.id}?api_key=${TMDB_API_KEY}&append_to_response=release_dates`,
+        ).then(parseReleaseInfo, () => release);
+      }
+      return { movie, role, release };
+    }),
+  );
 }
 
 export async function getImdbId(ref) {

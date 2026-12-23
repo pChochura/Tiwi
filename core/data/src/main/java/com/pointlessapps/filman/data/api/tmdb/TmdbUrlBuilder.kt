@@ -261,7 +261,10 @@ internal object TmdbUrlBuilder {
         "$BASE_URL/genre/tv/list?api_key=$apiKey&language=$language"
 
     fun movieDetailsUrl(apiKey: String, id: Int, language: String, videoLanguages: String): String =
-        "$BASE_URL/movie/$id?api_key=$apiKey&language=$language&append_to_response=credits,recommendations,similar,videos,external_ids,keywords&include_video_language=$videoLanguages"
+        "$BASE_URL/movie/$id?api_key=$apiKey&language=$language&append_to_response=credits,recommendations,similar,videos,external_ids,keywords,release_dates&include_video_language=$videoLanguages"
+
+    fun movieReleaseDatesUrl(apiKey: String, id: Int): String =
+        "$BASE_URL/movie/$id?api_key=$apiKey&append_to_response=release_dates"
 
     fun collectionDetailsUrl(apiKey: String, id: Int, language: String): String =
         "$BASE_URL/collection/$id?api_key=$apiKey&language=$language"

@@ -16,6 +16,7 @@ import com.pointlessapps.filman.data.home.PromptType
 import com.pointlessapps.filman.data.home.SurpriseSource
 import com.pointlessapps.filman.data.home.chooseSurpriseTitle
 import com.pointlessapps.filman.data.home.surpriseRequest
+import com.pointlessapps.filman.data.follow.FollowedPeopleManager
 import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.PromptState
@@ -59,12 +60,14 @@ class MovieDetailsViewModel(
     private val heroTrailerResolver: TrailerResolver? = null,
     // The "Trailer on the details screen" setting, read when details load.
     private val heroTrailerEnabled: () -> Boolean = { false },
+    followedPeopleManager: FollowedPeopleManager? = null,
 ) : BaseViewModel<MovieDetailsState, MovieDetailsEvent, MovieDetailsEffect>(
     initialState = MovieDetailsState(),
     favoritesManager = favoritesManager,
     watchlistManager = watchlistManager,
     progressManager = progressManager,
     dislikedManager = dislikedManager,
+    followedPeopleManager = followedPeopleManager,
 ) {
     init {
         observeRatePrompt()

@@ -4,6 +4,8 @@ import { getActorDetails } from '../data/api/tmdbClient.js';
 import { buildProgressMap, useProgressItems } from '../data/local/progressStore.js';
 import { useFavorites } from '../data/local/favoritesStore.js';
 import { useWatchlist } from '../data/local/watchlistStore.js';
+import { useFollowedIds } from '../data/local/followedPeopleStore.js';
+import { toggleFollow } from '../components/personMenu.js';
 import { pushFocusKey } from '../focus/focusRestoration.js';
 import { buildMediaContextMenu } from '../components/contextMenuBuilder.js';
 import { useDeviceCasting } from '../hooks/useDeviceCasting.js';
@@ -17,6 +19,7 @@ export default function ActorScreen({ url, onNavigate, onOpenOverlay, onCloseOve
   const [errorMessage, setErrorMessage] = useState(null);
   const [actor, setActor] = useState(null);
 
+  const isFollowed = useFollowedIds().has(String(url));
   const progressItems = useProgressItems();
   useFavorites();
   useWatchlist();
@@ -76,7 +79,11 @@ export default function ActorScreen({ url, onNavigate, onOpenOverlay, onCloseOve
   return (
     <div className="screen-content">
       <div className="screen-top-spacer" />
-      <ActorInfoSection actor={actor} />
+      <ActorInfoSection
+        actor={actor}
+        isFollowed={isFollowed}
+        onFollowToggle={() => toggleFollow({ url: String(url), name: actor.name, avatarUrl: actor.avatarUrl })}
+      />
 
       <MoviesGridSection
         title={t('actor_movies_director')}

@@ -22,6 +22,8 @@ data class SharedState(
     val isRefreshingStaleData: Boolean = false,
     val progressMap: Map<String, Float> = emptyMap(),
     val showAuthError: Boolean = false,
+    /** Ids of the followed people, on screens that show people. */
+    val followedPersonIds: Set<String> = emptySet(),
 )
 
 interface StateWithShared<S> {

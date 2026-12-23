@@ -6,6 +6,7 @@ import { watchlistStore } from '../src/data/local/watchlistStore.js';
 import { progressStore, markAsWatched } from '../src/data/local/progressStore.js';
 import { searchHistoryStore, addSearchQuery } from '../src/data/local/searchHistoryStore.js';
 import { dislikedStore } from '../src/data/local/dislikedStore.js';
+import { followPerson, followedPeopleStore } from '../src/data/local/followedPeopleStore.js';
 import { settingsStore } from '../src/data/local/settingsStore.js';
 import { logoutAccount } from '../src/data/sync/syncManager.js';
 import { saveAuthSession, sessionStore } from '../src/data/local/sessionStore.js';
@@ -18,6 +19,7 @@ function seed() {
   watchlistStore.set([{ ...movie }]);
   deletedFavoritesStore.set(['movie_1']);
   addSearchQuery('matrix');
+  followPerson({ id: '1', name: 'A', photoUrl: '' });
 }
 
 describe('logout wipe', () => {
@@ -32,6 +34,7 @@ describe('logout wipe', () => {
     assert.equal(deletedFavoritesStore.get().length, 0);
     assert.equal(searchHistoryStore.get().length, 0);
     assert.equal(dislikedStore.get().items.length, 0);
+    assert.equal(followedPeopleStore.get().people.length, 0);
     assert.deepEqual(settingsStore.get(), settingsBefore);
   });
 

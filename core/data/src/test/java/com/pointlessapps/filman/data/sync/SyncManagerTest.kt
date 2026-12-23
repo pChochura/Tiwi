@@ -1,5 +1,7 @@
 package com.pointlessapps.filman.data.sync
 
+import com.pointlessapps.filman.data.follow.FollowedPeopleState
+import com.pointlessapps.filman.data.follow.FollowedPeopleManager
 import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.DislikedState
 import com.pointlessapps.filman.data.local.FavoritesManager
@@ -16,6 +18,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -33,6 +36,8 @@ class SyncManagerTest {
     private val settingsManager: SettingsManager = mockk(relaxed = true)
     private val dislikedManager: DislikedManager = mockk(relaxed = true)
 
+    private val followedPeopleManager: FollowedPeopleManager = mockk(relaxed = true)
+
     private lateinit var syncManager: SyncManager
 
     @Before
@@ -48,6 +53,9 @@ class SyncManagerTest {
         every { dislikedManager.state } returns MutableStateFlow(DislikedState())
         every { dislikedManager.snapshotForSync() } returns null
 
+        every { followedPeopleManager.state } returns MutableStateFlow(FollowedPeopleState())
+        every { followedPeopleManager.snapshotForSync() } returns null
+
         syncManager = SyncManager(
             syncApiClient = apiClient,
             sessionManager = sessionManager,
@@ -56,6 +64,7 @@ class SyncManagerTest {
             favoritesManager = favoritesManager,
             settingsManager = settingsManager,
             dislikedManager = dislikedManager,
+            followedPeopleManager = followedPeopleManager,
         )
     }
 
@@ -142,4 +151,18 @@ class SyncManagerTest {
             coVerify { watchlistManager.clearDeletedUrls(setOf("movie_550")) }
             coVerify { favoritesManager.clearDeletedUrls(setOf("show_1399")) }
         }
+
+    @Test
+    fun `followed people are pulled and pushed as a preference`() = runBlocking {
+        every { sessionManager.getAuthToken() } returns "valid_token"
+        every { followedPeopleManager.snapshotForSync() } returns "local"
+        coEvery { apiClient.pull(any(), any()) } returns Result.success(
+            SyncPullResponse(serverTimestamp = 2000L, preferences = mapOf("followed_people" to "remote")),
+        )
+
+        syncManager.syncNow()
+
+        verify { followedPeopleManager.applySyncedSnapshot("remote") }
+        coVerify { apiClient.push(match { it.preferences["followed_people"] == "local" }, any()) }
+    }
 }

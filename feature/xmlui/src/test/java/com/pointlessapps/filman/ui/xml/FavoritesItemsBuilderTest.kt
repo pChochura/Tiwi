@@ -1,5 +1,7 @@
 package com.pointlessapps.filman.ui.xml
 
+import com.pointlessapps.filman.data.model.ActorInfo
+import com.pointlessapps.filman.data.follow.FollowedPerson
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.ui.components.sections.MoviesGridItem
 import com.pointlessapps.filman.ui.xml.common.ScreenItem
@@ -28,5 +30,20 @@ class FavoritesItemsBuilderTest {
         assertEquals("Favorites", (items[1] as ScreenItem.Header).title)
         assertEquals(7, items.count { it is ScreenItem.GridCard })
         assertTrue(items.none { it is ScreenItem.ShowMore })
+    }
+
+    @Test
+    fun `followed people come first, also without favorites`() {
+        val items = buildFavoritesItems(
+            favorites = emptyList(),
+            progressMap = emptyMap(),
+            texts = texts.copy(following = "Following"),
+            topPaddingPx = 0,
+            followedPeople = listOf(FollowedPerson(id = "5", name = "Ann")),
+        )
+        val row = items[1] as ScreenItem.ActorsRow
+        assertEquals("Following", row.title)
+        assertEquals("5", (row.cards.single().payload as ActorInfo).url)
+        assertTrue(items[2] is ScreenItem.Empty)
     }
 }

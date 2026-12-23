@@ -4,6 +4,7 @@ import com.pointlessapps.filman.ui.base.HeroScreen
 import com.pointlessapps.filman.ui.base.planHeroes
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.TiwiRepository
+import com.pointlessapps.filman.data.follow.FollowedReleasesManager
 import com.pointlessapps.filman.data.home.PromptScope
 import com.pointlessapps.filman.data.local.PromptStateManager
 import com.pointlessapps.filman.data.local.DislikedManager
@@ -59,6 +60,7 @@ class HomeViewModel(
     watchlistManager: WatchlistManager,
     dislikedManager: DislikedManager,
     private val promptStateManager: PromptStateManager? = null,
+    private val followedReleasesManager: FollowedReleasesManager? = null,
 ) : BaseViewModel<HomeState, HomeEvent, HomeEffect>(
     initialState = HomeState(),
     favoritesManager = favoritesManager,
@@ -111,6 +113,23 @@ class HomeViewModel(
         createCollectionBanner(repository)
         launchHandled {
             controller.state.collect { ui -> updateState { it.copy(prompts = ui.plan, isSurpriseBusy = ui.isBusy) } }
+        }
+    }
+
+    init {
+        followedReleasesManager?.let { manager ->
+            launchHandled {
+                combine(
+                    manager.releases,
+                    progressManager.progressItemsFlow,
+                    dislikedManager.state,
+                ) { releases, progressItems, disliked ->
+                    val watched = progressItems.distinctBySeries().extractFullyWatchedUrls()
+                    releases.filterNot { it.movie.url.canonicalUrl() in watched || it.movie.url in disliked.keys }
+                }.collect { releases -> updateState { it.copy(followedReleases = releases) } }
+            }
+            // Its own job, so checking many people never holds back the other rows.
+            launchHandled { manager.keepFresh() }
         }
     }
 
@@ -192,6 +211,7 @@ class HomeViewModel(
             state.progressItems.has() -> "continue_watching"
             state.jumpBackInItems.has() -> "jump_back_in"
             state.newEpisodes.any { it.url == url } -> "new_episodes"
+            state.followedReleases.any { it.movie.url == url } -> "followed_releases"
             state.watchlist.any { it.url == url } -> "watchlist"
             else -> return null
         }

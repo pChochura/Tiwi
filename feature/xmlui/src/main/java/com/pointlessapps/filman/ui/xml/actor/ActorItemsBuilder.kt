@@ -18,6 +18,7 @@ internal data class ActorInput(
     val progressMap: Map<String, Float>,
     val topPaddingPx: Int,
     val tvShowsBadge: String,
+    val isFollowed: Boolean = false,
 )
 
 /** Same content as `ActorContent`: the actor header, then the filmography sections (auto paged). */
@@ -27,7 +28,7 @@ internal fun buildActorItems(input: ActorInput): List<ScreenItem> = buildList {
         add(ScreenItem.Error)
         return@buildList
     }
-    input.actorDetails?.let { add(actorInfo(it, input.descriptionExpanded)) }
+    input.actorDetails?.let { add(actorInfo(it, input.descriptionExpanded, input.isFollowed)) }
     input.moviesSections.forEachIndexed { index, section ->
         addGridSection(
             GridSectionSpec(
@@ -43,7 +44,7 @@ internal fun buildActorItems(input: ActorInput): List<ScreenItem> = buildList {
     }
 }
 
-internal fun actorInfo(details: ActorDetails, descriptionExpanded: Boolean) = ScreenItem.ActorInfo(
+internal fun actorInfo(details: ActorDetails, descriptionExpanded: Boolean, isFollowed: Boolean) = ScreenItem.ActorInfo(
     name = details.name,
     avatarUrl = details.avatarUrl,
     rating = details.filmwebRating?.normalizedScore,
@@ -54,4 +55,5 @@ internal fun actorInfo(details: ActorDetails, descriptionExpanded: Boolean) = Sc
     ),
     description = details.description,
     descriptionExpanded = descriptionExpanded,
+    isFollowed = isFollowed,
 )

@@ -1,8 +1,10 @@
 import React from 'react';
 import CollapsibleDescription from '../CollapsibleDescription.jsx';
-import { IconCalendar, IconLocation, IconPerson } from '../Icons.jsx';
+import { t } from '../../i18n/index.js';
+import TiwiButton from '../TiwiButton.jsx';
+import { IconCalendar, IconCheck, IconLocation, IconPerson, IconPersonAdd } from '../Icons.jsx';
 
-export default function ActorInfoSection({ actor }) {
+export default function ActorInfoSection({ actor, isFollowed, onFollowToggle }) {
   if (!actor) return null;
 
   const metaItems = [];
@@ -39,6 +41,17 @@ export default function ActorInfoSection({ actor }) {
             ))}
           </div>
         )}
+
+        <div>
+          <TiwiButton
+            text={t(isFollowed ? 'person_following' : 'person_follow')}
+            icon={isFollowed ? <IconCheck size={20} /> : <IconPersonAdd size={20} />}
+            variant={isFollowed ? 'secondary' : 'default'}
+            focusKey="actor_follow"
+            aria-pressed={isFollowed}
+            onClick={onFollowToggle}
+          />
+        </div>
 
         <CollapsibleDescription
           text={actor.description}

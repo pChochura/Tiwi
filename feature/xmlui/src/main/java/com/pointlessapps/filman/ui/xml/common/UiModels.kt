@@ -14,6 +14,12 @@ enum class CardSource {
     EPISODE,
     DETAILS_MOVIE_ROW,
     ACTOR,
+
+    /** A title of the "New from people you follow" row; its payload is the movie. */
+    FOLLOWED_RELEASE,
+
+    /** The same for a title that is not out yet: clicking it offers the watchlist first. */
+    FOLLOWED_UPCOMING,
     THEME,
 
     /** The collection banner; its payload is the movie the collection belongs to. */
@@ -43,6 +49,10 @@ data class CardUi(
     val subtitle: String? = null,
     /** Rank of a numbered "Top 10" card. */
     val rank: Int? = null,
+    /** "In cinemas" or the release day. */
+    val releaseBadge: String? = null,
+    /** A person the user follows. */
+    val isFollowed: Boolean = false,
 )
 
 /** One slide of the spotlight slideshow: a big backdrop with the content on top of it. */
@@ -83,6 +93,8 @@ data class HeroUi(
     val seasonsNumber: Int?,
     val duration: String?,
     val year: Int?,
+    /** "In cinemas" or the release day of a title that is not out at home yet. */
+    val releaseBadge: String? = null,
     val countries: List<String>,
     val categories: List<String>,
     val description: String,
@@ -171,6 +183,7 @@ sealed interface ScreenItem {
         val facts: List<ActorFact>,
         val description: String?,
         val descriptionExpanded: Boolean,
+        val isFollowed: Boolean = false,
     ) : ScreenItem {
         override val key: String get() = "actor_info_section"
     }
@@ -278,6 +291,7 @@ class ScreenCallbacks(
     val onMoreOptionsClick: () -> Unit = {},
     val onNextRandomClick: () -> Unit = {},
     val onDescriptionToggle: (expanded: Boolean) -> Unit = {},
+    val onFollowToggle: () -> Unit = {},
     val onHeaderAction: (HeaderAction) -> Unit = {},
     val onEmptyAction: (ScreenItem.Empty) -> Unit = {},
     val onLoadNextPage: (sectionTitleRes: Int) -> Unit = {},

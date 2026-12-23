@@ -191,6 +191,7 @@ fun XmlSearchScreen(
                 moviesSections = state.moviesSections,
                 people = state.people,
                 peopleFirst = state.peopleFirst,
+                followedPersonIds = state.shared.followedPersonIds,
                 sectionTitles = state.moviesSections.map { context.getString(it.title) },
                 progressMap = state.shared.progressMap,
                 gapPx = context.dp(32),
@@ -218,9 +219,11 @@ fun XmlSearchScreen(
         }
     }
     val currentOnCardLongClick by rememberUpdatedState<(CardUi) -> Unit> { card ->
-        if (card.payload is FilterOption || card.payload is ActorInfo) return@rememberUpdatedState
+        val payload = card.payload
+        if (payload is FilterOption) return@rememberUpdatedState
         focusStack.push(card.focusKey)
-        card.contextMenuEvent()?.let(viewModel::onEvent)
+        val event = if (payload is ActorInfo) BaseEvent.OpenPersonMenu(payload) else card.contextMenuEvent()
+        event?.let(viewModel::onEvent)
     }
     val currentOnShowMore by rememberUpdatedState<(ScreenItem.ShowMore) -> Unit> { item ->
         item.lastCardFocusKey?.let { handle.view?.restoreFocus(it) }

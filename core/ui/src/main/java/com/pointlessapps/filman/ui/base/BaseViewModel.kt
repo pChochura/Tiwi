@@ -3,12 +3,14 @@ package com.pointlessapps.filman.ui.base
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pointlessapps.filman.data.api.TiwiRepository
+import com.pointlessapps.filman.data.follow.FollowedPeopleManager
 import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.home.PromptScope
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.PromptStateManager
 import com.pointlessapps.filman.data.local.WatchlistManager
+import com.pointlessapps.filman.data.model.ActorInfo
 import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
@@ -20,8 +22,11 @@ import com.pointlessapps.filman.data.telemetry.AnalyticsEvent
 import com.pointlessapps.filman.data.telemetry.Telemetry
 import com.pointlessapps.filman.data.telemetry.contentData
 import com.pointlessapps.filman.core.ui.R
+import com.pointlessapps.filman.ui.components.OverlayMenuData
+import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem
 import com.pointlessapps.filman.ui.components.sections.MoviesSection
 import com.pointlessapps.filman.ui.core.AppToaster
+import com.pointlessapps.filman.ui.core.TextValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -46,6 +51,8 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
     protected val progressManager: ProgressManager? = null,
     /** When set, titles the user chose "Don't recommend" are hidden from the rows of this screen. */
     protected val dislikedManager: DislikedManager? = null,
+    /** Set by screens that show people, so they can be followed there. */
+    protected val followedPeopleManager: FollowedPeopleManager? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(initialState)
     val state: StateFlow<State> = _state.asStateFlow()
@@ -133,6 +140,13 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
         dislikedManager?.let { manager ->
             viewModelScope.launch {
                 manager.state.collect { updateState { it } }
+            }
+        }
+        followedPeopleManager?.let { manager ->
+            viewModelScope.launch {
+                manager.state.map { state -> state.followed.mapTo(HashSet()) { it.id } }
+                    .distinctUntilChanged()
+                    .collect { ids -> updateSharedState { it.copy(followedPersonIds = ids) } }
             }
         }
         viewModelScope.launch {
@@ -295,6 +309,9 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
                 updateSharedState { it.copy(overlayMenuData = menuData) }
             }
 
+            is BaseEvent.OpenPersonMenu -> updateSharedState { it.copy(overlayMenuData = personMenu(event.person)) }
+            is BaseEvent.ToggleFollow -> toggleFollow(event.person)
+
             is BaseEvent.CloseContextMenu -> {
                 updateSharedState { it.copy(overlayMenuData = null) }
             }
@@ -302,6 +319,38 @@ abstract class BaseViewModel<State : StateWithShared<State>, Event : TiwiEvent, 
             is BaseEvent.RequestNextGeneratedRow -> infiniteRows?.requestNext()
             is BaseEvent.LoadMoreForGeneratedRow -> infiniteRows?.loadMoreInRow(event.rowId)
         }
+    }
+
+    private fun personMenu(person: ActorInfo): OverlayMenuData {
+        val isFollowed = person.url in currentState.shared.followedPersonIds
+        return OverlayMenuData(
+            title = TextValue.DynamicString(person.name),
+            items = listOf(
+                TiwiOverlayMenuItem.Button(
+                    id = "ctx_follow",
+                    label = TextValue.StringResource(if (isFollowed) R.string.person_unfollow else R.string.person_follow),
+                    icon = if (isFollowed) R.drawable.ic_close else R.drawable.ic_person_add,
+                    onClick = {
+                        onEvent(BaseEvent.ToggleFollow(person))
+                        onEvent(BaseEvent.CloseContextMenu)
+                    },
+                ),
+            ),
+        )
+    }
+
+    private fun toggleFollow(person: ActorInfo) {
+        val manager = followedPeopleManager ?: return
+        val message = when {
+            person.url in currentState.shared.followedPersonIds -> {
+                manager.unfollow(person.url)
+                R.string.toast_person_unfollowed
+            }
+
+            manager.follow(person.url, person.name, person.avatarUrl.orEmpty()) -> R.string.toast_person_followed
+            else -> R.string.toast_follow_limit
+        }
+        AppToaster.show(message)
     }
 
     protected abstract fun handleEvent(event: Event)

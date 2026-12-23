@@ -1,10 +1,12 @@
 package com.pointlessapps.filman.data.local
 
+import com.pointlessapps.filman.data.follow.FollowedPeopleManager
+import com.pointlessapps.filman.data.follow.FollowedReleasesManager
 import com.pointlessapps.filman.data.intro.IntroMemoryManager
 
 /**
  * Wipes everything that belongs to the signed-in user (watch history, favorites, watchlist, dislikes,
- * answered prompts, new episodes, per-show source settings, search history, learned intros).
+ * followed people, answered prompts, new episodes, per-show source settings, search history, learned intros).
  * Device preferences ([SettingsManager]) are intentionally kept.
  */
 class LocalDataCleaner(
@@ -12,6 +14,8 @@ class LocalDataCleaner(
     private val favoritesManager: FavoritesManager,
     private val watchlistManager: WatchlistManager,
     private val dislikedManager: DislikedManager,
+    private val followedPeopleManager: FollowedPeopleManager,
+    private val followedReleasesManager: FollowedReleasesManager,
     private val promptStateManager: PromptStateManager,
     private val newEpisodesManager: NewEpisodesManager,
     private val tvShowSettingsManager: TvShowSettingsManager,
@@ -23,6 +27,8 @@ class LocalDataCleaner(
         favoritesManager.clearAll()
         watchlistManager.clearAll()
         dislikedManager.clearAll()
+        followedPeopleManager.clearAll()
+        followedReleasesManager.clearAll()
         promptStateManager.clearAll()
         newEpisodesManager.clearNewEpisodes()
         tvShowSettingsManager.clearAll()

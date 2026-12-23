@@ -51,6 +51,9 @@ import PromptSlot, { useSurpriseBackdrops } from '../components/PromptSlot.jsx';
 import { PromptScope, collectionBannerSlot } from '../data/api/homeSectionPlanner.js';
 import { useHomePrompts } from '../hooks/useHomePrompts.js';
 import { useMobileViewport } from '../hooks/useMobileViewport.js';
+import { useFollowedReleases } from '../hooks/useFollowedReleases.js';
+import { releaseBadge, releaseCredits } from '../components/releaseLabels.js';
+import { ReleaseStatus } from '../data/models/releaseInfo.js';
 import { useCollectionBanner } from '../hooks/useCollectionBanner.js';
 
 function appendUniqueMovies(existing, incoming) {
@@ -68,6 +71,9 @@ function appendUniqueMovies(existing, incoming) {
 /** Sections shown in another layout than the grid: no "show more", the same data. */
 const TOP_TEN_SECTION = 'home_trending_today';
 const SPOTLIGHT_SECTION = 'home_trending_series';
+
+const releaseBadgeOf = (item) => releaseBadge(item.release.status, item.release.date);
+const releaseCreditsOf = (item) => releaseCredits(item.release.people);
 
 /** The collection banner follows the third section. */
 const COLLECTION_BANNER_AFTER_SECTION = 2;
@@ -197,6 +203,12 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
   const filteredNewEpisodes = useMemo(
     () => filterUnwatchedNewEpisodes(newEpisodes, progressItems),
     [newEpisodes, progressItems],
+  );
+
+  const followedReleases = useFollowedReleases();
+  const visibleFollowedReleases = useMemo(
+    () => withoutDislikedItems(filterUnwatchedWatchlist(followedReleases, progressItems), dislikedKeys),
+    [followedReleases, progressItems, dislikedKeys],
   );
 
   const loadHomeData = useCallback(async () => {
@@ -511,6 +523,28 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
       `${SectionFocusPrefix.moviesRowPrefix(t('common_new_episodes'))}${item.url}`,
     ),
   );
+  const followedFocusKey = (item) =>
+    `${SectionFocusPrefix.moviesRowPrefix(t('home_followed_releases'))}${item.url}`;
+  const handleFollowedClick = useStableCallback(({ release, ...movie }) => {
+    if (release.status !== ReleaseStatus.UPCOMING) {
+      trackItemOpened('home', movie, { source: 'followed_releases' });
+      openDetails(movie.detailsRequest, false, null, followedFocusKey(movie));
+      return;
+    }
+    // Nothing to play yet: the quick actions start with "Add to watchlist".
+    pushFocusKey(followedFocusKey(movie));
+    onOpenOverlay?.(
+      buildMediaContextMenu(
+        buildContextMenuProps(movie, [ContextOption.WATCHLIST, ContextOption.OPEN_DETAILS], {
+          progressMap,
+          onOpenDetails: (m) => openDetails(m.detailsRequest),
+        }),
+      ),
+    );
+  });
+  const handleFollowedLong = useStableCallback(({ release, ...movie }) =>
+    openStandardContextMenu(movie, followedFocusKey(movie)),
+  );
   const handleWatchlistClick = useStableCallback((item) => {
     trackItemOpened('home', item, { source: 'watchlist' });
     return openDetails(
@@ -629,6 +663,16 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
         progressMap={progressMap}
         onItemClick={handleNewEpisodeClick}
         onItemLongClick={handleNewEpisodeLong}
+      />
+
+      <MoviesRowSection
+        title={t('home_followed_releases')}
+        items={visibleFollowedReleases}
+        badgeFor={releaseCreditsOf}
+        pillFor={releaseBadgeOf}
+        progressMap={progressMap}
+        onItemClick={handleFollowedClick}
+        onItemLongClick={handleFollowedLong}
       />
 
       <MoviesRowSection

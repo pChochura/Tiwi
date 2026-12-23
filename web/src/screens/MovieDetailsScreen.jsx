@@ -46,6 +46,8 @@ import {
 import { useDeviceCasting } from '../hooks/useDeviceCasting.js';
 import TiwiFullscreenLoader from '../components/TiwiFullscreenLoader.jsx';
 import { DetailsSkeleton } from '../components/TiwiSkeletonLoader.jsx';
+import { useFollowedIds } from '../data/local/followedPeopleStore.js';
+import { buildPersonMenu } from '../components/personMenu.js';
 import PosterSection from '../components/sections/PosterSection.jsx';
 import EpisodesRowSection from '../components/sections/EpisodesRowSection.jsx';
 import MoviesRowSection from '../components/sections/MoviesRowSection.jsx';
@@ -200,6 +202,7 @@ export default function MovieDetailsScreen({
   const [isExtractingLinks, setIsExtractingLinks] = useState(false);
 
   const progressItems = useProgressItems();
+  const followedIds = useFollowedIds();
   const favorites = useFavorites();
   useWatchlist();
   const disliked = useDisliked();
@@ -627,6 +630,11 @@ export default function MovieDetailsScreen({
             pushFocusKey(`${SectionFocusPrefix.CREW}${actorId}`);
             onNavigate?.({ name: 'actor', url: actorId });
           }}
+          onActorLongClick={(person, focusKey) => {
+            pushFocusKey(focusKey);
+            onOpenOverlay?.(buildPersonMenu(person, onCloseOverlay));
+          }}
+          followedIds={followedIds}
         />
       )}
 

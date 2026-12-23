@@ -7,10 +7,21 @@ import { castAndCrewItems, personInitials } from '../../data/api/detailsSections
 export default function MovieDetailsSection({ actors = [], onActorClick }) {
   if (!actors || actors.length === 0) return null;
   const items = castAndCrewItems(actors, t);
+  return (
+    <PeopleRow
+      title={t('details_cast_and_crew', items.length)}
+      items={items}
+      focusGroup="details_cast_and_crew"
+      onPersonClick={onActorClick}
+    />
+  );
+}
 
+/** One row of person cards. Each item: `person`, a `subtitle` and an optional `pill`. */
+export function PeopleRow({ title, items, focusGroup, onPersonClick }) {
   return (
     <section>
-      <SectionHeader title={t('details_cast_and_crew', items.length)} />
+      <SectionHeader title={title} />
       <div className="cards-row cards-row--compact-gap horizontal-bleed">
         {items.map(({ person, pill, subtitle }, idx) => (
           <button
@@ -20,9 +31,9 @@ export default function MovieDetailsSection({ actors = [], onActorClick }) {
             data-focusable="true"
             data-focus-zone="content"
             data-focus-key={`${SectionFocusPrefix.CREW}${person.role}_${person.url}`}
-            data-focus-group="details_cast_and_crew"
+            data-focus-group={focusGroup}
             data-focus-wrap="true"
-            onClick={() => onActorClick?.(person.url)}
+            onClick={() => onPersonClick?.(person.url)}
           >
             {person.avatarUrl ? (
               <img

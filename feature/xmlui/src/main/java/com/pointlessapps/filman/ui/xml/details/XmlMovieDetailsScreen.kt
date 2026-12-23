@@ -90,6 +90,8 @@ fun XmlMovieDetailsScreen(
     request: DetailsRequest,
     autoPlay: Boolean = false,
     episodeUrl: String? = null,
+    /** This page replaced another random title (the "next random" button). */
+    openedByNextRandom: Boolean = false,
     onNavigateTo: (Route?) -> Unit,
     contentFocusRequester: FocusRequester,
     paddingValues: PaddingValues,
@@ -141,7 +143,9 @@ fun XmlMovieDetailsScreen(
                 ),
             )
 
-            is MovieDetailsEffect.NavigateToDetails -> onNavigateTo(Route.Details(effect.request))
+            is MovieDetailsEffect.NavigateToDetails -> onNavigateTo(
+                Route.Details(effect.request, replaceCurrentRoute = effect.replaceCurrent),
+            )
             is MovieDetailsEffect.NavigateToActor -> onNavigateTo(Route.Actor(effect.url))
             is MovieDetailsEffect.ShowToast -> toastMessage = effect.message.asString(context)
         }
@@ -208,6 +212,7 @@ fun XmlMovieDetailsScreen(
             surpriseTitle = resources.getString(UiR.string.details_surprise_title),
             surpriseDescription = resources.getString(UiR.string.details_surprise_desc),
             surpriseButton = resources.getString(UiR.string.home_prompt_surprise_button),
+            nextRandom = resources.getString(UiR.string.details_next_random),
         )
     }
     val config = remember(paddingValues, density) {
@@ -220,7 +225,7 @@ fun XmlMovieDetailsScreen(
         }
     }
     val items = remember(state, texts, descriptionExpanded) {
-        buildDetailsItems(state, texts, descriptionExpanded)
+        buildDetailsItems(state, texts, descriptionExpanded, focusNextRandom = openedByNextRandom)
     }
 
     // Muted trailer drawn behind the list, lined up with the hero. It starts after a few seconds
@@ -377,6 +382,7 @@ fun XmlMovieDetailsScreen(
                 viewModel.onEvent(MovieDetailsEvent.WatchTrailer(currentState.trailerUrl.orEmpty()))
             },
             onMoreOptionsClick = { currentOnMore() },
+            onNextRandomClick = { viewModel.onEvent(MovieDetailsEvent.PickNextRandom) },
             onDescriptionToggle = { descriptionExpanded = it },
             onPromptPrimary = { item ->
                 when (item.id) {

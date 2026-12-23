@@ -400,6 +400,7 @@ export function CatalogScreen({
     watchlist,
     dislikedKeys,
     onOpenDetails: openDetails,
+    onNavigate,
     onResume: handlePromptResume,
   });
   const backdropTitles = useMemo(

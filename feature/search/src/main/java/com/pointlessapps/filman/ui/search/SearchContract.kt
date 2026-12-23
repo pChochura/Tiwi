@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.ui.search
 
 import androidx.compose.runtime.Immutable
+import com.pointlessapps.filman.data.model.ActorInfo
 import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.FilterOption
 import com.pointlessapps.filman.data.model.MediaFilterState
@@ -84,6 +85,10 @@ data class SearchState(
     val selectedCategory: FilterOption? = null,
     val filterState: MediaFilterState = MediaFilterState(),
     val query: String = "",
+    /** Actors, directors and writers whose name matches [query]. */
+    val people: List<ActorInfo> = emptyList(),
+    /** [query] is a person's name rather than a title: [people] come first. */
+    val peopleFirst: Boolean = false,
     val searchHistory: List<String> = emptyList(),
     val isSearching: Boolean = false,
 ) : StateWithShared<SearchState> {

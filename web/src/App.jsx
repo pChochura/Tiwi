@@ -691,6 +691,7 @@ export default function App() {
             request={current.request}
             autoPlay={Boolean(current.autoPlay)}
             episodeUrl={current.episodeUrl || null}
+            surprise={current.surprise || null}
             onNavigate={navigate}
             onOpenOverlay={openCustomOverlay}
             onCloseOverlay={closeOverlay}

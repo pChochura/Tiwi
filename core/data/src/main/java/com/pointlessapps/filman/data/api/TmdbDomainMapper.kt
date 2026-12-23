@@ -1,5 +1,6 @@
 package com.pointlessapps.filman.data.api
 
+import com.pointlessapps.filman.data.api.dto.Actor
 import com.pointlessapps.filman.data.api.dto.ActorDetail
 import com.pointlessapps.filman.data.api.dto.MediaSummary
 import com.pointlessapps.filman.data.api.dto.Movie
@@ -18,6 +19,14 @@ import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.Rating
 import com.pointlessapps.filman.data.model.Season
 import kotlin.time.Duration
+
+internal fun Actor.toActorInfo() = ActorInfo(
+    role = role,
+    name = name,
+    avatarUrl = profilePath?.let { TmdbApiClient.PROFILE_BASE_URL + it },
+    url = id.toString(),
+    character = character,
+)
 
 internal fun MediaSummary.toMovieItem(): MovieItem {
     val isTv = mediaType == "TV_SHOW"
@@ -118,15 +127,7 @@ internal fun TvShow.toDetailedMedia(ref: MediaRef): DetailedMedia {
             originalLanguage = originalLanguage,
         ),
         embeds = emptyList(),
-        actors = cast.map {
-            ActorInfo(
-                role = it.role,
-                name = it.name,
-                avatarUrl = if (it.profilePath != null) TmdbApiClient.PROFILE_BASE_URL + it.profilePath else null,
-                url = it.id.toString(),
-                character = it.character,
-            )
-        },
+        actors = cast.map { it.toActorInfo() },
         categories = genres.map {
             CategoryInfo(
                 name = it.name,
@@ -169,15 +170,7 @@ internal fun Movie.toDetailedMedia(): DetailedMedia = DetailedMedia(
         originalLanguage = originalLanguage,
     ),
     embeds = emptyList(),
-    actors = cast.map {
-        ActorInfo(
-            role = it.role,
-            name = it.name,
-            avatarUrl = if (it.profilePath != null) TmdbApiClient.PROFILE_BASE_URL + it.profilePath else null,
-            url = it.id.toString(),
-            character = it.character,
-        )
-    },
+    actors = cast.map { it.toActorInfo() },
     categories = genres.map { CategoryInfo(name = it.name, url = it.id.toString(), id = it.id) },
     tags = keywords.map { TagInfo(name = it.name, url = it.id.toString()) },
     metaInfo = MediaMetadata(

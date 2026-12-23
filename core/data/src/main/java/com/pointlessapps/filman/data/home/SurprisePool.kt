@@ -1,6 +1,8 @@
 package com.pointlessapps.filman.data.home
 
 import com.pointlessapps.filman.data.api.TiwiRepository
+import com.pointlessapps.filman.data.local.DislikedManager
+import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.MediaType
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
@@ -15,7 +17,7 @@ import kotlin.random.Random
  * Titles "Surprise me" (or a mood button) can pick from. By default: random pages of a
  * taste-matched genre (when the user has favorites), random pages of popular titles of the
  * screen's kind, plus whatever the screen already loaded. With a [mood]: random pages of that
- * mood's genre, for the movies and/or series the [scope] covers.
+ * mood's genre, for the movies and/or series the [scope] covers ([extra] titles may not fit it).
  */
 suspend fun loadSurprisePool(
     repository: TiwiRepository,
@@ -68,10 +70,11 @@ suspend fun loadSurprisePool(
     val fetched = feeds
         .map { (feed, page) -> async { runCatching { repository.getFeedPage(feed, page).movies }.getOrDefault(emptyList()) } }
         .flatMap { it.await() }
-    (extra + fetched).filter { scope.acceptsLibrary(it) || (scope == PromptScope.KIDS && it.genreIds.isEmpty()) }
+    val loaded = if (mood == null) extra + fetched else fetched
+    loaded.filter { scope.acceptsLibrary(it) || (scope == PromptScope.KIDS && it.genreIds.isEmpty()) }
 }
 
-/** Fetches a pool and picks one title; null when nothing usable came back. */
+/** Fetches a pool and picks one title [source] did not show yet; null when nothing usable came back. */
 suspend fun chooseSurpriseTitle(
     repository: TiwiRepository,
     favorites: List<MovieItem>,
@@ -79,11 +82,13 @@ suspend fun chooseSurpriseTitle(
     progress: List<ProgressItem>,
     dislikedKeys: Set<String>,
     rng: Random,
+    source: SurpriseSource,
     extra: List<MovieItem> = emptyList(),
-    scope: PromptScope = PromptScope.HOME,
-    mood: Mood? = null,
-    genreIds: List<Int> = emptyList(),
 ): MovieItem? {
-    val pool = loadSurprisePool(repository, favorites, watchlist, rng, extra, scope, mood, genreIds)
-    return HomeSectionPlanner.pickSurprise(pool, favorites, watchlist, progress, dislikedKeys, rng)
+    val pool = loadSurprisePool(repository, favorites, watchlist, rng, extra, source.scope, source.mood, source.genreIds)
+    return HomeSectionPlanner.pickSurprise(pool, favorites, watchlist, progress, dislikedKeys + source.shown, rng)
 }
+
+/** Request for a title picked from [source]; its page offers the next one from there. */
+fun MovieItem.surpriseRequest(source: SurpriseSource): DetailsRequest =
+    DetailsRequest.Url(url, isTvShow, source.copy(shown = source.shown + DislikedManager.keyOf(url, isTvShow)))

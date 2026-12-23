@@ -134,6 +134,13 @@
                     android:layout_marginStart="@dimen/spacing_l"
                     android:contentDescription="@string/common_more_options" />
             </LinearLayout>
+
+            <com.pointlessapps.filman.ui.xml.views.TiwiButtonView
+                android:id="@+id/nextRandomButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_l"
+                android:visibility="gone" />
         </LinearLayout>
 
         <View

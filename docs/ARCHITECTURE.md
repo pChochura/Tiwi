@@ -684,7 +684,7 @@ Screen views: one per change of the top route, as `/<route-name>` (`/home`, `/de
 | Opening titles | `row_item_opened` | `screen`, `source` (generated_row, fixed_row, featured, continue_watching, jump_back_in, new_episodes, watchlist, search, catalog), `kind`, `row_index`, `position`, content |
 | Browse | `category_opened` | `keyword_id`, `media_type` |
 | Details | `details_opened` | content |
-| Search | `search_performed` | `query_length`, `movies`, `tv_shows`, `empty` (the query text is never sent) |
+| Search | `search_performed` | `query_length`, `movies`, `tv_shows`, `people`, `described`, `empty` (the query text is never sent) |
 | Library | `favorite_added` / `_removed`, `watchlist_added` / `_removed`, `history_item_removed`, `dont_recommend` | content (+ generated row data for `dont_recommend`) |
 | Playback | `play_started` (`resumed`), `play_progress` (`percent` 25/50/75/90, once each), `play_completed` (95 % or next episode), `play_failed` (`sources`), `source_switched` (`reason`: user/error/load_timeout/unhealthy), `next_episode_played`, `subtitles_selected`, `lektor_toggled` | content, `provider`, `quality`, `watch_mode`, `lektor` |
 | Account | `login_success`, `login_failed` (`type`), `logout`, `device_paired` | `method` |

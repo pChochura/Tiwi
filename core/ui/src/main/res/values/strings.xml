@@ -294,6 +294,10 @@
     <string name="common_recently_searched">Recently searched:</string>
     <string name="search_remove_from_history">Remove from history</string>
     <string name="common_results">Search results</string>
+    <string name="common_actor">Actor</string>
+    <string name="search_results_people">People</string>
+    <string name="search_described_movies">Movies matching your description</string>
+    <string name="search_described_tv_shows">TV shows matching your description</string>
     <string name="search_results_movies">Movies</string>
     <string name="common_results_tv_shows">TV shows</string>
 
@@ -559,6 +563,7 @@
     <string name="details_surprise_desc">Pick a random title like this one.</string>
     <string name="collection_empty">This collection has no other titles.</string>
     <string name="details_cast_and_crew">Cast &amp; crew · %1$d</string>
+    <string name="details_next_random">Next random</string>
     <string name="details_role_director">Director</string>
     <string name="details_role_writer">Writer</string>
     <string name="home_prompt_mood_cry">Feel something</string>

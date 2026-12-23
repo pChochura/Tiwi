@@ -41,6 +41,29 @@ internal fun JsonObject.parsePagedSummaries(
     )
 }
 
+internal fun JsonObject.parsePeople(): List<Actor> =
+    this["results"]?.jsonArray.orEmpty().mapNotNull { element ->
+        val person = element.jsonObject
+        fun text(key: String) = person[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        val role = when (text("known_for_department")) {
+            "Acting" -> ActorRole.ACTOR
+            "Directing" -> ActorRole.DIRECTOR
+            "Writing" -> ActorRole.WRITER
+            else -> return@mapNotNull null
+        }
+        Actor(
+            id = text("id")?.toIntOrNull() ?: return@mapNotNull null,
+            name = text("name") ?: return@mapNotNull null,
+            profilePath = text("profile_path") ?: return@mapNotNull null,
+            role = role,
+        )
+    }
+
+internal fun JsonObject.parseKeywordId(name: String): Int? =
+    this["results"]?.jsonArray.orEmpty()
+        .firstOrNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNull.equals(name, ignoreCase = true) }
+        ?.jsonObject?.get("id")?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+
 internal fun JsonObject.parseFirstResultId(): Int? =
     this["results"]?.jsonArray?.firstOrNull()?.jsonObject?.get("id")?.jsonPrimitive?.content?.toIntOrNull()
 

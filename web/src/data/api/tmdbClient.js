@@ -71,7 +71,7 @@ export function clearFeedCaches() {
   categoriesCache.clear();
 }
 
-function todayIsoDate() {
+export function todayIsoDate() {
   return new Date().toISOString().slice(0, 10);
 }
 
@@ -158,7 +158,7 @@ function buildDiscoverFilteredUrl(feedSpec, page, lang, country) {
 /**
  * Generic discover query used by the rotating row recipes.
  * spec: { mediaType: 'MOVIE' | 'TV', kids?: boolean, params: { withGenres, withKeywords, withPeople,
- *         withCast, withCompanies, dateGte, dateLte, sortBy, voteCountGte, voteCountLte, voteAverageGte } }
+ *         withCast, withCompanies, withOriginCountry, dateGte, dateLte, sortBy, voteCountGte, voteCountLte, voteAverageGte } }
  * Kids movie queries always carry the certification limit.
  */
 export function buildDiscoverUrl(spec, page, lang, country, cert = null) {
@@ -185,6 +185,7 @@ export function buildDiscoverUrl(spec, page, lang, country, cert = null) {
   if (p.withPeople) params.set('with_people', String(p.withPeople));
   if (p.withCast) params.set('with_cast', String(p.withCast));
   if (p.withCompanies) params.set('with_companies', String(p.withCompanies));
+  if (p.withOriginCountry) params.set('with_origin_country', String(p.withOriginCountry));
   if (p.dateGte) params.set(`${dateParam}.gte`, p.dateGte);
   if (p.dateLte) params.set(`${dateParam}.lte`, p.dateLte);
   if (p.voteCountGte) params.set('vote_count.gte', String(p.voteCountGte));
@@ -563,6 +564,7 @@ async function searchMultiUncached(trimmed, page) {
     return {
       movies: items.filter((m) => !m.isTvShow),
       tvShows: items.filter((m) => m.isTvShow),
+      isPersonFirst: data.results?.[0]?.media_type === 'person',
       errorMessage: null,
     };
   } catch (err) {
@@ -572,6 +574,32 @@ async function searchMultiUncached(trimmed, page) {
       errorMessage: err?.message || 'Search failed',
     };
   }
+}
+
+const PERSON_ROLES = { Acting: 'ACTOR', Directing: 'DIRECTOR', Writing: 'WRITER' };
+
+/** Actors, directors and writers with a photo; TMDB also lists crew nobody searches for. */
+export async function searchPeople(query) {
+  const data = await fetchJson(
+    `${BASE_URL}/search/person?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(query)}&language=${languageTag()}&include_adult=false`,
+  );
+  return (data.results || [])
+    .filter((p) => p.name && p.profile_path && PERSON_ROLES[p.known_for_department])
+    .map((p) => ({
+      id: p.id,
+      role: PERSON_ROLES[p.known_for_department],
+      name: p.name,
+      avatarUrl: `${PROFILE_BASE_URL}${p.profile_path}`,
+      url: String(p.id),
+    }));
+}
+
+/** Id of the TMDB keyword called exactly `name`, or null. TMDB keywords exist in English only. */
+export async function findKeywordId(name) {
+  const data = await fetchJson(
+    `${BASE_URL}/search/keyword?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(name)}`,
+  );
+  return (data.results || []).find((k) => String(k.name).toLowerCase() === name.toLowerCase())?.id ?? null;
 }
 
 export function extractCertification(data, isTv, country) {

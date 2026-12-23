@@ -23,6 +23,14 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import com.pointlessapps.filman.data.home.Mood
+import com.pointlessapps.filman.data.home.PromptScope
+import com.pointlessapps.filman.data.home.SurpriseSource
+import com.pointlessapps.filman.data.model.MediaType
+import com.pointlessapps.filman.data.model.PageResult
+import com.pointlessapps.filman.data.model.TmdbFeed
+import io.mockk.coVerify
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -78,6 +86,24 @@ class MovieDetailsHeroTrailerTest {
 
         assertEquals(listOf("show_1" to trailerPage), requested)
         assertEquals("stream", vm.state.value.heroTrailer?.streamUrl)
+    }
+
+    @Test
+    fun `next random draws from the same category and replaces the page`() = runTest(dispatcher) {
+        val crime = (2..4).map { MovieItem(url = "show_$it", titlePl = "S$it", posterUrl = "p", isTvShow = true) }
+        coEvery { repository.getFeedPage(any(), any()) } returns PageResult(emptyList(), crime + show)
+        val vm = viewModel(resolver = null, enabled = false)
+        val source = SurpriseSource(PromptScope.TV_SHOWS, Mood.PUZZLE, shown = listOf("show_1", "show_2", "show_3"))
+        vm.onEvent(MovieDetailsEvent.LoadDetails(DetailsRequest.Url("show_1", surprise = source)))
+        advanceUntilIdle()
+
+        vm.onEvent(MovieDetailsEvent.PickNextRandom)
+        advanceUntilIdle()
+
+        val effect = vm.effect.first() as MovieDetailsEffect.NavigateToDetails
+        assertEquals(true, effect.replaceCurrent)
+        assertEquals(DetailsRequest.Url("show_4", true, source.copy(shown = source.shown + "show_4")), effect.request)
+        coVerify(atLeast = 1) { repository.getFeedPage(TmdbFeed.DiscoverByGenre(MediaType.TV, 80), any()) }
     }
 
     @Test

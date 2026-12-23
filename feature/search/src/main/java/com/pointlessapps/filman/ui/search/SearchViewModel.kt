@@ -236,6 +236,8 @@ class SearchViewModel(
         ) {
             var movies = 0
             var tvShows = 0
+            var people = 0
+            var described = 0
             repository.searchMovies(query)
                 .onCompletion { error ->
                     updateState { it.copy(isSearching = false) }
@@ -248,24 +250,26 @@ class SearchViewModel(
                             "query_length" to query.length,
                             "movies" to movies,
                             "tv_shows" to tvShows,
-                            "empty" to (movies + tvShows == 0),
+                            "people" to people,
+                            "described" to described,
+                            "empty" to (movies + tvShows + people + described == 0),
                         ),
                     )
                 }.collect { results ->
                     movies = results.movies.size
                     tvShows = results.tvShows.size
-                    if (results.errorMessage != null && results.movies.isEmpty() && results.tvShows.isEmpty()) {
+                    people = results.people.size
+                    described = results.described.sumOf { it.movies.size }
+                    if (results.errorMessage != null) {
                         updateSharedState {
                             it.copy(errorMessage = results.errorMessage?.let(TextValue::DynamicString))
                         }
                     } else {
-                        filterDelegate.rawSearchMovies = results.movies
-                        filterDelegate.rawSearchTvShows = results.tvShows
-                        val sections = buildFilteredSearchSections(
-                            movies = results.movies,
-                            tvShows = results.tvShows,
-                            filterState = currentState.filterState,
-                        )
+                        filterDelegate.rawResults = results.takeUnless {
+                            it.movies.isEmpty() && it.tvShows.isEmpty() && it.described.isEmpty()
+                        }
+                        val sections = buildFilteredSearchSections(results, currentState.filterState)
+                        updateState { it.copy(people = results.people, peopleFirst = results.peopleFirst) }
                         updateSharedState {
                             it.copy(
                                 errorMessage = null,

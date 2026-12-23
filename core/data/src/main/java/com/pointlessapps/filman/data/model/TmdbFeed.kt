@@ -105,6 +105,7 @@ data class DiscoverParams(
     val withPeople: String? = null,
     val withCast: String? = null,
     val withCompanies: String? = null,
+    val withOriginCountry: String? = null,
     val dateGte: String? = null,
     val dateLte: String? = null,
     val sort: DiscoverSort = DiscoverSort.POPULARITY,

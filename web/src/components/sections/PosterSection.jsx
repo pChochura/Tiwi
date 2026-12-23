@@ -5,7 +5,7 @@ import { SectionFocusPrefix } from '../../focus/focusRestoration.js';
 import CollapsibleDescription from '../CollapsibleDescription.jsx';
 import TiwiButton from '../TiwiButton.jsx';
 import TiwiIconButton from '../TiwiIconButton.jsx';
-import { IconMoreVert, IconPlay, IconStar, IconTrailer } from '../Icons.jsx';
+import { IconDice, IconMoreVert, IconPlay, IconStar, IconTrailer } from '../Icons.jsx';
 
 export default function PosterSection({
   detailedMedia,
@@ -16,6 +16,9 @@ export default function PosterSection({
   onMoreOptionsClick,
   watchButtonRef,
   downloadAction = null,
+  // Set when the title was picked at random: draws the next one from the same category
+  onNextRandomClick = null,
+  isNextRandomBusy = false,
 }) {
   if (!detailedMedia?.baseItem) return null;
   const base = detailedMedia.baseItem;
@@ -120,6 +123,17 @@ export default function PosterSection({
             focusKey={`${SectionFocusPrefix.FEATURED}trailer`}
             onClick={() => trailerUrl && onWatchTrailerClick?.(trailerUrl)}
           />
+
+          {onNextRandomClick && (
+            <TiwiButton
+              text={t('details_next_random')}
+              icon={<IconDice size={20} />}
+              isLoading={isNextRandomBusy}
+              variant="secondary"
+              focusKey={`${SectionFocusPrefix.FEATURED}next_random`}
+              onClick={onNextRandomClick}
+            />
+          )}
 
           {downloadAction}
 

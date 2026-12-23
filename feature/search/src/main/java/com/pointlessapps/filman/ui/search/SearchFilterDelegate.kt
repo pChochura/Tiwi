@@ -4,7 +4,7 @@ import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.model.FilterOption
 import com.pointlessapps.filman.data.model.MediaFilterState
-import com.pointlessapps.filman.data.model.MovieItem
+import com.pointlessapps.filman.data.model.SearchResults
 import com.pointlessapps.filman.ui.components.FilterMenuBuilder
 import com.pointlessapps.filman.ui.components.OverlayMenuData
 import com.pointlessapps.filman.ui.components.sections.MoviesSection
@@ -25,13 +25,13 @@ internal class SearchFilterDelegate(
     private val cancelLoadWork: () -> Unit,
     private val reloadQuery: (String) -> Unit,
 ) {
-    var rawSearchMovies: List<MovieItem> = emptyList()
-    var rawSearchTvShows: List<MovieItem> = emptyList()
+    /** Unfiltered results of the current query; null when there are none. */
+    var rawResults: SearchResults? = null
     var isFilterMenuOpen: Boolean = false
 
     fun clearRawCache() {
-        rawSearchMovies = emptyList()
-        rawSearchTvShows = emptyList()
+        rawResults = null
+        updateState { it.copy(people = emptyList()) }
     }
 
     fun openFilterMenu() {
@@ -64,9 +64,9 @@ internal class SearchFilterDelegate(
                     shared = it.shared.copy(overlayMenuData = updatedMenu),
                 )
             }
-            if (rawSearchMovies.isNotEmpty() || rawSearchTvShows.isNotEmpty()) {
-                val sections =
-                    buildFilteredSearchSections(rawSearchMovies, rawSearchTvShows, newFilter)
+            val results = rawResults
+            if (results != null) {
+                val sections = buildFilteredSearchSections(results, newFilter)
                 updateState {
                     it.copy(shared = it.shared.copy(moviesSections = sections, errorMessage = null))
                 }

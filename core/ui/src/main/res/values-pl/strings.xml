@@ -296,6 +296,10 @@
     <string name="common_recently_searched">Ostatnio szukane:</string>
     <string name="search_remove_from_history">Usuń z historii</string>
     <string name="common_results">Wyniki wyszukiwania</string>
+    <string name="common_actor">Aktor</string>
+    <string name="search_results_people">Osoby</string>
+    <string name="search_described_movies">Filmy pasujące do opisu</string>
+    <string name="search_described_tv_shows">Seriale pasujące do opisu</string>
     <string name="search_results_movies">Filmy</string>
     <string name="common_results_tv_shows">Seriale</string>
 
@@ -571,6 +575,7 @@
     <string name="details_surprise_desc">Wylosuj tytuł podobny do tego.</string>
     <string name="collection_empty">Ta kolekcja nie ma innych tytułów.</string>
     <string name="details_cast_and_crew">Obsada i ekipa · %1$d</string>
+    <string name="details_next_random">Losuj kolejny</string>
     <string name="details_role_director">Reżyser</string>
     <string name="details_role_writer">Scenarzysta</string>
     <string name="home_prompt_mood_cry">Wzruszyć się</string>

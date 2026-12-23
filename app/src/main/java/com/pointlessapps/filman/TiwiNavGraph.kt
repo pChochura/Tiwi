@@ -16,6 +16,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.pointlessapps.filman.core.ui.R
+import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.ui.components.TiwiNavigationBar
 import com.pointlessapps.filman.ui.components.TiwiNavigationItem
 import com.pointlessapps.filman.ui.discover.DiscoverScreen
@@ -195,6 +196,7 @@ internal fun AppContent(
                             request = route.request,
                             autoPlay = route.autoPlay,
                             episodeUrl = route.episodeUrl,
+                            openedByNextRandom = route.replaceCurrentRoute && (route.request as? DetailsRequest.Url)?.surprise != null,
                             onNavigateTo = onNavigateTo,
                             contentFocusRequester = contentFocusRequester,
                             paddingValues = paddingValues,

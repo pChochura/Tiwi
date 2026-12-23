@@ -2,6 +2,7 @@ package com.pointlessapps.filman.ui.details
 
 import androidx.compose.runtime.Immutable
 import com.pointlessapps.filman.data.home.HomePrompt
+import com.pointlessapps.filman.data.home.SurpriseSource
 import com.pointlessapps.filman.data.model.DetailedMedia
 import com.pointlessapps.filman.data.model.DetailsRequest
 import com.pointlessapps.filman.data.model.MovieItem
@@ -43,6 +44,9 @@ sealed interface MovieDetailsEvent : TiwiEvent {
     /** "Surprise me" on the "Can't decide?" card: opens a random title like this one. */
     data object PickSimilar : MovieDetailsEvent
 
+    /** "Next random": replaces this randomly picked title with another one from the same category. */
+    data object PickNextRandom : MovieDetailsEvent
+
     /** The "Can't decide?" card's close button; hides it until the page is left. */
     data object DismissSurprise : MovieDetailsEvent
 }
@@ -71,6 +75,8 @@ data class MovieDetailsState(
     val directorName: String? = null,
     /** "Did you like it?" for a title watched at least half; null when it is not due. */
     val ratePrompt: HomePrompt? = null,
+    /** Where this title was drawn from; null when it was not picked at random. */
+    val surpriseSource: SurpriseSource? = null,
     val isSurpriseBusy: Boolean = false,
     val isSurpriseDismissed: Boolean = false,
 ) : StateWithShared<MovieDetailsState> {
@@ -131,6 +137,8 @@ sealed interface MovieDetailsEffect {
 
     data class NavigateToDetails(
         val request: DetailsRequest,
+        /** Open in place of this page, so Back leaves the whole chain of random titles. */
+        val replaceCurrent: Boolean = false,
     ) : MovieDetailsEffect
 
     data class NavigateToActor(

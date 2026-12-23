@@ -5,6 +5,8 @@ import com.pointlessapps.filman.data.api.dto.LinksResponse
 import com.pointlessapps.filman.data.api.dto.Movie
 import com.pointlessapps.filman.data.api.dto.TvShow
 import com.pointlessapps.filman.data.api.tmdb.TmdbApiClient
+import com.pointlessapps.filman.data.api.tmdb.TmdbUrlBuilder
+import com.pointlessapps.filman.data.search.DescribedQuery
 import com.pointlessapps.filman.data.model.ActorDetails
 import com.pointlessapps.filman.data.model.DetailedMedia
 import com.pointlessapps.filman.data.model.FilterOption
@@ -165,12 +167,7 @@ class TiwiRepository(
                     emit(SearchResults(emptyList(), emptyList()))
                     return@flow
                 }
-                val results = tmdbApiClient.search(query = query, page = 1)
-                val (tvShows, movies) = results.results
-                    .filter { it.mediaType != "PERSON" && !it.posterPath.isNullOrBlank() }
-                    .map { it.toMovieItem() }
-                    .partition { it.isTvShow }
-                emit(SearchResults(movies, tvShows))
+                emit(search(query))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -178,6 +175,59 @@ class TiwiRepository(
                 emit(SearchResults(errorMessage = e.message))
             }
         }
+
+    /**
+     * Titles, people and described titles in parallel. Only a failed title search is an error:
+     * without the other two there is just less to show.
+     */
+    private suspend fun search(query: String): SearchResults = coroutineScope {
+        val peopleDeferred = async {
+            optional("people") { tmdbApiClient.searchPeople(query).map { it.toActorInfo() } }.orEmpty()
+        }
+        val describedQuery = DescribedQuery.parse(query)
+        val describedDeferred = async { optional("described titles") { loadDescribed(describedQuery) }.orEmpty() }
+        val results = tmdbApiClient.search(query = query, page = 1).results
+        val (tvShows, movies) = results
+            .filter { it.mediaType != "PERSON" && !it.posterPath.isNullOrBlank() }
+            .map { it.toMovieItem() }
+            .partition { it.isTvShow }
+        val people = peopleDeferred.await()
+        val words = DescribedQuery.wordsOf(query)
+        SearchResults(
+            movies = movies,
+            tvShows = tvShows,
+            people = people,
+            peopleFirst = results.firstOrNull()?.mediaType == "PERSON" ||
+                (words.size > 1 && people.any { DescribedQuery.wordsOf(it.name) == words }),
+            described = describedDeferred.await(),
+            describedFirst = describedQuery.unknown.isEmpty() && (movies + tvShows).none { title ->
+                DescribedQuery.wordsOf(title.titlePl) == words ||
+                    title.titleEn?.let(DescribedQuery::wordsOf) == words
+            },
+        )
+    }
+
+    private suspend fun loadDescribed(query: DescribedQuery): List<PageResult> = coroutineScope {
+        // Words the lexicon does not know may still be a TMDB keyword; otherwise it is a title.
+        val understood = when {
+            query.unknown.isEmpty() -> query
+            else -> tmdbApiClient.findKeywordId(query.unknown)?.let { query.copy(themes = query.themes + listOf(listOf(it))) }
+        }
+        if (understood?.isDescriptive != true) return@coroutineScope emptyList()
+        understood.feeds(TmdbUrlBuilder.todayIsoDate())
+            .map { async { getFeedPage(it) } }
+            .awaitAll()
+            .filter { it.movies.isNotEmpty() }
+    }
+
+    private suspend fun <T> optional(what: String, load: suspend () -> T): T? = try {
+        load()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Diag.e("FilmanRepository", "Error during TMDB search for $what", e)
+        null
+    }
 
     suspend fun getMediaDetails(mediaUrlRaw: String, isTvShow: Boolean? = null): DetailedMedia? {
         val ref = MediaRef.parse(mediaUrlRaw, isTvShow) ?: return null

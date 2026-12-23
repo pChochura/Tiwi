@@ -187,7 +187,7 @@ internal class ScreenRecyclerView(
 
     fun focusHero(): Boolean {
         val holder = findViewHolderForAdapterPosition(0) as? HeroHolder ?: return false
-        return holder.focusWatchButton()
+        return holder.focusMainButton()
     }
 
     /** The details hero when it is laid out. */

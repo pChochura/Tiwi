@@ -196,6 +196,7 @@ internal object TmdbUrlBuilder {
             p.withPeople?.let { add("with_people=$it") }
             p.withCast?.let { add("with_cast=$it") }
             p.withCompanies?.let { add("with_companies=$it") }
+            p.withOriginCountry?.let { add("with_origin_country=$it") }
             p.dateGte?.let { add("$dateParam.gte=$it") }
             p.dateLte?.let { add("$dateParam.lte=$it") }
             p.voteCountGte?.let { add("vote_count.gte=$it") }
@@ -224,6 +225,17 @@ internal object TmdbUrlBuilder {
     fun searchUrl(apiKey: String, query: String, page: Int, language: String): String {
         val encoded = URLEncoder.encode(query, "UTF-8")
         return "$BASE_URL/search/multi?api_key=$apiKey&query=$encoded&page=$page&language=$language&include_adult=false"
+    }
+
+    fun searchPeopleUrl(apiKey: String, query: String, language: String): String {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        return "$BASE_URL/search/person?api_key=$apiKey&query=$encoded&language=$language&include_adult=false"
+    }
+
+    /** TMDB keywords exist in English only. */
+    fun searchKeywordsUrl(apiKey: String, query: String): String {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        return "$BASE_URL/search/keyword?api_key=$apiKey&query=$encoded"
     }
 
     fun findTmdbIdUrl(apiKey: String, title: String, year: Int?, isTvShow: Boolean): String {

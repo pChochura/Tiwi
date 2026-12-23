@@ -1,5 +1,7 @@
 package com.pointlessapps.filman.ui.xml
 
+import com.pointlessapps.filman.data.home.SurpriseSource
+import com.pointlessapps.filman.data.model.DetailedMedia
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.model.ProgressItem
 import com.pointlessapps.filman.ui.components.sections.MoviesGridItem
@@ -172,7 +174,18 @@ class ItemsBuilderTest {
         surpriseTitle = "Can't decide?",
         surpriseDescription = "Pick one",
         surpriseButton = "Surprise me",
+        nextRandom = "Next random",
     )
+
+    @Test
+    fun `only a title picked at random offers the next random one`() {
+        val state = MovieDetailsState(mediaDetails = DetailedMedia(baseItem = movie(1)))
+        fun hero(state: MovieDetailsState) =
+            buildDetailsItems(state, detailsTexts, false).filterIsInstance<ScreenItem.Hero>().single().hero
+
+        assertEquals(null, hero(state).nextRandomText)
+        assertEquals("Next random", hero(state.copy(surpriseSource = SurpriseSource())).nextRandomText)
+    }
 
     @Test
     fun `watch button text follows the button state`() {

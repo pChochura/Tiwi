@@ -11,7 +11,7 @@ import {
   withoutDismissed,
 } from '../data/api/homeSectionPlanner.js';
 import { canonicalUrl } from '../data/models/mediaRef.js';
-import { chooseSurpriseTitle } from '../data/api/surprisePool.js';
+import { chooseSurpriseTitle, surpriseRoute, surpriseSource } from '../data/api/surprisePool.js';
 import { createRng } from '../data/api/rowRandom.js';
 import { favoritesStore, isFavorite, toggleFavorite } from '../data/local/favoritesStore.js';
 import { isInWatchlist, toggleWatchlist, watchlistStore } from '../data/local/watchlistStore.js';
@@ -101,6 +101,7 @@ export function useHomePrompts({
   watchlist,
   dislikedKeys,
   onOpenDetails,
+  onNavigate,
   onResume,
   onOpenDiscover = null,
 }) {
@@ -321,6 +322,7 @@ export function useHomePrompts({
           scope.key,
           surpriseRound.current,
         );
+        const source = surpriseSource({ scope, mood });
         const pick = await chooseSurpriseTitle({
           favorites: favoritesStore.get(),
           watchlist: watchlistStore.get(),
@@ -328,19 +330,18 @@ export function useHomePrompts({
           dislikedKeys: new Set(dislikedStore.get().items.map((i) => i.url)),
           rng,
           extra: candidates,
-          scope,
-          mood,
+          source,
         });
         if (!pick) {
           showAppToast(t('home_prompt_surprise_failed'));
           return;
         }
-        openTitle(pick);
+        onNavigate?.(surpriseRoute(pick, source));
       } finally {
         setBusy(null);
       }
     },
-    [busy, candidates, openTitle, scope],
+    [busy, candidates, onNavigate, scope],
   );
 
   const primary = useCallback(

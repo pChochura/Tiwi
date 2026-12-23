@@ -1,6 +1,8 @@
 package com.pointlessapps.filman.ui.xml.search
 
 import com.pointlessapps.filman.core.ui.R as UiR
+import com.pointlessapps.filman.data.model.ActorInfo
+import com.pointlessapps.filman.data.model.ActorRole
 import com.pointlessapps.filman.data.model.FilterOption
 import com.pointlessapps.filman.ui.components.sections.MoviesSection
 import com.pointlessapps.filman.ui.xml.common.CardSource
@@ -21,6 +23,8 @@ internal data class SearchInput(
     val isSearching: Boolean,
     val isLoadingNextPage: Boolean,
     val moviesSections: List<MoviesSection>,
+    val people: List<ActorInfo> = emptyList(),
+    val peopleFirst: Boolean = false,
     val sectionTitles: List<String>,
     val progressMap: Map<String, Float>,
     /** `MaterialTheme.spacing.extraLarge` in pixels. */
@@ -33,6 +37,10 @@ internal data class SearchTexts(
     val tvShowsBadge: String,
     val emptyResults: String,
     val resetFilters: String,
+    val people: String,
+    val roleActor: String,
+    val roleDirector: String,
+    val roleWriter: String,
 )
 
 internal const val EMPTY_SEARCH_RESULTS_KEY = "empty_filter_results"
@@ -70,7 +78,13 @@ internal fun buildSearchItems(input: SearchInput, texts: SearchTexts): List<Scre
 
     if (input.isSearching) add(ScreenItem.LoadingFooter("search_results_loading"))
 
-    if (!input.isSearching && (input.query.isNotBlank() || input.isFilterActive) && input.moviesSections.isEmpty()) {
+    // Filters are about titles, so people are left out while any is active.
+    val people = if (input.isSearching || input.isFilterActive) emptyList() else input.people
+    if (!input.isSearching &&
+        (input.query.isNotBlank() || input.isFilterActive) &&
+        input.moviesSections.isEmpty() &&
+        people.isEmpty()
+    ) {
         add(
             ScreenItem.Empty(
                 key = EMPTY_SEARCH_RESULTS_KEY,
@@ -81,6 +95,7 @@ internal fun buildSearchItems(input: SearchInput, texts: SearchTexts): List<Scre
         )
     }
 
+    if (input.peopleFirst) addPeople(people, texts)
     input.moviesSections.forEachIndexed { index, section ->
         addGridSection(
             GridSectionSpec(
@@ -95,6 +110,33 @@ internal fun buildSearchItems(input: SearchInput, texts: SearchTexts): List<Scre
             texts.tvShowsBadge,
         )
     }
+    if (!input.peopleFirst) addPeople(people, texts)
+}
+
+private fun MutableList<ScreenItem>.addPeople(people: List<ActorInfo>, texts: SearchTexts) {
+    if (people.isEmpty()) return
+    add(
+        ScreenItem.ActorsRow(
+            key = "search_people",
+            title = texts.people,
+            cards = people.map { person ->
+                CardUi(
+                    key = person.url,
+                    focusKey = "search_person_${person.url}",
+                    title = person.name,
+                    imageUrl = person.avatarUrl,
+                    aspect = 2f / 3f,
+                    source = CardSource.ACTOR,
+                    payload = person,
+                    subtitle = when (person.role) {
+                        ActorRole.DIRECTOR -> texts.roleDirector
+                        ActorRole.WRITER -> texts.roleWriter
+                        else -> texts.roleActor
+                    },
+                )
+            },
+        ),
+    )
 }
 
 private fun categoryCard(category: FilterOption) = CardUi(

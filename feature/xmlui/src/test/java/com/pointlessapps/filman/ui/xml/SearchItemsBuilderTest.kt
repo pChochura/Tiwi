@@ -1,5 +1,7 @@
 package com.pointlessapps.filman.ui.xml
 
+import com.pointlessapps.filman.data.model.ActorInfo
+import com.pointlessapps.filman.data.model.ActorRole
 import com.pointlessapps.filman.data.model.FilterOption
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.ui.components.sections.MoviesGridItem
@@ -16,7 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SearchItemsBuilderTest {
-    private val texts = SearchTexts("Recent", "Clear all", "TV", "Nothing", "Reset")
+    private val texts = SearchTexts("Recent", "Clear all", "TV", "Nothing", "Reset", "People", "Actor", "Director", "Writer")
 
     private fun input(
         query: String = "",
@@ -25,11 +27,14 @@ class SearchItemsBuilderTest {
         sections: List<MoviesSection> = emptyList(),
         isSearching: Boolean = false,
         hasError: Boolean = false,
+        people: List<ActorInfo> = emptyList(),
+        peopleFirst: Boolean = false,
+        isFilterActive: Boolean = false,
     ) = SearchInput(
         searchText = query,
         textVersion = 0,
         activeFilterCount = 0,
-        isFilterActive = false,
+        isFilterActive = isFilterActive,
         query = query,
         searchHistory = history,
         categories = categories,
@@ -37,6 +42,8 @@ class SearchItemsBuilderTest {
         isSearching = isSearching,
         isLoadingNextPage = false,
         moviesSections = sections,
+        people = people,
+        peopleFirst = peopleFirst,
         sectionTitles = sections.map { "Results" },
         progressMap = emptyMap(),
         gapPx = 32,
@@ -49,6 +56,23 @@ class SearchItemsBuilderTest {
         val history = items[1] as ScreenItem.SearchHistory
         assertTrue(history.containsFocusKey("search_history_dune"))
         assertEquals(2, items.count { it is ScreenItem.ThemeCard })
+    }
+
+    @Test
+    fun `people come after the titles, or first when a name was searched`() {
+        val nolan = ActorInfo(ActorRole.DIRECTOR, "Christopher Nolan", null, "525")
+        val section = MoviesSection(title = 1, movies = listOf(MoviesGridItem.Single(MovieItem(url = "movie_1", titlePl = "Nolan", posterUrl = "p"))))
+        fun build(first: Boolean, filtered: Boolean = false) = buildSearchItems(
+            input("nolan", sections = listOf(section), people = listOf(nolan), peopleFirst = first, isFilterActive = filtered),
+            texts,
+        )
+
+        val row = build(first = false).last() as ScreenItem.ActorsRow
+        assertEquals("Christopher Nolan" to "Director", row.cards.single().let { it.title to it.subtitle })
+        assertTrue(build(first = true)[1] is ScreenItem.ActorsRow)
+        assertTrue(build(first = true, filtered = true).none { it is ScreenItem.ActorsRow })
+        // A name alone is a result too.
+        assertTrue(buildSearchItems(input("nolan", people = listOf(nolan)), texts).none { it is ScreenItem.Empty })
     }
 
     @Test

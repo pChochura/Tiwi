@@ -932,12 +932,21 @@ internal class HeroHolder(
             iconOnly = true,
         )
         b.moreButton.setOnClickListener { callbacks.onMoreOptionsClick() }
+        b.nextRandomButton.visibility = if (hero.nextRandomText != null) View.VISIBLE else View.GONE
+        b.nextRandomButton.bind(
+            text = hero.nextRandomText,
+            iconRes = UiR.drawable.ic_casino,
+            newColors = TiwiButtonView.translucentColors(context),
+        )
+        b.nextRandomButton.setOnClickListener { callbacks.onNextRandomClick() }
         // No focus request here: a holder recreated on return would pull the list up to the hero.
         // The first focus goes to the watch button through ScreenRecyclerView.preferHeroFocus.
     }
 
-    fun focusWatchButton(): Boolean =
-        b.watchButton.requestFocus() || b.trailerButton.requestFocus()
+    /** The watch button, or "next random" on a page that button opened. */
+    fun focusMainButton(): Boolean =
+        (lastHero?.focusNextRandom == true && b.nextRandomButton.requestFocus()) ||
+            b.watchButton.requestFocus() || b.trailerButton.requestFocus()
 
     private var videoShown = false
     private var chromeHidden = false
@@ -955,19 +964,21 @@ internal class HeroHolder(
         b.backdrop.animate().alpha(if (shown) 0f else BACKDROP_ALPHA).setDuration(800).start()
         b.scrim.animate().alpha(if (shown) TRAILER_SCRIM_ALPHA else 1f).setDuration(800).start()
         val chromeAlpha = if (chromeHidden) 0f else 1f
-        listOf(b.metaRow, b.categoryRow, b.descriptionBox, b.buttonsRow).forEach {
+        listOf(b.metaRow, b.categoryRow, b.descriptionBox, b.buttonsRow, b.nextRandomButton).forEach {
             it.animate().alpha(chromeAlpha).setDuration(700).start()
         }
         // The title moves down to where the buttons end, the bottom of the video. Only drawn
         // there: the layout stays, so the hidden buttons keep their place and the focus.
-        val titleShift = if (chromeHidden) (b.buttonsRow.bottom - b.titleText.bottom).toFloat() else 0f
+        val lastButtons = if (b.nextRandomButton.visibility == View.VISIBLE) b.nextRandomButton else b.buttonsRow
+        val titleShift = if (chromeHidden) (lastButtons.bottom - b.titleText.bottom).toFloat() else 0f
         b.titleText.animate().translationY(titleShift.coerceAtLeast(0f)).setDuration(700).start()
     }
 
-    /** Line 0: the description (when shown), last line: the buttons. */
+    /** The description (when shown), the buttons, "next random" (when shown). */
     private fun lines(): List<List<View>> = buildList {
         if (b.descriptionBox.visibility == View.VISIBLE) add(listOf(b.descriptionBox))
         add(listOf(b.watchButton, b.trailerButton, b.moreButton).filter { it.visibility == View.VISIBLE })
+        if (b.nextRandomButton.visibility == View.VISIBLE) add(listOf(b.nextRandomButton))
     }
 
     override val lineCount get() = lines().size

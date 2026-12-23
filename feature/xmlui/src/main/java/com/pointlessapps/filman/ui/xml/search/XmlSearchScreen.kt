@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pointlessapps.filman.Route
 import com.pointlessapps.filman.core.ui.R as UiR
+import com.pointlessapps.filman.data.model.ActorInfo
 import com.pointlessapps.filman.data.model.FilterOption
 import com.pointlessapps.filman.ui.base.BaseEvent
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenu
@@ -168,6 +169,10 @@ fun XmlSearchScreen(
             tvShowsBadge = context.getString(UiR.string.common_results_tv_shows),
             emptyResults = context.getString(UiR.string.filter_empty_results),
             resetFilters = context.getString(UiR.string.filter_reset_all),
+            people = context.getString(UiR.string.search_results_people),
+            roleActor = context.getString(UiR.string.common_actor),
+            roleDirector = context.getString(UiR.string.details_role_director),
+            roleWriter = context.getString(UiR.string.details_role_writer),
         )
     }
     val items = remember(state, searchText, textVersion, texts) {
@@ -184,6 +189,8 @@ fun XmlSearchScreen(
                 isSearching = state.isSearching,
                 isLoadingNextPage = state.isLoadingNextPage,
                 moviesSections = state.moviesSections,
+                people = state.people,
+                peopleFirst = state.peopleFirst,
                 sectionTitles = state.moviesSections.map { context.getString(it.title) },
                 progressMap = state.shared.progressMap,
                 gapPx = context.dp(32),
@@ -197,16 +204,21 @@ fun XmlSearchScreen(
         viewModel.onEvent(SearchEvent.LoadSearchData(query, force = true))
     }
     val currentOnCardClick by rememberUpdatedState<(CardUi) -> Unit> { card ->
-        val category = card.payload as? FilterOption
-        if (category != null) {
-            viewModel.onEvent(SearchEvent.LoadSearchDataByCategory(category))
-        } else {
-            focusStack.push(card.focusKey)
-            card.openDetailsEvent()?.let(viewModel::onEvent)
+        when (val payload = card.payload) {
+            is FilterOption -> viewModel.onEvent(SearchEvent.LoadSearchDataByCategory(payload))
+            is ActorInfo -> {
+                focusStack.push(card.focusKey)
+                onNavigateTo(Route.Actor(payload.url))
+            }
+
+            else -> {
+                focusStack.push(card.focusKey)
+                card.openDetailsEvent()?.let(viewModel::onEvent)
+            }
         }
     }
     val currentOnCardLongClick by rememberUpdatedState<(CardUi) -> Unit> { card ->
-        if (card.payload is FilterOption) return@rememberUpdatedState
+        if (card.payload is FilterOption || card.payload is ActorInfo) return@rememberUpdatedState
         focusStack.push(card.focusKey)
         card.contextMenuEvent()?.let(viewModel::onEvent)
     }

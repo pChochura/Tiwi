@@ -89,6 +89,10 @@ data class HeroUi(
     val descriptionExpanded: Boolean,
     val watchText: String,
     val watchEnabled: Boolean,
+    /** Label of the "next random" button; null when the title was not picked at random. */
+    val nextRandomText: String? = null,
+    /** The page was opened with that button, so it gets the focus first: press again for another. */
+    val focusNextRandom: Boolean = false,
 )
 
 /** An icon button at the end of a section header (the catalog filter / reset buttons). */
@@ -272,6 +276,7 @@ class ScreenCallbacks(
     val onWatchClick: () -> Unit = {},
     val onTrailerClick: () -> Unit = {},
     val onMoreOptionsClick: () -> Unit = {},
+    val onNextRandomClick: () -> Unit = {},
     val onDescriptionToggle: (expanded: Boolean) -> Unit = {},
     val onHeaderAction: (HeaderAction) -> Unit = {},
     val onEmptyAction: (ScreenItem.Empty) -> Unit = {},

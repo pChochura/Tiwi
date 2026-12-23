@@ -506,7 +506,7 @@ test('prompt state: expired and malformed entries are dropped', () => {
 
 test('surprise pool: combines fetched pages with Home titles and survives failures', async () => {
   process.env.VITE_TMDB_API_KEY = 'test_api_key';
-  const { chooseSurpriseTitle } = await import('../src/data/api/surprisePool.js');
+  const { chooseSurpriseTitle, surpriseSource } = await import('../src/data/api/surprisePool.js');
   const calls = [];
   const fetchPage = async (feed, page) => {
     calls.push([typeof feed === 'string' ? feed : feed.type, page]);
@@ -520,6 +520,7 @@ test('surprise pool: combines fetched pages with Home titles and survives failur
     dislikedKeys: new Set(),
     rng: createRng(3, 'pool'),
     extra: [],
+    source: surpriseSource(),
     fetchPage,
   });
   assert.ok(pick);
@@ -783,6 +784,32 @@ test('surprise pool: scopes and moods only fetch what they cover', async () => {
   assert.ok(mood.calls.includes('DISCOVER_BY_GENRE:TV:9648'));
   const movieMood = await run({ scope: PromptScope.MOVIES, mood: Mood.RELAX });
   assert.ok(movieMood.calls.every((c) => c === 'DISCOVER_BY_GENRE:MOVIE:10751'));
+});
+
+test('the next random title keeps the category and skips the shown ones', async () => {
+  process.env.VITE_TMDB_API_KEY = 'test_api_key';
+  const { chooseSurpriseTitle, surpriseRoute, surpriseSource } = await import('../src/data/api/surprisePool.js');
+  const feeds = [];
+  const draw = (source) =>
+    chooseSurpriseTitle({
+      favorites: [],
+      watchlist: [],
+      progress: [],
+      rng: createRng(5, 'next'),
+      extra: [movie(1)], // loaded on the screen, not necessarily of the mood
+      source,
+      fetchPage: async (feed) => (feeds.push(feed), { movies: [movie(2), movie(3)] }),
+    });
+  let source = surpriseSource({ scope: PromptScope.MOVIES, mood: Mood.LAUGH });
+  const seen = [];
+  for (let i = 0; i < 2; i += 1) {
+    const pick = await draw(source);
+    seen.push(pick.url);
+    source = surpriseRoute(pick, source).surprise;
+  }
+  assert.deepEqual(seen.sort(), ['movie_2', 'movie_3']);
+  assert.equal(await draw(source), null);
+  assert.ok(feeds.every((f) => f.genreId === Mood.LAUGH.movieGenreId && f.mediaType === 'MOVIE'));
 });
 
 test('session dismissals are scoped', () => {

@@ -13,7 +13,9 @@ import com.pointlessapps.filman.data.home.HomePrompt
 import com.pointlessapps.filman.data.home.HomeSectionPlanner
 import com.pointlessapps.filman.data.home.PromptScope
 import com.pointlessapps.filman.data.home.PromptType
+import com.pointlessapps.filman.data.home.SurpriseSource
 import com.pointlessapps.filman.data.home.chooseSurpriseTitle
+import com.pointlessapps.filman.data.home.surpriseRequest
 import com.pointlessapps.filman.data.local.DislikedManager
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.PromptState
@@ -258,6 +260,7 @@ class MovieDetailsViewModel(
             }
 
             is MovieDetailsEvent.PickSimilar -> pickSimilar()
+            is MovieDetailsEvent.PickNextRandom -> pickNextRandom()
             is MovieDetailsEvent.DismissSurprise -> updateState { it.copy(isSurpriseDismissed = true) }
         }
     }
@@ -301,8 +304,30 @@ class MovieDetailsViewModel(
     /** Opens a random title of the same kind, drawn from this title's genres (and what the page loaded). */
     private fun pickSimilar() {
         val details = currentState.mediaDetails ?: return
-        if (currentState.isSurpriseBusy) return
         val base = details.baseItem
+        val source = SurpriseSource(
+            scope = if (base.isTvShow || details.seasonsNumber != null) PromptScope.TV_SHOWS else PromptScope.MOVIES,
+            genreIds = base.genreIds,
+            shown = listOf(DislikedManager.keyOf(base.url, base.isTvShow)),
+        )
+        pickRandom(source, extra = currentState.tmdbRecommendations + details.similarMovies) { pick, request ->
+            onEvent(BaseEvent.OpenMovieDetails(pick.url, request = request))
+        }
+    }
+
+    private fun pickNextRandom() {
+        val source = currentState.surpriseSource ?: return
+        pickRandom(source, extra = emptyList()) { _, request ->
+            sendEffect(MovieDetailsEffect.NavigateToDetails(request, replaceCurrent = true))
+        }
+    }
+
+    private fun pickRandom(
+        source: SurpriseSource,
+        extra: List<MovieItem>,
+        open: (MovieItem, DetailsRequest) -> Unit,
+    ) {
+        if (currentState.isSurpriseBusy) return
         updateState { it.copy(isSurpriseBusy = true) }
         launchHandled(
             onError = { t ->
@@ -315,18 +340,13 @@ class MovieDetailsViewModel(
                 favorites = favoritesManager?.getFavorites().orEmpty(),
                 watchlist = watchlistManager?.getWatchlist().orEmpty(),
                 progress = progressManager?.progressItemsFlow?.value.orEmpty(),
-                dislikedKeys = dislikedManager?.state?.value?.keys.orEmpty() + DislikedManager.keyOf(base.url, base.isTvShow),
-                rng = createRng(Random.nextLong(), "similar_pick"),
-                extra = currentState.tmdbRecommendations + details.similarMovies,
-                scope = if (base.isTvShow || details.seasonsNumber != null) PromptScope.TV_SHOWS else PromptScope.MOVIES,
-                genreIds = base.genreIds,
+                dislikedKeys = dislikedManager?.state?.value?.keys.orEmpty(),
+                rng = createRng(Random.nextLong(), "details_surprise"),
+                source = source,
+                extra = extra,
             )
             updateState { it.copy(isSurpriseBusy = false) }
-            if (pick == null) {
-                AppToaster.show(R.string.home_prompt_surprise_failed)
-            } else {
-                onEvent(BaseEvent.OpenMovieDetails(pick.url, false, null, pick.detailsRequest))
-            }
+            if (pick == null) AppToaster.show(R.string.home_prompt_surprise_failed) else open(pick, pick.surpriseRequest(source))
         }
     }
 
@@ -386,6 +406,7 @@ class MovieDetailsViewModel(
                 fromDirector = emptyList(),
                 directorName = null,
                 isSurpriseDismissed = false,
+                surpriseSource = (request as? DetailsRequest.Url)?.surprise,
             )
         }
 

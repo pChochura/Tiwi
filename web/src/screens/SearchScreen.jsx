@@ -6,8 +6,8 @@ import {
   TmdbFeed,
   fetchFeedPage,
   getMergedCategories,
-  searchMulti,
 } from '../data/api/tmdbClient.js';
+import { searchTitles } from '../data/api/titleSearch.js';
 import { applyLocalFilter } from '../data/api/mediaFilterMatcher.js';
 import {
   DEFAULT_FILTER_STATE,
@@ -25,7 +25,7 @@ import {
 import { buildProgressMap, useProgressItems } from '../data/local/progressStore.js';
 import { useFavorites } from '../data/local/favoritesStore.js';
 import { useWatchlist } from '../data/local/watchlistStore.js';
-import { pushFocusKey } from '../focus/focusRestoration.js';
+import { SectionFocusPrefix, pushFocusKey } from '../focus/focusRestoration.js';
 import { buildMediaContextMenu } from '../components/contextMenuBuilder.js';
 import { useDeviceCasting } from '../hooks/useDeviceCasting.js';
 import { buildFilterMenu } from '../components/filterMenuBuilder.js';
@@ -33,9 +33,13 @@ import LoadingMoreFooter from '../components/LoadingMoreFooter.jsx';
 import SearchBarSection from '../components/sections/SearchBarSection.jsx';
 import SearchHistorySection from '../components/sections/SearchHistorySection.jsx';
 import CategoriesGridSection from '../components/sections/CategoriesGridSection.jsx';
+import { PeopleRow } from '../components/sections/MovieDetailsSection.jsx';
 import MoviesGridSection from '../components/sections/MoviesGridSection.jsx';
 import { EmptyFilterResultsSection } from '../components/sections/FilterBarSection.jsx';
 import ErrorSection from '../components/sections/ErrorSection.jsx';
+
+const NO_PEOPLE = { people: [], peopleFirst: false };
+const ROLE_LABELS = { ACTOR: 'common_actor', DIRECTOR: 'common_director', WRITER: 'common_writer' };
 
 function appendUniqueMovies(existing, incoming) {
   const seen = new Set(existing.map((m) => m.url));
@@ -66,6 +70,8 @@ export default function SearchScreen({
   const [errorMessage, setErrorMessage] = useState(null);
   const [rawSearchResults, setRawSearchResults] = useState([]);
   const [discoverSections, setDiscoverSections] = useState([]);
+  const [peopleResults, setPeopleResults] = useState(NO_PEOPLE);
+  const [describedFirst, setDescribedFirst] = useState(false);
   const [loadingMoreKey, setLoadingMoreKey] = useState(null);
   const [isFilterOverlayOpen, setIsFilterOverlayOpen] = useState(false);
 
@@ -111,22 +117,36 @@ export default function SearchScreen({
       setIsSearching(true);
       setErrorMessage(null);
       setDiscoverSections([]);
+      setPeopleResults(NO_PEOPLE);
       scheduleHistorySave(trimmed);
 
-      const res = await searchMulti(trimmed, 1);
+      const res = await searchTitles(trimmed);
       if (token !== searchTokenRef.current) return;
       // Length only: the query text itself never leaves the device.
       analytics.track(AnalyticsEvent.SEARCH_PERFORMED, {
         query_length: trimmed.length,
         movies: res.movies.length,
         tv_shows: res.tvShows.length,
-        empty: res.movies.length + res.tvShows.length === 0,
+        people: res.people.length,
+        described: res.described.reduce((n, d) => n + d.movies.length, 0),
+        empty: res.movies.length + res.tvShows.length + res.people.length + res.described.length === 0,
       });
-      if (res.errorMessage && res.movies.length === 0 && res.tvShows.length === 0) {
+      if (res.errorMessage) {
         setErrorMessage(res.errorMessage);
         setRawSearchResults([]);
       } else {
         setRawSearchResults([...res.movies, ...res.tvShows]);
+        setPeopleResults({ people: res.people, peopleFirst: res.peopleFirst });
+        setDescribedFirst(res.describedFirst);
+        setDiscoverSections(
+          res.described.map(({ feed, movies, page, hasMore }) => ({
+            titleKey: feed.mediaType === 'TV' ? 'search_described_tv_shows' : 'search_described_movies',
+            feed,
+            movies,
+            page,
+            hasMore,
+          })),
+        );
       }
       setIsSearching(false);
     },
@@ -243,6 +263,7 @@ export default function SearchScreen({
     if (!trimmed) {
       clearTimeout(historyTimerRef.current);
       setRawSearchResults([]);
+      setPeopleResults(NO_PEOPLE);
       if (isFilterActive(filterState)) {
         executeDiscoverSearch(filterState);
       } else {
@@ -354,9 +375,63 @@ export default function SearchScreen({
   const filtersActive = isFilterActive(filterState);
   const showDiscoveryIdle =
     !errorMessage && !isSearching && !hasQuery && !filtersActive && discoverSections.length === 0;
-  const hasVisibleResults = hasQuery
-    ? filteredTextResults.length > 0
-    : discoverSections.length > 0;
+  // With a query these are the titles that fit it as a description, narrowed by the filters here;
+  // without one TMDB has applied the filters already.
+  const visibleSections =
+    hasQuery && filtersActive
+      ? discoverSections
+          .map((sec) => ({ ...sec, movies: applyLocalFilter(sec.movies, filterState), hasMore: false }))
+          .filter((sec) => sec.movies.length > 0)
+      : discoverSections;
+  // Filters are about titles, so people are left out while any is active.
+  const people = hasQuery && !filtersActive ? peopleResults.people : [];
+  const hasVisibleResults =
+    visibleSections.length > 0 || people.length > 0 || (hasQuery && filteredTextResults.length > 0);
+  const showResults = !errorMessage && !isSearching;
+
+  const peopleRow = showResults && people.length > 0 && (
+    <PeopleRow
+      key="people"
+      title={t('search_results_people')}
+      items={people.map((person) => ({ person, subtitle: t(ROLE_LABELS[person.role]) }))}
+      focusGroup="search_people"
+      onPersonClick={(id) => {
+        const { role } = people.find((p) => p.url === id);
+        pushFocusKey(`${SectionFocusPrefix.CREW}${role}_${id}`);
+        onNavigate?.({ name: 'actor', url: id });
+      }}
+    />
+  );
+  const titlesGrid = showResults && hasQuery && filteredTextResults.length > 0 && (
+    <MoviesGridSection
+      key="titles"
+      title={t('common_results')}
+      items={filteredTextResults}
+      progressMap={progressMap}
+      hasMore={false}
+      showLoadMoreButton={false}
+      focusPrefix="search_res_"
+      onItemClick={(m) => openDetails(m, `search_res_${m.url}`)}
+      onItemLongClick={(m) => openContextMenu(m, `search_res_${m.url}`)}
+    />
+  );
+  const discoverGrids =
+    showResults &&
+    visibleSections.map((sec) => (
+      <MoviesGridSection
+        key={sec.titleKey}
+        title={t(sec.titleKey)}
+        items={sec.movies}
+        progressMap={progressMap}
+        hasMore={sec.hasMore}
+        isLoadingMore={loadingMoreKey === sec.titleKey}
+        showLoadMoreButton={true}
+        focusPrefix={`search_disc_${sec.titleKey}_`}
+        onItemClick={(m) => openDetails(m, `search_disc_${sec.titleKey}_${m.url}`)}
+        onItemLongClick={(m) => openContextMenu(m, `search_disc_${sec.titleKey}_${m.url}`)}
+        onLoadNextPage={() => handleLoadMoreDiscover(sec.titleKey)}
+      />
+    ));
 
   return (
     <div className="screen-content">
@@ -441,37 +516,11 @@ export default function SearchScreen({
         />
       )}
 
-      {!errorMessage && !isSearching && hasQuery && filteredTextResults.length > 0 && (
-        <MoviesGridSection
-          title={t('common_results')}
-          items={filteredTextResults}
-          progressMap={progressMap}
-          hasMore={false}
-          showLoadMoreButton={false}
-          focusPrefix="search_res_"
-          onItemClick={(m) => openDetails(m, `search_res_${m.url}`)}
-          onItemLongClick={(m) => openContextMenu(m, `search_res_${m.url}`)}
-        />
-      )}
-
-      {!errorMessage &&
-        !isSearching &&
-        !hasQuery &&
-        discoverSections.map((sec) => (
-          <MoviesGridSection
-            key={sec.titleKey}
-            title={t(sec.titleKey)}
-            items={sec.movies}
-            progressMap={progressMap}
-            hasMore={sec.hasMore}
-            isLoadingMore={loadingMoreKey === sec.titleKey}
-            showLoadMoreButton={true}
-            focusPrefix={`search_disc_${sec.titleKey}_`}
-            onItemClick={(m) => openDetails(m, `search_disc_${sec.titleKey}_${m.url}`)}
-            onItemLongClick={(m) => openContextMenu(m, `search_disc_${sec.titleKey}_${m.url}`)}
-            onLoadNextPage={() => handleLoadMoreDiscover(sec.titleKey)}
-          />
-        ))}
+      {peopleResults.peopleFirst && peopleRow}
+      {describedFirst && discoverGrids}
+      {titlesGrid}
+      {!describedFirst && discoverGrids}
+      {!peopleResults.peopleFirst && peopleRow}
     </div>
   );
 }

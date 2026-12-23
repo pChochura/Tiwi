@@ -2,6 +2,7 @@ package com.pointlessapps.filman.data.api.tmdb
 
 import android.util.Log
 import com.pointlessapps.filman.core.data.BuildConfig
+import com.pointlessapps.filman.data.api.dto.Actor
 import com.pointlessapps.filman.data.api.dto.ActorDetail
 import com.pointlessapps.filman.data.api.dto.Genre
 import com.pointlessapps.filman.data.api.dto.MediaSummary
@@ -155,6 +156,16 @@ class TmdbApiClient(
         val url = TmdbUrlBuilder.searchUrl(getApiKey(), query, page, resolvedLanguage)
         return executeGet(url).jsonObject.parsePagedSummaries(page, null)
     }
+
+    /** Actors, directors and writers with a photo; TMDB also lists crew nobody searches for. */
+    suspend fun searchPeople(query: String): List<Actor> {
+        val url = TmdbUrlBuilder.searchPeopleUrl(getApiKey(), query, localeProvider.languageTag())
+        return executeGet(url).jsonObject.parsePeople()
+    }
+
+    /** Id of the TMDB keyword called exactly [name], if there is one. */
+    suspend fun findKeywordId(name: String): Int? =
+        executeGet(TmdbUrlBuilder.searchKeywordsUrl(getApiKey(), name)).jsonObject.parseKeywordId(name)
 
     suspend fun findTmdbId(
         title: String,

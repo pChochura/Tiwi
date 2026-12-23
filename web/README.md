@@ -35,7 +35,7 @@ A modern React web client designed to match the dark cinematic aesthetic and fea
   - Cinematic hero banner with gradient scrims, IMDb rating badges (`#DBA506`), and metadata pills.
   - Responsive 3:4 portrait poster cards with hover scale animations and red glow accents.
 - **Search & Discovery**:
-  - Live search connected to TMDB multi-search API (`/search/multi`).
+  - Live search connected to TMDB multi-search API (`/search/multi`), people (`/search/person`), and described searches ("świąteczna komedia") turned into `/discover` filters by `src/data/api/describedQuery.js`.
   - Filters for All ("Wszystko"), Movies ("Filmy"), and TV Series ("Seriale").
   - Instant debouncing and loading feedback.
   - Automatic trending feed on launch so the homepage is never blank.

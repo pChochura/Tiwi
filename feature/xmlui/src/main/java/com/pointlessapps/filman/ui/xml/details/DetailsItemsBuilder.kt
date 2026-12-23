@@ -66,6 +66,7 @@ internal data class DetailsTexts(
     val surpriseTitle: String,
     val surpriseDescription: String,
     val surpriseButton: String,
+    val nextRandom: String,
 )
 
 /** Space between the hero and a collection banner that directly follows it. */
@@ -86,6 +87,7 @@ internal fun buildDetailsItems(
     state: MovieDetailsState,
     texts: DetailsTexts,
     descriptionExpanded: Boolean,
+    focusNextRandom: Boolean = false,
 ): List<ScreenItem> {
     if (state.errorMessage != null) return listOf(ScreenItem.Error)
 
@@ -112,6 +114,8 @@ internal fun buildDetailsItems(
                 descriptionExpanded = descriptionExpanded,
                 watchText = watchButtonText(buttonState, texts),
                 watchEnabled = true,
+                nextRandomText = state.surpriseSource?.let { if (state.isSurpriseBusy) texts.loading else texts.nextRandom },
+                focusNextRandom = focusNextRandom,
             ),
         )
     }

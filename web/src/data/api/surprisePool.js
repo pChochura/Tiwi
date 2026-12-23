@@ -1,4 +1,5 @@
 import { TmdbFeed, fetchFeedPage } from './tmdbClient.js';
+import { dislikedKeyOf } from '../local/dislikedStore.js';
 import { randomPage, pickOne, seededShuffle } from './rowRandom.js';
 import { topGenreIds, pickSurprise, PromptScope, acceptsLibrary } from './homeSectionPlanner.js';
 
@@ -16,7 +17,7 @@ function mediaTypesOf(scope) {
  * Titles "Surprise me" (or a mood button) can pick from. By default: random pages of a
  * taste-matched genre (when the user has favorites), random pages of popular titles of the
  * screen's kind, plus whatever the screen already loaded. With a `mood`: random pages of that
- * mood's genre, for the movies and/or series the `scope` covers. Mirrors SurprisePool.kt.
+ * mood's genre, for the movies and/or series the `scope` covers (`extra` titles may not fit it). Mirrors SurprisePool.kt.
  */
 export async function loadSurprisePool({
   favorites,
@@ -69,7 +70,7 @@ export async function loadSurprisePool({
   }
   // A failed page only shrinks the pool.
   const settled = await Promise.allSettled(requests);
-  const pool = [...extra];
+  const pool = mood ? [] : [...extra];
   for (const res of settled) {
     if (res.status === 'fulfilled') pool.push(...(res.value?.movies || []));
   }
@@ -80,31 +81,45 @@ export async function loadSurprisePool({
   );
 }
 
-/** Fetches a pool and picks one title; null when nothing usable came back. */
+/**
+ * What a random title was drawn from: `scope`, `mood` or `genreIds`, and in `shown` the titles
+ * (disliked-style keys) this chain already showed. It travels with the opened details page, so its
+ * "next random" button draws from the same category again. Mirrors SurpriseSource.kt.
+ */
+export const surpriseSource = ({ scope = PromptScope.HOME, mood = null, genreIds = [], shown = [] } = {}) => ({
+  scope,
+  mood,
+  genreIds,
+  shown,
+});
+
+/** Details route of a title picked from `source`; its page offers the next one from there. */
+export function surpriseRoute(pick, source) {
+  return {
+    name: 'details',
+    request: pick.detailsRequest || { url: pick.url, isTvShow: pick.isTvShow },
+    autoPlay: false,
+    episodeUrl: null,
+    surprise: { ...source, shown: [...source.shown, dislikedKeyOf(pick.url, pick.isTvShow)] },
+  };
+}
+
+/** Fetches a pool and picks one title `source` did not show yet; null when nothing usable came back. */
 export async function chooseSurpriseTitle({
   favorites,
   watchlist,
   progress,
-  dislikedKeys,
+  dislikedKeys = [],
   rng,
   extra,
-  scope = PromptScope.HOME,
-  mood = null,
-  genreIds = [],
+  source,
   fetchPage,
 }) {
-  const pool = await loadSurprisePool({
-    favorites,
-    watchlist,
-    rng,
-    extra,
-    scope,
-    mood,
-    genreIds,
-    fetchPage,
-  });
-  const pick = pickSurprise({ pool, favorites, watchlist, progress, dislikedKeys, rng });
-  if (pick || !(genreIds || []).length || mood) return pick;
+  const { scope, mood, genreIds, shown } = source;
+  const pool = await loadSurprisePool({ favorites, watchlist, rng, extra, scope, mood, genreIds, fetchPage });
+  const blocked = new Set([...dislikedKeys, ...shown]);
+  const pick = pickSurprise({ pool, favorites, watchlist, progress, dislikedKeys: blocked, rng });
+  if (pick || !genreIds.length || mood) return pick;
   // The genres gave nothing usable: fall back to the plain pool.
   return chooseSurpriseTitle({
     favorites,
@@ -113,7 +128,7 @@ export async function chooseSurpriseTitle({
     dislikedKeys,
     rng,
     extra,
-    scope,
+    source: { ...source, genreIds: [] },
     fetchPage,
   });
 }

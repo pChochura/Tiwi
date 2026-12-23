@@ -19,7 +19,7 @@ import { dislikeTitle, dislikedKeyOf, dislikedStore, useDisliked } from '../data
 import { DISMISSED_KEY, PromptScope, PromptType } from '../data/api/homeSectionPlanner.js';
 import { snoozePrompt, usePromptState } from '../data/local/promptStateStore.js';
 import { showAppToast } from '../data/local/toaster.js';
-import { chooseSurpriseTitle } from '../data/api/surprisePool.js';
+import { chooseSurpriseTitle, surpriseRoute, surpriseSource } from '../data/api/surprisePool.js';
 import { createRng } from '../data/api/rowRandom.js';
 import {
   collageBackdrops,
@@ -186,6 +186,8 @@ export default function MovieDetailsScreen({
   request,
   autoPlay = false,
   episodeUrl = null,
+  // Where this title was drawn from; null when it was not picked at random
+  surprise = null,
   onNavigate,
   onOpenOverlay,
   onCloseOverlay,
@@ -207,7 +209,6 @@ export default function MovieDetailsScreen({
   const [directorTitles, setDirectorTitles] = useState([]);
   const [surpriseDismissedFor, setSurpriseDismissedFor] = useState(null);
   const [isSurpriseBusy, setIsSurpriseBusy] = useState(false);
-  const surpriseRound = useRef(0);
 
   const watchButtonRef = useRef(null);
   const hasAutoPlayedRef = useRef(false);
@@ -354,45 +355,39 @@ export default function MovieDetailsScreen({
     };
   }, [detailedMedia, progressMap, actorTitles, directorTitles]);
 
-  const runSurprise = useCallback(async () => {
-    const base = detailedMedia?.baseItem;
-    if (!base || isSurpriseBusy) return;
+  /** Opens a random title drawn from `source`; `replace` puts it in place of this page. */
+  const openRandom = async (source, { extra = [], replace = false } = {}) => {
+    if (isSurpriseBusy) return;
     setIsSurpriseBusy(true);
     try {
-      surpriseRound.current += 1;
-      const rng = createRng(
-        (Math.random() * 4294967296) >>> 0,
-        'details_surprise',
-        base.url,
-        surpriseRound.current,
-      );
-      const loaded = [detailedMedia.recommendations || [], detailedMedia.similarMovies || []];
-      const blocked = new Set(dislikedStore.get().items.map((i) => i.url));
-      blocked.add(dislikedKeyOf(base.url, base.isTvShow));
       const pick = await chooseSurpriseTitle({
         favorites: favoritesStore.get(),
         watchlist: watchlistStore.get(),
         progress: progressStore.get(),
-        dislikedKeys: blocked,
-        rng,
-        extra: surpriseExtraPool(loaded, base.url),
-        scope: base.isTvShow ? PromptScope.TV_SHOWS : PromptScope.MOVIES,
-        genreIds: surpriseGenres(base.genreIds, loaded.flat()),
+        dislikedKeys: dislikedStore.get().items.map((i) => i.url),
+        rng: createRng((Math.random() * 4294967296) >>> 0, 'details_surprise'),
+        extra,
+        source,
       });
-      if (!pick) {
-        showAppToast(t('home_prompt_surprise_failed'));
-        return;
-      }
-      onNavigate?.({
-        name: 'details',
-        request: pick.detailsRequest || { url: pick.url, isTvShow: pick.isTvShow },
-        autoPlay: false,
-        episodeUrl: null,
-      });
+      if (pick) onNavigate?.({ ...surpriseRoute(pick, source), replace });
+      else showAppToast(t('home_prompt_surprise_failed'));
     } finally {
       setIsSurpriseBusy(false);
     }
-  }, [detailedMedia, isSurpriseBusy, onNavigate]);
+  };
+
+  const pickSimilar = () => {
+    const base = detailedMedia.baseItem;
+    const loaded = [detailedMedia.recommendations || [], detailedMedia.similarMovies || []];
+    openRandom(
+      surpriseSource({
+        scope: base.isTvShow ? PromptScope.TV_SHOWS : PromptScope.MOVIES,
+        genreIds: surpriseGenres(base.genreIds, loaded.flat()),
+        shown: [dislikedKeyOf(base.url, base.isTvShow)],
+      }),
+      { extra: surpriseExtraPool(loaded, base.url) },
+    );
+  };
 
   const likeIt = () => {
     const base = detailedMedia.baseItem;
@@ -564,6 +559,8 @@ export default function MovieDetailsScreen({
             focusKey={`${SectionFocusPrefix.FEATURED}download`}
           />
         }
+        onNextRandomClick={surprise ? () => openRandom(surprise, { replace: true }) : null}
+        isNextRandomBusy={isSurpriseBusy}
         onPlayClick={(targetUrl) => onNavigate?.({ name: 'player', url: targetUrl })}
         onWatchTrailerClick={(trailerUrl) =>
           onNavigate?.({
@@ -679,7 +676,7 @@ export default function MovieDetailsScreen({
           primaryLabel={t('home_prompt_surprise_button')}
           primaryIcon={<IconDice size={18} />}
           isBusy={isSurpriseBusy}
-          onPrimary={runSurprise}
+          onPrimary={pickSimilar}
           onDismiss={() => setSurpriseDismissedFor(detailedMedia.baseItem.url)}
         />
       )}

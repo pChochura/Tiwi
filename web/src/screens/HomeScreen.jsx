@@ -555,6 +555,7 @@ export default function HomeScreen({ onNavigate, onOpenOverlay, onCloseOverlay, 
     watchlist,
     dislikedKeys,
     onOpenDetails: openDetails,
+    onNavigate,
     onResume: handlePromptResume,
     onOpenDiscover: isMobileViewport ? handleOpenDiscover : null,
   });

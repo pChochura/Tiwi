@@ -10,7 +10,9 @@ import com.pointlessapps.filman.data.home.PromptScope
 import com.pointlessapps.filman.data.home.PromptSessionDismissals
 import com.pointlessapps.filman.data.home.PromptType
 import com.pointlessapps.filman.data.home.PromptVisit
+import com.pointlessapps.filman.data.home.SurpriseSource
 import com.pointlessapps.filman.data.home.chooseSurpriseTitle
+import com.pointlessapps.filman.data.home.surpriseRequest
 import com.pointlessapps.filman.data.home.withDiscover
 import com.pointlessapps.filman.data.home.withoutDismissed
 import com.pointlessapps.filman.data.local.DislikedManager
@@ -261,6 +263,7 @@ class PromptController(
     private fun surprise(mood: Mood?) {
         if (_state.value.isBusy) return
         _state.update { it.copy(isBusy = true) }
+        val source = SurpriseSource(scope = scope, mood = mood)
         coroutineScope.launch {
             val pick = try {
                 chooseSurpriseTitle(
@@ -270,9 +273,8 @@ class PromptController(
                     progress = progressManager?.progressItemsFlow?.value.orEmpty(),
                     dislikedKeys = dislikedManager?.state?.value?.keys.orEmpty(),
                     rng = createRng(Random.nextLong(), "surprise"),
+                    source = source,
                     extra = extraPool(),
-                    scope = scope,
-                    mood = mood,
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -284,7 +286,7 @@ class PromptController(
             if (pick == null) {
                 AppToaster.show(R.string.home_prompt_surprise_failed)
             } else {
-                dispatch(BaseEvent.OpenMovieDetails(pick.url, false, null, pick.detailsRequest))
+                dispatch(BaseEvent.OpenMovieDetails(pick.url, false, null, pick.surpriseRequest(source)))
             }
         }
     }

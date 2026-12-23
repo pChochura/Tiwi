@@ -38,4 +38,11 @@ class PlaybackTelemetryTest {
         assertEquals("ended", PlaybackTelemetry.stateName(Player.STATE_ENDED))
         assertNull(PlaybackTelemetry.stateName(Player.STATE_IDLE))
     }
+
+    @Test
+    fun `frame drops count only above one percent of a long enough session`() {
+        assertEquals(false, PlaybackTelemetry.isDroppingFrames(rendered = 100, dropped = 50))
+        assertEquals(false, PlaybackTelemetry.isDroppingFrames(rendered = 9_900, dropped = 100))
+        assertEquals(true, PlaybackTelemetry.isDroppingFrames(rendered = 9_800, dropped = 200))
+    }
 }

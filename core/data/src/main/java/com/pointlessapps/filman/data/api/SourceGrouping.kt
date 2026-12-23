@@ -1,5 +1,6 @@
 package com.pointlessapps.filman.data.api
 
+import com.pointlessapps.filman.config.DeviceVideoCapabilities
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.local.SettingsConstants
 
@@ -60,19 +61,27 @@ object SourceGrouping {
     /**
      * Resolution used for auto ordering. A 2160p file above [HEAVY_FILE_GB] is ranked just below every 1080p
      * source: it starts slowly, rebuffers on typical connections and often cannot be decoded.
-     * Mirrors `autoResolution` in web/src/data/api/videoUrlResolver.js.
+     * Mirrors `autoResolution` in web/src/data/api/videoUrlResolver.js, except that Android also puts
+     * resolutions its hardware cannot decode last.
      */
-    fun autoResolution(video: ExtractedVideo): Int {
-        val res = resolution(video)
+    fun autoResolution(
+        video: ExtractedVideo,
+        canDecode: (Int) -> Boolean = DeviceVideoCapabilities::canDecode,
+    ): Int {
+        val res = VideoQualityUtils.decodableResolution(video.quality, canDecode)
         val gb = sizeGb(video)
         return if (res >= 2160 && gb != null && gb > HEAVY_FILE_GB) 1079 else res
     }
 
     /** Rank for sorting (lower is better), honouring the auto-mode size rule. */
-    fun autoRank(video: ExtractedVideo, preferred: String): Int {
+    fun autoRank(
+        video: ExtractedVideo,
+        preferred: String,
+        canDecode: (Int) -> Boolean = DeviceVideoCapabilities::canDecode,
+    ): Int {
         val pref = preferred.lowercase().trim()
         if (pref == SettingsConstants.Quality.AUTO || pref.isBlank()) {
-            val res = autoResolution(video)
+            val res = autoResolution(video, canDecode)
             return if (res > 0) -res else 0
         }
         return VideoQualityUtils.qualityRank(video.quality, video.version, preferred)

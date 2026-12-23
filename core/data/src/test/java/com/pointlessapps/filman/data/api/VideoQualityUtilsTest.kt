@@ -69,4 +69,15 @@ class VideoQualityUtilsTest {
 
         assertTrue(rankExact < rankOther)
     }
+
+    @Test
+    fun `selectVideoMatchingQuality on auto skips resolutions the device cannot decode`() {
+        val v2160 = ExtractedVideo(url = "2160", quality = "2160p")
+        val v1080 = ExtractedVideo(url = "1080", quality = "1080p")
+        val list = listOf(v2160, v1080)
+        val fullHdOnly = { height: Int -> height <= 1080 }
+
+        assertEquals(v1080, VideoQualityUtils.selectVideoMatchingQuality(list, "auto", fullHdOnly))
+        assertEquals(v2160, VideoQualityUtils.selectVideoMatchingQuality(list, "2160p", fullHdOnly))
+    }
 }

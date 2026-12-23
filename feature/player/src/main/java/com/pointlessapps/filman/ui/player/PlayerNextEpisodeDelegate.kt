@@ -192,7 +192,10 @@ internal class PlayerNextEpisodeDelegate(
         val lastDialogueEndMs = cachedLastDialogueEndMs(timeline, duration)
         val creditsStartMs = trustedCreditsStart(creditsStartProvider(), duration, lastDialogueEndMs)
         // With a service credits start the button does not wait for the dialogue to go quiet.
-        val isSpokenDialogueActive = creditsStartMs == null && timeline?.hasSpokenDialogueAt(currentPosition) == true
+        // Lazy: it parses the current cue, which only matters once a threshold has passed.
+        val isSpokenDialogueActive by lazy(LazyThreadSafetyMode.NONE) {
+            creditsStartMs == null && timeline?.hasSpokenDialogueAt(currentPosition) == true
+        }
         val initialDelayMs = model.initialAppearanceModel?.delayAfterLastLineMs ?: 0L
 
         fun isPastThreshold(appearance: AppearanceModel?, isSecondary: Boolean): Boolean {

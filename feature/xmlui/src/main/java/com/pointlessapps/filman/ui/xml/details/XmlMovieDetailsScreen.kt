@@ -122,7 +122,11 @@ fun XmlMovieDetailsScreen(
     }
 
     var toastMessage by remember { mutableStateOf<String?>(null) }
+    // This screen stays composed while it fades out, and even a paused trailer holds a hardware
+    // decoder, which a low-end TV needs for the film itself.
+    var trailerReleased by remember { mutableStateOf(false) }
     CollectEffect(viewModel.effect) { effect ->
+        if (effect is MovieDetailsEffect.NavigateToPlayer) trailerReleased = true
         when (effect) {
             is MovieDetailsEffect.NavigateToAuth -> onNavigateTo(Route.Login())
             is MovieDetailsEffect.NavigateBack -> onNavigateTo(null)
@@ -233,7 +237,7 @@ fun XmlMovieDetailsScreen(
         delay(HeroTrailer.IDLE_MS)
         trailer = HeroTrailer.reduce(trailer, HeroTrailerEvent.Idle)
     }
-    val showTrailer = heroTrailer != null && trailer.isActive && heroBounds != null
+    val showTrailer = !trailerReleased && heroTrailer != null && trailer.isActive && heroBounds != null
     val videoShown = showTrailer && trailerRendered
     LaunchedEffect(videoShown, trailer.chromeHidden) {
         handle.view?.heroHolder()?.setTrailerMode(videoShown, trailer.chromeHidden)

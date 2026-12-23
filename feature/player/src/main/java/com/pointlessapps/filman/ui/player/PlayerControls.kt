@@ -234,12 +234,20 @@ fun PlayerControls(
             onBackButtonFocused = onBackButtonFocused,
         )
 
+        // Hidden controls stay composed to keep the focus targets. Their position freezes, so an
+        // invisible seek bar does not redraw the UI over the video several times a second.
+        val lastShownPosition = remember { LongArray(1) }
+        val shownPositionProvider = {
+            if (areControlsVisible) lastShownPosition[0] = currentPositionProvider()
+            lastShownPosition[0]
+        }
+
         PlayerControlsBottomBar(
             detailedMedia = detailedMedia,
             isPlayingProvider = isPlayingProvider,
             isBufferingProvider = isBufferingProvider,
             durationProvider = durationProvider,
-            currentPositionProvider = currentPositionProvider,
+            currentPositionProvider = shownPositionProvider,
             watchModeProvider = watchModeProvider,
             hasDubbingProvider = hasDubbingProvider,
             onSelectWatchMode = onSelectWatchMode,

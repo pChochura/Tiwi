@@ -29,6 +29,15 @@ internal object PlaybackTelemetry {
         )
     }
 
+    /** More than 1% of a meaningful number of frames was dropped. */
+    fun isDroppingFrames(rendered: Int, dropped: Int): Boolean {
+        val total = rendered + dropped
+        return total >= MIN_FRAMES_TO_JUDGE && dropped * 100L > total
+    }
+
+    /** About 40 seconds of film; shorter sessions are dominated by start-up. */
+    private const val MIN_FRAMES_TO_JUDGE = 1_000
+
     fun protocol(url: String?): String = when {
         url == null -> "unknown"
         url.substringBefore('?').endsWith(".m3u8", ignoreCase = true) -> "hls"

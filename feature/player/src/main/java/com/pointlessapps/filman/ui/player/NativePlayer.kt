@@ -74,7 +74,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 @OptIn(UnstableApi::class)
 @Composable
-fun Player(
+internal fun Player(
     videoUrl: String,
     audioUrl: String?,
     headers: Map<String, String>,
@@ -103,6 +103,7 @@ fun Player(
     onAudioTracksChanged: (List<PlayerAudioTrack>) -> Unit = {},
     onEmbeddedSubtitlesDiscovered: (List<Subtitle>) -> Unit = {},
     onPlayerProvided: (WeakReference<ExoPlayer>) -> Unit,
+    frameFreezer: PlayerFrameFreezer,
     onPlayerError: (providerFault: Boolean) -> Unit,
     onLoadTimeout: () -> Unit = {},
     onConnectionLost: () -> Unit = {},
@@ -359,6 +360,9 @@ fun Player(
             (android.view.LayoutInflater.from(viewContext)
                 .inflate(R.layout.tiwi_player_view, null) as PlayerView).apply {
                 playerViewRef = this
+                frameFreezer.playerView = this
+                // Keeps the surface and the Compose layout in step on Android 14.
+                setEnableComposeSurfaceSyncWorkaround(true)
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -463,6 +467,7 @@ fun Player(
                     .setAudioAttributes(audioAttributes, true)
                     .build()
                     .apply {
+                        addAnalyticsListener(PlaybackDiagnosticsListener())
                         addListener(
                             object : Player.Listener {
                                 override fun onCues(cueGroup: CueGroup) {
@@ -616,6 +621,7 @@ fun Player(
             }
         },
         onRelease = { view ->
+            if (frameFreezer.playerView === view) frameFreezer.playerView = null
             mediaSession?.release()
             mediaSession = null
             view.player?.release()

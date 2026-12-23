@@ -85,4 +85,18 @@ class SourceGroupingTest {
         val afterPixel = SourceGrouping.pickFallback(clayface, current, setOf(current.url, next!!.url))
         assertEquals("https://pixeldrain.dev/api/file/3", afterPixel?.url)
     }
+
+    @Test
+    fun `auto mode ranks 2160p last when the device cannot decode it`() {
+        val small4k = video("4KHDHub - HubCloud - 2160p", "z", "2160p", "x.mkv\n9.5 GB")
+        val sorted = listOf(small4k, pixel720, pixel)
+            .sortedBy { SourceGrouping.autoRank(it, "auto", canDecode = { height -> height <= 1080 }) }
+        assertEquals(listOf(pixel, pixel720, small4k), sorted)
+    }
+
+    @Test
+    fun `explicit 2160p wins even when the device cannot decode it`() {
+        val sorted = clayface.sortedBy { SourceGrouping.autoRank(it, "2160p", canDecode = { false }) }
+        assertEquals("2160p", sorted.first().quality)
+    }
 }

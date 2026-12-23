@@ -29,6 +29,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -72,6 +73,10 @@ import com.pointlessapps.filman.ui.core.TextValue
 import com.pointlessapps.filman.ui.theme.spacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 import java.lang.ref.WeakReference
@@ -85,6 +90,11 @@ private const val LEKTOR_READY_POLL_MS = 100L
 /** The view model only needs a coarse position; the UI reads the live one from the holder. */
 private const val STATE_POSITION_INTERVAL_MS = 1_000L
 
+/** Longer than the screen fade. Only matters when the navigation did not leave the player after all. */
+private const val LEAVE_RESET_MS = 1_500L
+
+private fun PlayerState.withoutPosition() = copy(currentPositionMs = 0L)
+
 @Composable
 fun PlayerScreen(
     url: String,
@@ -96,7 +106,33 @@ fun PlayerScreen(
     onNavigateTo: (Route?) -> Unit,
     viewModel: PlayerViewModel = koinViewModel(),
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    // The position ticks every second and would recompose the whole screen. It is always 0 here;
+    // read it from viewModel.state instead.
+    val state by remember(viewModel) {
+        viewModel.state.map { it.withoutPosition() }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = remember(viewModel) { viewModel.state.value.withoutPosition() })
+
+    val frameFreezer = remember { PlayerFrameFreezer() }
+    val leaveScope = rememberCoroutineScope()
+    var isLeaving by remember { mutableStateOf(false) }
+    val currentOnNavigateTo by rememberUpdatedState(onNavigateTo)
+    // Every way out of the player goes through here, so the video fades with the screen as a still.
+    val leaveTo: (Route?) -> Unit = remember {
+        { route ->
+            if (!isLeaving) {
+                isLeaving = true
+                leaveScope.launch {
+                    frameFreezer.freeze()
+                    currentOnNavigateTo(route)
+                    delay(LEAVE_RESET_MS)
+                    frameFreezer.thaw()
+                    isLeaving = false
+                }
+            }
+        }
+    }
+    // Composed before the content, so the handlers of the controls and prompts take precedence.
+    BackHandler { leaveTo(null) }
 
     LaunchedEffect(url, title, description, isTrailer, year, titleEn) {
         viewModel.onEvent(PlayerEvent.LoadDetails(url, title, description, isTrailer, year, titleEn))
@@ -107,7 +143,7 @@ fun PlayerScreen(
     CollectEffect(viewModel.effect) { effect ->
         when (effect) {
             is PlayerEffect.NavigateToAuth -> {
-                onNavigateTo(Route.Login())
+                leaveTo(Route.Login())
             }
 
             is PlayerEffect.ShowToast -> {
@@ -160,7 +196,7 @@ fun PlayerScreen(
             } else if (hasError && errorMessage != null) {
                 PlayerErrorContent(
                     errorMessage = errorMessage,
-                    onBackClicked = { onNavigateTo(null) },
+                    onBackClicked = { leaveTo(null) },
                     onRetry = if (state.isConnectionLost) {
                         { viewModel.onEvent(PlayerEvent.RetryAfterConnectionLoss) }
                     } else {
@@ -170,7 +206,7 @@ fun PlayerScreen(
                         {
                             viewModel.onEvent(
                                 PlayerEvent.OpenSettingsMenu(
-                                    state.currentPositionMs,
+                                    viewModel.state.value.currentPositionMs,
                                     PlayerConstants.MENU_SOURCES_ID,
                                 ),
                             )
@@ -182,12 +218,14 @@ fun PlayerScreen(
             } else {
                 PlayerContent(
                     state = state,
+                    liveState = viewModel.state,
+                    frameFreezer = frameFreezer,
                     lektorModelManager = viewModel.lektorModelManager,
                     onToast = { toastMessage = it },
                     onEvent = viewModel::onEvent,
-                    onBackClicked = { onNavigateTo(null) },
+                    onBackClicked = { leaveTo(null) },
                     onMovieRecommendationClicked = { movie ->
-                        onNavigateTo(
+                        leaveTo(
                             com.pointlessapps.filman.Route.Details(
                                 request = movie.detailsRequest
                                     ?: com.pointlessapps.filman.data.model.DetailsRequest.Url(movie.url),
@@ -283,6 +321,8 @@ private fun PlayerErrorContent(
 @Composable
 private fun PlayerContent(
     state: PlayerState,
+    liveState: StateFlow<PlayerState>,
+    frameFreezer: PlayerFrameFreezer,
     lektorModelManager: LektorModelManager,
     onToast: (String) -> Unit = {},
     onEvent: (TiwiEvent) -> Unit,
@@ -295,13 +335,16 @@ private fun PlayerContent(
     val currentUrl = state.detailedMedia?.baseItem?.url
     // The live position changes several times a second. It is kept out of PlayerState so that only
     // the readers that really need it (seek bar, credits detection) are invalidated.
-    val positionHolder = remember { mutableLongStateOf(state.currentPositionMs) }
-    val lastPositionSentToState = remember { LongArray(1) { state.currentPositionMs } }
-    LaunchedEffect(state.currentPositionMs) {
-        // The view model resets the position when it loads another source.
-        if (state.currentPositionMs != lastPositionSentToState[0]) {
-            lastPositionSentToState[0] = state.currentPositionMs
-            positionHolder.longValue = state.currentPositionMs
+    val positionHolder = remember { mutableLongStateOf(liveState.value.currentPositionMs) }
+    val lastPositionSentToState = remember { LongArray(1) { positionHolder.longValue } }
+    val statePosition = remember(liveState) { liveState.map { it.currentPositionMs }.distinctUntilChanged() }
+    LaunchedEffect(statePosition) {
+        statePosition.collect { position ->
+            // The view model resets the position when it loads another source.
+            if (position != lastPositionSentToState[0]) {
+                lastPositionSentToState[0] = position
+                positionHolder.longValue = position
+            }
         }
     }
     fun flushPosition() {
@@ -483,14 +526,17 @@ private fun PlayerContent(
     }
 
     LaunchedEffect(
-        state.currentPositionMs,
+        lektorController,
+        statePosition,
         state.isPlaying,
         state.isBuffering,
         state.subtitleOffsetMs,
         state.subtitleFpsScale,
     ) {
-        val cuePos = toCuePosition(state.currentPositionMs) ?: 0L
-        lektorController.updatePlaybackState(cuePos, state.isPlaying, state.isBuffering)
+        statePosition.collect { position ->
+            val cuePos = toCuePosition(position) ?: 0L
+            lektorController.updatePlaybackState(cuePos, state.isPlaying, state.isBuffering)
+        }
     }
 
     LaunchedEffect(state.subtitleOffsetMs, state.subtitleFpsScale) {
@@ -585,14 +631,8 @@ private fun PlayerContent(
                 false
             } else {
                 val position = positionHolder.longValue
-                val isSpeaking = timeline?.hasSpokenDialogueAt(position) == true
-                if (isSpeaking) {
-                    false
-                } else if (detectedCreditsStart != null) {
-                    position >= detectedCreditsStart
-                } else {
-                    val remaining = state.duration - position
-                    remaining <= 120_000L || (remaining.toDouble() / state.duration) <= 0.04
+                isInMovieCredits(position, state.duration, detectedCreditsStart) {
+                    timeline?.hasSpokenDialogueAt(position) == true
                 }
             }
         }
@@ -690,6 +730,7 @@ private fun PlayerContent(
                                 ),
                             )
                         },
+                        frameFreezer = frameFreezer,
                         onPlayerProvided = {
                             it.get()?.volume = duckingVolume[0]
                             playerReference = it
@@ -758,6 +799,22 @@ private fun PlayerContent(
             )
         }
     }
+}
+
+/** [isSpeaking] parses the current cue, so it is asked only once the position alone allows credits. */
+internal fun isInMovieCredits(
+    positionMs: Long,
+    durationMs: Long,
+    creditsStartMs: Long?,
+    isSpeaking: () -> Boolean,
+): Boolean {
+    val isLateEnough = if (creditsStartMs != null) {
+        positionMs >= creditsStartMs
+    } else {
+        val remaining = durationMs - positionMs
+        remaining <= 120_000L || (remaining.toDouble() / durationMs) <= 0.04
+    }
+    return isLateEnough && !isSpeaking()
 }
 
 @Composable

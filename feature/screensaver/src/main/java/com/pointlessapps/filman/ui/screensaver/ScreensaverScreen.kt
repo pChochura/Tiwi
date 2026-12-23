@@ -218,13 +218,15 @@ internal fun ScreensaverBackground(
     val trailerStream = trailer?.streamUrl
     var trailerRendered by remember(movie.url, trailerStream) { mutableStateOf(false) }
 
-    // While the trailer plays only the title stays. A key press brings the rest back for a while.
+    // While the trailer plays only the title stays. A key press brings the rest back for a while,
+    // and does nothing else.
     var revealedAt by remember(movie.url) { mutableStateOf<Long?>(null) }
     LaunchedEffect(revealedAt) {
         if (revealedAt == null) return@LaunchedEffect
         delay(REVEAL_MS)
         revealedAt = null
     }
+    var revealKey by remember { mutableStateOf<Key?>(null) }
     val cinema = trailerRendered && revealedAt == null
     val currentCinema = rememberUpdatedState(cinema)
     val chromeAlpha by animateFloatAsState(
@@ -258,11 +260,19 @@ internal fun ScreensaverBackground(
         modifier = Modifier
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
+                if (event.key == revealKey) {
+                    // The rest of the press that brought the UI back: its repeats and its release.
+                    if (event.type == KeyEventType.KeyUp) revealKey = null
+                    return@onPreviewKeyEvent true
+                }
                 if (trailerRendered && event.type == KeyEventType.KeyDown) {
                     val hidden = currentCinema.value
                     revealedAt = SystemClock.elapsedRealtime()
-                    // The buttons are invisible, so a confirm press only brings them back.
-                    if (hidden && event.key in CONFIRM_KEYS) return@onPreviewKeyEvent true
+                    // The UI is invisible, so the press only brings it back.
+                    if (hidden && event.key in DPAD_KEYS) {
+                        revealKey = event.key
+                        return@onPreviewKeyEvent true
+                    }
                 }
                 when (event.key) {
                     Key.DirectionLeft -> {
@@ -293,7 +303,7 @@ internal fun ScreensaverBackground(
                         true
                     }
 
-                    // Whichever button is focused, up and down switch the slide.
+                    // Whichever button is focused, up and down switch the slide (while the UI shows).
                     Key.DirectionUp -> {
                         if (event.type == KeyEventType.KeyDown) {
                             index = (index - 1 + movies.size) % movies.size
@@ -584,7 +594,15 @@ private const val PRELOAD_AHEAD = 2
 /** How long the full slide stays visible after a key press during a trailer. */
 private const val REVEAL_MS = 5_000L
 
-private val CONFIRM_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
+private val DPAD_KEYS = setOf(
+    Key.DirectionUp,
+    Key.DirectionDown,
+    Key.DirectionLeft,
+    Key.DirectionRight,
+    Key.DirectionCenter,
+    Key.Enter,
+    Key.NumPadEnter,
+)
 
 /**
  * Darkens only the bottom of the trailer, so the title stays readable while the rest of the

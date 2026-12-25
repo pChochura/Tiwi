@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.ui.player
 
 import androidx.compose.runtime.Immutable
+import com.pointlessapps.filman.data.api.autoPlayable
 import com.pointlessapps.filman.data.api.OpenSubtitleCandidate
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.api.extractors.Subtitle
@@ -299,7 +300,7 @@ data class PlayerState(
             val name = track.label.lowercase()
             val lang = track.language?.lowercase().orEmpty()
             name.contains("dubbing") || lang.contains("dubbing")
-        } || alternativeSources.any {
+        } || (alternativeSources.autoPlayable() + listOfNotNull(currentSource)).any {
             it.url !in failedUrls &&
                     WatchModeResolver.classify(it, isPolishProduction) == SourceAudioKind.DUBBING
         }

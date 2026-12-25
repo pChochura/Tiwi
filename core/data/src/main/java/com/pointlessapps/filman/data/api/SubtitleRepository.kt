@@ -736,7 +736,7 @@ class SubtitleRepository(
         videoUrl: String?,
         videoHeaders: Map<String, String>,
     ): VideoProbeResult? {
-        if (videoUrl == null ||
+        if (videoUrl == null || isEmbedPage(videoUrl) ||
             videoUrl.contains(".m3u8", ignoreCase = true) ||
             videoUrl.contains(".mpd", ignoreCase = true)
         ) {

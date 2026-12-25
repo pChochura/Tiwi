@@ -4,8 +4,7 @@ import android.annotation.SuppressLint
 import android.webkit.WebView
 
 @SuppressLint("SetJavaScriptEnabled")
-fun WebView.configureBrowserSession(userAgent: String) {
+fun WebView.configureBrowserSession() {
     settings.javaScriptEnabled = true
     settings.domStorageEnabled = true
-    settings.userAgentString = userAgent
 }

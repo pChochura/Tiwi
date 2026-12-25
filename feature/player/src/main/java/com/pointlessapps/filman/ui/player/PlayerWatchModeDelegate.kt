@@ -1,5 +1,6 @@
 package com.pointlessapps.filman.ui.player
 
+import com.pointlessapps.filman.data.api.autoPlayable
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.model.WatchModeResolver
@@ -96,7 +97,7 @@ internal class PlayerWatchModeDelegate(
     private fun pickTarget(mode: WatchMode) = stateProvider().let { state ->
         WatchModeResolver.pickSource(
             mode = mode,
-            sources = state.alternativeSources,
+            sources = state.alternativeSources.autoPlayable(),
             current = state.currentSource,
             failedUrls = state.failedUrls,
             isPolishProduction = state.isPolishProduction,

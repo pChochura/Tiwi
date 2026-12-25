@@ -1,6 +1,7 @@
 package com.pointlessapps.filman.ui.player
 
 import androidx.media3.common.Player
+import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -22,6 +23,18 @@ class PlaybackHealthTrackerTest {
         val t = PlaybackHealthTracker(0, SLOW_HOST_LOAD_TIMEOUT_MS)
         assertEquals(PlaybackHealthVerdict.OK, t.evaluate(LOAD_TIMEOUT_MS + 1))
         assertEquals(PlaybackHealthVerdict.LOAD_TIMEOUT, t.evaluate(SLOW_HOST_LOAD_TIMEOUT_MS + 1))
+    }
+
+    @Test
+    fun `embed pages get the longest load window`() {
+        assertEquals(EMBED_LOAD_TIMEOUT_MS, loadTimeoutFor("https://ekino.ws/watch/f/player/abc"))
+    }
+
+    @Test
+    fun `embed pages are not prefetched`() {
+        val embed = ExtractedVideo(url = "https://ekino.ws/watch/f/player/abc", serverName = "Ekino")
+        val file = ExtractedVideo(url = "https://cdn.example/film.mp4", serverName = "Other")
+        assertEquals(listOf(file), selectPrefetchCandidates(listOf(embed, file), "", emptySet()))
     }
 
     @Test

@@ -9,6 +9,8 @@ import com.pointlessapps.filman.data.api.VideoUrlResolver
 import com.pointlessapps.filman.data.api.YoutubeSearchService
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.api.extractors.YoutubeExtractor
+import com.pointlessapps.filman.data.api.autoPlayable
+import com.pointlessapps.filman.data.api.isEmbedPage
 import com.pointlessapps.filman.data.api.pollStreamLinks
 import com.pointlessapps.filman.data.api.redactUrl
 import com.pointlessapps.filman.data.telemetry.Telemetry
@@ -182,36 +184,46 @@ internal class PlayerSourceDelegate(
             val contentRule = settingsManager.contentRulesFlow.value.getRule(effectiveCategory)
 
             val allSources = videoUrlResolver.resolveAll(url, detailedMedia = detailedMedia)
+            val autoSources = allSources.autoPlayable()
             val savedWatchMode = WatchMode.fromValue(savedSettings?.watchMode)
             val isLektorSettingEnabled = settingsManager.isLektorEnabled.value
             val initialMode = savedWatchMode ?: WatchModeResolver.resolveStartupWatchMode(
                 audioMode = contentRule.resolvedAudioMode,
                 isPolishProduction = isPolishProduction,
-                sources = allSources,
+                sources = autoSources,
                 isAiLektorAllowed = isLektorSettingEnabled,
                 subtitlesPreferred = contentRule.subtitlesEnabled,
             )
             // A previously chosen source wins; otherwise the source that matches the start mode.
             val savedSource = if (savedSettings?.version != null) {
-                videoUrlResolver.findBest(allSources, targetSettings = savedSettings)
+                videoUrlResolver.findBest(autoSources, targetSettings = savedSettings)
             } else {
                 null
             }
             val extracted = (if (savedWatchMode != null) {
-                WatchModeResolver.pickSavedModeSource(savedWatchMode, savedSource, allSources, isPolishProduction)
+                WatchModeResolver.pickSavedModeSource(savedWatchMode, savedSource, autoSources, isPolishProduction)
             } else {
                 savedSource
             })
-                ?: WatchModeResolver.pickStartupSource(initialMode, allSources, isPolishProduction)
-                ?: videoUrlResolver.findBest(allSources, targetSettings = savedSettings)
-                ?: allSources.firstOrNull()
+                ?: WatchModeResolver.pickStartupSource(initialMode, autoSources, isPolishProduction)
+                ?: videoUrlResolver.findBest(autoSources, targetSettings = savedSettings)
+                ?: autoSources.firstOrNull()
 
             if (extracted == null) {
                 updateState {
                     it.copy(
+                        // Embed pages are left for the viewer to pick from the source list.
+                        detailedMedia = detailedMedia,
+                        alternativeSources = allSources,
                         shared = it.shared.copy(
                             isLoading = false,
-                            errorMessage = TextValue.StringResource(R.string.stream_api_unavailable),
+                            errorMessage = TextValue.StringResource(
+                                if (allSources.isEmpty()) {
+                                    R.string.stream_api_unavailable
+                                } else {
+                                    R.string.player_only_embed_sources
+                                },
+                            ),
                         ),
                     )
                 }
@@ -234,7 +246,7 @@ internal class PlayerSourceDelegate(
                 WatchModeResolver.resolveStartupWatchMode(
                     audioMode = finalContentRule.resolvedAudioMode,
                     isPolishProduction = isFinalPolishProduction,
-                    sources = allSources,
+                    sources = autoSources,
                     isAiLektorAllowed = isLektorSettingEnabled,
                     subtitlesPreferred = finalContentRule.subtitlesEnabled,
                 )
@@ -341,17 +353,18 @@ internal class PlayerSourceDelegate(
                         )
                         val isStillFetching =
                             linksResponse.status != "READY" && linksResponse.status != "ERROR"
+                        val newAutoSources = newSources.autoPlayable()
                         val currentState = stateProvider()
                         val currentVideoUrl = currentState.videoUrl
                         val currentVideo = newSources.find { it.url == currentVideoUrl }
                         val activeMode = currentState.activeWatchMode
                         val nextUntried = WatchModeResolver.pickFallback(
-                            candidates = newSources,
+                            candidates = newAutoSources,
                             current = null,
                             failedUrls = currentState.failedUrls,
                             mode = activeMode,
                             isPolishProduction = currentState.isPolishProduction,
-                        ) ?: newSources.firstOrNull { it.url !in currentState.failedUrls }
+                        ) ?: newAutoSources.firstOrNull { it.url !in currentState.failedUrls }
                         // A better match for the start mode that arrived late (e.g. a lektor source), applied
                         // only while the user has not picked a source or mode for this title. Polish audio
                         // (lektor, dubbing) is worth switching to at any point, the position is kept; other modes
@@ -363,7 +376,7 @@ internal class PlayerSourceDelegate(
                         ) {
                             WatchModeResolver.pickSource(
                                 mode = activeMode,
-                                sources = newSources,
+                                sources = newAutoSources,
                                 current = currentVideo,
                                 failedUrls = currentState.failedUrls,
                                 isPolishProduction = currentState.isPolishProduction,
@@ -391,7 +404,7 @@ internal class PlayerSourceDelegate(
                     val endState = stateProvider()
                     val activeUrl = endState.videoUrl
                     val exhausted = (activeUrl == null || activeUrl in endState.failedUrls) &&
-                            endState.alternativeSources.none { it.url !in endState.failedUrls }
+                            endState.alternativeSources.autoPlayable().none { it.url !in endState.failedUrls }
                     updateState {
                         it.copy(
                             isFetchingMoreSources = false,
@@ -802,7 +815,7 @@ internal class PlayerSourceDelegate(
             state.alternativeSources
         }
         val next = WatchModeResolver.pickFallback(
-            candidates = candidates,
+            candidates = candidates.autoPlayable(),
             current = current,
             failedUrls = failed,
             mode = state.activeWatchMode,
@@ -832,6 +845,8 @@ internal class PlayerSourceDelegate(
      */
     fun reportBroken(source: ExtractedVideo?, automatic: Boolean) {
         if (source == null || !source.canReport) return
+        // A browser check that did not pass here says nothing about the source.
+        if (automatic && isEmbedPage(source.url)) return
         launchWork(EmptyCoroutineContext, null) {
             val disabled = repository.reportBrokenStream(source.reportProvider, source.reportUrl, automatic)
             if (!disabled) return@launchWork
@@ -862,7 +877,7 @@ internal class PlayerSourceDelegate(
         updateState { it.copy(failedUrls = newFailedUrls) }
 
         val nextSource = WatchModeResolver.pickFallback(
-            candidates = alternatives,
+            candidates = alternatives.autoPlayable(),
             current = alternatives.find { it.url == currentUrl },
             failedUrls = newFailedUrls,
             mode = currentState.activeWatchMode,

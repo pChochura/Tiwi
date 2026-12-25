@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import com.pointlessapps.filman.core.ui.R
+import com.pointlessapps.filman.data.api.isEmbedPage
 import com.pointlessapps.filman.data.api.extractors.Subtitle
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import java.util.Locale
@@ -25,7 +26,7 @@ internal fun selectPrefetchCandidates(
     limit: Int = 3,
 ): List<ExtractedVideo> = alternatives
     .asSequence()
-    .filter { it.url.isNotBlank() && it.url != currentUrl }
+    .filter { it.url.isNotBlank() && it.url != currentUrl && !isEmbedPage(it.url) }
     .filter { it.url !in alreadyWarmed }
     .distinctBy { it.url }
     .take(limit)

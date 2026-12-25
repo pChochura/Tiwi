@@ -89,12 +89,13 @@ object SourceGrouping {
 
     /**
      * Lower is better. Within one provider and resolution, avoid REMUX and very large files because they
-     * start slowly and rebuffer on typical connections.
+     * start slowly and rebuffer on typical connections. Embed pages start slower than any direct file.
      */
     fun mirrorPenalty(video: ExtractedVideo): Int {
         val text = "${video.filename} ${video.serverName}".lowercase()
         var penalty = 0
         if (text.contains("remux")) penalty += 3
+        if (isEmbedPage(video.url)) penalty += 10
         val sizeGb = sizeGb(video)
         if (sizeGb != null) {
             if (sizeGb > 12) penalty += 2 else if (sizeGb > 6) penalty += 1

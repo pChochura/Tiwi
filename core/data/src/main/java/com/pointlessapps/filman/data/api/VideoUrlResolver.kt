@@ -49,7 +49,7 @@ class VideoUrlResolver(
             val current = response ?: return null
 
             val settled = current.status != "PENDING" && current.status != "PARTIAL"
-            if (settled || current.links.isNotEmpty()) {
+            if (settled || current.links.any { !isEmbedPage(it.url) }) {
                 return current
             }
 

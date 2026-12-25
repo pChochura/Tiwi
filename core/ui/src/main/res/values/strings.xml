@@ -18,6 +18,7 @@
     <string name="player_color_yellow">Yellow</string>
     <string name="common_couldnt_load_movies">We could not load your movies. Please try again later</string>
     <string name="player_all_sources_failed">All sources failed to play</string>
+    <string name="player_only_embed_sources">Only web player sources are available. Choose one from the source list.</string>
     <string name="player_no_connection">No internet connection</string>
     <string name="player_retry">Try again</string>
     <string name="error_media_not_found">Media not found</string>
@@ -589,4 +590,5 @@
     <string name="release_directed_by">Directed by %1$s</string>
     <string name="release_written_by">Written by %1$s</string>
     <string name="common_notification_followed_release_title">New from %1$s</string>
+    <string name="player_embed_challenge">To play this video, confirm you are human: move the pointer with the arrows and press OK.</string>
 </resources>

@@ -6,11 +6,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
+import com.pointlessapps.filman.data.api.isEmbedPage
 import kotlinx.coroutines.delay
 
 internal const val LOAD_TIMEOUT_MS = 10_000L
 internal const val SLOW_HOST_LOAD_TIMEOUT_MS = 40_000L
+
+/** An embed page goes through a browser check and the ads (measured: 45 s with one ad) before the film starts. */
+internal const val EMBED_LOAD_TIMEOUT_MS = 90_000L
 internal const val STALL_TIMEOUT_MS = 12_000L
 internal const val REBUFFER_WINDOW_MS = 60_000L
 internal const val REBUFFER_LIMIT = 3
@@ -30,6 +33,7 @@ private val SLOW_START_HOSTS = listOf(
  * so they get a longer load window. Mirrors `loadTimeoutFor` in web/src/data/api/playbackHealth.js.
  */
 internal fun loadTimeoutFor(url: String): Long {
+    if (isEmbedPage(url)) return EMBED_LOAD_TIMEOUT_MS
     val lower = url.lowercase()
     val host = runCatching { java.net.URI(lower).host }.getOrNull().orEmpty()
     val slow = SLOW_START_HOSTS.any { host.contains(it) } || lower.substringBefore('?').endsWith(".mkv")
@@ -106,11 +110,11 @@ internal class PlaybackHealthTracker(
 
 @Composable
 internal fun PlaybackHealthEffect(
-    player: ExoPlayer?,
+    player: Player?,
     videoUrl: String,
     onLoadTimeout: () -> Unit,
     onUnhealthy: () -> Unit,
-    // The player is stopped on purpose (screensaver). The check restarts when this turns false.
+    // Loading waits on purpose (screensaver, a check for the viewer). The check restarts when this turns false.
     paused: Boolean = false,
 ) {
     val currentOnLoadTimeout by rememberUpdatedState(onLoadTimeout)
@@ -118,11 +122,11 @@ internal fun PlaybackHealthEffect(
 
     LaunchedEffect(player, videoUrl, paused) {
         if (paused) return@LaunchedEffect
-        val exo = player ?: return@LaunchedEffect
+        val currentPlayer = player ?: return@LaunchedEffect
         val tracker = PlaybackHealthTracker(SystemClock.elapsedRealtime(), loadTimeoutFor(videoUrl))
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
-                tracker.onState(playbackState, exo.playWhenReady, SystemClock.elapsedRealtime())
+                tracker.onState(playbackState, currentPlayer.playWhenReady, SystemClock.elapsedRealtime())
             }
 
             override fun onPositionDiscontinuity(
@@ -137,11 +141,11 @@ internal fun PlaybackHealthEffect(
                 }
             }
         }
-        exo.addListener(listener)
+        currentPlayer.addListener(listener)
         try {
-            val loadedUri = exo.currentMediaItem?.localConfiguration?.uri?.toString()
+            val loadedUri = currentPlayer.currentMediaItem?.localConfiguration?.uri?.toString()
             if (loadedUri == videoUrl) {
-                tracker.onState(exo.playbackState, exo.playWhenReady, SystemClock.elapsedRealtime())
+                tracker.onState(currentPlayer.playbackState, currentPlayer.playWhenReady, SystemClock.elapsedRealtime())
             }
             while (true) {
                 delay(POLL_MS)
@@ -152,7 +156,7 @@ internal fun PlaybackHealthEffect(
                 }
             }
         } finally {
-            exo.removeListener(listener)
+            currentPlayer.removeListener(listener)
         }
     }
 }

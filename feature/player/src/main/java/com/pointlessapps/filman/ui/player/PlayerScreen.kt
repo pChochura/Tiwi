@@ -51,9 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.pointlessapps.filman.data.api.isEmbedPage
 import com.pointlessapps.filman.Route
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.player.lektor.controller.LektorPlaybackController
@@ -330,8 +330,9 @@ private fun PlayerContent(
     onMovieRecommendationClicked: (com.pointlessapps.filman.data.model.MovieItem) -> Unit = {},
 ) {
     val context = LocalContext.current
-    var playerReference by remember { mutableStateOf<WeakReference<ExoPlayer>?>(null) }
+    var playerReference by remember { mutableStateOf<WeakReference<androidx.media3.common.Player>?>(null) }
     val duckingVolume = remember { floatArrayOf(1.0f) }
+    var isEmbedChallengeVisible by remember { mutableStateOf(false) }
     val currentUrl = state.detailedMedia?.baseItem?.url
     // The live position changes several times a second. It is kept out of PlayerState so that only
     // the readers that really need it (seek bar, credits detection) are invalidated.
@@ -682,9 +683,67 @@ private fun PlayerContent(
                 .fillMaxHeight(playerHeightFraction),
             contentAlignment = Alignment.Center,
         ) {
+            val onIsPlayingChanged: (Boolean) -> Unit = {
+                if (!it) flushPosition()
+                onEvent(PlayerEvent.IsPlayingChanged(it))
+            }
+            val onPositionChanged: (Long) -> Unit = { position ->
+                positionHolder.longValue = position
+                if (abs(position - lastPositionSentToState[0]) >= STATE_POSITION_INTERVAL_MS) {
+                    lastPositionSentToState[0] = position
+                    onEvent(PlayerEvent.CurrentPositionChanged(position))
+                }
+            }
+            val onPlayerProvided: (WeakReference<androidx.media3.common.Player>) -> Unit = {
+                it.get()?.volume = duckingVolume[0]
+                playerReference = it
+            }
+            val onPlayerError: (Boolean) -> Unit = { providerFault ->
+                onEvent(if (providerFault) PlayerEvent.PlayerError else PlayerEvent.LocalPlayerError)
+            }
+
             state.videoUrl?.let { url ->
+                if (isEmbedPage(url)) {
+                    key(url) {
+                        EmbedPlayer(
+                            videoUrl = url,
+                            headers = state.videoHeaders,
+                            startPositionMs = state.startPositionMs,
+                            playbackSpeed = state.playbackSpeed,
+                            aspectRatioMode = state.aspectRatioMode,
+                            subtitleStylePreferences = state.subtitleStylePreferences,
+                            subtitleTimeline = timeline,
+                            areSubtitlesVisible = state.selectedSubtitleUrl != null && state.showSubtitles,
+                            isPlaying = state.isPlaying,
+                            isChallengeVisible = isEmbedChallengeVisible,
+                            onChallengeVisibleChanged = { isEmbedChallengeVisible = it },
+                            onEnded = {
+                                if (state.detailedMedia?.baseItem?.nextEpisodeUrl != null && state.autoPlayNextEpisode) {
+                                    onEvent(PlayerEvent.NextEpisodeRequested)
+                                } else {
+                                    onBackClicked()
+                                }
+                            },
+                            onIsPlayingChanged = onIsPlayingChanged,
+                            onIsBufferingChanged = { onEvent(PlayerEvent.IsBufferingChanged(it)) },
+                            onDurationProvided = { onEvent(PlayerEvent.DurationProvided(it)) },
+                            onCurrentPositionChanged = onPositionChanged,
+                            onPlayerProvided = onPlayerProvided,
+                            onPlayerError = onPlayerError,
+                            onLoadTimeout = { onEvent(PlayerEvent.SourceLoadTimeout) },
+                            onConnectionLost = { onEvent(PlayerEvent.ConnectionLost) },
+                            onUnhealthy = { onEvent(PlayerEvent.SourceUnhealthy) },
+                        )
+                    }
+                    return@let
+                }
+
                 val initialPosition = remember(state.volumeNormalizationEnabled) {
-                    playerReference?.get()?.currentPosition ?: state.startPositionMs
+                    // Rebuilt for another setting: go on where the same video was. Otherwise start the new one.
+                    playerReference?.get()
+                        ?.takeIf { it.currentMediaItem?.localConfiguration?.uri?.toString() == url }
+                        ?.currentPosition
+                        ?: state.startPositionMs
                 }
                 key(state.volumeNormalizationEnabled) {
                     Player(
@@ -709,19 +768,10 @@ private fun PlayerContent(
                         autoPlayNextEpisode = state.autoPlayNextEpisode,
                         onNextEpisodeRequested = { onEvent(PlayerEvent.NextEpisodeRequested) },
                         onPlaybackEnded = onBackClicked,
-                        onIsPlayingChanged = {
-                            if (!it) flushPosition()
-                            onEvent(PlayerEvent.IsPlayingChanged(it))
-                        },
+                        onIsPlayingChanged = onIsPlayingChanged,
                         onIsBufferingChanged = { onEvent(PlayerEvent.IsBufferingChanged(it)) },
                         onDurationProvided = { onEvent(PlayerEvent.DurationProvided(it)) },
-                        onCurrentPositionChanged = { position ->
-                            positionHolder.longValue = position
-                            if (abs(position - lastPositionSentToState[0]) >= STATE_POSITION_INTERVAL_MS) {
-                                lastPositionSentToState[0] = position
-                                onEvent(PlayerEvent.CurrentPositionChanged(position))
-                            }
-                        },
+                        onCurrentPositionChanged = onPositionChanged,
                         onAudioTracksChanged = { onEvent(PlayerEvent.AudioTracksChanged(it)) },
                         onEmbeddedSubtitlesDiscovered = {
                             onEvent(
@@ -731,13 +781,8 @@ private fun PlayerContent(
                             )
                         },
                         frameFreezer = frameFreezer,
-                        onPlayerProvided = {
-                            it.get()?.volume = duckingVolume[0]
-                            playerReference = it
-                        },
-                        onPlayerError = { providerFault ->
-                            onEvent(if (providerFault) PlayerEvent.PlayerError else PlayerEvent.LocalPlayerError)
-                        },
+                        onPlayerProvided = onPlayerProvided,
+                        onPlayerError = onPlayerError,
                         onLoadTimeout = { onEvent(PlayerEvent.SourceLoadTimeout) },
                         onConnectionLost = { onEvent(PlayerEvent.ConnectionLost) },
                         onUnhealthy = { onEvent(PlayerEvent.SourceUnhealthy) },
@@ -747,7 +792,8 @@ private fun PlayerContent(
 
             PlayerWatchModeSwitchOverlay(isVisible = state.isSwitchingWatchMode)
 
-            PlayerControls(
+            // The browser check needs the whole screen and the remote; the controls come back after it.
+            if (!isEmbedChallengeVisible) PlayerControls(
                 detailedMedia = state.detailedMedia,
                 isPlayingProvider = { state.isPlaying },
                 isBufferingProvider = { state.isBuffering },

@@ -64,7 +64,6 @@ import com.pointlessapps.filman.data.api.extractors.Subtitle
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.model.SubtitleStylePreferences
 import com.pointlessapps.filman.ui.core.PlayerConstants
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -102,7 +101,7 @@ internal fun Player(
     onCurrentPositionChanged: (Long) -> Unit,
     onAudioTracksChanged: (List<PlayerAudioTrack>) -> Unit = {},
     onEmbeddedSubtitlesDiscovered: (List<Subtitle>) -> Unit = {},
-    onPlayerProvided: (WeakReference<ExoPlayer>) -> Unit,
+    onPlayerProvided: (WeakReference<Player>) -> Unit,
     frameFreezer: PlayerFrameFreezer,
     onPlayerError: (providerFault: Boolean) -> Unit,
     onLoadTimeout: () -> Unit = {},
@@ -173,77 +172,17 @@ internal fun Player(
         view.resizeMode = aspectRatioToResizeMode(aspectRatioMode)
     }
 
-    // videoUrl restarts the loop, so the new source reports its duration again.
-    LaunchedEffect(player, isPlaying, subtitleTimeline, areSubtitlesVisible, mySubtitleViewRef, videoUrl) {
-        val currentPlayer = player ?: return@LaunchedEffect
-        var lastRenderedCues: List<com.pointlessapps.filman.player.lektor.model.SubtitleCue>? = null
-        var lastPositionReportAt = 0L
-        var lastReportedDurationMs = C.TIME_UNSET
-        try {
-            while (true) {
-                val pos = currentPlayer.currentPosition
-                val now = SystemClock.elapsedRealtime()
-                // Position and duration feed the UI, which does not need frame accuracy.
-                if (now - lastPositionReportAt >= POSITION_REPORT_INTERVAL_MS) {
-                    lastPositionReportAt = now
-                    // The duration rarely changes; reporting it every tick only triggers needless work upstream.
-                    val duration = currentPlayer.duration
-                    if (duration != C.TIME_UNSET && duration != lastReportedDurationMs) {
-                        lastReportedDurationMs = duration
-                        onDurationProvided(duration)
-                    }
-                    if (!(pos == 0L && startPositionMs > 0 && currentPlayer.playbackState == Player.STATE_BUFFERING)) {
-                        onCurrentPositionChanged(pos)
-                    }
-                }
-
-                // Direct timeline rendering for external subtitles
-                val view = mySubtitleViewRef
-                var waitMs = POSITION_REPORT_INTERVAL_MS
-                if (view != null) {
-                    if (subtitleTimeline != null && areSubtitlesVisible) {
-                        val active = subtitleTimeline.activeCuesAt(pos)
-                        if (active != lastRenderedCues) {
-                            lastRenderedCues = active
-                            val cues = active.map { cue ->
-                                val text: CharSequence = if (cue.text.contains('<')) {
-                                    android.text.Html.fromHtml(
-                                        cue.text,
-                                        android.text.Html.FROM_HTML_MODE_LEGACY,
-                                    )
-                                } else {
-                                    cue.text
-                                }
-                                androidx.media3.common.text.Cue.Builder()
-                                    .setText(text)
-                                    .build()
-                            }
-                            view.setCues(cues)
-                        }
-                        // Sleep until the next cue appears or disappears instead of polling.
-                        if (currentPlayer.isPlaying) {
-                            subtitleTimeline.nextChangeAfter(pos)?.let { next ->
-                                val speed = currentPlayer.playbackParameters.speed
-                                    .coerceAtLeast(0.25f)
-                                waitMs = ((next - pos) / speed).toLong()
-                                    .coerceIn(MIN_WAIT_MS, POSITION_REPORT_INTERVAL_MS)
-                            }
-                        }
-                    } else if (lastRenderedCues != null || !areSubtitlesVisible || subtitleTimeline == null) {
-                        if (lastRenderedCues != null || !areSubtitlesVisible) {
-                            lastRenderedCues = null
-                            view.setCues(emptyList())
-                        }
-                    }
-                }
-                delay(waitMs)
-            }
-        } finally {
-            if (!areSubtitlesVisible || subtitleTimeline == null) {
-                mySubtitleViewRef?.setCues(emptyList())
-            }
-        }
-    }
+    PlaybackProgressEffect(
+        player = player,
+        videoUrl = videoUrl,
+        isPlaying = isPlaying,
+        startPositionMs = startPositionMs,
+        subtitleView = mySubtitleViewRef,
+        subtitleTimeline = subtitleTimeline,
+        areSubtitlesVisible = areSubtitlesVisible,
+        onDurationProvided = onDurationProvided,
+        onCurrentPositionChanged = onCurrentPositionChanged,
+    )
 
     LaunchedEffect(player, isPlaying) {
         val currentPlayer = player ?: return@LaunchedEffect
@@ -577,7 +516,7 @@ internal fun Player(
                         if (duration != C.TIME_UNSET && duration > 0) {
                             onDurationProvided(duration)
                         }
-                        onPlayerProvided(WeakReference(this))
+                        onPlayerProvided(WeakReference<Player>(this))
                     }
                 this.player = newPlayer
                 player = newPlayer
@@ -637,10 +576,6 @@ private fun aspectRatioToResizeMode(aspectRatioMode: Int): Int = when (aspectRat
     PlayerConstants.AspectRatio.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
     else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
 }
-
-/** How often the UI position is refreshed; subtitles are scheduled separately from cue boundaries. */
-private const val POSITION_REPORT_INTERVAL_MS = 250L
-private const val MIN_WAIT_MS = 16L
 
 private const val LOW_TIER_MAX_WIDTH = 1920
 private const val LOW_TIER_MAX_HEIGHT = 1080

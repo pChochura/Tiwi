@@ -1,5 +1,6 @@
 package com.pointlessapps.filman.ui.player
 
+import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -54,5 +55,13 @@ class WatchModeTest {
         )
         assertEquals(WatchMode.DUBBING, state.currentWatchMode)
         assertTrue(state.hasDubbing)
+    }
+
+    @Test
+    fun `a dubbed embed offers the dubbing mode only once the viewer picked it`() {
+        val embed = ExtractedVideo(url = "https://ekino.ws/watch/f/player/abc", serverName = "Ekino", version = "Dubbing")
+        val state = PlayerState(alternativeSources = listOf(embed))
+        assertFalse(state.hasDubbing)
+        assertTrue(state.copy(videoUrl = embed.url).hasDubbing)
     }
 }

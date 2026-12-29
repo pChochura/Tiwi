@@ -204,6 +204,8 @@ internal class WebVideoPlayer(
             "state" -> if (filmFrame == null || filmFrame == frame) onFilmState(message, frame)
             "lost" -> if (filmFrame == frame) onFilmLost()
             "error" -> if (filmFrame == null || filmFrame == frame) {
+                // A dead page may keep reloading itself.
+                view.stopLoading()
                 fail(PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND, "The page reported a dead video")
             }
         }

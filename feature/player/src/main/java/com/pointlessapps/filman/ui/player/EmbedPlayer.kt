@@ -157,7 +157,8 @@ internal fun EmbedPlayer(
     PlaybackHealthEffect(
         player = player,
         videoUrl = videoUrl,
-        onLoadTimeout = onLoadTimeout,
+        // A failed page never becomes ready either, and its error is already handled.
+        onLoadTimeout = { if (player.playerError == null) onLoadTimeout() },
         onUnhealthy = onUnhealthy,
         paused = LocalScreensaverVisible.current || isChallengeVisible,
     )

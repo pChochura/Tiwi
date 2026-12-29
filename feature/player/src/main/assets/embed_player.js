@@ -26,9 +26,12 @@
   var SKIP_BUTTONS = '.jw-skip, .videoAdUiSkipButton, .vast-skip-button, .skip-button, [class*="skip-ad" i]';
   var AD_CONTAINERS = '.vjs-ad-playing, .jw-flag-ads, .jw-flag-ad-playing, .ima-ad-container, [data-ad-container]';
   var DEAD_TEXTS = ['video not found', 'file was deleted', 'no longer available', 'file not found',
-    'deleted by the owner', "can't find the file", 'video deleted',
+    'deleted by the owner', "can't find the file", "can't find the video", 'video deleted',
     'video has been removed', 'video is not available', 'plik został usunięty', 'strona jest na sprzedaż',
     'użytkowników został wyczerpany', 'dostępny dla użytkowników premium'];
+
+  // Hosters that shut down. Their domains now only show ads.
+  var DEAD_HOSTS = /(^|\.)userload\.co$/;
 
   // What the viewer asked for. The native side sends it as soon as this frame says hello.
   var wanted = { playing: true, rate: 1, volume: 1, fit: 'contain', startAt: 0 };
@@ -162,6 +165,11 @@
       location.replace('/e/' + saveFiles[1]);
       return;
     }
+    // MixDrop lost its old domain, which now only shows ads. Its videos kept their names on the new one.
+    if (location.hostname === 'mixdrop.co' && /^\/[ef]\/\w+/.test(location.pathname)) {
+      location.replace('https://mixdrop.ag' + location.pathname.replace(/^\/f\//, '/e/'));
+      return;
+    }
     document.querySelectorAll(SKIP_BUTTONS).forEach(press);
     var buttons = document.querySelectorAll(PLAY_BUTTONS);
     for (var i = 0; i < buttons.length; i++) {
@@ -291,12 +299,33 @@
     send({ type: 'challenge', waiting: needsViewer });
   }
 
+  /** The page itself, or the hoster's page when Ekino puts it in a frame (/watch.php). Other frames may be ads. */
+  function isPlayerPage() {
+    var parents = location.ancestorOrigins;
+    return parents.length === 0 || (parents.length === 1 && /^https:\/\/(www\.)?ekino[\w-]*\./.test(parents[0]));
+  }
+
+  /** The page says nothing about it, but there is no film behind this link. */
+  function leadsNowhere() {
+    if (DEAD_HOSTS.test(location.hostname)) return true;
+    // Ekino writes the link into the page on the server, for its button or for the script that opens the player.
+    // It is empty when the site has lost the video, and that script then reloads the page again and again.
+    if (location.pathname.indexOf('/watch/f/') === 0) {
+      return window.url === '' || !!document.querySelector('a.buttonprch[href=""]');
+    }
+    if (!isPlayerPage()) return false;
+    // Hosters such as UPZone send a removed file to their front page. A player page always names its video.
+    var isFrontPage = /^\/(index\.\w+)?$/.test(location.pathname) && !location.search && !location.hash;
+    return isFrontPage || /^404\b/.test(document.title);
+  }
+
   function reportDead() {
-    if (deadReported || !document.body) return deadReported;
-    var text = document.body.innerText;
+    if (deadReported) return true;
+    // The title is there before the body, which can wait a long time for the page's scripts.
+    var text = document.body ? document.body.innerText : '';
     // A long page may mention these words for other reasons; its title does not.
     text = (document.title + '\n' + (text.length > 1000 ? '' : text)).toLowerCase();
-    if (DEAD_TEXTS.some(function (dead) { return text.indexOf(dead) >= 0; })) {
+    if (leadsNowhere() || DEAD_TEXTS.some(function (dead) { return text.indexOf(dead) >= 0; })) {
       deadReported = true;
       send({ type: 'error' });
     }
@@ -326,4 +355,6 @@
   window.addEventListener('pagehide', function () { if (ready) send({ type: 'lost' }); });
   send({ type: 'hello', top: window.parent === window });
   setInterval(tick, TICK_MS);
+  // A page that keeps reloading may not live until the first tick.
+  document.addEventListener('DOMContentLoaded', reportDead);
 })();

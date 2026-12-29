@@ -730,7 +730,8 @@ private fun PlayerContent(
                             onCurrentPositionChanged = onPositionChanged,
                             onPlayerProvided = onPlayerProvided,
                             onPlayerError = onPlayerError,
-                            onLoadTimeout = { onEvent(PlayerEvent.SourceLoadTimeout) },
+                            // Nothing will start any more, so without another source the viewer must see an error.
+                            onLoadTimeout = { onEvent(PlayerEvent.LocalPlayerError) },
                             onConnectionLost = { onEvent(PlayerEvent.ConnectionLost) },
                             onUnhealthy = { onEvent(PlayerEvent.SourceUnhealthy) },
                         )

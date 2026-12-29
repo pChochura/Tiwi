@@ -15,7 +15,7 @@ import androidx.recyclerview.widget.RecyclerView
  *
  * D-pad focus is moved by [navigate], not by Android's geometric focus search:
  * - left / right move within the focused line (rows wrap around, grid lines and buttons stop at
- *   their ends);
+ *   their ends, except that left of a line level with the navigation bar is the bar itself);
  * - up / down move between the lines of a section (grid lines keep the column);
  * - leaving a section focuses the next focusable section: a row on the card it was left on (or its
  *   first card), a grid on its nearest line in the column under the previous focus;
@@ -33,6 +33,9 @@ internal class ScreenRecyclerView(
 
     /** Details: the watch button, not the first focusable view, is the content's default focus. */
     var preferHeroFocus = false
+
+    /** Moves focus to the navigation bar; true when it took the focus. */
+    var focusNavigationBar: (() -> Boolean)? = null
 
     /** Where focus was in the list: the item's key and, inside a section, its line and index. */
     private data class FocusSpot(val itemKey: String, val line: Int, val index: Int)
@@ -342,6 +345,10 @@ internal class ScreenRecyclerView(
             View.FOCUS_LEFT, View.FOCUS_RIGHT -> {
                 val count = section.itemCount(line)
                 var target = index + if (direction == View.FOCUS_RIGHT) 1 else -1
+                if (target < 0 && section.isBesideNavigationBar(line) && focusNavigationBar?.invoke() == true) {
+                    section.onLeave(line, index)
+                    return true
+                }
                 if (target !in 0 until count) {
                     if (!section.wrapsHorizontally || count < 2) return true
                     target = (target + count) % count

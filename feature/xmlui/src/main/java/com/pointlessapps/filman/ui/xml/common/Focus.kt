@@ -32,6 +32,9 @@ internal interface FocusSection {
     /** Item focused when focus enters [line] from another section. */
     fun entryIndex(line: Int): Int = 0
 
+    /** [line] sits level with the navigation bar, so left of its first item is the bar. */
+    fun isBesideNavigationBar(line: Int): Boolean = false
+
     /** Focus leaves the section from ([line], [index]). */
     fun onLeave(line: Int, index: Int) {}
 }

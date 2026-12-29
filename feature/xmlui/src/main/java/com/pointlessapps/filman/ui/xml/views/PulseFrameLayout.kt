@@ -70,7 +70,8 @@ open class PulseFrameLayout @JvmOverloads constructor(
 
     override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
-        animate().cancel()
+        // Starting a scale replaces the one still running. Never cancel() here: it would also stop
+        // the fade a screen runs on this view and leave it (half) transparent.
         animate()
             .scaleX(if (gainFocus) focusedScale else 1f)
             .scaleY(if (gainFocus) focusedScale else 1f)
@@ -85,7 +86,6 @@ open class PulseFrameLayout @JvmOverloads constructor(
         val changed = pressed != isPressed
         super.setPressed(pressed)
         if (changed && pressedScale != focusedScale && isFocused) {
-            animate().cancel()
             val target = if (pressed) pressedScale else focusedScale
             animate().scaleX(target).scaleY(target).setDuration(PRESS_DURATION_MS).start()
         }

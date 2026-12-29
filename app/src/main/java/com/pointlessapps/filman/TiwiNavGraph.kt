@@ -42,6 +42,7 @@ internal fun AppNavigationBar(
     onBackClicked: () -> Unit,
     onSettingsClicked: () -> Unit,
     contentFocusRequester: FocusRequester,
+    navigationFocusRequester: FocusRequester,
 ) {
     if (currentRoute?.showNavigationBar == true || currentRoute?.showBackButton == true) {
         TiwiNavigationBar(
@@ -84,6 +85,7 @@ internal fun AppNavigationBar(
                 }
             },
             contentFocusRequester = contentFocusRequester,
+            navigationFocusRequester = navigationFocusRequester,
             showSettingsItem = !currentRoute.showBackButton,
         )
     }
@@ -95,6 +97,7 @@ internal fun AppContent(
     transitionFocusRequester: FocusRequester,
     isTransitionTargetActive: Boolean,
     contentFocusRequester: FocusRequester,
+    navigationFocusRequester: FocusRequester,
     onNavigateTo: (Route?) -> Unit,
     paddingValues: PaddingValues,
 ) {
@@ -199,6 +202,7 @@ internal fun AppContent(
                             openedByNextRandom = route.replaceCurrentRoute && (route.request as? DetailsRequest.Url)?.surprise != null,
                             onNavigateTo = onNavigateTo,
                             contentFocusRequester = contentFocusRequester,
+                            navigationFocusRequester = navigationFocusRequester,
                             paddingValues = paddingValues,
                         )
                     }

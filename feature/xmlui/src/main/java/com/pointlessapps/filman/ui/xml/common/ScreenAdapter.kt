@@ -949,6 +949,8 @@ internal class HeroHolder(
             iconRes = UiR.drawable.ic_casino,
             newColors = TiwiButtonView.tertiaryColors(context),
         )
+        // bind() resets the alpha, which would show the button over a playing trailer.
+        if (chromeHidden) b.nextRandomButton.alpha = 0f
         b.nextRandomButton.setOnClickListener { callbacks.onNextRandomClick() }
         // No focus request here: a holder recreated on return would pull the list up to the hero.
         // The first focus goes to the watch button through ScreenRecyclerView.preferHeroFocus.
@@ -1003,6 +1005,8 @@ internal class HeroHolder(
     }
 
     override fun focus(line: Int, index: Int) = lines().getOrNull(line)?.getOrNull(index)?.requestFocus() == true
+
+    override fun isBesideNavigationBar(line: Int) = lines().getOrNull(line)?.firstOrNull() === b.nextRandomButton
 
     private fun bindDescription(hero: HeroUi) {
         val has = hero.description.isNotEmpty()

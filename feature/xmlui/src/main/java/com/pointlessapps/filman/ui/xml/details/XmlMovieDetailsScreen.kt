@@ -95,6 +95,7 @@ fun XmlMovieDetailsScreen(
     openedByNextRandom: Boolean = false,
     onNavigateTo: (Route?) -> Unit,
     contentFocusRequester: FocusRequester,
+    navigationFocusRequester: FocusRequester,
     paddingValues: PaddingValues,
     viewModel: MovieDetailsViewModel = koinViewModel(),
 ) {
@@ -459,6 +460,7 @@ fun XmlMovieDetailsScreen(
                                 },
                             )
                             view.onKeyDown = { onListKey(it) }
+                            view.focusNavigationBar = { navigationFocusRequester.requestFocus() }
                             val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
                                 onHeroFocus(view.isHeroFocused())
                             }
@@ -483,6 +485,7 @@ fun XmlMovieDetailsScreen(
                                 it.viewTreeObserver.removeOnGlobalLayoutListener(layout)
                             }
                         it.onKeyDown = null
+                        it.focusNavigationBar = null
                         if (handle.view === it) handle.view = null
                     },
                 )

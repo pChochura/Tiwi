@@ -53,6 +53,7 @@ fun TiwiNavigationBar(
     items: List<TiwiNavigationItem>,
     onItemClicked: (TiwiNavigationItem) -> Unit,
     contentFocusRequester: FocusRequester,
+    navigationFocusRequester: FocusRequester,
     showSettingsItem: Boolean = false,
 ) {
     var isSettingsItemSelected by remember { mutableStateOf(false) }
@@ -95,6 +96,7 @@ fun TiwiNavigationBar(
                 .fillMaxWidth()
                 .padding(top = MaterialTheme.spacing.extraLarge)
                 .padding(horizontal = MaterialTheme.spacing.extraLarge)
+                .focusRequester(navigationFocusRequester)
                 .focusProperties {
                     onEnter = { tabFocusRequesters.getOrNull(selectedIndex)?.requestFocus() }
                     down = contentFocusRequester
@@ -250,6 +252,7 @@ fun FilmanNavigationBar(
     items: List<TiwiNavigationItem>,
     onItemClicked: (TiwiNavigationItem) -> Unit,
     contentFocusRequester: FocusRequester,
+    navigationFocusRequester: FocusRequester,
     showSettingsItem: Boolean = false,
 ) = TiwiNavigationBar(
     currentRouteProvider = currentRouteProvider,
@@ -258,6 +261,7 @@ fun FilmanNavigationBar(
     items = items,
     onItemClicked = onItemClicked,
     contentFocusRequester = contentFocusRequester,
+    navigationFocusRequester = navigationFocusRequester,
     showSettingsItem = showSettingsItem,
 )
 

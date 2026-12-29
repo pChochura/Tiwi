@@ -51,6 +51,7 @@ internal fun TiwiApp(
 
     val transitionFocusRequester = remember { FocusRequester() }
     val contentFocusRequester = remember { FocusRequester() }
+    val navigationFocusRequester = remember { FocusRequester() }
     val eventDispatcher = remember { EventDispatcher() }
 
     var wasSettingsOverlayOpen by remember { mutableStateOf(false) }
@@ -167,6 +168,7 @@ internal fun TiwiApp(
                     onBackClicked = { handleNavigateTo(null) },
                     onSettingsClicked = { viewModel.setShowSettingsOverlay(true) },
                     contentFocusRequester = contentFocusRequester,
+                    navigationFocusRequester = navigationFocusRequester,
                 )
             },
         ) { paddingValues ->
@@ -176,6 +178,7 @@ internal fun TiwiApp(
                     transitionFocusRequester = transitionFocusRequester,
                     isTransitionTargetActive = isTransitionTargetActive,
                     contentFocusRequester = contentFocusRequester,
+                    navigationFocusRequester = navigationFocusRequester,
                     onNavigateTo = handleNavigateTo,
                     paddingValues = paddingValues,
                 )

@@ -13,18 +13,23 @@
   var TICK_MS = 400;
   // Anything shorter is a pre-roll ad, not a film or an episode.
   var MIN_CONTENT_SECONDS = 60;
-  var CHALLENGE_GRACE_MS = 6000;
+  // How long a check may take to pass by itself, which a slow TV needs, before the viewer sees it anyway.
+  var AUTOMATIC_CHECK_MS = 25000;
+  // A button that only a person may press does not go away by itself. The delay just skips pages in transition.
+  var HUMAN_GATE_MS = 1000;
   var SEEK_GIVE_UP_MS = 15000;
   var CLICK_INTERVAL_MS = 2500;
   var MAX_CLICKS = 6;
+  // JW Player listens on the icon itself: a click on the container around it does nothing.
   var PLAY_BUTTONS = [
-    '#vid_play', '.jw-icon-display', '.jw-display-icon-container', '.vjs-big-play-button', '.plyr__control--overlaid',
+    '#vid_play', '.jw-icon-display', '.vjs-big-play-button', '.plyr__control--overlaid',
     '[data-plyr="play"]', '.fp-play', '.pb-play-ico', '.play-btn', '.player-play', '#play', '[data-play]',
-    'button[aria-label*="play" i]', 'button[title*="play" i]',
+    'button[aria-label*="play" i]', 'button[title*="play" i]', 'button[aria-label*="odtw" i]',
     '[class*="play-button" i]', '[class*="playbutton" i]', '[class*="play_button" i]', '[id*="play-button" i]'
   ].join(',');
   var SKIP_BUTTONS = '.jw-skip, .videoAdUiSkipButton, .vast-skip-button, .skip-button, [class*="skip-ad" i]';
-  var AD_CONTAINERS = '.vjs-ad-playing, .jw-flag-ads, .jw-flag-ad-playing, .ima-ad-container, [data-ad-container]';
+  var CAPTCHAS = '[class*="captcha" i], [id*="captcha" i]';
+  var AD_CONTAINERS = '.own-intro, .vjs-ad-playing, .jw-flag-ads, .jw-flag-ad-playing, .ima-ad-container, [data-ad-container]';
   var DEAD_TEXTS = ['video not found', 'file was deleted', 'no longer available', 'file not found',
     'deleted by the owner', "can't find the file", "can't find the video", 'video deleted',
     'video has been removed', 'video is not available', 'plik został usunięty', 'strona jest na sprzedaż',
@@ -40,8 +45,10 @@
   var ready = false;
   var startSeekAt = 0;
   var clicks = new WeakMap();
+  var playPressedAt = 0;
   var challengeSince = 0;
   var challengeReported = false;
+  var checkNeedsViewer = false;
   var deadReported = false;
 
   function send(message) { tiwiPlayer.postMessage(JSON.stringify(message)); }
@@ -142,6 +149,15 @@
     element.click();
   }
 
+  function clickCount(element) { return (clicks.get(element) || { count: 0 }).count; }
+
+  /** Nothing covers the button, so this is the one a viewer would hit. */
+  function isOnTop(button) {
+    var box = button.getBoundingClientRect();
+    var hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return !!hit && button.contains(hit);
+  }
+
   function pressPlay() {
     // Ekino's own step: "Przejdź do odtwarzacza". On the player page behind it the same button leads back.
     var next = location.pathname.indexOf('/watch/f/') === 0 &&
@@ -171,13 +187,18 @@
       return;
     }
     document.querySelectorAll(SKIP_BUTTONS).forEach(press);
-    var buttons = document.querySelectorAll(PLAY_BUTTONS);
-    for (var i = 0; i < buttons.length; i++) {
-      if (buttons[i].getClientRects().length && !leavesThePage(buttons[i])) {
-        press(buttons[i]);
-        return;
-      }
-    }
+    // Two buttons pressed in a row could start the film and pause it again.
+    if (Date.now() - playPressedAt < CLICK_INTERVAL_MS) return;
+    // Hosters lay a button of their own over the player's. One that did nothing gives way to the next.
+    var button = Array.from(document.querySelectorAll(PLAY_BUTTONS)).filter(function (candidate) {
+      return candidate.getClientRects().length && !leavesThePage(candidate) && !candidate.closest(CAPTCHAS) &&
+        clickCount(candidate) < MAX_CLICKS;
+    }).sort(function (a, b) {
+      return clickCount(a) - clickCount(b) || isOnTop(b) - isOnTop(a);
+    })[0];
+    if (!button) return;
+    playPressedAt = Date.now();
+    press(button);
   }
 
   function start(video) {
@@ -275,25 +296,32 @@
 
   // --- Things only the native side can handle ---
 
+  // Turnstile tells the page around it when it cannot decide without the viewer.
+  window.addEventListener('message', function (event) {
+    if (event.origin !== 'https://challenges.cloudflare.com' || !event.data) return;
+    if (event.data.event === 'interactiveBegin') checkNeedsViewer = true;
+    if (event.data.event === 'interactiveEnd') checkNeedsViewer = false;
+  });
+
   // Some hosters ask to confirm being human with a button that looks like "play". That is for the viewer too.
-  function humanGate() {
-    var gates = document.querySelectorAll('[class*="captcha" i], [id*="captcha" i]');
-    for (var i = 0; i < gates.length; i++) {
-      if (gates[i].offsetWidth > 100 && gates[i].offsetHeight > 50) return gates[i];
-    }
-    return null;
+  function hasHumanGate() {
+    return Array.from(document.querySelectorAll(CAPTCHAS)).some(function (gate) {
+      return gate.offsetWidth > 100 && gate.offsetHeight > 50;
+    });
   }
 
-  function isChallengeWaiting() {
-    if (window._cf_chl_opt || humanGate()) return true;
-    var answer = document.querySelector('[name="cf-turnstile-response"], [name="g-recaptcha-response"]');
-    return !!answer && !answer.value;
+  /** How long the check on this page may stay hidden from the viewer, or null when there is none. */
+  function challengePatience() {
+    var turnstile = document.querySelector('[name="cf-turnstile-response"]');
+    if (window._cf_chl_opt || (turnstile && !turnstile.value)) return checkNeedsViewer ? 0 : AUTOMATIC_CHECK_MS;
+    var recaptcha = document.querySelector('[name="g-recaptcha-response"]');
+    if (recaptcha && !recaptcha.value) return HUMAN_GATE_MS;
+    return !turnstile && !recaptcha && hasHumanGate() ? HUMAN_GATE_MS : null;
   }
 
-  function reportChallenge(waiting) {
-    if (!waiting) challengeSince = 0; else if (!challengeSince) challengeSince = Date.now();
-    // Most challenges pass by themselves; the viewer is only asked when this one does not.
-    var needsViewer = waiting && Date.now() - challengeSince > CHALLENGE_GRACE_MS;
+  function reportChallenge(patience) {
+    if (patience === null) challengeSince = 0; else if (!challengeSince) challengeSince = Date.now();
+    var needsViewer = patience !== null && Date.now() - challengeSince >= patience;
     if (needsViewer === challengeReported) return;
     challengeReported = needsViewer;
     send({ type: 'challenge', waiting: needsViewer });
@@ -346,9 +374,9 @@
       return;
     }
     if (reportDead()) return;
-    var waiting = isChallengeWaiting();
-    reportChallenge(waiting);
-    if (waiting || !document.body) return;
+    var patience = challengePatience();
+    reportChallenge(patience);
+    if (patience !== null || !document.body) return;
     pressPlay();
   }
 

@@ -577,29 +577,37 @@ private const val LOW_TIER_MAX_WIDTH = 1920
 private const val LOW_TIER_MAX_HEIGHT = 1080
 
 /**
- * Buffers are capped in bytes as well as seconds: a high-bitrate source otherwise fills the heap
- * long before the time target is met, which is what kills 1 GB TVs.
+ * Loads as far ahead as memory allows. The byte budget is the real limit: a high-bitrate source otherwise
+ * fills the heap, which is what kills 1 GB TVs. The minimum and maximum durations are equal so the buffer is
+ * topped up all the time; a lower minimum would let it drain to that point before loading resumes.
  */
 @OptIn(UnstableApi::class)
-internal fun buildLoadControl(tier: DevicePerformanceTier): DefaultLoadControl {
-    val (maxBufferMs, targetBytes, startMs, rebufferMs) = when (tier) {
-        DevicePerformanceTier.LOW -> LoadControlProfile(16_000, 24 * MB, 1_000, 2_500)
-        DevicePerformanceTier.MEDIUM -> LoadControlProfile(20_000, 48 * MB, 750, 1_500)
-        DevicePerformanceTier.HIGH -> LoadControlProfile(20_000, 128 * MB, 500, 1_000)
-    }
-    return DefaultLoadControl.Builder()
-        .setBufferDurationsMs(8_000, maxBufferMs, startMs, rebufferMs)
-        .setTargetBufferBytes(targetBytes)
+internal fun buildLoadControl(tier: DevicePerformanceTier): DefaultLoadControl =
+    DefaultLoadControl.Builder()
+        .setBufferDurationsMs(
+            MAX_BUFFER_MS,
+            MAX_BUFFER_MS,
+            BUFFER_FOR_PLAYBACK_MS,
+            BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+        )
+        .setTargetBufferBytes(targetBufferBytes(tier, Runtime.getRuntime().maxMemory()))
         .setPrioritizeTimeOverSizeThresholds(false)
         .build()
+
+/** The media buffer lives on the heap, so it never takes more than a third of it. */
+internal fun targetBufferBytes(tier: DevicePerformanceTier, maxHeapBytes: Long): Int {
+    val tierBytes = when (tier) {
+        DevicePerformanceTier.LOW -> 24 * MB
+        DevicePerformanceTier.MEDIUM -> 96 * MB
+        DevicePerformanceTier.HIGH -> 192 * MB
+    }
+    return minOf(tierBytes.toLong(), maxHeapBytes / 3).toInt()
 }
 
-private data class LoadControlProfile(
-    val maxBufferMs: Int,
-    val targetBufferBytes: Int,
-    val bufferForPlaybackMs: Int,
-    val bufferForPlaybackAfterRebufferMs: Int,
-)
+private const val MAX_BUFFER_MS = 10 * 60_000
+private const val BUFFER_FOR_PLAYBACK_MS = 2_000
 
+/** Resuming with too little buffered only leads to the next stall. Stays well below [STALL_TIMEOUT_MS]. */
+private const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 5_000
 private const val MB = 1024 * 1024
 private const val SCREENSAVER_TAG = "PlayerScreensaver"

@@ -39,7 +39,8 @@ import kotlin.time.Duration.Companion.seconds
 internal fun PlayerControlsVisibilityEffect(
     mediaUrl: String?,
     isPlayingProvider: () -> Boolean,
-    isBufferingProvider: () -> Boolean,
+    // Only the first load of a source. Buffering in the middle of playback must not bring the controls up.
+    isInitialLoadProvider: () -> Boolean,
     playButtonFocusRequester: FocusRequester,
     isOverlayMenuOpen: Boolean,
     onHideControls: () -> Unit,
@@ -53,12 +54,12 @@ internal fun PlayerControlsVisibilityEffect(
     }
 
     val currentIsPlayingProvider by rememberUpdatedState(isPlayingProvider)
-    val currentIsBufferingProvider by rememberUpdatedState(isBufferingProvider)
+    val currentIsInitialLoadProvider by rememberUpdatedState(isInitialLoadProvider)
     val currentOnHideControls by rememberUpdatedState(onHideControls)
     val currentOnShowControls by rememberUpdatedState(onShowControls)
 
     LaunchedEffect(visibilityTimeoutTrigger, isOverlayMenuOpen) {
-        snapshotFlow { currentIsPlayingProvider() && !currentIsBufferingProvider() }.collectLatest { shouldHide ->
+        snapshotFlow { currentIsPlayingProvider() && !currentIsInitialLoadProvider() }.collectLatest { shouldHide ->
             if (shouldHide) {
                 delay(CONTROLS_VISIBILITY_TIMEOUT)
                 currentOnHideControls()

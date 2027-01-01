@@ -22,6 +22,7 @@ import com.pointlessapps.filman.data.model.DetailedMedia
 import com.pointlessapps.filman.ui.components.TiwiFullscreenLoader
 import com.pointlessapps.filman.ui.player.model.IntroSkipUIState
 import com.pointlessapps.filman.ui.player.model.NextEpisodeButtonUIState
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -136,10 +137,19 @@ fun PlayerControls(
         Unit
     }
 
+    // A new source resets the duration to 0, so a known duration without buffering means this source has started.
+    val currentDurationProvider by rememberUpdatedState(durationProvider)
+    val currentIsBufferingProvider by rememberUpdatedState(isBufferingProvider)
+    var hasSourceStarted by remember(loadKey) { mutableStateOf(false) }
+    LaunchedEffect(loadKey) {
+        snapshotFlow { currentDurationProvider() > 0 && !currentIsBufferingProvider() }.first { it }
+        hasSourceStarted = true
+    }
+
     PlayerControlsVisibilityEffect(
         mediaUrl = detailedMedia?.baseItem?.url,
         isPlayingProvider = isPlayingProvider,
-        isBufferingProvider = isBufferingProvider,
+        isInitialLoadProvider = { isBufferingProvider() && !hasSourceStarted },
         playButtonFocusRequester = playButtonFocusRequester,
         isOverlayMenuOpen = isOverlayMenuOpen,
         onHideControls = {
@@ -211,10 +221,13 @@ fun PlayerControls(
             isVisibleProvider = isLoaderVisibleProvider,
             loadKey = loadKey,
             longLoadingContent = {
-                PlayerControlsBufferingPrompt(
-                    onSettingsClicked = onSettingsClicked,
-                    requestInitialFocus = !isOverlayMenuOpen,
-                )
+                // In the middle of playback only the indicator is shown.
+                if (!(isBufferingProvider() && hasSourceStarted)) {
+                    PlayerControlsBufferingPrompt(
+                        onSettingsClicked = onSettingsClicked,
+                        requestInitialFocus = !isOverlayMenuOpen,
+                    )
+                }
             },
         )
 

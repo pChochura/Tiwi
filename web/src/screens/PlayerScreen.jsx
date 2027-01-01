@@ -197,6 +197,8 @@ function VideoPlayerCore({
   const [isPlaying, setIsPlaying] = useState(false);
   const [videoRevision, setVideoRevision] = useState(0);
   const [isBuffering, setIsBuffering] = useState(true);
+  // False until the active source plays for the first time
+  const [hasSourceStarted, setHasSourceStarted] = useState(false);
   const [showBufferingPrompt, setShowBufferingPrompt] = useState(false);
   const [positionMs, setPositionMs] = useState(0);
   const [durationMs, setDurationMs] = useState(0);
@@ -951,6 +953,7 @@ function VideoPlayerCore({
 
     let cancelled = false;
     setIsBuffering(true);
+    setHasSourceStarted(false);
 
     const applyPostLoadSetup = () => {
       if (cancelled) return;
@@ -998,6 +1001,11 @@ function VideoPlayerCore({
       const hls = new Hls({
         enableWorker: true,
         lowLatencyMode: false,
+        // Load far ahead. The size limit and the short back buffer together stay below the browser's
+        // SourceBuffer quota (about 150 MB); the length applies when the playlist gives no bitrate.
+        maxBufferLength: 120,
+        maxBufferSize: 100 * 1000 * 1000,
+        backBufferLength: 30,
         startPosition: startPosSec,
         ...(activeSource.hlsConfig || {}),
       });
@@ -1091,7 +1099,8 @@ function VideoPlayerCore({
           hlsNetworkRetries < MAX_TRANSIENT_RETRIES
         ) {
           const delayMs = transientRetryDelayMs(hlsNetworkRetries++);
-          setIsBuffering(true);
+          // The film keeps playing from the buffer while the connection recovers
+          if (videoEl.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) setIsBuffering(true);
           hlsRetryTimer = setTimeout(() => {
             if (!cancelled) hls.startLoad();
           }, delayMs);
@@ -1261,6 +1270,7 @@ function VideoPlayerCore({
     };
     const onPlaying = () => {
       setIsBuffering(false);
+      setHasSourceStarted(true);
       setSeekTargetMs(null);
     };
     const onCanPlay = () => {
@@ -1375,9 +1385,9 @@ function VideoPlayerCore({
     };
   }, [persistCurrentProgress]);
 
-  // 5-second buffering escape prompt timer
+  // 5-second escape prompt while a source loads. In the middle of playback only the spinner is shown.
   useEffect(() => {
-    if (!isBuffering || alternativeSources.length <= 1 || isEmbed || fatalError) {
+    if (!isBuffering || hasSourceStarted || alternativeSources.length <= 1 || isEmbed || fatalError) {
       setShowBufferingPrompt(false);
       return undefined;
     }
@@ -1385,7 +1395,7 @@ function VideoPlayerCore({
       setShowBufferingPrompt(true);
     }, BUFFERING_PROMPT_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [isBuffering, alternativeSources.length, isEmbed, fatalError]);
+  }, [isBuffering, hasSourceStarted, alternativeSources.length, isEmbed, fatalError]);
 
   // Initial subtitle selection & Polish subtitle auto-fetch when Lektor is enabled
   const sourceSubtitles = activeSource?.subtitles || [];
@@ -3134,6 +3144,7 @@ function VideoPlayerCore({
             key={videoKey}
             ref={videoRef}
             className={getAspectClass(aspectRatioMode)}
+            preload="auto"
             playsInline
           />
         )}

@@ -99,11 +99,13 @@ data class SubtitleTimeline(
     }
 
     fun isDialogueCue(cue: SubtitleCue): Boolean {
+        // Lyrics: the title song and the song over the end credits are not dialogue.
+        if (cue.text.any { it == '♪' || it == '♫' }) return false
         val clean = cue.text
             .replace(HTML_TAG_REGEX, "")
             .replace(STYLE_TAG_REGEX, "")
             .replace(BRACKETED_REGEX, "")
-            .replace(MUSIC_SYMBOLS_REGEX, "")
+            .replace(MARKER_SYMBOLS_REGEX, "")
             .trim()
         if (clean.isBlank()) return false
         return !METADATA_OR_CREDITS_REGEX.containsMatchIn(cue.text)
@@ -111,46 +113,28 @@ data class SubtitleTimeline(
 
     /**
      * Returns the display end time of the last spoken dialogue cue, or null if none is found
-     * within a plausible end-of-media window (>= 70% of duration).
+     * within a plausible end-of-media window (>= 70% of duration). Cues after the end of the media
+     * (subtitles of a longer release) are ignored.
      */
     fun lastDialogueEndMs(durationMs: Long): Long? {
         if (cues.isEmpty() || durationMs <= 30_000L) return null
 
-        val lastCue = cues.asReversed().firstOrNull { isDialogueCue(it) } ?: return null
-        val effectiveEndMs = displayEndMs(lastCue)
+        val lastCue = cues.asReversed().firstOrNull { displayStartMs(it) < durationMs && isDialogueCue(it) } ?: return null
+        val effectiveEndMs = displayEndMs(lastCue).coerceAtMost(durationMs)
 
         val minWindow = (durationMs * 0.70).toLong()
-        if (effectiveEndMs !in minWindow..durationMs) {
+        if (effectiveEndMs < minWindow) {
             return null
         }
 
         return effectiveEndMs
     }
 
-    /**
-     * Estimates when dialogue finishes and end credits start.
-     * Returns null if dialogue end cannot be reliably determined.
-     */
-    fun detectDialogueEndMs(durationMs: Long): Long? {
-        val effectiveEndMs = lastDialogueEndMs(durationMs) ?: return null
-        if (effectiveEndMs > (durationMs * 0.995).toLong()) {
-            return null
-        }
-        return (effectiveEndMs + 2_000L).coerceAtMost(durationMs - 1_000L)
-    }
-
-    /**
-     * Checks if spoken dialogue is actively occurring at the given position.
-     */
-    fun hasSpokenDialogueAt(positionMs: Long): Boolean {
-        return activeCuesAt(positionMs).any { isDialogueCue(it) }
-    }
-
     companion object {
         private val HTML_TAG_REGEX = Regex("<[^>]+>")
         private val STYLE_TAG_REGEX = Regex("\\{[^}]+\\}")
         private val BRACKETED_REGEX = Regex("[\\[(][^\\])]*[\\])]")
-        private val MUSIC_SYMBOLS_REGEX = Regex("[♪♫#*]")
+        private val MARKER_SYMBOLS_REGEX = Regex("[#*]")
         private val METADATA_OR_CREDITS_REGEX = Regex(
             "(?i)(?:napisy|tłumaczenie|tlumaczenie|synchro|korekta|redakcja|wersja\\s+polska|dystrybucja|transkrypcja|dialogi|opensubtitles|subtitles\\s+by|translated\\s+by|sync(?:ed)?\\s+by|ripped\\s+by|encoded\\s+by|created\\s+by|addic7ed|podnapisi|yify|hatak|grupahatak|animesub|tvseries|dvdrip|web-dl|bluray|x264|x265|1080p|720p|https?://|www\\.|\\.com|\\.org|\\.pl|\\.net)",
         )

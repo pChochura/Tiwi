@@ -113,15 +113,14 @@ class IntroParsersTest {
             ),
         )
         assertEquals(IntroSource.INTRO_DB, picked!!.source)
-        // Weak candidates never widen a better one, the others do.
-        assertEquals(1000L to 62_000L, picked.startMs to picked.endMs)
+        assertEquals(2000L to 62_000L, picked.startMs to picked.endMs)
         val sameTier = selectIntroSegment(
             listOf(
                 c(IntroSource.THE_INTRO_DB, 1, 5000, 65_000, 0.6),
                 c(IntroSource.THE_INTRO_DB, 1, 9000, 69_000, 0.9),
             ),
         )
-        assertEquals(5000L to 69_000L, sameTier!!.startMs to sameTier.endMs)
+        assertEquals(9000L to 69_000L, sameTier!!.startMs to sameTier.endMs)
         val earliest = selectIntroSegment(
             listOf(
                 c(IntroSource.THE_INTRO_DB, 1, 9000, 69_000, null),
@@ -135,51 +134,41 @@ class IntroParsersTest {
         IntroCandidate(source, tier, start, null, confidence)
 
     @Test
-    fun `merging takes the earliest start and the latest end of overlapping sources`() {
-        val merged = selectIntroSegment(
+    fun `a worse service never moves the segment of a better one`() {
+        // The Gilded Age S2E1: SkipDB ends the intro a minute into the episode.
+        val intro = selectIntroSegment(
             listOf(
-                c(IntroSource.THE_INTRO_DB, 1, 228_000, 246_500, 0.85),
-                c(IntroSource.INTRO_DB, 2, 226_500, 245_000),
-                c(IntroSource.SKIP_DB, 3, 229_500, 248_000, 0.9),
+                c(IntroSource.THE_INTRO_DB, 1, 5_004, 99_245, 1.0),
+                c(IntroSource.SKIP_DB, 3, 0, 165_800, 0.9),
             ),
         )!!
-        assertEquals(Triple(226_500L, 248_000L, IntroSource.THE_INTRO_DB), Triple(merged.startMs, merged.endMs, merged.source))
+        assertEquals(5_004L to 99_245L, intro.startMs to intro.endMs)
+        // Game of Thrones S2E3: SkipDB starts the credits 108 s too early.
+        val credits = IntroParsers.selectCreditsSegment(
+            listOf(
+                open(IntroSource.THE_INTRO_DB, 1, 3_082_864, 0.85),
+                c(IntroSource.SKIP_DB, 3, 2_974_600, 3_167_900, 0.83),
+            ),
+        )!!
+        assertEquals(3_082_864L, credits.startMs)
+        assertNull(credits.endMs)
     }
 
     @Test
-    fun `merging ignores sources that describe another part of the episode`() {
-        val merged = selectIntroSegment(
-            listOf(
-                c(IntroSource.THE_INTRO_DB, 1, 228_000, 246_000),
-                c(IntroSource.INTRO_DB, 2, 900_000, 960_000),
-            ),
-        )!!
-        assertEquals(228_000L to 246_000L, merged.startMs to merged.endMs)
+    fun `most submissions win and an intro in the second half is ignored`() {
+        // The Gilded Age S3E1 and S3E8.
+        val s3e1 = Json.parseToJsonElement(
+            """{"intro":[{"start_ms":198030,"end_ms":292459,"confidence":0.99999,"submission_count":6},
+                {"start_ms":35011,"end_ms":129439,"confidence":0.9999,"submission_count":29}]}""",
+        )
+        assertEquals(35_011L, selectIntroSegment(IntroParsers.parseTheIntroDb(s3e1, 3_171_000))!!.startMs)
+        val s3e8 = Json.parseToJsonElement(
+            """{"intro":[{"start_ms":null,"end_ms":100469,"confidence":0.94,"submission_count":3},
+                {"start_ms":3676005,"end_ms":3770432,"confidence":0.9999,"submission_count":7}]}""",
+        )
+        assertEquals(0L, selectIntroSegment(IntroParsers.parseTheIntroDb(s3e8, 4_099_000))!!.startMs)
     }
 
-    @Test
-    fun `merging keeps an open end for credits and uses the earliest start`() {
-        val merged = IntroParsers.selectCreditsSegment(
-            listOf(
-                open(IntroSource.THE_INTRO_DB, 1, 2_600_000),
-                c(IntroSource.INTRO_DB, 2, 2_590_000, 2_820_000),
-            ),
-        )!!
-        assertEquals(2_590_000L, merged.startMs)
-        assertNull(merged.endMs)
-    }
-
-    @Test
-    fun `merging does not widen past the maximum length`() {
-        val merged = selectIntroSegment(
-            listOf(
-                c(IntroSource.THE_INTRO_DB, 1, 100_000, 300_000),
-                c(IntroSource.INTRO_DB, 2, 90_000, 400_000),
-            ),
-            maxLengthMs = 300_000,
-        )!!
-        assertEquals(100_000L to 300_000L, merged.startMs to merged.endMs)
-    }
 }
 
 class IntroSegmentAggregatorTest {
@@ -356,7 +345,7 @@ class CreditsSegmentsTest {
                 IntroCandidate(IntroSource.THE_INTRO_DB, 1, 2_610_000, null, 0.8),
             ),
         )
-        assertEquals(CreditsSegment(2_600_000, null, IntroSource.THE_INTRO_DB, 0.8), picked)
+        assertEquals(CreditsSegment(2_610_000, null, IntroSource.THE_INTRO_DB, 0.8), picked)
         assertNull(IntroParsers.selectIntroSegment(listOf(IntroCandidate(IntroSource.THE_INTRO_DB, 1, 2_610_000, null, 0.8))))
     }
 

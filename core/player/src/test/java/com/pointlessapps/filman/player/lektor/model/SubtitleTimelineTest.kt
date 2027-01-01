@@ -1,7 +1,6 @@
 package com.pointlessapps.filman.player.lektor.model
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,7 +8,7 @@ import org.junit.Test
 class SubtitleTimelineTest {
 
     @Test
-    fun `detectDialogueEndMs filters trailing credit cues and returns accurate credit start`() {
+    fun `lastDialogueEndMs skips trailing credit cues`() {
         val cues = listOf(
             SubtitleCue(index = 1, startMs = 10_000, endMs = 15_000, text = "Cześć, jak się masz?"),
             SubtitleCue(
@@ -34,9 +33,6 @@ class SubtitleTimelineTest {
         val durationMs = 2_700_000L // 45 minutes
         val timeline = SubtitleTimeline(cues = cues)
 
-        val detectedStart = timeline.detectDialogueEndMs(durationMs)
-        // Last dialogue cue ends at 2_500_000. Buffer is +2000ms -> 2_502_000.
-        assertEquals(2_502_000L, detectedStart)
         assertEquals(2_500_000L, timeline.lastDialogueEndMs(durationMs))
     }
 
@@ -52,7 +48,7 @@ class SubtitleTimelineTest {
     }
 
     @Test
-    fun `detectDialogueEndMs returns null if last dialogue cue is too early`() {
+    fun `lastDialogueEndMs returns null if last dialogue cue is too early`() {
         val cues = listOf(
             SubtitleCue(index = 1, startMs = 10_000, endMs = 15_000, text = "Tylko początek filmu"),
             SubtitleCue(index = 2, startMs = 500_000, endMs = 600_000, text = "I potem cisza"),
@@ -60,20 +56,19 @@ class SubtitleTimelineTest {
         val durationMs = 2_700_000L // 600k is ~22%, way below 70%
         val timeline = SubtitleTimeline(cues = cues)
 
-        assertNull(timeline.detectDialogueEndMs(durationMs))
+        assertNull(timeline.lastDialogueEndMs(durationMs))
     }
 
     @Test
-    fun `hasSpokenDialogueAt distinguishes dialogue from metadata`() {
-        val cues = listOf(
-            SubtitleCue(index = 1, startMs = 10_000, endMs = 20_000, text = "Ważna kwestia aktora"),
-            SubtitleCue(index = 2, startMs = 30_000, endMs = 40_000, text = "Napisy: Grupa Hatak"),
+    fun `lastDialogueEndMs ignores lyrics and cues after the end of the media`() {
+        val timeline = SubtitleTimeline(
+            listOf(
+                SubtitleCue(index = 1, startMs = 2_490_000, endMs = 2_500_000, text = "Do zobaczenia!"),
+                SubtitleCue(index = 2, startMs = 2_600_000, endMs = 2_610_000, text = "♪ La la la ♪"),
+                SubtitleCue(index = 3, startMs = 2_710_000, endMs = 2_715_000, text = "Spoza filmu"),
+            ),
         )
-        val timeline = SubtitleTimeline(cues = cues)
-
-        assertTrue(timeline.hasSpokenDialogueAt(15_000))
-        assertFalse(timeline.hasSpokenDialogueAt(25_000))
-        assertFalse(timeline.hasSpokenDialogueAt(35_000)) // metadata cue ignored as spoken dialogue
+        assertEquals(2_500_000L, timeline.lastDialogueEndMs(2_700_000))
     }
 
     private fun cue(index: Int, start: Long, end: Long) =

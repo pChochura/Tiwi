@@ -160,22 +160,21 @@ class IntroMemoryManagerTest {
     }
 
     @Test
-    fun `aligns both edges of a service segment onto the gap that holds the intro`() {
+    fun `moves a service segment that overlaps spoken lines into the gap`() {
         // Cold open speech until 40 s, then music until 104 s, then speech.
         val dialogue = listOf(
             DialogueRange(30_000, 40_000),
             DialogueRange(104_000, 108_000),
             DialogueRange(112_000, 115_000),
         )
-        val seg = IntroSegment(43_000, 100_500, IntroSource.THE_INTRO_DB)
-        val aligned = IntroMemory.alignSegmentToSubtitles(seg, dialogue)
-        assertEquals(40_000L, aligned.startMs)
-        assertEquals(103_500L, aligned.endMs)
-        assertEquals(IntroSource.THE_INTRO_DB, aligned.source)
-
-        val farStart = IntroMemory.alignSegmentToSubtitles(IntroSegment(52_000, 100_500, IntroSource.INTRO_DB), dialogue)
-        assertEquals(52_000L, farStart.startMs)
-        assertEquals(103_500L, farStart.endMs)
+        fun align(start: Long, end: Long) =
+            IntroMemory.alignSegmentToSubtitles(IntroSegment(start, end, IntroSource.THE_INTRO_DB), dialogue)
+                .let { it.startMs to it.endMs }
+        assertEquals(40_000L to 95_000L, align(35_000, 90_000))
+        assertEquals(45_500L to 103_500L, align(50_000, 108_000))
+        assertEquals(40_000L to 103_500L, align(36_000, 106_000))
+        // Silence around the intro is not part of it.
+        assertEquals(43_000L to 100_500L, align(43_000, 100_500))
     }
 
     @Test

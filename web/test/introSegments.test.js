@@ -88,13 +88,12 @@ describe('selectIntroSegment', () => {
       c(IntroSource.THE_INTRO_DB, 4, 3000, 63_000, 0.3),
     ]);
     assert.equal(picked.source, IntroSource.INTRO_DB);
-    // Weak candidates never widen a better one, the others do.
-    assert.deepEqual([picked.startMs, picked.endMs], [1000, 62_000]);
+    assert.deepEqual([picked.startMs, picked.endMs], [2000, 62_000]);
     const sameTier = selectIntroSegment([
       c(IntroSource.THE_INTRO_DB, 1, 5000, 65_000, 0.6),
       c(IntroSource.THE_INTRO_DB, 1, 9000, 69_000, 0.9),
     ]);
-    assert.deepEqual([sameTier.startMs, sameTier.endMs], [5000, 69_000]);
+    assert.deepEqual([sameTier.startMs, sameTier.endMs], [9000, 69_000]);
   });
 });
 
@@ -210,37 +209,33 @@ describe('credits segments', () => {
 describe('merging sources', () => {
   const c = (source, tier, startMs, endMs, confidence = null) => ({ source, tier, startMs, endMs, confidence });
 
-  it('takes the earliest start and the latest end of overlapping sources', () => {
-    const merged = selectIntroSegment([
-      c(IntroSource.THE_INTRO_DB, 1, 228_000, 246_500, 0.85),
-      c(IntroSource.INTRO_DB, 2, 226_500, 245_000),
-      c(IntroSource.SKIP_DB, 3, 229_500, 248_000, 0.9),
+  it('never lets a worse service move the segment of a better one', () => {
+    // The Gilded Age S2E1: SkipDB ends the intro a minute into the episode.
+    const intro = selectIntroSegment([
+      c(IntroSource.THE_INTRO_DB, 1, 5_004, 99_245, 1),
+      c(IntroSource.SKIP_DB, 3, 0, 165_800, 0.9),
     ]);
-    assert.deepEqual([merged.startMs, merged.endMs, merged.source], [226_500, 248_000, IntroSource.THE_INTRO_DB]);
+    assert.deepEqual([intro.startMs, intro.endMs], [5_004, 99_245]);
+    // Game of Thrones S2E3: SkipDB starts the credits 108 s too early.
+    const credits = selectIntroSegment([
+      c(IntroSource.THE_INTRO_DB, 1, 3_082_864, null, 0.85),
+      c(IntroSource.SKIP_DB, 3, 2_974_600, 3_167_900, 0.83),
+    ]);
+    assert.deepEqual([credits.startMs, credits.endMs], [3_082_864, null]);
   });
 
-  it('ignores sources that describe another part of the episode', () => {
-    const merged = selectIntroSegment([
-      c(IntroSource.THE_INTRO_DB, 1, 228_000, 246_000),
-      c(IntroSource.INTRO_DB, 2, 900_000, 960_000),
-    ]);
-    assert.deepEqual([merged.startMs, merged.endMs], [228_000, 246_000]);
-  });
-
-  it('keeps an open end for credits and uses the earliest start', () => {
-    const merged = selectIntroSegment([
-      c(IntroSource.THE_INTRO_DB, 1, 2_600_000, null),
-      c(IntroSource.INTRO_DB, 2, 2_590_000, 2_820_000),
-    ]);
-    assert.deepEqual([merged.startMs, merged.endMs], [2_590_000, null]);
-  });
-
-  it('does not widen past the maximum length', () => {
-    const merged = selectIntroSegment(
-      [c(IntroSource.THE_INTRO_DB, 1, 100_000, 300_000), c(IntroSource.INTRO_DB, 2, 90_000, 400_000)],
-      { maxLengthMs: 300_000 },
-    );
-    assert.deepEqual([merged.startMs, merged.endMs], [100_000, 300_000]);
+  it('prefers the most submissions and ignores an intro in the second half', () => {
+    // The Gilded Age S3E1 and S3E8.
+    const s3e1 = { intro: [
+      { start_ms: 198_030, end_ms: 292_459, confidence: 0.99999, submission_count: 6 },
+      { start_ms: 35_011, end_ms: 129_439, confidence: 0.9999, submission_count: 29 },
+    ] };
+    assert.equal(selectIntroSegment(parseTheIntroDb(s3e1, 3_171_000)).startMs, 35_011);
+    const s3e8 = { intro: [
+      { start_ms: null, end_ms: 100_469, confidence: 0.94, submission_count: 3 },
+      { start_ms: 3_676_005, end_ms: 3_770_432, confidence: 0.9999, submission_count: 7 },
+    ] };
+    assert.equal(selectIntroSegment(parseTheIntroDb(s3e8, 4_099_000)).startMs, 0);
   });
 });
 

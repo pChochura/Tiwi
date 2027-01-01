@@ -22,52 +22,46 @@ const METADATA_OR_CREDITS_REGEX =
 
 export function isDialogueCue(cue) {
   if (!cue || !cue.text) return false;
+  // Lyrics: the title song and the song over the end credits are not dialogue.
+  if (/[♪♫]/.test(cue.text)) return false;
   const clean = String(cue.text)
     .replace(/<[^>]+>/g, '')
     .replace(/\{[^}]+\}/g, '')
     .replace(/[[(][^)\]]*[)\]]/g, '')
-    .replace(/[♪♫#*]/g, '')
+    .replace(/[#*]/g, '')
     .trim();
   if (!clean) return false;
   return !METADATA_OR_CREDITS_REGEX.test(cue.text);
 }
 
+/**
+ * End of the last spoken line, or null when it lies before 70% of the runtime. Cues after the end of the
+ * media (subtitles of a longer release) are ignored.
+ */
 export function getLastDialogueEndMs(timeline, durationMs) {
   if (!timeline || !Array.isArray(timeline.cues) || timeline.cues.length === 0 || durationMs <= 30000) {
     return null;
   }
   const cues = timeline.cues;
+  const scale = Math.max(0.001, timeline.fpsScale || 1.0);
+  const offsetMs = timeline.offsetMs || 0;
   let lastCue = null;
   for (let i = cues.length - 1; i >= 0; i--) {
-    if (isDialogueCue(cues[i])) {
+    if (cues[i].startMs * scale + offsetMs < durationMs && isDialogueCue(cues[i])) {
       lastCue = cues[i];
       break;
     }
   }
   if (!lastCue) return null;
 
-  const scale = Math.max(0.001, timeline.fpsScale || 1.0);
-  const effectiveEndMs = Math.trunc(lastCue.endMs * scale) + (timeline.offsetMs || 0);
+  const effectiveEndMs = Math.min(durationMs, Math.trunc(lastCue.endMs * scale) + offsetMs);
 
   const minWindow = durationMs * 0.70;
-  if (effectiveEndMs < minWindow || effectiveEndMs > durationMs) {
+  if (effectiveEndMs < minWindow) {
     return null;
   }
 
   return effectiveEndMs;
-}
-
-export function detectDialogueEndMs(timeline, durationMs) {
-  const effectiveEndMs = getLastDialogueEndMs(timeline, durationMs);
-  if (effectiveEndMs == null || effectiveEndMs > durationMs * 0.995) {
-    return null;
-  }
-  return Math.min(durationMs - 1000, effectiveEndMs + 2000);
-}
-
-export function hasSpokenDialogueAt(timeline, positionMs) {
-  const active = activeCuesAt(timeline, positionMs);
-  return active.some(isDialogueCue);
 }
 
 export function cleanDisplayCueText(rawText) {
@@ -98,23 +92,12 @@ export function resolveNextEpisodeTimeline(selectedTimeline, timingTimeline) {
 
 export const NextEpisodeStage = Object.freeze({ HIDDEN: 'hidden', INITIAL: 'initial', SECONDARY: 'secondary' });
 
-/** An API credits start earlier than this before the last spoken line is not trusted (wrong release or bad data). */
-export const CREDITS_TRUST_MARGIN_MS = 120_000;
 /** The next-episode button appears this long before the credits start reported by a service. */
 export const CREDITS_SHOW_LEAD_MS = 5_000;
 
-/** Whether a service's credits start can be believed for this stream. */
-export function isCreditsStartTrusted(creditsStartMs, durationMs, lastDialogueEndMs = null) {
-  return (
-    Number.isFinite(creditsStartMs) &&
-    creditsStartMs > 0 &&
-    creditsStartMs < durationMs - 1000 &&
-    (lastDialogueEndMs == null || creditsStartMs >= lastDialogueEndMs - CREDITS_TRUST_MARGIN_MS)
-  );
-}
-
 /**
- * Which next-episode phase is active. When a service knows where the credits start, the initial phase
+ * Which next-episode phase is active. `creditsStartMs` is the result of resolveCreditsStart
+ * (creditsStart.js). When a service knows where the credits start, the initial phase
  * begins right there and the secondary one `secondaryDelaySec - initialDelaySec` later. Otherwise, with a
  * usable timeline, the phases start `initialDelaySec` and `secondaryDelaySec` after the last spoken line,
  * and without one 90s / 30s before the end.
@@ -128,9 +111,8 @@ export function computeNextEpisodeStage({
   creditsStartMs = null,
 }) {
   if (durationMs <= 10_000) return NextEpisodeStage.HIDDEN;
-  const lastDialogueEndMs = timeline ? getLastDialogueEndMs(timeline, durationMs) : null;
 
-  if (isCreditsStartTrusted(creditsStartMs, durationMs, lastDialogueEndMs)) {
+  if (creditsStartMs != null) {
     const initialThreshold = Math.max(0, Math.min(durationMs - 1000, creditsStartMs) - CREDITS_SHOW_LEAD_MS);
     const secondaryThreshold = Math.max(
       0,
@@ -144,8 +126,7 @@ export function computeNextEpisodeStage({
     return NextEpisodeStage.HIDDEN;
   }
 
-  if (timeline && hasSpokenDialogueAt(timeline, positionMs)) return NextEpisodeStage.HIDDEN;
-
+  const lastDialogueEndMs = timeline ? getLastDialogueEndMs(timeline, durationMs) : null;
   let isSecondary;
   let isInitial;
   if (lastDialogueEndMs != null) {

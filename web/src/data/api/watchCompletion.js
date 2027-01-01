@@ -1,4 +1,4 @@
-import { getLastDialogueEndMs, isCreditsStartTrusted } from './subtitleTimeline.js';
+import { getLastDialogueEndMs } from './subtitleTimeline.js';
 
 /**
  * Decides whether the viewer has finished an episode or movie when playback is saved. The Kotlin twin
@@ -21,15 +21,19 @@ export const FinishBasis = Object.freeze({
   PERCENTAGE: 'percentage',
 });
 
-/** @returns {{ finished: boolean, basis: string } | null} null when the runtime is unknown. */
+/**
+ * `creditsStartMs` is the result of resolveCreditsStart (creditsStart.js).
+ *
+ * @returns {{ finished: boolean, basis: string } | null} null when the runtime is unknown.
+ */
 export function resolvePlaybackFinished({ positionMs, durationMs, creditsStartMs = null, timeline = null }) {
   if (!(durationMs > 0) || !Number.isFinite(positionMs)) return null;
   if (positionMs >= durationMs - END_REACHED_MS) return { finished: true, basis: FinishBasis.END };
 
-  const lastDialogueEndMs = timeline ? getLastDialogueEndMs(timeline, durationMs) : null;
-  if (isCreditsStartTrusted(creditsStartMs, durationMs, lastDialogueEndMs)) {
+  if (creditsStartMs != null) {
     return { finished: positionMs >= creditsStartMs - FINISH_PROXIMITY_MS, basis: FinishBasis.CREDITS };
   }
+  const lastDialogueEndMs = timeline ? getLastDialogueEndMs(timeline, durationMs) : null;
   if (lastDialogueEndMs != null) {
     return { finished: positionMs >= lastDialogueEndMs - FINISH_PROXIMITY_MS, basis: FinishBasis.DIALOGUE };
   }

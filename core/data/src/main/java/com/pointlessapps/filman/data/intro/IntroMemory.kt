@@ -107,9 +107,10 @@ object IntroMemory {
     }
 
     /**
-     * Aligns a service timestamp to the playing stream the way subtitles are aligned: the (already aligned)
-     * subtitle timeline is the reference. The intro is the stretch without spoken lines, so an edge that
-     * lies within 8 s of the edge of the matching gap moves onto it. Edges without such a gap stay as is.
+     * Aligns a service timestamp to the playing stream. The (already aligned) subtitle timeline is the
+     * reference: nobody speaks during the intro, so when the segment runs up to 8 s into the lines next to
+     * the matching gap, the whole segment moves into the gap. A segment that already fits is left alone:
+     * silence around the intro belongs to the scenes, not to the intro.
      */
     fun alignSegmentToSubtitles(segment: IntroSegment, dialogue: List<DialogueRange>?): IntroSegment {
         val length = segment.endMs - segment.startMs
@@ -125,10 +126,20 @@ object IntroMemory {
             }
         }
         if (best == null) return segment
-        val startMs =
-            if (abs(best.startMs - segment.startMs) <= ALIGN_EDGE_TOLERANCE_MS) best.startMs else segment.startMs
-        val endMs =
-            if (abs(best.endMs - segment.endMs) <= ALIGN_EDGE_TOLERANCE_MS) best.endMs - SNAP_END_LEAD_MS else segment.endMs
+        val gapStartMs = best.startMs
+        val gapEndMs = best.endMs - SNAP_END_LEAD_MS
+        val early = gapStartMs - segment.startMs
+        val late = segment.endMs - gapEndMs
+        var startMs = segment.startMs
+        var endMs = segment.endMs
+        if (early in 1..ALIGN_EDGE_TOLERANCE_MS) {
+            startMs = gapStartMs
+            if (late <= 0) endMs = min(segment.endMs + early, gapEndMs)
+        }
+        if (late in 1..ALIGN_EDGE_TOLERANCE_MS) {
+            endMs = gapEndMs
+            if (early <= 0) startMs = max(segment.startMs - late, gapStartMs)
+        }
         if (endMs - startMs < IntroParsers.MIN_INTRO_MS) return segment
         if (startMs == segment.startMs && endMs == segment.endMs) return segment
         return segment.copy(startMs = startMs, endMs = endMs)

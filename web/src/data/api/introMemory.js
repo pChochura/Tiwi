@@ -58,17 +58,20 @@ function effectiveCueRange(timeline, cue) {
   return [Math.trunc(cue.startMs * scale) + offset, Math.trunc(cue.endMs * scale) + offset];
 }
 
-/** Stretches between spoken lines (and before the first one), in effective playback time. */
-export function dialogueGaps(timeline) {
-  if (!timeline || !Array.isArray(timeline.cues) || timeline.cues.length === 0) return [];
-  const ranges = timeline.cues
+/** Spoken lines as sorted `[start, end]` pairs in effective playback time. */
+export function dialogueRanges(timeline) {
+  if (!timeline || !Array.isArray(timeline.cues)) return [];
+  return timeline.cues
     .filter(isDialogueCue)
     .map((cue) => effectiveCueRange(timeline, cue))
     .sort((a, b) => a[0] - b[0]);
-  if (ranges.length === 0) return [];
+}
+
+/** Stretches between spoken lines (and before the first one), in effective playback time. */
+export function dialogueGaps(timeline) {
   const gaps = [];
   let previousEnd = 0;
-  for (const [start, end] of ranges) {
+  for (const [start, end] of dialogueRanges(timeline)) {
     if (start > previousEnd) gaps.push([previousEnd, start]);
     previousEnd = Math.max(previousEnd, end);
   }
@@ -96,9 +99,10 @@ export function snapToSubtitleGap(timeline, entry) {
 }
 
 /**
- * Aligns a service timestamp to the playing stream the way subtitles are aligned: the (already aligned)
- * subtitle timeline is the reference. The intro is the stretch without spoken lines, so an edge that
- * lies within 8 s of the edge of the matching gap moves onto it. Edges without such a gap stay as is.
+ * Aligns a service timestamp to the playing stream. The (already aligned) subtitle timeline is the
+ * reference: nobody speaks during the intro, so when the segment runs up to 8 s into the lines next to the
+ * matching gap, the whole segment moves into the gap. A segment that already fits is left alone: silence
+ * around the intro belongs to the scenes, not to the intro.
  */
 export function alignSegmentToSubtitles(segment, timeline) {
   if (!segment) return segment;
@@ -111,11 +115,19 @@ export function alignSegmentToSubtitles(segment, timeline) {
     if (!best || overlap > best.overlap) best = { gapStart, gapEnd, overlap };
   }
   if (!best) return segment;
-  const startMs =
-    Math.abs(best.gapStart - segment.startMs) <= ALIGN_EDGE_TOLERANCE_MS ? best.gapStart : segment.startMs;
+  const gapStartMs = best.gapStart;
   const gapEndMs = best.gapEnd - SNAP_END_LEAD_MS;
-  const endMs =
-    Math.abs(best.gapEnd - segment.endMs) <= ALIGN_EDGE_TOLERANCE_MS ? gapEndMs : segment.endMs;
+  const early = gapStartMs - segment.startMs;
+  const late = segment.endMs - gapEndMs;
+  let { startMs, endMs } = segment;
+  if (early > 0 && early <= ALIGN_EDGE_TOLERANCE_MS) {
+    startMs = gapStartMs;
+    if (late <= 0) endMs = Math.min(segment.endMs + early, gapEndMs);
+  }
+  if (late > 0 && late <= ALIGN_EDGE_TOLERANCE_MS) {
+    endMs = gapEndMs;
+    if (early <= 0) startMs = Math.max(segment.startMs - late, gapStartMs);
+  }
   if (endMs - startMs < MIN_INTRO_MS) return segment;
   if (startMs === segment.startMs && endMs === segment.endMs) return segment;
   return { ...segment, startMs, endMs, aligned: true };

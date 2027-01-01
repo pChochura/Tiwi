@@ -1,5 +1,7 @@
 package com.pointlessapps.filman.ui.player
 
+import com.pointlessapps.filman.data.intro.CreditsSegment
+import com.pointlessapps.filman.data.intro.CreditsStart
 import com.pointlessapps.filman.data.intro.DialogueRange
 import com.pointlessapps.filman.data.intro.IntroLookupResult
 import com.pointlessapps.filman.data.intro.IntroMemory
@@ -55,7 +57,7 @@ internal class PlayerIntroDelegate(
     @Volatile
     private var context = Context()
 
-    /** Start of the end credits according to a service, read by the next-episode button. */
+    /** Start of the end credits (see [CreditsStart.resolve]), read by the next-episode button and the finished verdict. */
     val creditsStartMs: Long?
         get() = context.creditsStartMs
 
@@ -162,6 +164,11 @@ internal class PlayerIntroDelegate(
         val visible = eligible &&
                 !state.isIntroDismissed &&
                 IntroMemory.isIntroButtonVisible(segment, state.currentPositionMs)
+        val creditsStartMs = if (eligible || isMovieLookup(state)) {
+            resolveCredits(provider.credits, timelineProvider(state), state.duration)
+        } else {
+            null
+        }
         context = Context(
             eligible = eligible,
             showKey = showKey,
@@ -171,15 +178,40 @@ internal class PlayerIntroDelegate(
             entry = entry,
             segment = segment,
             visible = visible,
-            creditsStartMs = if (eligible || isMovieLookup(state)) provider.credits?.startMs else null,
+            creditsStartMs = creditsStartMs,
         )
         return IntroSkipUIState(
             isVisible = visible,
             skipToMs = segment?.endMs ?: 0L,
             isLearned = segment?.source == IntroSource.LEARNED,
             hasLearnedEntry = entry != null,
-            needsTimingSubtitle = entry != null || hasProvider,
+            needsTimingSubtitle = entry != null || hasProvider || (eligible && provider.credits != null),
+            creditsStartMs = creditsStartMs,
         )
+    }
+
+    private var creditsSource: CreditsSegment? = null
+    private var creditsTimeline: SubtitleTimeline? = null
+    private var creditsDurationMs = 0L
+    private var creditsValue: Long? = null
+
+    /** Scans the cues with regexes, so the result is cached per service segment, timeline and duration. */
+    private fun resolveCredits(credits: CreditsSegment?, timeline: SubtitleTimeline?, durationMs: Long): Long? {
+        if (credits == null) return null
+        if (creditsSource == credits && creditsTimeline === timeline && creditsDurationMs == durationMs) {
+            return creditsValue
+        }
+        val value = CreditsStart.resolve(
+            credits = credits,
+            durationMs = durationMs,
+            dialogue = timeline?.dialogueRanges(),
+            lastDialogueEndMs = timeline?.lastDialogueEndMs(durationMs),
+        )
+        creditsSource = credits
+        creditsTimeline = timeline
+        creditsDurationMs = durationMs
+        creditsValue = value
+        return value
     }
 
     private var alignSource: IntroSegment? = null

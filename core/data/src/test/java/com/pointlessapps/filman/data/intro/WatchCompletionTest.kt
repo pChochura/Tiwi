@@ -29,13 +29,6 @@ class WatchCompletionTest {
     }
 
     @Test
-    fun `credits well before the last spoken line are not trusted`() {
-        val v = verdict(2_000_000, credits = 1_900_000, dialogue = lastDialogueEnd)!!
-        assertEquals(FinishBasis.DIALOGUE, v.basis)
-        assertEquals(false, v.finished)
-    }
-
-    @Test
     fun `without credits the last spoken line decides, then the percentage`() {
         assertEquals(false, verdict(2_410_000, dialogue = lastDialogueEnd)!!.finished)
         val at = verdict(2_425_000, dialogue = lastDialogueEnd)!!

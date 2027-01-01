@@ -67,6 +67,8 @@ data class IntroCandidate(
     val startMs: Long,
     val endMs: Long?,
     val confidence: Double?,
+    /** How many viewers reported it; only TheIntroDB can return several candidates to choose from. */
+    val submissions: Long = 0,
 )
 
 data class IntroLookupResult(
@@ -83,6 +85,9 @@ typealias IntroJsonFetch = suspend (url: String) -> JsonElement?
 object IntroParsers {
     const val MIN_INTRO_MS = 5_000L
     const val MAX_INTRO_MS = 300_000L
+
+    /** An "intro" in the second half is bad data; end credits start there instead. */
+    const val INTRO_MAX_START_FRACTION = 0.5
     const val MAX_RELEASE_DURATION_DRIFT_MS = 15_000L
     private const val THE_INTRO_DB_MIN_CONFIDENCE = 0.5
     private const val SKIP_DB_MIN_CONFIDENCE = 0.8
@@ -117,6 +122,7 @@ object IntroParsers {
         if (durationMs > 0) {
             if (endMs > durationMs + 1_000) return false
             if (length > durationMs / 2.0) return false
+            if (startMs > durationMs * INTRO_MAX_START_FRACTION) return false
         }
         return true
     }
@@ -179,6 +185,7 @@ object IntroParsers {
             if (!isValidRange(kind, startMs, endMs, durationMs)) continue
             val tier = if (confidence == null || confidence >= THE_INTRO_DB_MIN_CONFIDENCE) 1 else 4
             out += candidate(IntroSource.THE_INTRO_DB, tier, startMs!!, endMs, confidence)
+                .copy(submissions = toMs(item?.get("submission_count")) ?: 0)
         }
         return out
     }
@@ -231,54 +238,24 @@ object IntroParsers {
         return !flag.isString && flag.content == "true"
     }
 
-    /** Candidates this far (or less) from the best one still describe the same segment. */
-    const val MERGE_GAP_MS = 15_000L
-
     /**
-     * Combines everything the services know into one segment. The best candidate (lowest tier, then highest
-     * confidence, then earliest start) anchors it. Every other valid candidate that overlaps it, or lies
-     * within [MERGE_GAP_MS] of it, widens it: the segment starts at the earliest start and ends at the
-     * latest end. Weak (tier 4) candidates only count when nothing better exists. If the merged length
-     * exceeds [maxLengthMs], the best candidate alone is used.
+     * The best candidate: lowest tier, then most submissions, then highest confidence, then earliest start.
+     * Services are never combined: a single bad source would drag the segment into the scenes around it.
      */
-    fun selectIntroSegment(candidates: List<IntroCandidate>, maxLengthMs: Long? = null): IntroSegment? {
-        val merged = merge(candidates.filter { it.endMs != null }, maxLengthMs) ?: return null
-        return IntroSegment(merged.startMs, merged.endMs!!, merged.source, merged.confidence)
-    }
+    private fun best(candidates: List<IntroCandidate>): IntroCandidate? = candidates.minWithOrNull(
+        compareBy<IntroCandidate> { it.tier }
+            .thenByDescending { it.submissions }
+            .thenByDescending { it.confidence ?: -1.0 }
+            .thenBy { it.startMs },
+    )
 
-    /** Same merging as [selectIntroSegment], for end credits (the end may be open and then wins). */
-    fun selectCreditsSegment(candidates: List<IntroCandidate>): CreditsSegment? {
-        val merged = merge(candidates, null) ?: return null
-        return CreditsSegment(merged.startMs, merged.endMs, merged.source, merged.confidence)
-    }
+    fun selectIntroSegment(candidates: List<IntroCandidate>): IntroSegment? =
+        best(candidates.filter { it.endMs != null })
+            ?.let { IntroSegment(it.startMs, it.endMs!!, it.source, it.confidence) }
 
-    private fun merge(candidates: List<IntroCandidate>, maxLengthMs: Long?): IntroCandidate? {
-        val sorted = candidates.sortedWith(
-            compareBy<IntroCandidate> { it.tier }
-                .thenByDescending { it.confidence ?: -1.0 }
-                .thenBy { it.startMs },
-        )
-        val best = sorted.firstOrNull() ?: return null
-        val bestEnd = best.endMs ?: Long.MAX_VALUE
-        var startMs = best.startMs
-        var endMs = best.endMs
-        for (c in sorted.drop(1)) {
-            if (c.tier == 4 && best.tier != 4) continue
-            val cEnd = c.endMs ?: Long.MAX_VALUE
-            val near = (if (bestEnd == Long.MAX_VALUE) true else c.startMs <= bestEnd + MERGE_GAP_MS) &&
-                (cEnd == Long.MAX_VALUE || cEnd >= best.startMs - MERGE_GAP_MS)
-            if (!near) continue
-            startMs = min(startMs, c.startMs)
-            val currentEnd = endMs
-            endMs = if (currentEnd == null || c.endMs == null) null else max(currentEnd, c.endMs)
-        }
-        val finalEnd = endMs
-        if (maxLengthMs != null && finalEnd != null && finalEnd - startMs > maxLengthMs) {
-            startMs = best.startMs
-            endMs = best.endMs
-        }
-        return best.copy(startMs = startMs, endMs = endMs)
-    }
+    /** Same choice as [selectIntroSegment], for end credits (the end may be open). */
+    fun selectCreditsSegment(candidates: List<IntroCandidate>): CreditsSegment? =
+        best(candidates)?.let { CreditsSegment(it.startMs, it.endMs, it.source, it.confidence) }
 }
 
 class IntroSegmentAggregator(
@@ -341,7 +318,7 @@ class IntroSegmentAggregator(
         val publish = {
             val update = synchronized(lock) {
                 IntroLookupResult(
-                    segment = IntroParsers.selectIntroSegment(candidates, IntroParsers.MAX_INTRO_MS),
+                    segment = IntroParsers.selectIntroSegment(candidates),
                     credits = IntroParsers.selectCreditsSegment(creditsCandidates),
                     confirmedNone = confirmedNone,
                 )
@@ -420,7 +397,7 @@ class IntroSegmentAggregator(
         }
 
         val result = synchronized(lock) {
-            val segment = IntroParsers.selectIntroSegment(candidates, IntroParsers.MAX_INTRO_MS)
+            val segment = IntroParsers.selectIntroSegment(candidates)
             IntroLookupResult(
                 segment = segment,
                 credits = IntroParsers.selectCreditsSegment(creditsCandidates),

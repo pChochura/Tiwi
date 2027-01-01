@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.pointlessapps.filman.data.api.isEmbedPage
+import com.pointlessapps.filman.data.intro.CreditsStart
 import com.pointlessapps.filman.Route
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.player.lektor.controller.LektorPlaybackController
@@ -611,31 +612,26 @@ private fun PlayerContent(
         }
     }
 
-    val detectedCreditsStart = remember(timeline, state.duration) {
-        timeline?.detectDialogueEndMs(state.duration)
+    // A fixed time: asking whether someone speaks right now would toggle the panel at every pause.
+    val recommendationsStartMs = remember(timeline, state.duration, state.introSkipUIState.creditsStartMs) {
+        CreditsStart.recommendationsStartMs(
+            creditsStartMs = state.introSkipUIState.creditsStartMs,
+            lastDialogueEndMs = timeline?.lastDialogueEndMs(state.duration),
+            durationMs = state.duration,
+        )
     }
     // Derived so that the screen recomposes only when the answer flips, not on every position tick.
     val isMovieCredits by remember(
-        state.detailedMedia,
         state.isMovieCreditsDismissed,
         state.duration,
         movieRecommendations,
-        timeline,
-        detectedCreditsStart,
+        recommendationsStartMs,
     ) {
         derivedStateOf {
-            if (state.detailedMedia?.baseItem?.nextEpisodeUrl != null ||
-                state.isMovieCreditsDismissed ||
-                state.duration <= 10_000L ||
-                movieRecommendations.isEmpty()
-            ) {
-                false
-            } else {
-                val position = positionHolder.longValue
-                isInMovieCredits(position, state.duration, detectedCreditsStart) {
-                    timeline?.hasSpokenDialogueAt(position) == true
-                }
-            }
+            !state.isMovieCreditsDismissed &&
+                state.duration > 10_000L &&
+                movieRecommendations.isNotEmpty() &&
+                positionHolder.longValue >= recommendationsStartMs
         }
     }
 
@@ -846,22 +842,6 @@ private fun PlayerContent(
             )
         }
     }
-}
-
-/** [isSpeaking] parses the current cue, so it is asked only once the position alone allows credits. */
-internal fun isInMovieCredits(
-    positionMs: Long,
-    durationMs: Long,
-    creditsStartMs: Long?,
-    isSpeaking: () -> Boolean,
-): Boolean {
-    val isLateEnough = if (creditsStartMs != null) {
-        positionMs >= creditsStartMs
-    } else {
-        val remaining = durationMs - positionMs
-        remaining <= 120_000L || (remaining.toDouble() / durationMs) <= 0.04
-    }
-    return isLateEnough && !isSpeaking()
 }
 
 @Composable

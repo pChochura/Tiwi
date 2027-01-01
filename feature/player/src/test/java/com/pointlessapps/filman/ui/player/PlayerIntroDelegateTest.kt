@@ -127,6 +127,21 @@ class PlayerIntroDelegateTest {
     }
 
     @Test
+    fun `the credits start reaches the screen for the recommendations of the last episode`() = runBlocking<Unit> {
+        val h = harness({ url ->
+            if (url.contains("theintrodb")) {
+                Json.parseToJsonElement("""{"credits":[{"start_ms":2600000,"end_ms":null,"confidence":0.9}]}""")
+            } else {
+                null
+            }
+        })
+        h.start(this)
+        assertEquals(2_600_000L, h.await { it.creditsStartMs != null }.creditsStartMs)
+        assertEquals(2_600_000L, h.delegate.creditsStartMs)
+        h.job?.cancel()
+    }
+
+    @Test
     fun `dismissing hides the button for the episode`() = runBlocking<Unit> {
         val h = harness(withProviderIntro, state = baseState(position = 61_000))
         h.start(this)

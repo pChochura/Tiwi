@@ -33,14 +33,6 @@ test('a pause past 95% is not finished when the credits start later', () => {
   assert.equal(verdict.finished, false);
 });
 
-test('credits well before the last spoken line are not trusted', () => {
-  const verdict = resolvePlaybackFinished({
-    positionMs: 2_000_000, durationMs: DURATION, creditsStartMs: 1_900_000, timeline,
-  });
-  assert.equal(verdict.basis, FinishBasis.DIALOGUE);
-  assert.equal(verdict.finished, false);
-});
-
 test('without credits the last spoken line decides, then the percentage', () => {
   const dialogue = (positionMs) => resolvePlaybackFinished({ positionMs, durationMs: DURATION, timeline });
   assert.equal(dialogue(2_410_000).finished, false);

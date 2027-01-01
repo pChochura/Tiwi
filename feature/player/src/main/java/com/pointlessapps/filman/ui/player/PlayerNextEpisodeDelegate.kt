@@ -2,7 +2,6 @@ package com.pointlessapps.filman.ui.player
 
 import android.util.Log
 import com.pointlessapps.filman.data.api.VideoUrlResolver
-import com.pointlessapps.filman.data.intro.WatchCompletion
 import com.pointlessapps.filman.data.local.SettingsConstants.NextEpisodeAppearance.HIDE
 import com.pointlessapps.filman.data.local.SettingsConstants.NextEpisodeAppearance.SHOW
 import com.pointlessapps.filman.data.local.SettingsConstants.NextEpisodeAppearance.SHOW_IN_OVERLAY
@@ -34,7 +33,7 @@ internal class PlayerNextEpisodeDelegate(
     private val videoUrlResolver: VideoUrlResolver,
     private val stateProvider: () -> PlayerState,
     private val launchPrefetch: (onError: (Throwable) -> Unit, suspend CoroutineScope.() -> Unit) -> Job,
-    /** Where a service says the end credits start, or null when no service knows. */
+    /** The resolved start of the end credits, or null when no service knows (see `CreditsStart.resolve`). */
     private val creditsStartProvider: () -> Long? = { null },
 ) {
     @Volatile
@@ -146,10 +145,6 @@ internal class PlayerNextEpisodeDelegate(
         }.flowOn(PlayerDispatchers.compute)
     }
 
-    /** The credits start when it can be believed for this stream (see [WatchCompletion.isCreditsStartTrusted]). */
-    private fun trustedCreditsStart(creditsStartMs: Long?, duration: Long, lastDialogueEndMs: Long?): Long? =
-        creditsStartMs?.takeIf { WatchCompletion.isCreditsStartTrusted(it, duration, lastDialogueEndMs) }
-
     private fun computeThreshold(
         appearance: AppearanceModel?,
         duration: Long,
@@ -190,12 +185,7 @@ internal class PlayerNextEpisodeDelegate(
 
         val timeline = getTimeline(currentState)
         val lastDialogueEndMs = cachedLastDialogueEndMs(timeline, duration)
-        val creditsStartMs = trustedCreditsStart(creditsStartProvider(), duration, lastDialogueEndMs)
-        // With a service credits start the button does not wait for the dialogue to go quiet.
-        // Lazy: it parses the current cue, which only matters once a threshold has passed.
-        val isSpokenDialogueActive by lazy(LazyThreadSafetyMode.NONE) {
-            creditsStartMs == null && timeline?.hasSpokenDialogueAt(currentPosition) == true
-        }
+        val creditsStartMs = creditsStartProvider()
         val initialDelayMs = model.initialAppearanceModel?.delayAfterLastLineMs ?: 0L
 
         fun isPastThreshold(appearance: AppearanceModel?, isSecondary: Boolean): Boolean {
@@ -205,12 +195,8 @@ internal class PlayerNextEpisodeDelegate(
             return currentPosition >= effectiveThreshold
         }
 
-        val isInitialPhase = isPastThreshold(
-            model.initialAppearanceModel,
-            isSecondary = false,
-        ) && !isSpokenDialogueActive
-        val isSecondaryPhase =
-            isPastThreshold(model.appearanceModel, isSecondary = true) && !isSpokenDialogueActive
+        val isInitialPhase = isPastThreshold(model.initialAppearanceModel, isSecondary = false)
+        val isSecondaryPhase = isPastThreshold(model.appearanceModel, isSecondary = true)
         val activeModel = when {
             isSecondaryPhase -> model.appearanceModel
             isInitialPhase -> model.initialAppearanceModel
@@ -266,7 +252,7 @@ internal class PlayerNextEpisodeDelegate(
         val timeline = getTimeline(stateProvider())
         val lastDialogueEndMs = cachedLastDialogueEndMs(timeline, duration)
 
-        val creditsStartMs = trustedCreditsStart(creditsStartProvider(), duration, lastDialogueEndMs)
+        val creditsStartMs = creditsStartProvider()
         val initialDelayMs = nextEpisodeButtonModel.initialAppearanceModel?.delayAfterLastLineMs ?: 0L
 
         val earliestButtonThreshold = listOfNotNull(
@@ -343,8 +329,6 @@ internal class PlayerNextEpisodeDelegate(
     }
 
     companion object {
-        const val CREDITS_TRUST_MARGIN_MS = WatchCompletion.CREDITS_TRUST_MARGIN_MS
-
         /** The next-episode button appears this long before the credits start reported by a service. */
         const val CREDITS_SHOW_LEAD_MS = 5_000L
     }

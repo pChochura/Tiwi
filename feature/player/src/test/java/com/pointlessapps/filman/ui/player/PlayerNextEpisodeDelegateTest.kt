@@ -142,7 +142,7 @@ class PlayerNextEpisodeDelegateTest {
     }
 
     @Test
-    fun `service credits ignore the spoken dialogue suppression`() {
+    fun `service credits win over the last spoken line`() {
         // 2_565_000 is inside the last spoken line; the credits start earlier.
         val withCredits = uiState(state(2_565_000, timing = lateDialogueSrt), 2_560_000L)
         assertTrue(withCredits.isVisible)
@@ -150,18 +150,8 @@ class PlayerNextEpisodeDelegateTest {
     }
 
     @Test
-    fun `credits far before the last spoken line fall back to the dialogue logic`() {
-        assertFalse(uiState(state(2_450_000, timing = lateDialogueSrt), 2_400_000L).isVisible)
-        assertFalse(uiState(state(2_571_000, timing = lateDialogueSrt), null).isVisible)
-        assertTrue(uiState(state(2_573_000, timing = lateDialogueSrt), null).isVisible)
-    }
-
-    @Test
-    fun `credits without any subtitle are used and credits at the very end are ignored`() {
+    fun `credits without any subtitle are used`() {
         assertTrue(uiState(state(2_500_000), 2_500_000L).isVisible)
         assertFalse(uiState(state(2_450_000), 2_500_000L).isVisible)
-        // Too close to the end: the 90 s fallback applies (2_610_000).
-        assertFalse(uiState(state(2_600_000), 2_699_500L).isVisible)
-        assertTrue(uiState(state(2_610_000), 2_699_500L).isVisible)
     }
 }

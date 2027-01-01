@@ -148,21 +148,16 @@ describe('aligning service timestamps to subtitles', () => {
   // Cold open speech until 40 s, then music until 104 s, then speech.
   const timeline = createSubtitleTimeline([cue(30_000, 40_000), cue(104_000, 108_000), cue(112_000, 115_000)]);
 
-  it('moves both edges onto the gap that holds the intro', () => {
-    const aligned = alignSegmentToSubtitles({ startMs: 43_000, endMs: 100_500, source: 'theintrodb' }, timeline);
-    assert.deepEqual([aligned.startMs, aligned.endMs, aligned.aligned], [40_000, 103_500, true]);
-    assert.equal(aligned.source, 'theintrodb');
-  });
-
-  it('keeps an edge that is farther than 8 s from the gap edge', () => {
-    const aligned = alignSegmentToSubtitles({ startMs: 52_000, endMs: 100_500, source: 'introdb' }, timeline);
-    assert.deepEqual([aligned.startMs, aligned.endMs], [52_000, 103_500]);
-  });
-
-  it('only shortens the end inside a long cold-open gap', () => {
-    const longGap = createSubtitleTimeline([cue(1_000, 2_000), cue(250_000, 255_000)]);
-    const aligned = alignSegmentToSubtitles({ startMs: 228_000, endMs: 246_000, source: 'x' }, longGap);
-    assert.deepEqual([aligned.startMs, aligned.endMs], [228_000, 249_500]);
+  it('moves a segment that overlaps spoken lines into the gap', () => {
+    const align = (startMs, endMs) => {
+      const aligned = alignSegmentToSubtitles({ startMs, endMs, source: 'theintrodb' }, timeline);
+      return [aligned.startMs, aligned.endMs];
+    };
+    assert.deepEqual(align(35_000, 90_000), [40_000, 95_000]);
+    assert.deepEqual(align(50_000, 108_000), [45_500, 103_500]);
+    assert.deepEqual(align(36_000, 106_000), [40_000, 103_500]);
+    // Silence around the intro is not part of it.
+    assert.deepEqual(align(43_000, 100_500), [43_000, 100_500]);
   });
 
   it('returns the segment untouched without a usable timeline', () => {

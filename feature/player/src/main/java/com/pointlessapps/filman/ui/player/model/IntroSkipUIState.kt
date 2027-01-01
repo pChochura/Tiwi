@@ -13,4 +13,6 @@ data class IntroSkipUIState(
     val hasLearnedEntry: Boolean = false,
     /** A service answered or a remembered jump exists: a timing-only subtitle lets the bounds snap to the stream. */
     val needsTimingSubtitle: Boolean = false,
+    /** Where the end credits start according to a service (see CreditsStart.resolve), also for movies. */
+    val creditsStartMs: Long? = null,
 )

@@ -21,6 +21,8 @@ export const IntroSource = Object.freeze({
 export const MIN_INTRO_MS = 5_000;
 export const MAX_INTRO_MS = 300_000;
 export const MAX_RELEASE_DURATION_DRIFT_MS = 15_000;
+/** An "intro" in the second half is bad data; end credits start there instead. */
+const INTRO_MAX_START_FRACTION = 0.5;
 const THE_INTRO_DB_MIN_CONFIDENCE = 0.5;
 const SKIP_DB_MIN_CONFIDENCE = 0.8;
 const PROVIDER_TIMEOUT_MS = 6_000;
@@ -48,12 +50,14 @@ export function isValidIntroRange(startMs, endMs, durationMs = 0) {
   if (durationMs > 0) {
     if (endMs > durationMs + 1_000) return false;
     if (length > durationMs / 2) return false;
+    if (startMs > durationMs * INTRO_MAX_START_FRACTION) return false;
   }
   return true;
 }
 
-function candidate(source, tier, startMs, endMs, confidence) {
-  return { source, tier, startMs, endMs, confidence };
+/** `submissions`: how many viewers reported it; only TheIntroDB can return several candidates to choose from. */
+function candidate(source, tier, startMs, endMs, confidence, submissions = 0) {
+  return { source, tier, startMs, endMs, confidence, submissions };
 }
 
 export const SegmentKind = Object.freeze({ INTRO: 'intro', CREDITS: 'credits' });
@@ -99,7 +103,7 @@ export function parseTheIntroDb(json, durationMs = 0, kind = SegmentKind.INTRO) 
     if (confidence === 0) continue;
     if (!isValidRange(kind, startMs, endMs, durationMs)) continue;
     const tier = confidence == null || confidence >= THE_INTRO_DB_MIN_CONFIDENCE ? 1 : 4;
-    out.push(candidate(IntroSource.THE_INTRO_DB, tier, startMs, endMs, confidence));
+    out.push(candidate(IntroSource.THE_INTRO_DB, tier, startMs, endMs, confidence, toMs(item.submission_count) ?? 0));
   }
   return out;
 }
@@ -133,43 +137,20 @@ export function isConfirmedNoIntro(introDbJson) {
   return introDbJson?.no_intro === true;
 }
 
-/** Candidates this far (or less) from the best one still describe the same segment. */
-export const MERGE_GAP_MS = 15_000;
-
 /**
- * Combines everything the services know into one segment. The best candidate (lowest tier, then highest
- * confidence, then earliest start) anchors it. Every other valid candidate that
- * overlaps it, or lies within 15 s of it, widens it: the segment starts at the earliest start and ends at
- * the latest end, so the button never comes too late and the skip never lands inside the segment. A null
- * end (credits to the end of the media) wins over any finite one. Weak (tier 4) candidates only count
- * when nothing better exists.
+ * The best candidate: lowest tier, then most submissions, then highest confidence, then earliest start.
+ * Services are never combined: a single bad source would drag the segment into the scenes around it.
  */
-export function selectIntroSegment(candidates, { maxLengthMs = null } = {}) {
+export function selectIntroSegment(candidates) {
   if (!Array.isArray(candidates) || candidates.length === 0) return null;
-  const sorted = [...candidates].sort((a, b) => {
-    if (a.tier !== b.tier) return a.tier - b.tier;
-    const ca = a.confidence ?? -1;
-    const cb = b.confidence ?? -1;
-    if (ca !== cb) return cb - ca;
-    return a.startMs - b.startMs;
-  });
-  const best = sorted[0];
-  const bestEnd = best.endMs ?? Number.POSITIVE_INFINITY;
-  let startMs = best.startMs;
-  let endMs = best.endMs;
-  for (const c of sorted.slice(1)) {
-    if (c.tier === 4 && best.tier !== 4) continue;
-    const cEnd = c.endMs ?? Number.POSITIVE_INFINITY;
-    const near = c.startMs <= bestEnd + MERGE_GAP_MS && cEnd >= best.startMs - MERGE_GAP_MS;
-    if (!near) continue;
-    startMs = Math.min(startMs, c.startMs);
-    endMs = endMs == null || c.endMs == null ? null : Math.max(endMs, c.endMs);
-  }
-  if (maxLengthMs != null && endMs != null && endMs - startMs > maxLengthMs) {
-    startMs = best.startMs;
-    endMs = best.endMs;
-  }
-  return { startMs, endMs, source: best.source, confidence: best.confidence };
+  const [best] = [...candidates].sort(
+    (a, b) =>
+      a.tier - b.tier ||
+      (b.submissions ?? 0) - (a.submissions ?? 0) ||
+      (b.confidence ?? -1) - (a.confidence ?? -1) ||
+      a.startMs - b.startMs,
+  );
+  return { startMs: best.startMs, endMs: best.endMs, source: best.source, confidence: best.confidence };
 }
 
 function buildUrl(base, params) {
@@ -222,7 +203,7 @@ export async function fetchIntroSegment({
   let confirmedNone = false;
   let failed = false;
   const snapshot = () => ({
-    segment: selectIntroSegment(candidates, { maxLengthMs: MAX_INTRO_MS }),
+    segment: selectIntroSegment(candidates),
     credits: selectIntroSegment(creditsCandidates),
     confirmedNone,
   });

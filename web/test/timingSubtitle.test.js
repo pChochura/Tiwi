@@ -84,7 +84,7 @@ describe('next-episode timeline and stage', () => {
     assert.equal(stage(timing, 2_515_000), NextEpisodeStage.SECONDARY);
   });
 
-  it('is hidden while someone is speaking', () => {
+  it('is hidden before the last spoken line ends', () => {
     assert.equal(stage(timing, 2_495_000), NextEpisodeStage.HIDDEN);
   });
 
@@ -115,11 +115,5 @@ describe('next episode stage with service credits', () => {
     assert.equal(stage(2_575_000, 2_580_000), NextEpisodeStage.INITIAL); // 5 s before the credits
     assert.equal(stage(2_587_000, 2_580_000), NextEpisodeStage.INITIAL);
     assert.equal(stage(2_588_000, 2_580_000), NextEpisodeStage.SECONDARY);
-  });
-
-  it('ignores credits that start long before the last spoken line', () => {
-    assert.equal(stage(2_450_000, 2_400_000), NextEpisodeStage.HIDDEN);
-    assert.equal(stage(2_571_000, null), NextEpisodeStage.HIDDEN);
-    assert.equal(stage(2_573_000, null), NextEpisodeStage.INITIAL);
   });
 });

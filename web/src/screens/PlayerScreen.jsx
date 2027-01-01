@@ -18,8 +18,6 @@ import {
   activeCuesAt,
   cleanDisplayCueText,
   createSubtitleTimeline,
-  detectDialogueEndMs,
-  hasSpokenDialogueAt,
   NextEpisodeStage,
   computeNextEpisodeStage,
   resolveNextEpisodeTimeline,
@@ -46,6 +44,7 @@ import {
 } from '../data/local/tvShowSettingsStore.js';
 import { getMediaKey, getTvShowKey, parseMediaRef } from '../data/models/mediaRef.js';
 import { IntroSource } from '../data/api/introSegments.js';
+import { recommendationsStartMs, resolveCreditsStart } from '../data/api/creditsStart.js';
 import { resolvePlaybackFinished } from '../data/api/watchCompletion.js';
 import {
   alignSegmentToSubtitles,
@@ -1521,14 +1520,17 @@ function VideoPlayerCore({
     return () => controller.abort();
   }, [lookupEligible, introEligible, detailedMedia?.tmdbId, detailedMedia?.imdbId, introSeason, introEpisode, introDurationKey]);
 
-  creditsStartRef.current = lookupEligible ? providerIntro.credits?.startMs ?? null : null;
-
   const introHasProviderSegment = introEligible && Boolean(providerIntro.segment);
   const learnedIntroEntry =
     introEligible && introShowKey && !introHasProviderSegment && !providerIntro.confirmedNone
       ? pickLearnedEntry(introMemory[introShowKey], introSeason)
       : null;
   const introTimeline = resolveNextEpisodeTimeline(subtitleTimelineRef.current, timingTimelineRef.current);
+  const creditsStartMs = useMemo(
+    () => (lookupEligible ? resolveCreditsStart(providerIntro.credits, introTimeline, durationMs) : null),
+    [lookupEligible, providerIntro.credits, introTimeline, durationMs],
+  );
+  creditsStartRef.current = creditsStartMs;
   const learnedIntroCacheRef = useRef({ entry: null, timeline: null, durationMs: 0, value: null });
   const introSegment = useMemo(() => {
     if (!introEligible) return null;
@@ -1562,7 +1564,8 @@ function VideoPlayerCore({
   // subtitle, so one is fetched silently (Polish first, then English or any other language) just to find the
   // last spoken line. Never selected or displayed, so Lektor is unaffected. TV shows with a next episode only.
   const hasNextEpisodeForTiming =
-    Boolean(detailedMedia?.baseItem?.nextEpisodeUrl) || Boolean(learnedIntroEntry) || introHasProviderSegment;
+    Boolean(detailedMedia?.baseItem?.nextEpisodeUrl) || Boolean(learnedIntroEntry) || introHasProviderSegment ||
+    (introEligible && Boolean(providerIntro.credits));
   const isTrailerForTiming = Boolean(detailedMedia?.baseItem?.isTrailer);
   useEffect(() => {
     const videoUrl = activeSource?.url || null;
@@ -1842,7 +1845,7 @@ function VideoPlayerCore({
       positionMs,
       initialDelaySec: settings.initialAfterDialogueDelay,
       secondaryDelaySec: settings.secondaryAfterDialogueDelay,
-      creditsStartMs: providerIntro.credits?.startMs ?? null,
+      creditsStartMs,
     });
 
     if (stage === NextEpisodeStage.SECONDARY) {
@@ -1852,7 +1855,7 @@ function VideoPlayerCore({
       return settings.initialAppearanceType;
     }
     return NextEpisodeAppearance.HIDE;
-  }, [nextEpisodeUrl, durationMs, positionMs, settings, providerIntro.credits]);
+  }, [nextEpisodeUrl, durationMs, positionMs, settings, creditsStartMs]);
 
   const movieRecommendations = useMemo(() => {
     if (nextEpisodeUrl || !detailedMedia?.recommendations?.length) return [];
@@ -1862,21 +1865,16 @@ function VideoPlayerCore({
   const [movieCreditsDismissed, setMovieCreditsDismissed] = useState(false);
   const firstRecCardRef = useRef(null);
 
-  const isMovieCredits = useMemo(() => {
-    if (nextEpisodeUrl || movieCreditsDismissed || durationMs <= 10_000 || movieRecommendations.length === 0) {
-      return false;
-    }
-    const timeline = subtitleTimelineRef.current;
-    const detectedCreditsStart = timeline ? detectDialogueEndMs(timeline, durationMs) : null;
-    const isSpeaking = timeline ? hasSpokenDialogueAt(timeline, positionMs) : false;
-    if (isSpeaking) return false;
-
-    if (detectedCreditsStart != null) {
-      return positionMs >= detectedCreditsStart;
-    }
-    const remainingMs = Math.max(0, durationMs - positionMs);
-    return remainingMs <= 120_000 || (remainingMs / durationMs) <= 0.04;
-  }, [nextEpisodeUrl, movieCreditsDismissed, durationMs, positionMs, movieRecommendations.length]);
+  // A fixed time: asking whether someone speaks right now would toggle the panel at every pause.
+  const movieRecommendationsStartMs = useMemo(
+    () => recommendationsStartMs({ creditsStartMs, timeline: introTimeline, durationMs }),
+    [creditsStartMs, introTimeline, durationMs],
+  );
+  const isMovieCredits =
+    !movieCreditsDismissed &&
+    durationMs > 10_000 &&
+    movieRecommendations.length > 0 &&
+    positionMs >= movieRecommendationsStartMs;
 
   useEffect(() => {
     if (isMovieCredits) {

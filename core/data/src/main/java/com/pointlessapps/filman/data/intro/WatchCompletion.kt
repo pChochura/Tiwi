@@ -20,18 +20,8 @@ object WatchCompletion {
     const val END_REACHED_MS = 15_000L
     const val FALLBACK_FINISH_FRACTION = 0.95
 
-    /** A credits start earlier than this before the last spoken line is not trusted (wrong release or bad data). */
-    const val CREDITS_TRUST_MARGIN_MS = 120_000L
-
-    /** Whether a service's credits start can be believed for this stream. Shared with the next-episode button. */
-    fun isCreditsStartTrusted(creditsStartMs: Long?, durationMs: Long, lastDialogueEndMs: Long?): Boolean {
-        if (creditsStartMs == null || creditsStartMs <= 0 || durationMs <= 0) return false
-        if (creditsStartMs >= durationMs - 1_000L) return false
-        if (lastDialogueEndMs != null && creditsStartMs < lastDialogueEndMs - CREDITS_TRUST_MARGIN_MS) return false
-        return true
-    }
-
     /**
+     * @param creditsStartMs the result of [CreditsStart.resolve].
      * @param lastDialogueEndMs `SubtitleTimeline.lastDialogueEndMs(durationMs)`, null without subtitles.
      * @return null when the runtime is unknown.
      */
@@ -44,8 +34,8 @@ object WatchCompletion {
         if (durationMs <= 0) return null
         if (positionMs >= durationMs - END_REACHED_MS) return PlaybackVerdict(true, FinishBasis.END)
 
-        if (isCreditsStartTrusted(creditsStartMs, durationMs, lastDialogueEndMs)) {
-            return PlaybackVerdict(positionMs >= creditsStartMs!! - FINISH_PROXIMITY_MS, FinishBasis.CREDITS)
+        if (creditsStartMs != null) {
+            return PlaybackVerdict(positionMs >= creditsStartMs - FINISH_PROXIMITY_MS, FinishBasis.CREDITS)
         }
         if (lastDialogueEndMs != null) {
             return PlaybackVerdict(positionMs >= lastDialogueEndMs - FINISH_PROXIMITY_MS, FinishBasis.DIALOGUE)

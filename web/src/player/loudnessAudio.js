@@ -1,4 +1,6 @@
 import { diag } from '../telemetry/telemetry.js';
+import { HOP_MS } from '../data/api/speechSync.js';
+
 export function canNormalizeSource(source, useProxy, hlsSupported, origin) {
   if (!source?.url || !origin) return false;
   const url = String(source.url).toLowerCase();
@@ -36,7 +38,8 @@ async function resumeContext(context) {
   if (context.state !== 'running') throw new Error('Audio context did not start');
 }
 
-export function createLoudnessController(video, supported, onUnavailable) {
+/** `onSpeechLoudness(mediaMs, loudnessDb)` gets the loudness of the speech band for every 50 ms heard. */
+export function createLoudnessController(video, supported, onUnavailable, onSpeechLoudness) {
   let graph = null;
   let pending = null;
   let enabled = false;
@@ -62,6 +65,11 @@ export function createLoudnessController(video, supported, onUnavailable) {
       const processor = new AudioWorkletNode(context, 'tiwi-loudness');
       processor.onprocessorerror = () => {
         if (!disposed) onUnavailable(new LoudnessBindingError(new Error('Audio worklet failed')));
+      };
+      processor.port.onmessage = ({ data }) => {
+        if (data.type !== 'speech' || video.paused || video.seeking) return;
+        // The measured sound has just ended, so its middle lies half a step back.
+        onSpeechLoudness?.(video.currentTime * 1000 - (HOP_MS / 2) * video.playbackRate, data.loudnessDb);
       };
       const duck = context.createGain();
       duck.gain.value = volume;

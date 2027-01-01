@@ -8,6 +8,8 @@ import com.pointlessapps.filman.data.api.RawSubtitleLoadResult
 import com.pointlessapps.filman.data.api.SubtitleRepository
 import com.pointlessapps.filman.data.model.DetailedMedia
 import com.pointlessapps.filman.data.model.MovieItem
+import com.pointlessapps.filman.data.model.TvShowSourceSettings
+import com.pointlessapps.filman.player.lektor.alignment.SpeechTiming
 import com.pointlessapps.filman.ui.core.TextValue
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -41,6 +43,8 @@ class PlayerSubtitleAlignmentRetryTest {
         ),
     )
 
+    private var settings = TvShowSourceSettings()
+
     private val telemetry = object : AlignmentTelemetry {
         override fun breadcrumb(step: String, data: Map<String, String?>) = Unit
         override fun captureAttempt(outcome: String, data: Map<String, String?>) {
@@ -57,7 +61,7 @@ class PlayerSubtitleAlignmentRetryTest {
         stateProvider = { state },
         updateState = { transform -> state = transform(state) },
         sendEffect = { effects += it },
-        updateTvShowSettings = {},
+        updateTvShowSettings = { transform -> settings = transform(settings) },
         refreshOverlayMenu = {},
         launchWork = { _, onError, block ->
             scope.launch {
@@ -137,6 +141,55 @@ class PlayerSubtitleAlignmentRetryTest {
             repository.findReferenceSubtitleForAlignment(any(), any(), any(), any(), any(), any(), any(), any())
         }
         assertEquals(2, attempts.size)
+    }
+
+    private val url get() = state.selectedSubtitleUrl!!
+
+    @Test
+    fun `timing heard in the video is used and then kept over a reference subtitle`() = runBlocking {
+        val delegate = delegate()
+
+        delegate.onSpeechTimingFound(url, SpeechTiming(700, 1.0))
+        assertEquals(700, state.subtitleOffsetMs)
+
+        delegate.retryAlignment()
+        assertEquals(700, state.subtitleOffsetMs)
+        verify(exactly = 0) { repository.clearReferenceCache() }
+    }
+
+    @Test
+    fun `unnoticeable corrections and results for another subtitle change nothing`() {
+        state = state.copy(subtitleOffsetMs = 600)
+        val delegate = delegate()
+
+        delegate.onSpeechTimingFound(url, SpeechTiming(700, 1.0))
+        delegate.onSpeechTimingFound("http://sub.test/other.srt", SpeechTiming(5_000, 1.0))
+
+        assertEquals(600, state.subtitleOffsetMs)
+    }
+
+    @Test
+    fun `timing set by hand stays until auto align is pressed`() {
+        val delegate = delegate()
+
+        delegate.setSubtitleOffset(2_000)
+        delegate.onSpeechTimingFound(url, SpeechTiming(700, 25.0 / 23.976))
+        assertEquals(2_000, state.subtitleOffsetMs)
+
+        delegate.retryAlignment()
+        assertEquals(700, state.subtitleOffsetMs)
+        assertEquals(25.0 / 23.976, state.subtitleFpsScale, 1e-9)
+    }
+
+    @Test
+    fun `only a shift picked by hand is saved for the show`() {
+        val delegate = delegate()
+
+        delegate.onSpeechTimingFound(url, SpeechTiming(700, 1.0))
+        assertEquals(0, settings.manualSubtitleOffsetMs)
+
+        delegate.adjustSubtitleOffset(500)
+        assertEquals(1_200, settings.manualSubtitleOffsetMs)
     }
 
     @Test

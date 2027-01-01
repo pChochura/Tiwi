@@ -82,52 +82,42 @@ internal fun buildSubtitlesMenu(
         }
     }.distinctBy { it.id }
 
-    if (candidatesList.isNotEmpty()) {
-        val candidates = candidatesList.mapIndexed { index, candidate ->
-            val release = candidate.release?.takeIf {
-                it.isNotBlank() && it != candidate.name && !candidate.name.contains(it)
-            }
-            val nameWithProvider = "[${candidate.provider}] ${
-                listOfNotNull(candidate.language.uppercase(), candidate.name, release).joinToString(
-                    " · ",
-                )
-            }"
-            val downloadCount = candidate.downloadCount
-            val labelRes = when {
-                candidate.foreignPartsOnly && candidate.hearingImpaired -> R.string.player_subtitle_candidate_forced_hi
-                candidate.foreignPartsOnly -> R.string.player_subtitle_candidate_forced
-                candidate.hearingImpaired -> R.string.player_subtitle_candidate_hi
-                downloadCount != null -> R.string.player_subtitle_candidate
-                else -> null
-            }
-            val labelText = if (labelRes != null && downloadCount != null) {
-                TextValue.StringResource(labelRes, nameWithProvider, downloadCount)
-            } else {
-                TextValue.DynamicString(nameWithProvider)
-            }
-            TiwiOverlayMenuItem.Option(
-                id = "candidate_${candidate.id}_$index",
-                label = labelText,
-                value = candidate.rating?.let {
-                    TextValue.StringResource(
-                        R.string.player_subtitle_rating,
-                        it.toString(),
-                    )
-                },
-                isSelected = false,
-                onClick = {
-                    onEvent(BaseEvent.CloseContextMenu)
-                    onEvent(PlayerEvent.DownloadSubtitle(candidate))
-                },
-            )
+    val results = candidatesList.mapIndexed { index, candidate ->
+        val release = candidate.release?.takeIf {
+            it.isNotBlank() && it != candidate.name && !candidate.name.contains(it)
         }
-        subtitleItems.add(
-            TiwiOverlayMenuItem.NestedMenu(
-                id = "menu_subtitle_results",
-                label = TextValue.StringResource(R.string.player_subtitle_results),
-                value = null,
-                items = candidates,
-            ),
+        val nameWithProvider = "[${candidate.provider}] ${
+            listOfNotNull(candidate.language.uppercase(), candidate.name, release).joinToString(
+                " · ",
+            )
+        }"
+        val downloadCount = candidate.downloadCount
+        val labelRes = when {
+            candidate.foreignPartsOnly && candidate.hearingImpaired -> R.string.player_subtitle_candidate_forced_hi
+            candidate.foreignPartsOnly -> R.string.player_subtitle_candidate_forced
+            candidate.hearingImpaired -> R.string.player_subtitle_candidate_hi
+            downloadCount != null -> R.string.player_subtitle_candidate
+            else -> null
+        }
+        val labelText = if (labelRes != null && downloadCount != null) {
+            TextValue.StringResource(labelRes, nameWithProvider, downloadCount)
+        } else {
+            TextValue.DynamicString(nameWithProvider)
+        }
+        TiwiOverlayMenuItem.Option(
+            id = "candidate_${candidate.id}_$index",
+            label = labelText,
+            value = candidate.rating?.let {
+                TextValue.StringResource(
+                    R.string.player_subtitle_rating,
+                    it.toString(),
+                )
+            },
+            isSelected = false,
+            onClick = {
+                onEvent(BaseEvent.CloseContextMenu)
+                onEvent(PlayerEvent.DownloadSubtitle(candidate))
+            },
         )
     }
 
@@ -135,11 +125,10 @@ internal fun buildSubtitlesMenu(
         TiwiOverlayMenuItem.Option(
             id = "sub_lang_$lang",
             label = TextValue.DynamicString(lang.uppercase()),
-            isSelected = false,
-            onClick = {
-                onEvent(BaseEvent.CloseContextMenu)
-                onEvent(PlayerEvent.SearchSubtitles(lang))
-            },
+            value = TextValue.StringResource(R.string.common_loading)
+                .takeIf { lang == state.searchingSubtitleLanguage },
+            isSelected = lang == (state.searchingSubtitleLanguage ?: state.searchedSubtitleLanguage),
+            onClick = { onEvent(PlayerEvent.SearchSubtitles(lang)) },
         )
     }
     subtitleItems.add(
@@ -147,7 +136,15 @@ internal fun buildSubtitlesMenu(
             id = "menu_download_subtitles",
             label = TextValue.StringResource(R.string.player_download_subtitles),
             value = null,
-            items = subtitleLangs,
+            // Results appear under the languages, so the menu stays where it is while they load.
+            items = if (results.isEmpty()) {
+                subtitleLangs
+            } else {
+                subtitleLangs + TiwiOverlayMenuItem.Header(
+                    id = "header_subtitle_results",
+                    label = TextValue.StringResource(R.string.player_subtitle_results),
+                ) + results
+            },
         ),
     )
 

@@ -1,3 +1,57 @@
+function biquad(cutoffHz, isHighPass) {
+  const w = (2 * Math.PI * cutoffHz) / sampleRate;
+  const alpha = Math.sin(w) / Math.SQRT2;
+  const a0 = 1 + alpha;
+  const b0 = (isHighPass ? 1 + Math.cos(w) : 1 - Math.cos(w)) / 2 / a0;
+  const b1 = isHighPass ? -2 * b0 : 2 * b0;
+  const a1 = (-2 * Math.cos(w)) / a0;
+  const a2 = (1 - alpha) / a0;
+  let x1 = 0;
+  let x2 = 0;
+  let y1 = 0;
+  let y2 = 0;
+  return (x) => {
+    const y = b0 * (x + x2) + b1 * x1 - a1 * y1 - a2 * y2;
+    x2 = x1;
+    x1 = x;
+    y2 = y1;
+    y1 = y;
+    return y;
+  };
+}
+
+/**
+ * Loudness of the speech band (300-3000 Hz) for every 50 ms of the untouched sound. Surround sound is measured
+ * on the centre channel, which carries the dialogue. The Kotlin twin is SpeechBandMeter.kt; keep both in
+ * lockstep.
+ */
+class SpeechBandMeter {
+  constructor(onLoudness) {
+    this.onLoudness = onLoudness;
+    this.hopFrames = Math.floor(sampleRate / 20);
+    this.highPass = biquad(300, true);
+    this.lowPass = biquad(3000, false);
+    this.frames = 0;
+    this.energy = 0;
+  }
+
+  measure(channels) {
+    const centre = channels.length >= 6 ? channels[2] : null;
+    for (let frame = 0; frame < channels[0].length; frame++) {
+      let value = 0;
+      if (centre) value = centre[frame];
+      else for (const channel of channels) value += channel[frame] / channels.length;
+      const filtered = this.lowPass(this.highPass(value));
+      this.energy += filtered * filtered;
+      if (++this.frames === this.hopFrames) {
+        this.onLoudness(10 * Math.log10(this.energy / this.hopFrames + 1e-7));
+        this.frames = 0;
+        this.energy = 0;
+      }
+    }
+  }
+}
+
 class LoudnessProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -7,6 +61,7 @@ class LoudnessProcessor extends AudioWorkletProcessor {
     this.peakRelease = 1 - Math.exp(-1 / (sampleRate * 0.2));
     this.windowSize = Math.max(1, Math.floor(sampleRate * 2 / 5));
     this.reset();
+    this.speechMeter = new SpeechBandMeter((loudnessDb) => this.port.postMessage({ type: 'speech', loudnessDb }));
     this.port.onmessage = ({ data }) => {
       if (data.type === 'enabled') {
         this.enabled = data.enabled;
@@ -31,6 +86,7 @@ class LoudnessProcessor extends AudioWorkletProcessor {
     const input = inputs[0];
     const output = outputs[0];
     if (!input.length) return true;
+    this.speechMeter.measure(input);
     if (this.channels !== input.length) {
       this.channels = input.length;
       this.reset();

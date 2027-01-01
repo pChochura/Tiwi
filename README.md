@@ -87,6 +87,7 @@ Tiwi provides a shared design language tailored to each specific device form fac
   - Direct integration with OpenSubtitles and Wyzie via TMDB ID and filename heuristic matching.
   - Automatic identification of hearing-impaired (SDH), forced-only, and language-specific tracks.
   - Subtitle alignment using rasterized cross-correlation analysis (`BIN_MS = 100`) to detect and eliminate timing drift.
+  - Automatic correction while watching: subtitle timing is matched with the speech heard in the audio track (`SpeechSync`).
 - **Lektor (AI & Offline Polish Voice-Over)**:
   - Synchronous text-to-speech voice-over synthesized directly over subtitles.
   - Offline support via Android system TTS voices (zero network overhead).

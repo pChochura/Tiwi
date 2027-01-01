@@ -279,7 +279,7 @@ internal class PlayerSourceDelegate(
             }
             val speed = savedSettings?.playbackSpeed ?: stateProvider().playbackSpeed
             val aspect = savedSettings?.aspectRatioMode ?: stateProvider().aspectRatioMode
-            val offset = savedSettings?.subtitleOffsetMs ?: 0
+            val offset = savedSettings?.manualSubtitleOffsetMs ?: 0
             subtitleDelegate.setPreferredAudioLanguage(savedSettings?.audioLanguage)
 
             updateState {
@@ -291,6 +291,7 @@ internal class PlayerSourceDelegate(
                     subtitles = extracted.subtitles,
                     selectedSubtitleUrl = selectedSubtitleUrl,
                     subtitleOffsetMs = offset,
+                    subtitleFpsScale = 1.0,
                     startPositionMs = startPos,
                     playbackSpeed = speed,
                     aspectRatioMode = aspect,
@@ -447,6 +448,7 @@ internal class PlayerSourceDelegate(
                 selectedAudioTrackId = null,
                 openSubtitles = emptyList(),
                 subtitleCandidates = emptyList(),
+                searchedSubtitleLanguage = null,
                 openSubtitleCandidates = emptyList(),
                 duration = 0,
                 startPositionMs = 0,

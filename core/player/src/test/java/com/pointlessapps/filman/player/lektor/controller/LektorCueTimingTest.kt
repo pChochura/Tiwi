@@ -1,6 +1,5 @@
 package com.pointlessapps.filman.player.lektor.controller
 
-import com.pointlessapps.filman.data.model.LektorTiming
 import com.pointlessapps.filman.player.lektor.model.SubtitleCue
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -11,10 +10,10 @@ class LektorCueTimingTest {
 
     @Test
     fun `default starts half a second before subtitles`() {
-        assertFalse(LektorCueTiming.isDue(cue, 4_499, LektorTiming.DEFAULT_OFFSET_MS))
-        assertTrue(LektorCueTiming.isDue(cue, 4_500, LektorTiming.DEFAULT_OFFSET_MS))
-        assertTrue(LektorCueTiming.isDue(cue, 5_800, LektorTiming.DEFAULT_OFFSET_MS))
-        assertFalse(LektorCueTiming.isDue(cue, 5_801, LektorTiming.DEFAULT_OFFSET_MS))
+        assertFalse(LektorCueTiming.isDue(cue, 4_499, -500))
+        assertTrue(LektorCueTiming.isDue(cue, 4_500, -500))
+        assertTrue(LektorCueTiming.isDue(cue, 5_800, -500))
+        assertFalse(LektorCueTiming.isDue(cue, 5_801, -500))
     }
 
     @Test

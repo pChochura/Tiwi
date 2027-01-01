@@ -38,7 +38,7 @@ fun lektorTimingNestedMenu(offsetMs: Int, onSelect: (Int) -> Unit): TiwiOverlayM
     )
     val selectedLabel =
         LektorTiming.offsetsMs.zip(labels).firstOrNull { it.first == offsetMs }?.second
-            ?: R.string.player_lektor_timing_earlier_500
+            ?: R.string.player_lektor_timing_on_time
     return TiwiOverlayMenuItem.NestedMenu(
         id = "menu_lektor_timing",
         label = TextValue.StringResource(R.string.player_lektor_timing),

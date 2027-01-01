@@ -34,8 +34,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.Format
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
@@ -49,7 +47,6 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
-import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.session.MediaSession
@@ -101,6 +98,8 @@ internal fun Player(
     onCurrentPositionChanged: (Long) -> Unit,
     onAudioTracksChanged: (List<PlayerAudioTrack>) -> Unit = {},
     onEmbeddedSubtitlesDiscovered: (List<Subtitle>) -> Unit = {},
+    /** Loudness of the speech band for every 50 ms of media time; called on the playback thread. */
+    onSpeechLoudness: (mediaMs: Long, loudnessDb: Float) -> Unit = { _, _ -> },
     onPlayerProvided: (WeakReference<Player>) -> Unit,
     frameFreezer: PlayerFrameFreezer,
     onPlayerError: (providerFault: Boolean) -> Unit,
@@ -116,6 +115,7 @@ internal fun Player(
     val context = LocalContext.current
     val currentOnConnectionLost by rememberUpdatedState(onConnectionLost)
     val currentOnAudioTracksChanged by rememberUpdatedState(onAudioTracksChanged)
+    val currentOnSpeechLoudness by rememberUpdatedState(onSpeechLoudness)
     val currentOnEmbeddedSubtitlesDiscovered by rememberUpdatedState(onEmbeddedSubtitlesDiscovered)
     val currentSubtitleTimelineState = rememberUpdatedState(subtitleTimeline)
     val areSubtitlesVisible = selectedSubtitleUrl != null && showSubtitles
@@ -358,36 +358,27 @@ internal fun Player(
                     )
                 }
 
-                val baseRenderersFactory = if (volumeNormalizationEnabled) {
-                    object : DefaultRenderersFactory(viewContext) {
-                        override fun buildAudioSink(
-                            context: android.content.Context,
-                            enableFloatOutput: Boolean,
-                            enableAudioOutputPlaybackParams: Boolean,
-                        ): AudioSink {
-                            val sink = DefaultAudioSink.Builder(context)
+                val baseRenderersFactory = object : DefaultRenderersFactory(viewContext) {
+                    override fun buildAudioSink(
+                        context: android.content.Context,
+                        enableFloatOutput: Boolean,
+                        enableAudioOutputPlaybackParams: Boolean,
+                    ): AudioSink? {
+                        val sink = if (volumeNormalizationEnabled) {
+                            DefaultAudioSink.Builder(context)
                                 .setEnableFloatOutput(false)
-                                .setEnableAudioOutputPlaybackParameters(
-                                    enableAudioOutputPlaybackParams,
-                                )
+                                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
                                 .setAudioProcessors(arrayOf(loudnessProcessor))
                                 .build()
-                            return object : ForwardingAudioSink(sink) {
-                                override fun supportsFormat(format: Format): Boolean =
-                                    format.sampleMimeType == MimeTypes.AUDIO_RAW && super.supportsFormat(
-                                        format,
-                                    )
-
-                                override fun getFormatSupport(format: Format): Int =
-                                    if (format.sampleMimeType == MimeTypes.AUDIO_RAW) super.getFormatSupport(
-                                        format,
-                                    )
-                                    else AudioSink.SINK_FORMAT_UNSUPPORTED
+                        } else {
+                            super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
+                        }
+                        return sink?.let {
+                            SpeechTapAudioSink(it, pcmOnly = volumeNormalizationEnabled) { mediaMs, loudnessDb ->
+                                currentOnSpeechLoudness(mediaMs, loudnessDb)
                             }
                         }
                     }
-                } else {
-                    DefaultRenderersFactory(viewContext)
                 }
                 val renderersFactory = baseRenderersFactory.apply {
                     // Try another decoder instead of failing when the preferred one cannot start.

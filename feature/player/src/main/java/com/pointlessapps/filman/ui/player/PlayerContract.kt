@@ -13,6 +13,7 @@ import com.pointlessapps.filman.data.model.SourceAudioKind
 import com.pointlessapps.filman.data.model.WatchModeResolver
 import com.pointlessapps.filman.data.model.SubtitleCandidate
 import com.pointlessapps.filman.data.model.SubtitleStylePreferences
+import com.pointlessapps.filman.player.lektor.alignment.SpeechTiming
 import com.pointlessapps.filman.player.lektor.engine.SystemVoiceList
 import com.pointlessapps.filman.ui.base.SharedState
 import com.pointlessapps.filman.ui.base.StateWithShared
@@ -116,6 +117,9 @@ sealed interface PlayerEvent : TiwiEvent {
     data class SetSubtitleFpsScale(val fpsScale: Double) : PlayerEvent
     data object AutoAlignCurrentSubtitles : PlayerEvent
     data class AutoAlignSubtitles(val targetSubtitleUrl: String) : PlayerEvent
+
+    /** The timing of [subtitleUrl] that fits the speech heard in the current video. */
+    data class SpeechTimingFound(val subtitleUrl: String, val timing: SpeechTiming) : PlayerEvent
 
     data class SearchSubtitles(
         val language: String,
@@ -223,6 +227,10 @@ data class PlayerState(
     val subtitleOffsetMs: Int = 0,
     val subtitleFpsScale: Double = 1.0,
     val isAligningSubtitles: Boolean = false,
+    /** Language whose subtitles are being searched right now. */
+    val searchingSubtitleLanguage: String? = null,
+    /** Language of [subtitleCandidates]. */
+    val searchedSubtitleLanguage: String? = null,
     val isLektorEnabled: Boolean = false,
     val lektorHideSubtitles: Boolean = false,
     val lektorVoiceId: String = "edge_marek",

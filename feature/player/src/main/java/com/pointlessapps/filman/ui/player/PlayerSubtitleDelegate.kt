@@ -15,6 +15,7 @@ import com.pointlessapps.filman.data.api.extractReleaseGroup
 import com.pointlessapps.filman.data.api.extractors.Subtitle
 import com.pointlessapps.filman.data.model.SubtitleCandidate
 import com.pointlessapps.filman.data.model.TvShowSourceSettings
+import com.pointlessapps.filman.player.lektor.alignment.SpeechTiming
 import com.pointlessapps.filman.player.lektor.alignment.SubtitleTrackAligner
 import com.pointlessapps.filman.player.lektor.parser.SrtParser
 import com.pointlessapps.filman.ui.core.TextValue
@@ -25,6 +26,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.math.abs
 import com.pointlessapps.filman.data.telemetry.Diag
 
 internal class PlayerSubtitleDelegate(
@@ -48,6 +50,12 @@ internal class PlayerSubtitleDelegate(
     private var lastAutoAlignedKey: String? = null
     private var alignJob: Job? = null
 
+    /** Latest timing heard in the video, with the [timingKey] it belongs to. Better than any reference subtitle. */
+    private var speechTiming: Pair<String, SpeechTiming>? = null
+
+    /** [timingKey] whose timing the user chose, so it must not change by itself. */
+    private var userTimedKey: String? = null
+
     /** Raw subtitle bodies by URL, filled by the background prefetch and by every successful load. */
     private val rawContentCache = object : LinkedHashMap<String, String>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > RAW_CACHE_SIZE
@@ -60,6 +68,7 @@ internal class PlayerSubtitleDelegate(
     private var selectWhenPolishSearchEnds = false
     private var onPolishSearchNotFound: (() -> Unit)? = null
     private var inFlightRawLoads = 0
+    private var searchJob: Job? = null
 
     /** Timing-only subtitle (see [PlayerState.timingSubtitleContent]) state for the current video. */
     private var timingVideoUrl: String? = null
@@ -120,9 +129,34 @@ internal class PlayerSubtitleDelegate(
         }
     }
 
+    private fun timingKey(state: PlayerState = stateProvider()) = "${state.videoUrl}_${state.selectedSubtitleUrl}"
+
+    private fun keepUserTiming() {
+        cancelAlignment()
+        userTimedKey = timingKey()
+    }
+
+    fun onSpeechTimingFound(subtitleUrl: String, timing: SpeechTiming) {
+        if (stateProvider().selectedSubtitleUrl != subtitleUrl) return
+        speechTiming = timingKey() to timing
+        if (userTimedKey != timingKey()) applySpeechTiming()
+    }
+
+    /** Uses the timing heard in the video; false when there is none for the current subtitle yet. */
+    private fun applySpeechTiming(): Boolean {
+        val timing = speechTiming?.takeIf { it.first == timingKey() }?.second ?: return false
+        val state = stateProvider()
+        val isSameScale = abs(timing.fpsScale - state.subtitleFpsScale) < 0.0001
+        if (isSameScale && abs(timing.offsetMs - state.subtitleOffsetMs) < MIN_CORRECTION_MS) return true
+        updateState { it.copy(subtitleOffsetMs = timing.offsetMs, subtitleFpsScale = timing.fpsScale) }
+        refreshOverlayMenu(null)
+        return true
+    }
+
     fun setSubtitleOffset(offsetMs: Int) {
+        keepUserTiming()
         updateState { it.copy(subtitleOffsetMs = offsetMs) }
-        updateTvShowSettings { it.copy(subtitleOffsetMs = offsetMs) }
+        updateTvShowSettings { it.copy(manualSubtitleOffsetMs = offsetMs) }
         refreshOverlayMenu(null)
     }
 
@@ -132,6 +166,7 @@ internal class PlayerSubtitleDelegate(
     }
 
     fun setSubtitleFpsScale(fpsScale: Double) {
+        keepUserTiming()
         updateState { it.copy(subtitleFpsScale = fpsScale) }
         refreshOverlayMenu(null)
     }
@@ -164,6 +199,7 @@ internal class PlayerSubtitleDelegate(
             ),
         )
         lastAutoAlignedKey = null
+        userTimedKey = null
         val selectedSubtitle = (currentState.subtitles + currentState.openSubtitles)
             .find { it.url == subtitleUrl }
         preferredSubtitleLanguage = selectedSubtitle?.language
@@ -188,7 +224,7 @@ internal class PlayerSubtitleDelegate(
                 subtitlesEnabled = subtitleUrl != null,
                 subtitleLanguage = selectedSubtitle?.language,
                 subtitleLabel = selectedSubtitle?.label,
-                subtitleOffsetMs = 0,
+                manualSubtitleOffsetMs = 0,
                 preferredSubtitleGroup = videoGroup ?: it.preferredSubtitleGroup,
                 preferredRipSource = ripSource ?: it.preferredRipSource,
             )
@@ -457,7 +493,16 @@ internal class PlayerSubtitleDelegate(
     }
 
     private fun applySubtitleSelection(url: String) {
-        updateState { it.copy(selectedSubtitleUrl = url, rawSubtitleContent = null) }
+        updateState {
+            // The timing of another subtitle says nothing about this one.
+            val isReplacement = it.selectedSubtitleUrl != null && it.selectedSubtitleUrl != url
+            it.copy(
+                selectedSubtitleUrl = url,
+                rawSubtitleContent = null,
+                subtitleOffsetMs = if (isReplacement) 0 else it.subtitleOffsetMs,
+                subtitleFpsScale = if (isReplacement) 1.0 else it.subtitleFpsScale,
+            )
+        }
         loadRawSubtitleContent(url)
     }
 
@@ -480,9 +525,13 @@ internal class PlayerSubtitleDelegate(
 
     fun searchSubtitles(language: String) {
         val detailedMedia = stateProvider().detailedMedia ?: return
-        launchWork(
+        searchJob?.cancel()
+        updateState { it.copy(searchingSubtitleLanguage = language) }
+        refreshOverlayMenu(null)
+        searchJob = launchWork(
             EmptyCoroutineContext,
             { error ->
+                endSearch(language)
                 Diag.e("Subtitles", "Subtitle search failed", error)
                 sendEffect(PlayerEffect.ShowToast(TextValue.StringResource(R.string.player_subtitle_search_failed)))
             },
@@ -499,17 +548,20 @@ internal class PlayerSubtitleDelegate(
                 filename = currentSource?.filename,
             )
 
-            if (stateProvider().detailedMedia != detailedMedia) return@launchWork
+            if (stateProvider().detailedMedia != detailedMedia) {
+                endSearch(language)
+                return@launchWork
+            }
             updateState {
                 it.copy(
                     subtitleCandidates = allCandidates,
                     openSubtitleCandidates = openSubs,
+                    searchedSubtitleLanguage = language,
                 )
             }
+            endSearch(language)
 
-            if (allCandidates.isNotEmpty()) {
-                refreshOverlayMenu("menu_subtitle_results")
-            } else {
+            if (allCandidates.isEmpty()) {
                 sendEffect(
                     PlayerEffect.ShowToast(
                         TextValue.StringResource(R.string.player_no_subtitles_found, language),
@@ -517,6 +569,13 @@ internal class PlayerSubtitleDelegate(
                 )
             }
         }
+    }
+
+    private fun endSearch(language: String) {
+        updateState {
+            if (it.searchingSubtitleLanguage == language) it.copy(searchingSubtitleLanguage = null) else it
+        }
+        refreshOverlayMenu(null)
     }
 
     fun downloadSubtitle(candidate: SubtitleCandidate) {
@@ -645,7 +704,7 @@ internal class PlayerSubtitleDelegate(
         }
 
         val alignKey = "${currentState.videoUrl}_$currentSubUrl"
-        if (silent && lastAutoAlignedKey == alignKey) {
+        if (silent && (lastAutoAlignedKey == alignKey || userTimedKey == alignKey || applySpeechTiming())) {
             return
         }
 
@@ -801,13 +860,14 @@ internal class PlayerSubtitleDelegate(
                     ),
                 )
                 lastAutoAlignedKey = alignKey
-                updateState {
-                    it.copy(
-                        subtitleOffsetMs = alignment.bestOffsetMs,
-                        subtitleFpsScale = alignment.bestFpsRatio,
-                    )
+                if (!applySpeechTiming()) {
+                    updateState {
+                        it.copy(
+                            subtitleOffsetMs = alignment.bestOffsetMs,
+                            subtitleFpsScale = alignment.bestFpsRatio,
+                        )
+                    }
                 }
-                updateTvShowSettings { it.copy(subtitleOffsetMs = alignment.bestOffsetMs) }
             } catch (e: CancellationException) {
                 telemetry.breadcrumb("alignment_cancelled", attemptData)
                 throw e
@@ -819,13 +879,16 @@ internal class PlayerSubtitleDelegate(
     }
 
     /**
-     * Full retry used by the "auto align" button: forgets the previous result, the cached raw subtitle and
-     * the cached reference subtitle, so every step runs again. Ignored while an alignment is running.
+     * Used by the "auto align" button: returns to the timing heard in the video. Before there is one, forgets
+     * the previous result, the cached raw subtitle and the cached reference subtitle, so every step runs
+     * again. Ignored while an alignment is running.
      */
     fun retryAlignment() {
         if (stateProvider().isAligningSubtitles) return
         AlignmentTelemetry.instance.breadcrumb("alignment_retry_pressed")
         lastAutoAlignedKey = null
+        userTimedKey = null
+        if (applySpeechTiming()) return
         stateProvider().selectedSubtitleUrl?.let { url ->
             synchronized(rawContentCache) { rawContentCache.remove(url) }
         }
@@ -893,13 +956,13 @@ internal class PlayerSubtitleDelegate(
                     return@launchWork
                 }
 
+                userTimedKey = timingKey()
                 updateState {
                     it.copy(
                         subtitleOffsetMs = alignment.bestOffsetMs,
                         subtitleFpsScale = alignment.bestFpsRatio,
                     )
                 }
-                updateTvShowSettings { it.copy(subtitleOffsetMs = alignment.bestOffsetMs) }
             } finally {
                 updateState { it.copy(isAligningSubtitles = false) }
                 refreshOverlayMenu(null)
@@ -909,3 +972,6 @@ internal class PlayerSubtitleDelegate(
 }
 
 private const val RAW_CACHE_SIZE = 8
+
+/** Smaller corrections are not noticeable. */
+private const val MIN_CORRECTION_MS = 150

@@ -475,6 +475,7 @@ export function buildPlayerMenu({
   downloadedSubtitles = [],
   selectedSubtitleUrl,
   subtitleSearchResults = [],
+  subtitleSearchLanguage = null,
   isSearchingSubtitles = false,
   subtitleOffsetMs = 0,
   subtitleFpsScale = 1.0,
@@ -619,54 +620,55 @@ export function buildPlayerMenu({
       },
     });
   }
-  if (subtitleSearchResults.length > 0) {
-    subtitleMenuItems.push({
-      id: 'menu_subtitle_results',
-      type: 'nested',
-      label: t('player_subtitle_results'),
-      items: subtitleSearchResults.map((cand) => {
-        const downloads = cand.downloadCount ?? 0;
-        let subLine = '';
-        if (cand.foreignPartsOnly && cand.hearingImpaired) {
-          subLine = t('player_subtitle_candidate_forced_hi', cand.language, downloads);
-        } else if (cand.foreignPartsOnly) {
-          subLine = t('player_subtitle_candidate_forced', cand.language, downloads);
-        } else if (cand.hearingImpaired) {
-          subLine = t('player_subtitle_candidate_hi', cand.language, downloads);
-        } else {
-          subLine = t('player_subtitle_candidate', cand.language, downloads);
-        }
-        if (cand.rating) {
-          subLine += ` · ${t('player_subtitle_rating', Number(cand.rating).toFixed(1))}`;
-        }
-        const titleParts = [`[${cand.provider}]`, cand.name, cand.release].filter(Boolean);
-        return {
-          id: `cand_${cand.id}`,
-          type: 'button',
-          label: titleParts.join(' · '),
-          value: subLine,
-          onClick: () => {
-            onClose?.();
-            onDownloadSubtitleCandidate?.(cand);
-          },
-        };
-      }),
-    });
-  }
+  const searchResultItems = subtitleSearchResults.map((cand) => {
+    const downloads = cand.downloadCount ?? 0;
+    let subLine = '';
+    if (cand.foreignPartsOnly && cand.hearingImpaired) {
+      subLine = t('player_subtitle_candidate_forced_hi', cand.language, downloads);
+    } else if (cand.foreignPartsOnly) {
+      subLine = t('player_subtitle_candidate_forced', cand.language, downloads);
+    } else if (cand.hearingImpaired) {
+      subLine = t('player_subtitle_candidate_hi', cand.language, downloads);
+    } else {
+      subLine = t('player_subtitle_candidate', cand.language, downloads);
+    }
+    if (cand.rating) {
+      subLine += ` · ${t('player_subtitle_rating', Number(cand.rating).toFixed(1))}`;
+    }
+    const titleParts = [`[${cand.provider}]`, cand.name, cand.release].filter(Boolean);
+    return {
+      id: `cand_${cand.id}`,
+      type: 'button',
+      label: titleParts.join(' · '),
+      value: subLine,
+      onClick: () => {
+        onClose?.();
+        onDownloadSubtitleCandidate?.(cand);
+      },
+    };
+  });
   // Searching for more subtitles needs the network; downloads offer only what was saved
   if (onSearchSubtitles) {
     subtitleMenuItems.push({
       id: 'menu_download_subtitles',
       type: 'nested',
-      label: isSearchingSubtitles ? t('common_loading') : t('player_download_subtitles'),
-      items: SUBTITLE_LANGUAGES.map((lang) => ({
-        id: `dl_lang_${lang}`,
-        type: 'button',
-        label: lang.toUpperCase(),
-        onClick: () => {
-          onSearchSubtitles(lang);
-        },
-      })),
+      label: t('player_download_subtitles'),
+      // Results appear under the languages, so the menu stays where it is while they load
+      items: [
+        ...SUBTITLE_LANGUAGES.map((lang) => ({
+          id: `dl_lang_${lang}`,
+          type: 'option',
+          label: lang.toUpperCase(),
+          value: isSearchingSubtitles && lang === subtitleSearchLanguage ? t('common_loading') : undefined,
+          isSelected: lang === subtitleSearchLanguage,
+          onClick: () => {
+            onSearchSubtitles(lang);
+          },
+        })),
+        ...(searchResultItems.length > 0
+          ? [{ id: 'hdr_subtitle_results', type: 'header', label: t('player_subtitle_results') }, ...searchResultItems]
+          : []),
+      ],
     });
   }
 

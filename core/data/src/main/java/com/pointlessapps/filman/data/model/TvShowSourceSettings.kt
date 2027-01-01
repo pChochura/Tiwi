@@ -15,7 +15,8 @@ data class TvShowSourceSettings(
     val subtitleLabel: String? = null,
     val preferredSubtitleGroup: String? = null,
     val preferredRipSource: String? = null,
-    val subtitleOffsetMs: Int = 0,
+    /** Shift picked by hand. Automatic results belong to one episode and subtitle, so they are never saved. */
+    val manualSubtitleOffsetMs: Int = 0,
     val playbackSpeed: Float? = null,
     val aspectRatioMode: Int? = null,
     val lastKnownEpisodeCount: Int? = null,

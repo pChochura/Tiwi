@@ -40,14 +40,15 @@ class SubtitleMenuTest {
         val menu = PlayerMenuBuilder.buildOverlayMenuData(
             PlayerState(subtitleCandidates = listOf(openCandidate, wyzieCandidate)),
             resolver,
-            "menu_subtitle_results",
+            "menu_download_subtitles",
         ) { events.add(it) }
         val subtitles = menu.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
             .first { it.id == "menu_subtitles" }
         val results = subtitles.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
-            .first { it.id == "menu_subtitle_results" }
+            .first { it.id == "menu_download_subtitles" }
 
         val options = results.items.filterIsInstance<TiwiOverlayMenuItem.Option>()
+            .filter { it.id.startsWith("candidate_") }
         assertEquals(2, options.size)
 
         options[0].onClick()
@@ -115,15 +116,34 @@ class SubtitleMenuTest {
         val menu = PlayerMenuBuilder.buildOverlayMenuData(
             state,
             resolver,
-            "menu_subtitle_results",
+            "menu_download_subtitles",
         ) {}
         val subtitles = menu.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
             .first { it.id == "menu_subtitles" }
         val results = subtitles.items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>()
-            .first { it.id == "menu_subtitle_results" }
+            .first { it.id == "menu_download_subtitles" }
 
         val ids = results.items.map { it.id }
-        assertEquals(1, ids.size)
+        assertEquals(1, ids.count { it.startsWith("candidate_") })
         assertEquals(ids.size, ids.distinct().size)
+    }
+
+    @Test
+    fun `Picking a download language keeps the menu open and shows that it is searching`() {
+        val resolver = mockk<VideoUrlResolver> {
+            every { settingsManager } returns mockk<SettingsManager>(relaxed = true)
+        }
+        val events = mutableListOf<TiwiEvent>()
+        fun languages(state: PlayerState) =
+            PlayerMenuBuilder.buildOverlayMenuData(state, resolver, "menu_subtitles") { events.add(it) }
+                .items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>().first { it.id == "menu_subtitles" }
+                .items.filterIsInstance<TiwiOverlayMenuItem.NestedMenu>().first { it.id == "menu_download_subtitles" }
+                .items.filterIsInstance<TiwiOverlayMenuItem.Option>()
+
+        languages(PlayerState()).first { it.id == "sub_lang_pl" }.onClick()
+        assertEquals(listOf<TiwiEvent>(PlayerEvent.SearchSubtitles("pl")), events)
+
+        val searching = languages(PlayerState(searchingSubtitleLanguage = "pl"))
+        assertEquals(listOf("sub_lang_pl"), searching.filter { it.value != null }.map { it.id })
     }
 }

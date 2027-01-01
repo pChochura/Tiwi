@@ -57,6 +57,8 @@ import com.pointlessapps.filman.data.api.isEmbedPage
 import com.pointlessapps.filman.data.intro.CreditsStart
 import com.pointlessapps.filman.Route
 import com.pointlessapps.filman.core.ui.R
+import com.pointlessapps.filman.player.lektor.alignment.SpeechSync
+import com.pointlessapps.filman.player.lektor.model.SubtitleTimeline
 import com.pointlessapps.filman.player.lektor.controller.LektorPlaybackController
 import com.pointlessapps.filman.player.lektor.engine.LektorModelManager
 import com.pointlessapps.filman.player.lektor.engine.ModelDownloadState
@@ -87,6 +89,7 @@ import kotlin.time.Duration.Companion.seconds
 private const val STILL_WATCHING_INACTIVITY_MS = 2 * 60 * 60 * 1000L
 private const val STILL_WATCHING_COUNTDOWN_SECONDS = 30
 private const val LEKTOR_READY_POLL_MS = 100L
+private val SPEECH_SYNC_INTERVAL = 20.seconds
 
 /** The view model only needs a coarse position; the UI reads the live one from the holder. */
 private const val STATE_POSITION_INTERVAL_MS = 1_000L
@@ -541,14 +544,6 @@ private fun PlayerContent(
         }
     }
 
-    LaunchedEffect(state.subtitleOffsetMs, state.subtitleFpsScale) {
-        val player = playerReference?.get()
-        val rawPos = player?.currentPosition ?: positionHolder.longValue
-        toCuePosition(rawPos)?.let { cuePos ->
-            lektorController.onSeek(cuePos)
-        }
-    }
-
     DisposableEffect(currentUrl) {
         onDispose {
             if (currentUrl != null) {
@@ -592,11 +587,27 @@ private fun PlayerContent(
     }
     val timeline = remember(parsedCues, state.subtitleOffsetMs, state.subtitleFpsScale) {
         parsedCues?.let { cues ->
-            com.pointlessapps.filman.player.lektor.model.SubtitleTimeline(
+            SubtitleTimeline(
                 cues = cues,
                 offsetMs = state.subtitleOffsetMs,
                 fpsScale = state.subtitleFpsScale,
             )
+        }
+    }
+
+    val speechSync = remember(currentUrl) { SpeechSync() }
+    LaunchedEffect(speechSync, parsedCues, state.selectedSubtitleUrl) {
+        val subtitleUrl = state.selectedSubtitleUrl ?: return@LaunchedEffect
+        val cues = parsedCues ?: return@LaunchedEffect
+        withContext(Dispatchers.Default) {
+            val spoken = SubtitleTimeline(cues).let { timeline -> cues.filter(timeline::isDialogueCue) }
+            while (true) {
+                delay(SPEECH_SYNC_INTERVAL)
+                val timing = speechSync.align(spoken, currentSubtitleOffsetMs, currentSubtitleFpsScale) ?: continue
+                withContext(Dispatchers.Main) {
+                    onEvent(PlayerEvent.SpeechTimingFound(subtitleUrl, timing))
+                }
+            }
         }
     }
 
@@ -777,6 +788,7 @@ private fun PlayerContent(
                                 ),
                             )
                         },
+                        onSpeechLoudness = speechSync::add,
                         frameFreezer = frameFreezer,
                         onPlayerProvided = onPlayerProvided,
                         onPlayerError = onPlayerError,

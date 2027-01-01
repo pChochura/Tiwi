@@ -18,6 +18,7 @@ import {
   activeCuesAt,
   cleanDisplayCueText,
   createSubtitleTimeline,
+  isDialogueCue,
   NextEpisodeStage,
   computeNextEpisodeStage,
   resolveNextEpisodeTimeline,
@@ -25,6 +26,7 @@ import {
 import { alignSubtitleTracks } from '../data/api/subtitleTrackAligner.js';
 import { parseSrtOrVtt } from '../player/lektor/srtParser.js';
 import { createLektorPlaybackController } from '../player/lektor/lektorPlaybackController.js';
+import { createSpeechSync } from '../data/api/speechSync.js';
 import { canNormalizeSource, createLoudnessController } from '../player/loudnessAudio.js';
 import { getPolishSystemVoices } from '../player/lektor/systemLektorSpeech.js';
 import {
@@ -125,6 +127,9 @@ const transientRetryDelayMs = (attempt) => 1000 * 2 ** Math.min(Math.max(attempt
 const MODE_SWITCH_SOURCE_WAIT_MS = 3_000;
 const STILL_WATCHING_INACTIVITY_MS = 2 * 60 * 60 * 1000;
 const STILL_WATCHING_COUNTDOWN_SECONDS = 30;
+const SPEECH_SYNC_INTERVAL_MS = 20_000;
+/** Smaller subtitle corrections are not noticeable. */
+const MIN_CORRECTION_MS = 150;
 const PROGRESS_SAVE_INTERVAL_MS = 30_000;
 const PREFETCH_THRESHOLD_MS = 180_000;
 const NO_PROVIDER_INTRO = Object.freeze({ segment: null, credits: null, confirmedNone: false });
@@ -212,6 +217,7 @@ function VideoPlayerCore({
   const [subtitleOffsetMs, setSubtitleOffsetMs] = useState(0);
   const [subtitleFpsScale, setSubtitleFpsScale] = useState(1.0);
   const [isAutoAligning, setIsAutoAligning] = useState(false);
+  const [subtitleSearchLanguage, setSubtitleSearchLanguage] = useState(null);
   const [activeSubtitleText, setActiveSubtitleText] = useState('');
   const [isLektorActive, setIsLektorActive] = useState(false);
 
@@ -311,6 +317,14 @@ function VideoPlayerCore({
   const isBufferingRef = useRef(true);
   const isEmbedRef = useRef(false);
   const subtitleOffsetRef = useRef(0);
+  const speechSyncRef = useRef(null);
+  speechSyncRef.current ??= createSpeechSync();
+  // Latest timing heard in the video: `{ url, offsetMs, fpsScale }`. Better than any reference subtitle.
+  const speechTimingRef = useRef(null);
+  // The user chose the timing of the current subtitle, so it must not change by itself
+  const isUserTimedRef = useRef(false);
+  // Subtitle the current offset and speed belong to
+  const timedSubtitleRef = useRef(null);
   const subtitleFpsRef = useRef(1.0);
   const parsedCuesRef = useRef([]);
   const subtitleTimelineRef = useRef(null);
@@ -583,7 +597,7 @@ function VideoPlayerCore({
           if (saved) {
             if (typeof saved.playbackSpeed === 'number') setPlaybackSpeed(saved.playbackSpeed);
             if (typeof saved.aspectRatioMode === 'number') setAspectRatioMode(saved.aspectRatioMode);
-            if (typeof saved.subtitleOffsetMs === 'number') setSubtitleOffsetMs(saved.subtitleOffsetMs);
+            if (saved.manualSubtitleOffsetMs) setSubtitleOffsetMs(saved.manualSubtitleOffsetMs);
           }
         }
       })
@@ -622,6 +636,10 @@ function VideoPlayerCore({
     setAudioTracks([]);
     setSelectedAudioTrackId(null);
     setSelectedSubtitleUrl(null);
+    // Another source is another release: only a shift picked by hand for the show carries over
+    setSubtitleOffsetMs(tvShowSettingsRef.current?.manualSubtitleOffsetMs || 0);
+    setSubtitleFpsScale(1.0);
+    isUserTimedRef.current = false;
     userDisabledSubtitlesRef.current = false;
     setActiveSubtitleText('');
     setUseProxyForSource(useProxy);
@@ -880,7 +898,7 @@ function VideoPlayerCore({
         updateSetting('volumeNormalizationEnabled', false);
         rebuildNativeAudio(video);
       }
-    });
+    }, (mediaMs, loudnessDb) => speechSyncRef.current.add(mediaMs, loudnessDb));
     loudnessRef.current = controller;
     const onSeek = () => controller.reset();
     video.addEventListener('seeking', onSeek);
@@ -1691,9 +1709,22 @@ function VideoPlayerCore({
     ensurePolishLektorSubtitle,
   ]);
 
+  // Uses the timing heard in the video; false when there is none for this subtitle yet
+  const applySpeechTiming = useCallback((subtitleUrl) => {
+    const timing = speechTimingRef.current;
+    if (timing?.url !== subtitleUrl) return false;
+    const isSameScale = Math.abs(timing.fpsScale - subtitleFpsRef.current) < 0.0001;
+    if (!isSameScale || Math.abs(timing.offsetMs - subtitleOffsetRef.current) >= MIN_CORRECTION_MS) {
+      setSubtitleOffsetMs(timing.offsetMs);
+      setSubtitleFpsScale(timing.fpsScale);
+    }
+    return true;
+  }, []);
+
   // Fetch & parse selected subtitle whenever selectedSubtitleUrl changes
   useEffect(() => {
     if (!selectedSubtitleUrl) {
+      timedSubtitleRef.current = null;
       parsedCuesRef.current = [];
       subtitleTimelineRef.current = null;
       lastSubtitleTextRef.current = '';
@@ -1701,6 +1732,16 @@ function VideoPlayerCore({
       lektorRef.current?.clearSubtitles();
       return undefined;
     }
+
+    if (timedSubtitleRef.current && timedSubtitleRef.current !== selectedSubtitleUrl) {
+      // The timing of another subtitle says nothing about this one
+      subtitleOffsetRef.current = 0;
+      subtitleFpsRef.current = 1.0;
+      setSubtitleOffsetMs(0);
+      setSubtitleFpsScale(1.0);
+      isUserTimedRef.current = false;
+    }
+    timedSubtitleRef.current = selectedSubtitleUrl;
 
     let cancelled = false;
     const isDownloaded = downloadedSubtitles.some((s) => s.url === selectedSubtitleUrl);
@@ -1775,13 +1816,31 @@ function VideoPlayerCore({
         subtitleFpsScale,
       );
     }
-    if (lektorRef.current && videoRef.current && Number.isFinite(videoRef.current.currentTime)) {
-      const rawMs = Math.round(videoRef.current.currentTime * 1000);
-      const scale = Math.max(0.001, subtitleFpsScale || 1.0);
-      const adj = Math.max(0, Math.trunc((rawMs - subtitleOffsetMs) / scale));
-      lektorRef.current.onSeek(adj);
-    }
+    // The voice-over follows on its next heartbeat; a small correction must not cut off the line being spoken.
   }, [subtitleOffsetMs, subtitleFpsScale]);
+
+  useEffect(() => {
+    speechSyncRef.current = createSpeechSync();
+    speechTimingRef.current = null;
+  }, [activeSource?.url]);
+
+  // Match the subtitle with the speech heard in the video
+  useEffect(() => {
+    if (!selectedSubtitleUrl || isEmbed) return undefined;
+    let cues = null;
+    let spoken = [];
+    const timer = setInterval(() => {
+      if (parsedCuesRef.current !== cues) {
+        cues = parsedCuesRef.current;
+        spoken = cues.filter(isDialogueCue);
+      }
+      const timing = speechSyncRef.current.align(spoken, subtitleOffsetRef.current, subtitleFpsRef.current);
+      if (!timing) return;
+      speechTimingRef.current = { url: selectedSubtitleUrl, ...timing };
+      if (!isUserTimedRef.current) applySpeechTiming(selectedSubtitleUrl);
+    }, SPEECH_SYNC_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [selectedSubtitleUrl, activeSource?.url, isEmbed, applySpeechTiming]);
 
   // 50ms cue renderer + 100ms Lektor heartbeat loop
   useEffect(() => {
@@ -2300,6 +2359,7 @@ function VideoPlayerCore({
     (subUrl) => {
       playbackAnalyticsRef.current.onSubtitleSelected(playbackCtx(), Boolean(subUrl));
       autoAlignedKeyRef.current = null;
+      isUserTimedRef.current = false;
       lektorRef.current?.unlockAudio();
       userDisabledSubtitlesRef.current = !subUrl;
       parsedCuesRef.current = [];
@@ -2315,7 +2375,7 @@ function VideoPlayerCore({
           subtitlesEnabled: Boolean(subUrl),
           subtitleLanguage: sub?.language || null,
           subtitleLabel: sub?.label || null,
-          subtitleOffsetMs: 0,
+          manualSubtitleOffsetMs: 0,
         });
       }
     },
@@ -2325,6 +2385,7 @@ function VideoPlayerCore({
   const handleSearchSubtitles = useCallback(
     async (lang) => {
       if (!activeSource) return;
+      setSubtitleSearchLanguage(lang);
       setIsSearchingSubtitles(true);
       try {
         const { candidates } = await vmRef.current.searchSubtitleCandidates({
@@ -2368,14 +2429,29 @@ function VideoPlayerCore({
     [handleSelectSubtitle, onToast],
   );
 
+  const keepUserTiming = useCallback(() => {
+    isUserTimedRef.current = true;
+    alignAbortControllerRef.current?.abort();
+    setIsAutoAligning(false);
+  }, []);
+
   const updateOffset = useCallback(
     (nextOffset) => {
+      keepUserTiming();
       setSubtitleOffsetMs(nextOffset);
       if (tvShowKey) {
-        saveTvShowSourceSettings(tvShowKey, { subtitleOffsetMs: nextOffset });
+        saveTvShowSourceSettings(tvShowKey, { manualSubtitleOffsetMs: nextOffset });
       }
     },
-    [tvShowKey],
+    [tvShowKey, keepUserTiming],
+  );
+
+  const updateFpsScale = useCallback(
+    (nextScale) => {
+      keepUserTiming();
+      setSubtitleFpsScale(nextScale);
+    },
+    [keepUserTiming],
   );
 
   const applyAlignmentResult = useCallback(
@@ -2388,14 +2464,14 @@ function VideoPlayerCore({
         onToast?.(t('player_subtitle_alignment_low_confidence'));
         return;
       }
-      updateOffset(result.bestOffsetMs);
+      setSubtitleOffsetMs(result.bestOffsetMs);
       setSubtitleFpsScale(result.bestFpsRatio);
     },
-    [updateOffset, onToast],
+    [onToast],
   );
 
   const handleAlignWithTrack = useCallback(
-    async (refUrl) => {
+    async (refUrl, { isStale = () => false } = {}) => {
       let targetCues = parsedCuesRef.current;
       if (!targetCues || targetCues.length < 5) {
         if (!selectedSubtitleUrl) {
@@ -2431,7 +2507,8 @@ function VideoPlayerCore({
           return;
         }
         const refCues = parseSrtOrVtt(raw.body);
-        applyAlignmentResult(alignSubtitleTracks(refCues, targetCues));
+        const result = alignSubtitleTracks(refCues, targetCues);
+        if (!isStale()) applyAlignmentResult(result);
       } finally {
         setIsAutoAligning(false);
       }
@@ -2452,7 +2529,12 @@ function VideoPlayerCore({
       alignAbortControllerRef.current = abortController;
 
       const alignKey = `${activeSource?.url}_${selectedSubtitleUrl}`;
-      if (silent && autoAlignedKeyRef.current === alignKey) {
+      if (silent && (autoAlignedKeyRef.current === alignKey || isUserTimedRef.current)) {
+        return;
+      }
+      if (!silent) isUserTimedRef.current = false;
+      if (applySpeechTiming(selectedSubtitleUrl)) {
+        setIsAutoAligning(false);
         return;
       }
       const attemptTags = { ...sourceTags(activeSource), trigger: silent ? 'auto' : 'manual' };
@@ -2490,7 +2572,9 @@ function VideoPlayerCore({
       }) || streamAlternatives[0];
 
       if (preferredRef) {
-        await handleAlignWithTrack(preferredRef.url);
+        await handleAlignWithTrack(preferredRef.url, {
+          isStale: () => abortController.signal.aborted || applySpeechTiming(selectedSubtitleUrl),
+        });
         if (!abortController.signal.aborted) {
           autoAlignedKeyRef.current = alignKey;
           reportAttempt('stream_reference', 'info');
@@ -2529,7 +2613,7 @@ function VideoPlayerCore({
             offsetMs: alignResult.bestOffsetMs,
             fpsRatio: alignResult.bestFpsRatio,
           });
-          applyAlignmentResult(alignResult);
+          if (!applySpeechTiming(selectedSubtitleUrl)) applyAlignmentResult(alignResult);
         } else {
           reportAttempt('low_confidence', 'warning');
           if (!silent) onToast?.(t('player_subtitle_alignment_low_confidence'));
@@ -2551,6 +2635,7 @@ function VideoPlayerCore({
       handleAlignWithTrack,
       detailedMedia,
       applyAlignmentResult,
+      applySpeechTiming,
       onToast,
     ],
   );
@@ -2798,6 +2883,7 @@ function VideoPlayerCore({
       downloadedSubtitles,
       selectedSubtitleUrl,
       subtitleSearchResults,
+      subtitleSearchLanguage,
       isSearchingSubtitles,
       subtitleOffsetMs,
       subtitleFpsScale,
@@ -2870,10 +2956,13 @@ function VideoPlayerCore({
       onSearchSubtitles: capabilities.subtitleSearch ? handleSearchSubtitles : undefined,
       onDownloadSubtitleCandidate: handleDownloadCandidate,
       onAutoAlign: handleAutoAlign,
-      onAlignWithTrack: handleAlignWithTrack,
+      onAlignWithTrack: (refUrl) => {
+        keepUserTiming();
+        return handleAlignWithTrack(refUrl);
+      },
       onAdjustSubtitleOffset: (delta) => updateOffset(subtitleOffsetMs + delta),
       onSetSubtitleOffset: updateOffset,
-      onSetSubtitleFpsScale: setSubtitleFpsScale,
+      onSetSubtitleFpsScale: updateFpsScale,
       onToggleLektorEnabled: (nextEnabled) => {
         playbackAnalyticsRef.current.onLektorToggled(playbackCtx(), nextEnabled);
         updateSetting('lektorEnabled', nextEnabled);
@@ -2918,6 +3007,7 @@ function VideoPlayerCore({
     downloadedSubtitles,
     selectedSubtitleUrl,
     subtitleSearchResults,
+    subtitleSearchLanguage,
     isSearchingSubtitles,
     subtitleOffsetMs,
     subtitleFpsScale,
@@ -2940,6 +3030,8 @@ function VideoPlayerCore({
     handleAutoAlign,
     handleAlignWithTrack,
     updateOffset,
+    updateFpsScale,
+    keepUserTiming,
     ensurePolishLektorSubtitle,
     refreshSystemVoices,
     onToast,

@@ -252,7 +252,7 @@ export function buildLektorSettingsMenu({
     id: 'menu_lektor_timing',
     type: 'nested',
     label: t('player_lektor_timing'),
-    value: t(TIMING_LABELS[settings.lektorTimingOffsetMs] || 'player_lektor_timing_earlier_500'),
+    value: t(TIMING_LABELS[settings.lektorTimingOffsetMs] || 'player_lektor_timing_on_time'),
     items: LektorTiming.offsetsMs.map((offset) => ({
       id: `timing_${offset}`,
       type: 'option',

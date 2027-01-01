@@ -11,7 +11,8 @@ export const DEFAULT_TV_SHOW_SOURCE_SETTINGS = {
   subtitleLabel: null,
   preferredSubtitleGroup: null,
   preferredRipSource: null,
-  subtitleOffsetMs: 0,
+  // Shift picked by hand. Automatic results belong to one episode and subtitle, so they are never saved.
+  manualSubtitleOffsetMs: 0,
   playbackSpeed: null,
   aspectRatioMode: null,
   lastKnownEpisodeCount: null,

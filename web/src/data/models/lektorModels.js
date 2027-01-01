@@ -149,7 +149,7 @@ export const LektorDucking = {
 };
 
 export const LektorTiming = {
-  DEFAULT_OFFSET_MS: -500,
+  DEFAULT_OFFSET_MS: 0,
   offsetsMs: [-1000, -500, 0, 500, 1000],
   fromStored(offset) {
     const n = Number(offset);

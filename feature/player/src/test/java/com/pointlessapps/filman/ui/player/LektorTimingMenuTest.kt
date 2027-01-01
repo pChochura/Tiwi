@@ -18,7 +18,7 @@ class LektorTimingMenuTest {
         val items = lektorTimingMenuItems(LektorTiming.DEFAULT_OFFSET_MS, selected::add)
         val options = items.filterIsInstance<TiwiOverlayMenuItem.Option>()
         assertEquals(5, options.size)
-        assertEquals("lektor_timing_-500", options.single { it.isSelected }.id)
+        assertEquals("lektor_timing_0", options.single { it.isSelected }.id)
         options.single { it.id == "lektor_timing_500" }.onClick()
         assertEquals(listOf(500), selected)
         assertTrue(items.any { it.id == "header_lektor_timing" })

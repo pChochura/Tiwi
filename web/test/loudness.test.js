@@ -5,7 +5,7 @@ import { canNormalizeSource, createLoudnessController } from '../src/player/loud
 let Worklet;
 globalThis.sampleRate = 1000;
 globalThis.AudioWorkletProcessor = class {
-  constructor() { this.port = {}; }
+  constructor() { this.port = { postMessage: (data) => this.posted?.push(data) }; }
 };
 globalThis.registerProcessor = (_name, processor) => { Worklet = processor; };
 await import('../public/loudness-worklet.js');
@@ -38,6 +38,30 @@ test('worklet gradually matches loudness without boosting silence or clipping pe
   assert.ok(second(quiet, 0.1).rms > 0.069);
   quiet.port.onmessage({ data: { type: 'enabled', enabled: false } });
   assert.ok(second(quiet, 0.4).rms > 0.28);
+});
+
+test('worklet reports the loudness of the speech band every 50 ms', () => {
+  // 48 kHz needs its own instance: the filters are built from the global sample rate
+  globalThis.sampleRate = 48_000;
+  const loudness = (hz, channelCount, only = null) => {
+    const processor = new Worklet();
+    processor.posted = [];
+    const tone = Float32Array.from({ length: 48_000 }, (_, i) => 0.305 * Math.sin((2 * Math.PI * hz * i) / 48_000));
+    const silence = new Float32Array(48_000);
+    const input = Array.from({ length: channelCount }, (_, c) => (only === null || only === c ? tone : silence));
+    processor.process([input], [input.map(() => new Float32Array(48_000))]);
+    assert.equal(processor.posted.length, 20);
+    return processor.posted.at(-1).loudnessDb;
+  };
+  try {
+    const speech = loudness(1_000, 2);
+    assert.ok(Math.abs(speech + 13.3) < 0.5, `${speech}`);
+    assert.ok(loudness(50, 2) < speech - 25);
+    assert.ok(loudness(15_000, 2) < speech - 25);
+    assert.ok(loudness(1_000, 6, 2) > loudness(1_000, 6, 0) + 50);
+  } finally {
+    globalThis.sampleRate = 1000;
+  }
 });
 
 test('only HLS through hls.js or the app proxy is processed', () => {
@@ -148,13 +172,46 @@ test('binding failure requests media element replacement', async () => {
       createMediaElementSource() { return { connect: () => { throw new Error('connection failed'); } }; }
     },
   };
-  globalThis.AudioWorkletNode = class { connect(duck) { return duck; } };
+  globalThis.AudioWorkletNode = class { port = {}; connect(duck) { return duck; } };
   const errors = [];
   const controller = createLoudnessController({ volume: 1 }, true, (error) => errors.push(error));
   controller.setEnabled(true);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(closed, true);
   assert.equal(errors[0]?.name, 'LoudnessBindingError');
+  controller.dispose();
+  delete globalThis.window;
+  delete globalThis.AudioWorkletNode;
+});
+
+test('controller places the measured speech on the media clock and ignores a paused video', async () => {
+  let node;
+  const connectable = () => ({ gain: { value: 1 }, connect: (next) => next });
+  globalThis.window = {
+    AudioContext: class {
+      state = 'running';
+      destination = {};
+      audioWorklet = { addModule: async () => {} };
+      async resume() {}
+      async close() {}
+      createGain() { return connectable(); }
+      createMediaElementSource() { return connectable(); }
+    },
+  };
+  globalThis.AudioWorkletNode = class {
+    port = { postMessage: () => {} };
+    constructor() { node = this; }
+    connect(next) { return next; }
+  };
+  const video = { volume: 1, currentTime: 60, playbackRate: 2, paused: false, seeking: false };
+  const heard = [];
+  const controller = createLoudnessController(video, true, assert.fail, (...args) => heard.push(args));
+  controller.setEnabled(true);
+  await new Promise((resolve) => setImmediate(resolve));
+  node.port.onmessage({ data: { type: 'speech', loudnessDb: -20 } });
+  video.paused = true;
+  node.port.onmessage({ data: { type: 'speech', loudnessDb: -70 } });
+  assert.deepEqual(heard, [[59_950, -20]]);
   controller.dispose();
   delete globalThis.window;
   delete globalThis.AudioWorkletNode;

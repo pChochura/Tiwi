@@ -380,6 +380,7 @@ class PlayerViewModel(
             }
 
             is PlayerEvent.AutoAlignCurrentSubtitles -> subtitleDelegate.retryAlignment()
+            is PlayerEvent.SpeechTimingFound -> subtitleDelegate.onSpeechTimingFound(event.subtitleUrl, event.timing)
             is PlayerEvent.AutoAlignSubtitles -> subtitleDelegate.autoAlignSubtitles(event.targetSubtitleUrl)
             is PlayerEvent.SearchSubtitles -> subtitleDelegate.searchSubtitles(event.language)
             is PlayerEvent.DownloadSubtitle -> subtitleDelegate.downloadSubtitle(event.candidate)

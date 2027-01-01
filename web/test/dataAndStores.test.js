@@ -463,6 +463,32 @@ test('buildPlayerMenu includes sub_off option and invokes onSelectSubtitle(null)
   assert.equal(selectedSubs[0], null);
 });
 
+test('buildPlayerMenu keeps the menu open while subtitles are searched and lists the results in place', () => {
+  const calls = [];
+  const languageMenu = (state) =>
+    buildPlayerMenu({
+      alternativeSources: [],
+      settings: { subtitleStyle: {} },
+      onClose: () => calls.push('close'),
+      onSearchSubtitles: (lang) => calls.push(lang),
+      ...state,
+    })
+      .items.find((i) => i.id === 'menu_subtitles')
+      .items.find((i) => i.id === 'menu_download_subtitles').items;
+
+  languageMenu({}).find((i) => i.id === 'dl_lang_pl').onClick();
+  assert.deepEqual(calls, ['pl']);
+
+  const searching = languageMenu({ isSearchingSubtitles: true, subtitleSearchLanguage: 'pl' });
+  assert.deepEqual(searching.filter((i) => i.value).map((i) => i.id), ['dl_lang_pl']);
+
+  const found = languageMenu({
+    subtitleSearchLanguage: 'pl',
+    subtitleSearchResults: [{ id: 1, name: 'a.srt', provider: 'OpenSubtitles', language: 'pl' }],
+  });
+  assert.deepEqual(found.slice(-2).map((i) => i.id), ['hdr_subtitle_results', 'cand_1']);
+});
+
 test('buildPlayerMenu includes menu_cast_device when logged in and dispatches onCastToDevice', () => {
   // 1. Not logged in -> menu_cast_device is omitted
   const loggedOutMenu = buildPlayerMenu({

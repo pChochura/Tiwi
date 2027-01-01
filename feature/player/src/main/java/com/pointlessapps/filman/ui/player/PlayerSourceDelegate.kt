@@ -75,6 +75,11 @@ internal class PlayerSourceDelegate(
     private var userChoseSource = false
     private var currentAudioMode: AudioPreferenceMode? = null
 
+    /** The film on YouTube, looked up once per title and only when no other source plays. */
+    private var youtubeSources: List<ExtractedVideo> = emptyList()
+    private var youtubeSearched = false
+    private var youtubeSearch: Job? = null
+
     /** Applies the player's AI Lektor state for this title only (never the global setting). */
     var setLektorSessionEnabled: (Boolean) -> Unit = { enabled ->
         updateState { it.copy(isLektorEnabled = enabled) }
@@ -183,7 +188,12 @@ internal class PlayerSourceDelegate(
                 if (isPolishProduction) ContentCategory.NATIVE_DOMESTIC else category
             val contentRule = settingsManager.contentRulesFlow.value.getRule(effectiveCategory)
 
-            val allSources = videoUrlResolver.resolveAll(url, detailedMedia = detailedMedia)
+            val linkSources = videoUrlResolver.resolveAll(url, detailedMedia = detailedMedia)
+            val allSources = if (linkSources.autoPlayable().isEmpty()) {
+                linkSources + findYoutubeSources(url, detailedMedia)
+            } else {
+                linkSources
+            }
             val autoSources = allSources.autoPlayable()
             val savedWatchMode = WatchMode.fromValue(savedSettings?.watchMode)
             val isLektorSettingEnabled = settingsManager.isLektorEnabled.value
@@ -321,7 +331,8 @@ internal class PlayerSourceDelegate(
             }
             prefetchPolishSubtitlesIfUseful(savedSettings)
 
-            if (mediaKey != null && savedSettings == null) {
+            // YouTube is a last resort, not a source to come back to.
+            if (mediaKey != null && savedSettings == null && extracted !in youtubeSources) {
                 val initialSettings = TvShowSourceSettings(
                     serverName = extracted.serverName,
                     version = extracted.version,
@@ -351,7 +362,7 @@ internal class PlayerSourceDelegate(
                         val newSources = videoUrlResolver.sortVideos(
                             linksResponse.links.toExtractedVideos(),
                             detailedMedia = detailedMedia,
-                        )
+                        ) + youtubeSources
                         val isStillFetching =
                             linksResponse.status != "READY" && linksResponse.status != "ERROR"
                         val newAutoSources = newSources.autoPlayable()
@@ -406,10 +417,13 @@ internal class PlayerSourceDelegate(
                     val activeUrl = endState.videoUrl
                     val exhausted = (activeUrl == null || activeUrl in endState.failedUrls) &&
                             endState.alternativeSources.autoPlayable().none { it.url !in endState.failedUrls }
+                    val searching = exhausted && currentMediaUrl == url && searchYoutubeFallback()
                     updateState {
                         it.copy(
                             isFetchingMoreSources = false,
-                            shared = if (exhausted && it.shared.errorMessage == null) {
+                            shared = if (searching) {
+                                it.shared
+                            } else if (exhausted && it.shared.errorMessage == null) {
                                 it.shared.copy(
                                     isLoading = false,
                                     errorMessage = TextValue.StringResource(R.string.player_all_sources_failed),
@@ -431,6 +445,10 @@ internal class PlayerSourceDelegate(
         subtitleDelegate.setPreferredAudioLanguage(null)
         userChoseSource = false
         currentAudioMode = null
+        youtubeSearch?.cancel()
+        youtubeSearch = null
+        youtubeSearched = false
+        youtubeSources = emptyList()
         updateState {
             it.copy(
                 shared = it.shared.copy(isLoading = true, errorMessage = null),
@@ -462,6 +480,76 @@ internal class PlayerSourceDelegate(
                 activeWatchMode = null,
                 pendingWatchMode = null,
                 isSwitchingWatchMode = false,
+            )
+        }
+    }
+
+    private suspend fun findYoutubeSources(url: String, media: DetailedMedia): List<ExtractedVideo> {
+        if (youtubeSearched || !YoutubeSearchService.canSearchFullMovie(media)) return emptyList()
+        youtubeSearched = true
+        val found = runCatchingReporting(TAG, "YouTube film search failed") {
+            youtubeSearchService.findFullMovie(media)
+        }.getOrNull().orEmpty()
+        if (currentMediaUrl != url) return emptyList()
+        youtubeSources = videoUrlResolver.sortVideos(found, detailedMedia = media)
+        return youtubeSources
+    }
+
+    /**
+     * Looks for the film on YouTube once the other sources failed or the last one does not start, and
+     * plays it unless something else started meanwhile. Returns false when there is nothing to wait for.
+     */
+    private fun searchYoutubeFallback(): Boolean {
+        if (youtubeSearch?.isActive == true) {
+            if (isStopped(stateProvider())) showLoader()
+            return true
+        }
+        val url = currentMediaUrl ?: return false
+        val media = stateProvider().detailedMedia ?: return false
+        if (youtubeSearched || !YoutubeSearchService.canSearchFullMovie(media)) return false
+        val replacedUrl = stateProvider().videoUrl
+        if (isStopped(stateProvider())) showLoader()
+        youtubeSearch = launchWork(EmptyCoroutineContext, null) {
+            val found = findYoutubeSources(url, media)
+            if (currentMediaUrl != url) return@launchWork
+            updateState { it.copy(alternativeSources = it.alternativeSources + found) }
+            val state = stateProvider()
+            val neverStarted = state.videoUrl == replacedUrl && state.duration <= 0
+            if (found.isNotEmpty() && (isStopped(state) || neverStarted)) {
+                playbackAnalytics.onSourceSwitched(state, reason = "youtube_fallback")
+                updateState { it.copy(failedUrls = it.failedUrls + listOfNotNull(state.videoUrl)) }
+                changeVideoSource(found.first(), persistChoice = false, forcedMode = state.activeWatchMode)
+            } else if (isStopped(state)) {
+                reportAllSourcesFailed()
+            }
+            updateState { it.copy(shared = it.shared.copy(isLoading = false)) }
+            if (stateProvider().shared.overlayMenuData != null) refreshOverlayMenu()
+        }
+        return true
+    }
+
+    private fun isStopped(state: PlayerState) = state.videoUrl == null || state.videoUrl in state.failedUrls
+
+    private fun showLoader() {
+        updateState { it.copy(shared = it.shared.copy(isLoading = true, errorMessage = null)) }
+    }
+
+    private fun reportAllSourcesFailed() {
+        val state = stateProvider()
+        val sources = state.alternativeSources.size
+        Telemetry.instance.event(
+            "playback_all_sources_failed",
+            TelemetryLevel.ERROR,
+            sourceTags(state),
+            mapOf("sources" to sources.toString(), "failed" to state.failedUrls.size.toString()),
+        )
+        playbackAnalytics.onAllSourcesFailed(state, sources = sources)
+        updateState {
+            it.copy(
+                shared = it.shared.copy(
+                    isLoading = false,
+                    errorMessage = TextValue.StringResource(R.string.player_all_sources_failed),
+                ),
             )
         }
     }
@@ -822,7 +910,11 @@ internal class PlayerSourceDelegate(
             failedUrls = failed,
             mode = state.activeWatchMode,
             isPolishProduction = state.isPolishProduction,
-        ) ?: return
+        )
+        if (next == null) {
+            if (!sameGroupOnly && !state.isFetchingMoreSources) searchYoutubeFallback()
+            return
+        }
         updateState { it.copy(failedUrls = it.failedUrls + url) }
         playbackAnalytics.onSourceSwitched(state, reason = if (sameGroupOnly) "unhealthy" else "load_timeout")
         changeVideoSource(next, persistChoice = false, forcedMode = state.activeWatchMode)
@@ -889,30 +981,9 @@ internal class PlayerSourceDelegate(
             playbackAnalytics.onSourceSwitched(currentState, reason = "error")
             changeVideoSource(nextSource, persistChoice = false, forcedMode = currentState.activeWatchMode)
         } else if (currentState.isFetchingMoreSources) {
-            updateState {
-                it.copy(
-                    shared = it.shared.copy(
-                        isLoading = true,
-                        errorMessage = null,
-                    ),
-                )
-            }
-        } else {
-            Telemetry.instance.event(
-                "playback_all_sources_failed",
-                TelemetryLevel.ERROR,
-                sourceTags(currentState),
-                mapOf("sources" to alternatives.size.toString(), "failed" to newFailedUrls.size.toString()),
-            )
-            playbackAnalytics.onAllSourcesFailed(currentState, sources = alternatives.size)
-            updateState {
-                it.copy(
-                    shared = it.shared.copy(
-                        isLoading = false,
-                        errorMessage = TextValue.StringResource(R.string.player_all_sources_failed),
-                    ),
-                )
-            }
+            showLoader()
+        } else if (!searchYoutubeFallback()) {
+            reportAllSourcesFailed()
         }
         if (stateProvider().shared.overlayMenuData != null) {
             refreshOverlayMenu()

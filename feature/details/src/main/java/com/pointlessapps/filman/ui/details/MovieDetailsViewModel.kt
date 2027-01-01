@@ -6,7 +6,6 @@ import com.pointlessapps.filman.data.telemetry.contentData
 import com.pointlessapps.filman.core.ui.R
 import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.api.VideoUrlResolver
-import com.pointlessapps.filman.data.api.YoutubeSearchService
 import com.pointlessapps.filman.data.api.pollStreamLinks
 import com.pointlessapps.filman.data.api.toEmbedLinks
 import com.pointlessapps.filman.data.home.HomePrompt
@@ -41,7 +40,6 @@ import com.pointlessapps.filman.data.model.TmdbFeed
 import com.pointlessapps.filman.ui.base.BaseEvent
 import com.pointlessapps.filman.ui.base.BaseViewModel
 import com.pointlessapps.filman.ui.base.buildStandardOverlayContextMenu
-import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem
 import com.pointlessapps.filman.ui.components.trailer.TrailerResolver
 import com.pointlessapps.filman.ui.core.TextValue
 import com.pointlessapps.filman.ui.details.MovieDetailsEffect.NavigateToActor
@@ -50,7 +48,6 @@ import com.pointlessapps.filman.ui.details.MovieDetailsEffect.NavigateToPlayer
 class MovieDetailsViewModel(
     private val repository: TiwiRepository,
     private val videoUrlResolver: VideoUrlResolver,
-    private val youtubeSearchService: YoutubeSearchService,
     favoritesManager: FavoritesManager,
     watchlistManager: WatchlistManager,
     progressManager: ProgressManager,
@@ -99,113 +96,9 @@ class MovieDetailsViewModel(
                     watchlistManager = watchlistManager,
                     options = event.options,
                     onEvent = ::onEvent,
-                    isSearchingYoutube = currentState.isSearchingYoutube,
                     useQuickActions = event.useQuickActions,
                 )
                 updateSharedState { it.copy(overlayMenuData = menuData) }
-            }
-
-            is BaseEvent.WatchOnYoutube -> {
-                val details = currentState.mediaDetails ?: return
-                if (currentState.isSearchingYoutube) return
-
-                updateState {
-                    it.copy(
-                        isSearchingYoutube = true,
-                        shared = it.shared.copy(
-                            overlayMenuData = it.shared.overlayMenuData?.let { menu ->
-                                menu.copy(
-                                    items = menu.items.map { item ->
-                                        if (item is TiwiOverlayMenuItem.Button &&
-                                            item.label == TextValue.StringResource(R.string.common_watch_on_youtube)
-                                        ) {
-                                            item.copy(isLoading = true)
-                                        } else {
-                                            item
-                                        }
-                                    },
-                                )
-                            },
-                        ),
-                    )
-                }
-
-                launchHandled(
-                    onError = {
-                        updateState {
-                            it.copy(
-                                isSearchingYoutube = false,
-                                shared = it.shared.copy(
-                                    overlayMenuData = it.shared.overlayMenuData?.let { menu ->
-                                        menu.copy(
-                                            items = menu.items.map { item ->
-                                                if (item is TiwiOverlayMenuItem.Button &&
-                                                    item.label == TextValue.StringResource(R.string.common_watch_on_youtube)
-                                                ) {
-                                                    item.copy(isLoading = false)
-                                                } else {
-                                                    item
-                                                }
-                                            },
-                                        )
-                                    },
-                                ),
-                            )
-                        }
-                        sendEffect(
-                            MovieDetailsEffect.ShowToast(
-                                TextValue.StringResource(R.string.common_youtube_not_found),
-                            ),
-                        )
-                    },
-                ) {
-                    val youtubeUrl = youtubeSearchService.searchFullMovie(details)
-                    if (youtubeUrl != null) {
-                        updateState {
-                            it.copy(
-                                isSearchingYoutube = false,
-                                shared = it.shared.copy(overlayMenuData = null),
-                            )
-                        }
-                        val title =
-                            details.baseItem.titlePl.ifBlank { null } ?: details.baseItem.titleEn
-                        val description = details.baseItem.description
-                        sendEffect(
-                            NavigateToPlayer(
-                                url = youtubeUrl,
-                                title = title,
-                                description = description,
-                                isTrailer = false,
-                            ),
-                        )
-                    } else {
-                        updateState {
-                            it.copy(
-                                isSearchingYoutube = false,
-                                shared = it.shared.copy(
-                                    overlayMenuData = it.shared.overlayMenuData?.let { menu ->
-                                        menu.copy(
-                                            items = menu.items.map { item ->
-                                                if (item is TiwiOverlayMenuItem.Button &&
-                                                    item.label == TextValue.StringResource(R.string.common_watch_on_youtube)
-                                                ) {
-                                                    item.copy(isLoading = false)
-                                                } else {
-                                                    item
-                                                }
-                                            },
-                                        )
-                                    },
-                                ),
-                            )
-                        }
-                        sendEffect(
-                            MovieDetailsEffect.ShowToast(
-                                TextValue.StringResource(R.string.common_youtube_not_found),
-                            ),
-                        )
-                    }
-                }
             }
 
             is BaseEvent.MarkPreviousAsWatched -> {

@@ -66,7 +66,6 @@ data class MovieDetailsState(
     val tmdbRecommendationsPage: Int = 1,
     val tmdbRecommendationsHasMore: Boolean = false,
     val isLoadingMoreRecommendations: Boolean = false,
-    val isSearchingYoutube: Boolean = false,
     /** The lead actor's other titles ("<name> also stars in"). */
     val knownFor: List<MovieItem> = emptyList(),
     val knownForName: String? = null,

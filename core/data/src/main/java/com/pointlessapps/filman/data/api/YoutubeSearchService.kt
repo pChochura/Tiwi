@@ -2,13 +2,18 @@ package com.pointlessapps.filman.data.api
 
 import android.util.Log
 import com.pointlessapps.filman.data.model.DetailedMedia
+import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.api.extractors.NewPipeInitializer
+import com.pointlessapps.filman.data.api.extractors.YoutubeExtractor
+import com.pointlessapps.filman.data.api.extractors.youtubeServesLastByte
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import java.text.Normalizer
+import java.util.Collections
 import kotlin.math.abs
 import com.pointlessapps.filman.data.telemetry.Diag
 
@@ -16,11 +21,22 @@ class YoutubeSearchService {
 
     companion object {
         private const val TAG = "YoutubeSearchService"
-        private const val MIN_MOVIE_DURATION_SEC = 15 * 60L // 15 minutes
-        private const val MAX_DURATION_DEVIATION_RATIO = 0.30 // 30% deviation from expected runtime
-        private val EXCLUDED_TITLE_KEYWORDS = listOf(
-            "trailer", "teaser", "review", "reaction", "video essay", "behind the scenes",
+        private const val MAX_DURATION_DEVIATION_RATIO = 0.08
+        private const val MAX_MOVIE_CANDIDATES = 3
+        private const val MAX_EXTRACTIONS = 3
+        /** Videos about a film, and dubs in languages the viewer did not ask for. */
+        private val EXCLUDED_MOVIE_KEYWORDS = listOf(
+            "trailer", "teaser", "zwiastun", "review", "recenzja", "reaction", "reakcja", "video essay",
+            "behind the scenes", "making of", "breakdown", "analysis", "analiza", "explained", "recap",
+            "summary", "streszczenie", "commentary", "soundtrack", "audiobook", "gameplay",
+            "espanol", "latino", "castellano", "dublado", "doblado", "hindi", "deutsch",
         )
+        /** A film title followed by one of these is another part, e.g. "Shrek 2". */
+        private val SEQUEL_WORDS = setOf(
+            "2", "3", "4", "5", "6", "7", "8", "9", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix",
+            "part", "chapter", "czesc",
+        )
+        private val YEAR_WORD = Regex("(19|20)\\d\\d")
 
         private const val MIN_TRAILER_DURATION_SEC = 20L
         private const val MAX_TRAILER_DURATION_SEC = 6 * 60L
@@ -37,6 +53,60 @@ class YoutubeSearchService {
             val durationSec: Long,
             val isShort: Boolean,
         )
+
+        /** Only a film whose length is known, as the length is what tells it from other videos. */
+        fun canSearchFullMovie(media: DetailedMedia): Boolean {
+            val item = media.baseItem
+            val isFilm = !item.isTvShow && !item.isTrailer && item.seasonNumber == null && item.episodeNumber == null
+            val info = media.metaInfo ?: return false
+            return isFilm && !info.isEstimatedDuration && (info.duration?.inWholeSeconds ?: 0L) > 0L &&
+                    media.titles().isNotEmpty()
+        }
+
+        private fun DetailedMedia.titles(): List<String> =
+            listOfNotNull(baseItem.titleEn, baseItem.titlePl).filter { it.isNotBlank() }.distinct()
+
+        internal fun buildFullMovieQueries(titleEn: String?, titlePl: String?, year: Int?): List<String> {
+            val en = titleEn?.trim()?.ifBlank { null }
+            val pl = titlePl?.trim()?.ifBlank { null }
+            val yearSuffix = if (year != null) " $year" else ""
+            return buildList {
+                if (en != null) add("$en$yearSuffix full movie")
+                if (pl != null && pl != en) add("$pl$yearSuffix cały film")
+                if (en != null) add("$en$yearSuffix")
+            }
+        }
+
+        /** Whether a video is the whole film: its title, year and length all have to agree. */
+        internal fun isFullMovieMatch(
+            videoTitle: String,
+            videoSec: Long,
+            titles: List<String>,
+            year: Int?,
+            expectedSec: Long,
+        ): Boolean {
+            if (abs(videoSec - expectedSec) > expectedSec * MAX_DURATION_DEVIATION_RATIO) return false
+            val videoWords = words(videoTitle)
+            val videoText = videoWords.joinToString(" ")
+            return titles.any { title ->
+                val titleWords = words(title)
+                val titleText = titleWords.joinToString(" ")
+                val at = Collections.indexOfSubList(videoWords, titleWords)
+                val years = videoWords.filter { YEAR_WORD.matches(it) && it !in titleWords }.map { it.toInt() }
+                titleWords.isNotEmpty() && at >= 0 &&
+                        videoWords.getOrNull(at + titleWords.size) !in SEQUEL_WORDS &&
+                        (year == null || years.isEmpty() || years.any { abs(it - year) <= 1 }) &&
+                        // "Breakdown" is a film too.
+                        EXCLUDED_MOVIE_KEYWORDS.none { it in videoText && it !in titleText }
+            }
+        }
+
+        /** Lower case words without accents, as uploaders often leave them out. */
+        private fun words(text: String): List<String> =
+            Normalizer.normalize(text.lowercase().replace('ł', 'l'), Normalizer.Form.NFD)
+                .replace(Regex("\\p{M}+"), "")
+                .split(Regex("[^\\p{L}\\p{N}]+"))
+                .filter { it.isNotEmpty() }
 
         internal fun buildTrailerQueries(
             titleEn: String?,
@@ -81,7 +151,7 @@ class YoutubeSearchService {
             candidateTitle: String,
             expectedTitle: String?,
             expectedYear: Int?,
-            excludedKeywords: List<String> = EXCLUDED_TITLE_KEYWORDS,
+            excludedKeywords: List<String>,
         ): Boolean {
             if (expectedTitle.isNullOrBlank()) return false
 
@@ -112,51 +182,49 @@ class YoutubeSearchService {
         }
     }
 
-    suspend fun searchFullMovie(detailedMedia: DetailedMedia): String? =
-        withContext(Dispatchers.IO) {
-            NewPipeInitializer.await()
-            val baseItem = detailedMedia.baseItem
-            val titleEn = baseItem.titleEn?.trim()?.ifBlank { null }
-            val titlePl = baseItem.titlePl.trim().ifBlank { null }
-            val primaryTitle = titleEn ?: titlePl ?: return@withContext null
+    /**
+     * Streams of the whole film on YouTube, or nothing when no video is surely that film. Meant for
+     * playing without asking the viewer, so it would rather find nothing than the wrong video.
+     */
+    suspend fun findFullMovie(media: DetailedMedia): List<ExtractedVideo> = withContext(Dispatchers.IO) {
+        if (!canSearchFullMovie(media)) return@withContext emptyList()
+        val titles = media.titles()
+        val year = media.metaInfo?.year ?: media.baseItem.year
+        val expectedSec = media.metaInfo?.duration?.inWholeSeconds ?: return@withContext emptyList()
 
-            val year = detailedMedia.metaInfo?.year ?: baseItem.year
-            val expectedDurationSec = detailedMedia.metaInfo?.duration?.inWholeSeconds
-
-            val queries = buildList {
-                val yearSuffix = if (year != null) " $year" else ""
-                if (titleEn != null) {
-                    add("$titleEn$yearSuffix full movie")
-                }
-                if (titlePl != null && titlePl != titleEn) {
-                    add("$titlePl$yearSuffix cały film")
-                }
-                if (titleEn != null) {
-                    add("$titleEn$yearSuffix")
-                }
-            }.distinct()
-
-            for (query in queries) {
-                try {
-                    Log.d(TAG, "Searching YouTube with query: '$query'")
-                    val matchedUrl = executeSearch(
-                        query = query,
-                        titleEn = titleEn,
-                        titlePl = titlePl,
-                        year = year,
-                        expectedDurationSec = expectedDurationSec,
-                    )
-                    if (matchedUrl != null) {
-                        Log.d(TAG, "Found matching YouTube movie: $matchedUrl for query '$query'")
-                        return@withContext matchedUrl
-                    }
-                } catch (e: Exception) {
-                    Diag.w(TAG, "Failed to search YouTube for query: '$query'", e)
+        NewPipeInitializer.await()
+        val tried = mutableSetOf<String>()
+        for (query in buildFullMovieQueries(media.baseItem.titleEn, media.baseItem.titlePl, year)) {
+            val items = try {
+                searchStreamItems(query)
+            } catch (e: Exception) {
+                Diag.w(TAG, "Failed to search YouTube for query: '$query'", e)
+                continue
+            }
+            for (item in items) {
+                if (item.isShortFormContent || item.url in tried) continue
+                if (!isFullMovieMatch(item.name, item.duration, titles, year, expectedSec)) continue
+                if (tried.size == MAX_MOVIE_CANDIDATES) return@withContext emptyList()
+                tried += item.url
+                val streams = extractWorkingStreams(item.url)
+                if (streams.isNotEmpty()) {
+                    Log.d(TAG, "Found the film on YouTube: ${item.url} for query '$query'")
+                    // The name tells what the sound is, e.g. "lektor PL".
+                    return@withContext streams.map { it.copy(filename = item.name) }
                 }
             }
-
-            null
         }
+        emptyList()
+    }
+
+    private suspend fun extractWorkingStreams(url: String): List<ExtractedVideo> {
+        repeat(MAX_EXTRACTIONS) {
+            val streams = YoutubeExtractor.extractYoutubeVideo(url).videos
+            val first = streams.firstOrNull() ?: return emptyList()
+            if (youtubeServesLastByte(first.url)) return streams
+        }
+        return emptyList()
+    }
 
     /**
      * Searches YouTube for an official trailer of the given title.
@@ -199,40 +267,5 @@ class YoutubeSearchService {
         )
         val searchInfo = SearchInfo.getInfo(service, handler)
         return searchInfo.relatedItems.filterIsInstance<StreamInfoItem>()
-    }
-
-    private fun executeSearch(
-        query: String,
-        titleEn: String?,
-        titlePl: String?,
-        year: Int?,
-        expectedDurationSec: Long?,
-    ): String? {
-        val streamItems = searchStreamItems(query)
-
-        for (item in streamItems) {
-            if (item.isShortFormContent) continue
-            val durationSec = item.duration
-            if (durationSec <= 0) continue
-
-            // Duration check: if expected duration is known and > 30 minutes, reject trailers/clips
-            if (expectedDurationSec != null && expectedDurationSec > 30 * 60) {
-                if (durationSec < MIN_MOVIE_DURATION_SEC) continue
-                val diff = abs(durationSec - expectedDurationSec)
-                if (diff.toDouble() / expectedDurationSec > MAX_DURATION_DEVIATION_RATIO) continue
-            } else if (durationSec < MIN_MOVIE_DURATION_SEC) {
-                // If expected duration is unknown, at least reject anything under 15 minutes for full movie
-                continue
-            }
-
-            val isMatch = isCandidateMatch(item.name, titleEn, year) ||
-                    isCandidateMatch(item.name, titlePl, year)
-
-            if (isMatch) {
-                return item.url
-            }
-        }
-
-        return null
     }
 }

@@ -41,7 +41,9 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import com.pointlessapps.filman.ui.components.trailer.YoutubeChunkedDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -233,6 +235,9 @@ internal fun Player(
         OkHttpDataSource.Factory(createPlaybackOkHttpClient { playbackHeaderRef.get() })
             .setUserAgent(null)
     }
+    val mediaDataSourceFactory = remember {
+        DataSource.Factory { YoutubeChunkedDataSource(dataSourceFactory.createDataSource()) }
+    }
     val prewarmedUrls = remember { java.util.concurrent.ConcurrentHashMap.newKeySet<String>() }
 
     LaunchedEffect(videoUrl, alternativeSources) {
@@ -339,7 +344,7 @@ internal fun Player(
 
                 dataSourceFactory.setDefaultRequestProperties(playbackHeaders)
                 appliedPlaybackHeaders = playbackHeaders
-                val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
+                val mediaSourceFactory = DefaultMediaSourceFactory(mediaDataSourceFactory)
                 val audioAttributes = AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
                     .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
@@ -533,7 +538,7 @@ internal fun Player(
                 val playWhenReady = currentPlayer.playWhenReady
 
                 appliedPlaybackHeaders = playbackHeaders
-                val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
+                val mediaSourceFactory = DefaultMediaSourceFactory(mediaDataSourceFactory)
 
                 currentPlayer.setMediaSource(
                     buildMediaSource(

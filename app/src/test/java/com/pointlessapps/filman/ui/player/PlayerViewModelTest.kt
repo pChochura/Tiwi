@@ -21,6 +21,7 @@ import com.pointlessapps.filman.player.lektor.engine.LektorVoiceTester
 import com.pointlessapps.filman.ui.core.TextValue
 import com.pointlessapps.filman.utils.MainDispatcherRule
 import io.mockk.coEvery
+import kotlin.time.Duration.Companion.minutes
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -41,6 +42,7 @@ class PlayerViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    private val youtubeSearchService = mockk<com.pointlessapps.filman.data.api.YoutubeSearchService>()
     private val repository: TiwiRepository = mockk(relaxed = true)
     private val videoUrlResolver: VideoUrlResolver = mockk(relaxed = true)
     private val settingsManager: SettingsManager = mockk()
@@ -85,6 +87,7 @@ class PlayerViewModelTest {
             settingsManager = settingsManager,
             tvShowSettingsManager = tvShowSettingsManager,
             progressManager = progressManager,
+            youtubeSearchService = youtubeSearchService,
         ).apply {
             this.openSubtitlesClient = this@PlayerViewModelTest.openSubtitlesClient
             this.wyzieSubsClient = this@PlayerViewModelTest.wyzieSubsClient
@@ -427,6 +430,108 @@ class PlayerViewModelTest {
             com.pointlessapps.filman.core.ui.R.string.player_all_sources_failed,
             (viewModel.state.value.shared.errorMessage as TextValue.StringResource).resId,
         )
+    }
+
+    private val youtubeFilm = ExtractedVideo(
+        url = "https://youtube.test/video", audioUrl = "https://youtube.test/audio", serverName = "YouTube",
+    )
+
+    private fun loadFilm(sources: List<ExtractedVideo>, onYoutube: List<ExtractedVideo>): PlayerViewModel {
+        val url = "movie_123"
+        val details = DetailedMedia(
+            baseItem = MovieItem(url = url, titlePl = "Movie", posterUrl = ""),
+            metaInfo = com.pointlessapps.filman.data.model.MediaMetadata(duration = 100.minutes),
+        )
+        coEvery { progressManager.getProgressForUrlWhenLoaded(url) } returns ProgressItem.InProgress(
+            url = url, parentUrl = url, progressMs = 120_000, progressPercentage = 0.3f,
+        )
+        coEvery { repository.getMediaDetails(url) } returns details
+        coEvery { videoUrlResolver.resolveAll(url, details) } returns sources
+        every { videoUrlResolver.findBest(any(), any()) } answers { firstArg<List<ExtractedVideo>>().firstOrNull() }
+        every { videoUrlResolver.sortVideos(any(), any()) } answers { firstArg() }
+        every { videoUrlResolver.getAlternativeUrls(details) } returns emptyList()
+        // The links are asked for again after the start; the list must keep the YouTube streams.
+        coEvery { repository.getLinks(url, false, any()) } returns
+                com.pointlessapps.filman.data.api.dto.LinksResponse(status = "READY", links = emptyList())
+        coEvery { youtubeSearchService.findFullMovie(details) } returns onYoutube
+        return createViewModel().apply { onEvent(PlayerEvent.LoadDetails(url)) }
+    }
+
+    @Test
+    fun `film without sources plays from YouTube at the saved position`() = runTest {
+        val viewModel = loadFilm(sources = emptyList(), onYoutube = listOf(youtubeFilm))
+        testScheduler.runCurrent()
+
+        val state = viewModel.state.value
+        assertEquals(youtubeFilm.url, state.videoUrl)
+        assertEquals(youtubeFilm.audioUrl, state.currentSource?.audioUrl)
+        assertEquals("movie_123", state.detailedMedia?.baseItem?.url)
+        assertEquals(120_000L, state.startPositionMs)
+        assertNull(state.shared.errorMessage)
+    }
+
+    @Test
+    fun `YouTube is asked only after every source failed, and once`() = runTest {
+        val source = ExtractedVideo(url = "https://example.test/only", sourceWebsite = "stream_api")
+        val viewModel = loadFilm(sources = listOf(source), onYoutube = listOf(youtubeFilm))
+        coEvery { repository.getLinks(any(), any(), any()) } returns null
+        testScheduler.runCurrent()
+        assertEquals(source.url, viewModel.state.value.videoUrl)
+        coVerify(exactly = 0) { youtubeSearchService.findFullMovie(any()) }
+
+        viewModel.onEvent(PlayerEvent.CurrentPositionChanged(125_000))
+        viewModel.onEvent(PlayerEvent.PlayerError)
+        testScheduler.runCurrent()
+        assertEquals(youtubeFilm.url, viewModel.state.value.videoUrl)
+        assertEquals(125_000L, viewModel.state.value.startPositionMs)
+        assertEquals(false, viewModel.state.value.shared.isLoading)
+
+        viewModel.onEvent(PlayerEvent.PlayerError)
+        testScheduler.runCurrent()
+        assertEquals(
+            com.pointlessapps.filman.core.ui.R.string.player_all_sources_failed,
+            (viewModel.state.value.shared.errorMessage as TextValue.StringResource).resId,
+        )
+        coVerify(exactly = 1) { youtubeSearchService.findFullMovie(any()) }
+    }
+
+    @Test
+    fun `film missing on YouTube ends with the all sources failed message`() = runTest {
+        val source = ExtractedVideo(url = "https://example.test/only", sourceWebsite = "stream_api")
+        val viewModel = loadFilm(sources = listOf(source), onYoutube = emptyList())
+        coEvery { repository.getLinks(any(), any(), any()) } returns null
+        testScheduler.runCurrent()
+
+        viewModel.onEvent(PlayerEvent.PlayerError)
+        testScheduler.runCurrent()
+        assertEquals(
+            com.pointlessapps.filman.core.ui.R.string.player_all_sources_failed,
+            (viewModel.state.value.shared.errorMessage as TextValue.StringResource).resId,
+        )
+        assertEquals(false, viewModel.state.value.shared.isLoading)
+    }
+
+    @Test
+    fun `last source that never starts gives way to YouTube, a playing one does not`() = runTest {
+        val source = ExtractedVideo(url = "https://example.test/only", sourceWebsite = "stream_api")
+        val viewModel = loadFilm(sources = listOf(source), onYoutube = emptyList())
+        coEvery { repository.getLinks(any(), any(), any()) } returns null
+        val answer = CompletableDeferred<List<ExtractedVideo>>()
+        coEvery { youtubeSearchService.findFullMovie(any()) } coAnswers { answer.await() }
+        testScheduler.runCurrent()
+
+        viewModel.onEvent(PlayerEvent.SourceLoadTimeout)
+        viewModel.onEvent(PlayerEvent.DurationProvided(6_000_000))
+        answer.complete(listOf(youtubeFilm))
+        testScheduler.runCurrent()
+        assertEquals(source.url, viewModel.state.value.videoUrl)
+
+        coEvery { youtubeSearchService.findFullMovie(any()) } returns listOf(youtubeFilm)
+        viewModel.onEvent(PlayerEvent.LoadDetails("movie_123"))
+        testScheduler.runCurrent()
+        viewModel.onEvent(PlayerEvent.SourceLoadTimeout)
+        testScheduler.runCurrent()
+        assertEquals(youtubeFilm.url, viewModel.state.value.videoUrl)
     }
 
     @Test

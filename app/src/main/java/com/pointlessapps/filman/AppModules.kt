@@ -149,7 +149,6 @@ private val viewModelModule = module {
         MovieDetailsViewModel(
             repository = get(),
             videoUrlResolver = get(),
-            youtubeSearchService = get(),
             favoritesManager = get(),
             watchlistManager = get(),
             progressManager = get(),

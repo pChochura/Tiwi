@@ -2,7 +2,6 @@ package com.pointlessapps.filman.ui.details
 
 import com.pointlessapps.filman.data.api.TiwiRepository
 import com.pointlessapps.filman.data.api.VideoUrlResolver
-import com.pointlessapps.filman.data.api.YoutubeSearchService
 import com.pointlessapps.filman.data.local.FavoritesManager
 import com.pointlessapps.filman.data.local.ProgressManager
 import com.pointlessapps.filman.data.local.WatchlistManager
@@ -62,7 +61,6 @@ class MovieDetailsHeroTrailerTest {
     private fun viewModel(resolver: TrailerResolver?, enabled: Boolean) = MovieDetailsViewModel(
         repository = repository,
         videoUrlResolver = mockk<VideoUrlResolver>(relaxed = true),
-        youtubeSearchService = mockk<YoutubeSearchService>(relaxed = true),
         favoritesManager = mockk<FavoritesManager>(relaxed = true),
         watchlistManager = mockk<WatchlistManager>(relaxed = true),
         progressManager = progressManager,

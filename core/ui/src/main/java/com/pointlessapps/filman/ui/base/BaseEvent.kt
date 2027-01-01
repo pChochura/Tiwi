@@ -78,10 +78,6 @@ sealed interface BaseEvent : TiwiEvent {
         val url: String,
     ) : BaseEvent
 
-    data class WatchOnYoutube(
-        val movie: MovieItem,
-    ) : BaseEvent
-
     /** The trailer feed card was clicked. */
     data object OpenDiscover : BaseEvent
 

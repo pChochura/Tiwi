@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import com.pointlessapps.filman.data.api.extractors.youtubeFileSize
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertArrayEquals

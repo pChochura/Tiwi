@@ -17,7 +17,6 @@ enum class ContextMenuOption {
     FAVORITES,
     WATCHLIST,
     OPEN_DETAILS,
-    WATCH_ON_YOUTUBE,
     DONT_RECOMMEND,
 }
 
@@ -42,8 +41,6 @@ interface ContextMenuActionHandler {
 
     fun onOpenDetails(movie: MovieItem)
 
-    fun onWatchOnYoutube(movie: MovieItem) {}
-
     fun onDontRecommend(movie: MovieItem) {}
 }
 
@@ -54,8 +51,6 @@ private class ContextAction(
     @StringRes val label: Int,
     /** Position in the quick action row, or null when the action only belongs in the full menu. */
     val quickOrder: Int? = null,
-    val isLoading: Boolean = false,
-    val closesMenu: Boolean = true,
     val onClick: () -> Unit,
 )
 
@@ -67,7 +62,6 @@ fun createStandardContextMenu(
     isWatchlist: Boolean,
     handler: ContextMenuActionHandler,
     options: Set<ContextMenuOption> = setOf(ContextMenuOption.FAVORITES),
-    isSearchingYoutube: Boolean = false,
     useQuickActions: Boolean = true,
 ): OverlayMenuData {
     val actions = buildList {
@@ -185,23 +179,10 @@ fun createStandardContextMenu(
                 ),
             )
         }
-
-        if (ContextMenuOption.WATCH_ON_YOUTUBE in options) {
-            add(
-                ContextAction(
-                    id = "ctx_watch_on_youtube",
-                    icon = R.drawable.ic_trailer,
-                    label = R.string.common_watch_on_youtube,
-                    isLoading = isSearchingYoutube,
-                    closesMenu = false,
-                    onClick = { if (!isSearchingYoutube) handler.onWatchOnYoutube(movie) },
-                ),
-            )
-        }
     }
 
     val quickActions = actions
-        .filter { it.quickOrder != null && it.closesMenu }
+        .filter { it.quickOrder != null }
         .sortedBy { it.quickOrder }
         .take(MAX_QUICK_ACTIONS)
         .map { action ->
@@ -223,11 +204,10 @@ fun createStandardContextMenu(
                 id = action.id,
                 label = TextValue.StringResource(action.label),
                 value = null,
-                isLoading = action.isLoading,
                 icon = action.icon,
                 onClick = {
                     action.onClick()
-                    if (action.closesMenu) handler.onCloseContextMenu()
+                    handler.onCloseContextMenu()
                 },
             )
         },

@@ -338,8 +338,6 @@
     <string name="filter_header_actions">Actions</string>
 
     <!-- Watch History & Favorites -->
-    <string name="common_watch_on_youtube">Watch on YouTube</string>
-    <string name="common_youtube_not_found">No full video found on YouTube</string>
     <string name="common_add_to_favorites">Mark as Favorite</string>
     <string name="common_add_to_watchlist">Save for later</string>
     <string name="common_mark_as_not_watched">Reset progress</string>

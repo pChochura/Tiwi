@@ -2,14 +2,11 @@ package com.pointlessapps.filman.ui.components.trailer
 
 import android.util.Log
 import com.pointlessapps.filman.data.api.YoutubeSearchService
-import com.pointlessapps.filman.data.api.createPlaybackOkHttpClient
 import com.pointlessapps.filman.data.api.extractors.ExtractedVideo
 import com.pointlessapps.filman.data.api.extractors.YoutubeExtractor
+import com.pointlessapps.filman.data.api.extractors.youtubeServesLastByte
 import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.data.telemetry.Diag
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.Request
 
 /**
  * A trailer stream that can play muted behind a backdrop, and its length when known.
@@ -48,8 +45,6 @@ class YoutubeTrailerResolver(
     private val checkLinks: Boolean = false,
 ) : TrailerResolver {
 
-    private val linkClient by lazy { createPlaybackOkHttpClient { emptyMap() } }
-
     override suspend fun resolve(movie: MovieItem, pageUrl: String?): ResolvedTrailer? {
         if (pageUrl != null) extract(pageUrl)?.let { return it }
 
@@ -71,22 +66,12 @@ class YoutubeTrailerResolver(
     private suspend fun extract(url: String): ResolvedTrailer? {
         var trailer = extractOnce(url)
         var attempts = 1
-        while (checkLinks && trailer != null && attempts < MAX_EXTRACTIONS && !servesLastByte(trailer.streamUrl)) {
+        while (checkLinks && trailer != null && attempts < MAX_EXTRACTIONS && !youtubeServesLastByte(trailer.streamUrl)) {
             Log.d(TAG, "Broken link for $url, extracting again")
             trailer = extractOnce(url)
             attempts++
         }
         return trailer
-    }
-
-    /** A broken link refuses its end. All links of one extraction break together. */
-    private suspend fun servesLastByte(streamUrl: String): Boolean {
-        val lastByte = (youtubeFileSize(streamUrl) ?: return true) - 1
-        val request = Request.Builder().url(streamUrl).header("Range", "bytes=$lastByte-$lastByte").build()
-        return withContext(Dispatchers.IO) {
-            // Without an answer the player finds out by itself.
-            runCatching { linkClient.newCall(request).execute().use { it.isSuccessful } }.getOrDefault(true)
-        }
     }
 
     private suspend fun extractOnce(url: String): ResolvedTrailer? {

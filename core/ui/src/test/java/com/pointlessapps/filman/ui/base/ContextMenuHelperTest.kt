@@ -5,7 +5,6 @@ import com.pointlessapps.filman.data.model.MovieItem
 import com.pointlessapps.filman.ui.components.TiwiOverlayMenuItem
 import com.pointlessapps.filman.ui.core.TextValue
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -96,14 +95,6 @@ class ContextMenuHelperTest {
         menu.quickActions.first { it.id == "ctx_dont_recommend" }.onClick()
 
         assertEquals(listOf("dont_recommend", "close"), handler.calls)
-    }
-
-    @Test
-    fun `watch on youtube keeps the menu open and is not a quick action`() {
-        val menu = build(setOf(ContextMenuOption.FAVORITES, ContextMenuOption.WATCH_ON_YOUTUBE))
-
-        assertTrue(menu.quickActions.isEmpty())
-        assertNotNull(menu.items.firstOrNull { it.id == "ctx_watch_on_youtube" })
     }
 
     @Test

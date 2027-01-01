@@ -7,6 +7,7 @@ import com.pointlessapps.filman.data.model.MediaMetadata
 import com.pointlessapps.filman.data.model.MovieItem
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -34,7 +35,7 @@ class YoutubeSearchServiceTest {
     }
 
     @Test
-    fun `searchFullMovie returns null for empty titles`() = runTest {
+    fun `findFullMovie finds nothing for empty titles`() = runTest {
         val emptyMovie = DetailedMedia(
             baseItem = MovieItem(
                 url = "movie:empty",
@@ -43,12 +44,11 @@ class YoutubeSearchServiceTest {
                 posterUrl = "",
             ),
         )
-        val result = service.searchFullMovie(emptyMovie)
-        assertNull(result)
+        assertTrue(service.findFullMovie(emptyMovie).isEmpty())
     }
 
     @Test
-    fun `searchFullMovie finds classic movie on YouTube`() = runTest {
+    fun `findFullMovie finds classic movie on YouTube`() = runTest {
         val movie = DetailedMedia(
             baseItem = MovieItem(
                 url = "movie:notld",
@@ -64,9 +64,46 @@ class YoutubeSearchServiceTest {
                 countries = listOf("US"),
             ),
         )
-        val result = service.searchFullMovie(movie)
-        println("Found YouTube URL: $result")
-        assertNotNull(result)
+        assertTrue(service.findFullMovie(movie).isNotEmpty())
+    }
+
+    private fun matches(video: String, minutes: Int, title: String, year: Int, filmMinutes: Int, titlePl: String = title) =
+        YoutubeSearchService.isFullMovieMatch(video, minutes * 60L, listOf(title, titlePl), year, filmMinutes * 60L)
+
+    @Test
+    fun `isFullMovieMatch accepts the whole film`() {
+        assertTrue(matches("Heat (1995) Full Movie 4K HD", 170, "Heat", 1995, 170))
+        assertTrue(matches("Miś 1980", 113, "Teddy Bear", 1981, 111, titlePl = "Miś"))
+        assertTrue(matches("Noc zywych trupow - caly film", 95, "Night of the Living Dead", 1968, 96, "Noc żywych trupów"))
+        assertTrue(matches("1917 (2019) full movie", 119, "1917", 2019, 119))
+        assertTrue(matches("Breakdown (1997) full movie", 93, "Breakdown", 1997, 93))
+    }
+
+    @Test
+    fun `isFullMovieMatch rejects other videos`() {
+        // Right length, but about the film
+        assertFalse(matches("Inception (2010) | Complete Breakdown", 148, "Inception", 2010, 148))
+        assertFalse(matches("The Matrix (1999) Cinematic Story Analysis", 136, "The Matrix", 1999, 136))
+        // Wrong length
+        assertFalse(matches("Diuna Część druga cały film", 133, "Dune: Part Two", 2024, 167, "Diuna: Część druga"))
+        // Another part, another year, another film, another language
+        assertFalse(matches("Shrek 2 Full Movie", 93, "Shrek", 2001, 90))
+        assertFalse(matches("Dune Part Two Full Movie", 166, "Dune", 2021, 155))
+        assertFalse(matches("Heat (1986) full movie", 170, "Heat", 1995, 170))
+        assertFalse(matches("The Promised Neverland movie", 179, "The Promised Land", 1975, 179))
+        assertFalse(matches("Shrek 1 película completa en español latino", 90, "Shrek", 2001, 90))
+    }
+
+    @Test
+    fun `canSearchFullMovie needs a film with a known length`() {
+        fun media(item: MovieItem, info: MediaMetadata?) = DetailedMedia(baseItem = item, metaInfo = info)
+        val film = MovieItem(url = "movie:1", titlePl = "Heat", posterUrl = "")
+        val info = MediaMetadata(duration = 170.minutes)
+        assertTrue(YoutubeSearchService.canSearchFullMovie(media(film, info)))
+        assertFalse(YoutubeSearchService.canSearchFullMovie(media(film, null)))
+        assertFalse(YoutubeSearchService.canSearchFullMovie(media(film, info.copy(isEstimatedDuration = true))))
+        assertFalse(YoutubeSearchService.canSearchFullMovie(media(film.copy(isTvShow = true), info)))
+        assertFalse(YoutubeSearchService.canSearchFullMovie(media(film.copy(seasonNumber = 1), info)))
     }
 
     @Test

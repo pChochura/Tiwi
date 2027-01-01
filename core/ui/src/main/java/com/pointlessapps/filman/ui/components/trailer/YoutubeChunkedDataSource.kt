@@ -5,14 +5,15 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import com.pointlessapps.filman.data.api.extractors.youtubeFileSize
 
 /**
  * Reads a YouTube file in ranges of [chunkSize]. YouTube sends the answer to a request for the
- * whole file at about playback speed, which stalls a 1080p trailer, but short ranges at full
+ * whole file at about playback speed, which stalls a 1080p video, but short ranges at full
  * speed. Anything whose size is not in its link is read as usual.
  */
 @OptIn(UnstableApi::class)
-internal class YoutubeChunkedDataSource(
+class YoutubeChunkedDataSource(
     private val upstream: DataSource,
     private val chunkSize: Long = CHUNK_BYTES,
 ) : DataSource by upstream {
@@ -55,9 +56,3 @@ internal class YoutubeChunkedDataSource(
         const val CHUNK_BYTES = 2L * 1024 * 1024
     }
 }
-
-private val YOUTUBE_FILE_SIZE = Regex("^https://[^/]+\\.googlevideo\\.com/.*[?&]clen=(\\d+)")
-
-/** Size in bytes of a YouTube stream, which its link carries. */
-internal fun youtubeFileSize(streamUrl: String): Long? =
-    YOUTUBE_FILE_SIZE.find(streamUrl)?.groupValues?.get(1)?.toLongOrNull()?.takeIf { it > 0 }

@@ -371,7 +371,6 @@ fun XmlMovieDetailsScreen(
                 add(ContextMenuOption.FAVORITES)
                 add(ContextMenuOption.WATCHLIST)
                 add(ContextMenuOption.DONT_RECOMMEND)
-                if (!isTvShow) add(ContextMenuOption.WATCH_ON_YOUTUBE)
             }
             viewModel.onEvent(BaseEvent.OpenContextMenu(item, options, false))
         }
